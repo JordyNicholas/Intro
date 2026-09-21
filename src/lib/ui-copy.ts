@@ -54,7 +54,7 @@ export const UI: Record<Lang, UiCopy> = {
   en: {
     kicker: "Cover letter",
     title: "A letter that can go out with the CV.",
-    lede: "Written from your English CV, your Portuguese CV, and your LinkedIn. Set the role, then print or copy.",
+    lede: "What you send is a one-page PDF, the same way you send a CV. This page only tailors the wording. Set the role, then use Print or PDF.",
     language: "Language",
     english: "English",
     portuguese: "Português",
@@ -105,7 +105,7 @@ export const UI: Record<Lang, UiCopy> = {
   pt: {
     kicker: "Carta de apresentação",
     title: "Uma carta que pode seguir com o currículo.",
-    lede: "Escrita a partir do CV em inglês, do CV em português e do LinkedIn. Ajuste a vaga e depois imprima ou copie.",
+    lede: "O que se envia é um PDF de uma página, como o currículo. Esta página só ajusta o texto. Defina a vaga e use Imprimir ou PDF.",
     language: "Idioma",
     english: "English",
     portuguese: "Português",
