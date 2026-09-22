@@ -9,6 +9,7 @@
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
 	import { saveConnection } from '$lib/ai/connection-store';
+	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
 	type Step = (typeof steps)[number];
@@ -234,6 +235,33 @@
 				<span class="text-sm font-medium text-ink">Model</span>
 				<input class="field-input" type="text" bind:value={model} placeholder="model id" />
 			</label>
+			{#if provider === 'gemini'}
+				<div class="space-y-2">
+					<p class="text-sm text-ink-muted">
+						Default matches Google AI Studio’s sample:
+						<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
+						<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
+					</p>
+					<ul class="grid gap-2" role="list">
+						{#each GEMINI_SUGGESTED_MODELS as suggestion}
+							<li>
+								<button
+									type="button"
+									class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+									suggestion.id
+										? 'border-accent'
+										: ''}"
+									onclick={() => (model = suggestion.id)}
+								>
+									<span class="block font-medium text-ink">{suggestion.label}</span>
+									<span class="mt-0.5 block font-mono text-xs text-ink-muted">{suggestion.id}</span>
+									<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 			<div class="flex flex-wrap gap-3">
 				<button type="button" class="btn-secondary" onclick={back}>Back</button>
 				<button type="button" class="btn-primary" onclick={goNextFromModel}>Continue</button>

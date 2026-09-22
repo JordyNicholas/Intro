@@ -6,6 +6,7 @@ Design and product locks for Intro. Implementation follows these docs; if code a
 | --------------------------------- | ------------------------------------------------------------ |
 | Understand brand, market, landing | [`reference/branding.md`](./reference/branding.md)           |
 | Configure AI (API / local / CLI)  | [`reference/ai-connection.md`](./reference/ai-connection.md) |
+| Wire BYOK / debug Gemini failures | [`reference/ai-integration.md`](./reference/ai-integration.md) |
 | See the locked stack              | [`design/STACK.md`](./design/STACK.md)                       |
 | See architecture & domain model   | [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md)   |
 
