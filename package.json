@@ -38,6 +38,8 @@
 		"vitest": "^4.1.8"
 	},
 	"dependencies": {
+		"mammoth": "^1.12.3",
+		"unpdf": "^1.8.1",
 		"valibot": "^1.5.0"
 	}
 }
