@@ -1,0 +1,35 @@
+# CV / resume models (reference)
+
+Local PDFs and exports are **structure references** for Intro’s curated templates. We map **section order, density, heading style, and layout variants** — not sample person content.
+
+## Files in this folder
+
+| File | Maps to template id | Source |
+| --- | --- | --- |
+| `Harvard-College-CS-Resume-Example.pdf` | `harvard-college` | Harvard College MCS / OCS career materials |
+| `Stanford-Resume-and-Cover-Letter-Examples.pdf` | `stanford-career` | Stanford Career Education (BEAM / CDC) |
+| `Europass-CV-Instructions-EN.pdf` | `europass` | EU Europass CV instructions |
+| `BR-Curriculo-Estrategico.md` (+ txt/html exports) | `br-estrategico` | Modelo de Currículo Estratégico (BR) |
+
+**Oxford Traditional** (`oxford-traditional`) has **no local PDF**: Careers Service downloads returned HTTP 403 from this environment. Cite the public guidance instead: [careers.ox.ac.uk/cvs](https://www.careers.ox.ac.uk/cvs).
+
+Harvard CDN sample URLs checked during research returned 404; the user-supplied MCS PDF above is the local reference.
+
+## Copyright honesty
+
+- **Harvard** materials are typically **copyright reserved**. The PDF here is for **local layout / section-order study only**. Intro must **not** redistribute the sample candidate’s text, employers, or metrics as product defaults or fixtures shown to end users.
+- **Stanford**, **Oxford**, **Europass**, and **BR** guidance remain the property of their respective owners. We implement **inspired** section ordering and labels; we do not claim official affiliation or ship their sample CVs verbatim.
+- Generated CVs in Intro use **only the user’s Profile facts** (plus job-keyword reordering of existing bullets). No invented employers, dates, titles, or metrics.
+
+## Template → structure (summary)
+
+| Template id | Section order (high level) |
+| --- | --- |
+| `harvard-college` | Education → Experience → Leadership (optional) → Skills |
+| `stanford-career` | Objective (optional) → Education → Experience → Skills |
+| `oxford-traditional` | Education → Experience → Positions of responsibility → Skills / languages (airier spacing) |
+| `europass` | Work experience → Education and training → Languages → Personal skills |
+| `br-estrategico` | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized) |
+| `blank` | User-defined order |
+
+See `src/lib/domain/template.ts` for `source` metadata (`name`, `org`, `url`, `notes`, optional `referenceFile`).

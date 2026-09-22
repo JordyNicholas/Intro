@@ -39,7 +39,7 @@
 			</p>
 		</div>
 
-		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 			<a
 				href="/app/applications/new"
 				class="rounded-md border border-rule bg-surface px-4 py-4 no-underline transition-colors hover:border-accent"
@@ -55,6 +55,15 @@
 			>
 				<span class="block font-semibold text-ink">Profile</span>
 				<span class="mt-1 block text-sm text-ink-muted">Import and edit your structured profile.</span>
+			</a>
+			<a
+				href="/app/templates"
+				class="rounded-md border border-rule bg-surface px-4 py-4 no-underline transition-colors hover:border-accent"
+			>
+				<span class="block font-semibold text-ink">Templates</span>
+				<span class="mt-1 block text-sm text-ink-muted">
+					Institutional CV models and blank section builder.
+				</span>
 			</a>
 			<a
 				href="/setup/ai"

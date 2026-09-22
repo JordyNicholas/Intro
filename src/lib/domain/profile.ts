@@ -40,6 +40,8 @@ export const ProfileSchema = v.object({
 	identity: ProfileIdentitySchema,
 	summary: v.optional(v.string()),
 	experience: v.array(ExperienceItemSchema),
+	/** Clubs, campus roles, positions of responsibility — never invented. */
+	leadership: v.optional(v.array(ExperienceItemSchema)),
 	education: v.array(EducationItemSchema),
 	skills: v.array(v.string()),
 	languages: v.array(v.string()),
@@ -64,6 +66,7 @@ export function emptyProfile(partial?: Partial<Profile>): Profile {
 		identity: partial?.identity ?? {},
 		summary: partial?.summary,
 		experience: partial?.experience ?? [],
+		leadership: partial?.leadership ?? [],
 		education: partial?.education ?? [],
 		skills: partial?.skills ?? [],
 		languages: partial?.languages ?? [],
