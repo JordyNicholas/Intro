@@ -1,0 +1,73 @@
+import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
+import type { Application } from '$lib/domain/application';
+import type { Profile } from '$lib/domain/profile';
+import { approvedFacts } from '$lib/domain/application';
+import { resolveProvider } from '$lib/ai/registry';
+import { tailorLetter } from '$lib/letter/tailor';
+import type { LetterLang } from '$lib/letter/build';
+
+export const POST: RequestHandler = async ({ request }) => {
+	let body: {
+		application?: Application;
+		profile?: Profile;
+		connection?: AiConnection | null;
+		lang?: LetterLang;
+	};
+	try {
+		body = await request.json();
+	} catch {
+		return Response.json(
+			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
+			{ status: 400 }
+		);
+	}
+
+	const application = body.application;
+	const profile = body.profile;
+	if (!application || !profile) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'missing_context',
+				message: 'Profile and application are required to generate a letter.'
+			},
+			{ status: 400 }
+		);
+	}
+
+	if (!application.outputs.includes('letter')) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'output_disabled',
+				message: 'This application does not include a cover letter output.'
+			},
+			{ status: 422 }
+		);
+	}
+
+	const lang: LetterLang = body.lang === 'pt' ? 'pt' : 'en';
+	const facts = approvedFacts(application);
+	const connection = body.connection ?? null;
+	const provider =
+		connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+
+	const letter = await tailorLetter(
+		{
+			profile,
+			job: application.job,
+			approvedFacts: facts,
+			lang
+		},
+		provider
+	);
+
+	return Response.json({
+		ok: true,
+		html: letter.html,
+		plainText: letter.plainText,
+		via: letter.via,
+		lang
+	});
+};
