@@ -181,7 +181,7 @@
 			<label class="block space-y-1.5">
 				<span class="text-sm font-medium">Paste CV / LinkedIn text</span>
 				<textarea
-					class="field-input min-h-48 py-3 font-sans"
+					class="field-input min-h-48 py-3"
 					bind:value={pasteText}
 					placeholder="Paste the full profile text here…"
 				></textarea>

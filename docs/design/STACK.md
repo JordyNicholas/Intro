@@ -16,7 +16,7 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../reference/brandi
 | **Language**          | TypeScript                                          | Shared domain types                                                                            |
 | **Runtime (dev/app)** | **Bun**                                             | Install/run/test; Node-compatible fallback OK if needed                                        |
 | **UI styling**        | CSS variables + **UnoCSS** (or vanilla-extract)     | Not Tailwind-as-default; tokens from branding doc                                              |
-| **Fonts**             | Display serif + UI sans via self-host or fontsource | See branding kit                                                                               |
+| **Fonts**             | Newsreader (serif) for brand + UI               | One letter-desk voice; see branding kit                                                                                |
 | **Validation**        | **Valibot**                                         | Not Zod                                                                                        |
 | **DB**                | **Drizzle** + **libSQL / Turso**                    | Local SQLite file in desktop/dev; remote Turso optional later                                  |
 | **Editor**            | **TipTap**                                          | In-app CV + letter drafts                                                                      |
