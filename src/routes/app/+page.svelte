@@ -2,14 +2,18 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { loadConnection, connectionLabel } from '$lib/ai/connection-store';
+	import { loadProfile, profileSummaryLabel } from '$lib/profile/store';
 	import type { AiConnection } from '$lib/domain/ai-connection';
+	import type { Profile } from '$lib/domain/profile';
 
 	let connection = $state<AiConnection | null>(null);
+	let profile = $state<Profile | null>(null);
 	let ready = $state(false);
 
 	$effect(() => {
 		if (!browser) return;
 		connection = loadConnection();
+		profile = loadProfile();
 		ready = true;
 		if (!connection) {
 			goto('/setup/ai');
@@ -27,12 +31,20 @@
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Studio</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight">Your applications</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">
-				AI status: {connectionLabel(connection)}. Profile ingest, templates, and generate land
-				next — this shell is the gate after a successful connection.
+				AI: {connectionLabel(connection)}. Profile: {profileSummaryLabel(profile)}.
 			</p>
 		</div>
 
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<a
+				href="/app/profile"
+				class="rounded-md border border-rule bg-surface px-4 py-4 no-underline transition-colors hover:border-accent"
+			>
+				<span class="block font-semibold text-ink">Profile</span>
+				<span class="mt-1 block text-sm text-ink-muted">
+					Import PDF/DOCX, URL, or paste — then edit the structured draft.
+				</span>
+			</a>
 			<a
 				href="/setup/ai"
 				class="rounded-md border border-rule bg-surface px-4 py-4 no-underline transition-colors hover:border-accent"
@@ -42,7 +54,7 @@
 			</a>
 			<div class="rounded-md border border-dashed border-rule px-4 py-4">
 				<span class="block font-semibold text-ink-muted">New application</span>
-				<span class="mt-1 block text-sm text-ink-muted">Coming next: import → template → job.</span>
+				<span class="mt-1 block text-sm text-ink-muted">Next: template → job → generate.</span>
 			</div>
 		</div>
 	</div>

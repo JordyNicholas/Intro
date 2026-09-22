@@ -1,0 +1,81 @@
+import * as v from 'valibot';
+
+export const ProfileIdentitySchema = v.object({
+	fullName: v.optional(v.string()),
+	email: v.optional(v.string()),
+	phone: v.optional(v.string()),
+	location: v.optional(v.string()),
+	headline: v.optional(v.string())
+});
+
+export const ExperienceItemSchema = v.object({
+	id: v.string(),
+	company: v.optional(v.string()),
+	title: v.optional(v.string()),
+	start: v.optional(v.string()),
+	end: v.optional(v.string()),
+	location: v.optional(v.string()),
+	bullets: v.array(v.string())
+});
+
+export const EducationItemSchema = v.object({
+	id: v.string(),
+	school: v.optional(v.string()),
+	degree: v.optional(v.string()),
+	start: v.optional(v.string()),
+	end: v.optional(v.string()),
+	details: v.array(v.string())
+});
+
+export const RawSourceSchema = v.object({
+	kind: v.picklist(['pdf', 'docx', 'url', 'paste']),
+	label: v.string(),
+	capturedAt: v.string(),
+	excerpt: v.optional(v.string())
+});
+
+export const ProfileSchema = v.object({
+	id: v.string(),
+	updatedAt: v.string(),
+	identity: ProfileIdentitySchema,
+	summary: v.optional(v.string()),
+	experience: v.array(ExperienceItemSchema),
+	education: v.array(EducationItemSchema),
+	skills: v.array(v.string()),
+	languages: v.array(v.string()),
+	links: v.array(v.string()),
+	rawSources: v.array(RawSourceSchema),
+	needsUserInput: v.array(v.string())
+});
+
+export type ProfileIdentity = v.InferOutput<typeof ProfileIdentitySchema>;
+export type ExperienceItem = v.InferOutput<typeof ExperienceItemSchema>;
+export type EducationItem = v.InferOutput<typeof EducationItemSchema>;
+export type RawSource = v.InferOutput<typeof RawSourceSchema>;
+export type Profile = v.InferOutput<typeof ProfileSchema>;
+
+export const PROFILE_STORAGE_KEY = 'intro-profile-v1';
+
+export function emptyProfile(partial?: Partial<Profile>): Profile {
+	const now = new Date().toISOString();
+	return {
+		id: partial?.id ?? cryptoRandomId(),
+		updatedAt: now,
+		identity: partial?.identity ?? {},
+		summary: partial?.summary,
+		experience: partial?.experience ?? [],
+		education: partial?.education ?? [],
+		skills: partial?.skills ?? [],
+		languages: partial?.languages ?? [],
+		links: partial?.links ?? [],
+		rawSources: partial?.rawSources ?? [],
+		needsUserInput: partial?.needsUserInput ?? []
+	};
+}
+
+export function cryptoRandomId(): string {
+	if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+		return crypto.randomUUID();
+	}
+	return `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
