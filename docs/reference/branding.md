@@ -1,0 +1,157 @@
+# Branding & marketing — Intro
+
+**Status:** Locked for v1 identity  
+**Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
+
+Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md)
+
+---
+
+## Decision (adopted)
+
+| Option | Status |
+| --- | --- |
+| **A. Lightweight landing + in-app studio** | **Adopted** — brand-first `/` (or `/welcome`) → AI setup → core workflow |
+| B. Full marketing site / CMS | Reject for v1 |
+| C. AI-first positioning (“IntroGPT”) | **Rejected** — see [AI posture](#ai-posture) |
+
+Channel default: founder-led demos; EN first with PT support in product copy where the letter/CV language already exists.
+
+---
+
+## Market & narrative
+
+| | |
+| --- | --- |
+| **Name** | **Intro** — product and shorthand. Never “Intro AI”, “IntroGPT”, or AI-first lockups. |
+| **One-line** | Turn one profile into role-fit introductions — CV and cover letter, on your terms. |
+| **ICP (v1)** | Individual job seekers who already have a CV/LinkedIn export and want tailored applications without inventing claims. |
+| **ICP (later)** | Recruiters / agencies who need house templates (blank + uploaded models) and repeatable application packs. |
+| **Jobs** | Import a profile → pick a model → target a job → generate CV and/or letter → edit → export DOCX/PDF. |
+| **Substitutes** | ChatGPT paste-ups; generic CV builders that invent metrics; separate tools for letter vs CV with no shared profile. |
+| **Proof points (honest)** | User-owned facts; BYO AI connection; editable drafts before export; optional outputs (CV, letter, or both). |
+
+### WhatsApp / short pitch (EN)
+
+> Intro turns one profile into a tailored CV and cover letter for a specific job. You bring your own AI (API, Ollama, or CLI). Facts stay yours — the model doesn’t invent employers or numbers.
+
+### Pitch (PT-BR)
+
+> O Intro transforma um perfil em CV e carta sob medida para uma vaga. Você conecta a sua própria IA (API, Ollama ou CLI). Os fatos continuam seus — o modelo não inventa empresas nem números.
+
+---
+
+## AI posture
+
+1. Intro is an **application studio**, not an AI chatbot product.
+2. AI runs only after the user configures an [`AiConnection`](./ai-connection.md) and a connection test passes (or they explicitly stay in manual mode).
+3. Marketing and UI never promise “research that always works” or “perfect LinkedIn scrape.”
+4. Hallucination control is product law: allowlisted profile facts + approved company facts; unknowns surface as `needs_user_input`.
+
+---
+
+## Visual kit (v1)
+
+Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
+
+| Element | Rule |
+| --- | --- |
+| **Metaphor** | Document desk — ink, paper, first line of a letter |
+| **Canvas** | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché |
+| **Ink (primary text)** | Deep slate / near-black (`--ink`) |
+| **Accent** | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent |
+| **Secondary** | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids |
+| **Type — brand** | Expressive display serif for the wordmark and landing hero only (e.g. Newsreader or Fraunces) |
+| **Type — UI** | Distinct sans for controls (e.g. Outfit or Source Sans 3) — not Inter / Roboto / Arial |
+| **Mark** | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. |
+| **Atmosphere** | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used |
+| **Motion** | 2–3 intentional one-shots on landing (rise / mark draw); respect `prefers-reduced-motion` |
+
+### Hard rules
+
+1. **No purple / indigo AI gradients**, glow orbs, or “powered by AI” hero badges.
+2. **No Flux teal reuse** — Intro must not look like a Flux reskin.
+3. **Brand-first landing:** first viewport = mark + Intro + one headline + one support + CTA group. No stat strips or feature card walls in the hero.
+4. **Cards sparingly** — default no cards; cards only when they contain a user interaction (e.g. provider picker).
+5. One mark system — do not fork “AI mode” vs “manual mode” logos.
+
+### Token sketch (implement in theme CSS)
+
+```text
+--canvas:        warm paper
+--canvas-muted:  slightly deeper paper
+--ink:           deep slate
+--ink-muted:     secondary text
+--accent:        steel / ink blue
+--accent-soft:   washed accent for focus rings
+--rule:          hairline border
+--danger:        for connection test failures only
+```
+
+Exact hex values land with the first UI PR; this doc locks **direction**, not final paint.
+
+---
+
+## Logotype (L1 + L2)
+
+| Unit | Treatment | Primary uses |
+| --- | --- | --- |
+| **Glyph (flat)** | Accent `currentColor`, no tile | Shell, mobile header |
+| **Tile** | Accent rounded square + light glyph | Favicon / app icons (radius ≈ 20–25% of side, not a circle) |
+| **Wordmark** | Display serif, tracking tight | Beside glyph; landing hero oversized |
+| **Lockup** | Glyph left + wordmark right | Default nav / setup headers |
+
+Clear space ≥ ⅛ mark width. Min glyph 16 CSS px. Assets live under `static/brand/` (or framework equivalent) once designed.
+
+---
+
+## UX spine (product)
+
+```text
+Landing → AI setup wizard → connection test → Core studio
+```
+
+| Surface | Role |
+| --- | --- |
+| **Landing** | Brand + one-line + how-it-works (`#how`) + CTA to configure AI |
+| **AI setup** | Canonical wizard — see [`ai-connection.md`](./ai-connection.md) |
+| **Studio** | Desktop-first shell; responsive mobile islands (Flux lesson) |
+| **Settings → AI** | Re-run wizard / change connection without wiping Profile |
+
+### Landing first viewport
+
+- Intro mark + wordmark (hero-level)
+- One headline (must not overpower the brand)
+- One supporting sentence
+- CTA group: **Configure AI** (primary), **See how it works** → `#how` (secondary)
+
+Below the fold `#how`: Import → Template → Job → Edit & export. Short honest line on BYO AI.
+
+### Shell (responsive)
+
+| Breakpoint | Chrome |
+| --- | --- |
+| **Desktop (`md+`)** | Left rail (Applications, Profile, Templates, Settings) + editor + optional preview |
+| **Mobile** | Top lockup + floating/island nav; single-column wizards; preview as full-screen sheet |
+
+Tap targets ≥ 44px on mobile. Document editing is possible on phone; **review + export** are the mobile priority.
+
+---
+
+## Sales / leave-behinds (later)
+
+| Surface | v1 |
+| --- | --- |
+| Brand + narrative | This doc |
+| Public landing | First UI epic |
+| Founder one-pager | Optional after landing ships |
+| Partner / recruiter kit | After blank + uploaded templates ship |
+
+---
+
+## Non-goals
+
+- Positioning Intro as a generic chatbot or “AI career coach”
+- Paid acquisition / SEO programs in the identity track
+- Cloning Flux’s teal-on-paper kit
+- Editable PDF as the primary edit surface (edit in-app → export DOCX/PDF)
