@@ -1,0 +1,65 @@
+﻿NOME
+Engenheiro de Software (Título de atuação)
+  
+ XXXX •     XXXX  •     XXX  •     XXX
+(conte um pouco sobre você e suas principais conquistas, um resumo)
+Sou Engenheiro de Software com aproximadamente 3 anos de experiência, atuando com PHP, JavaScript, AWS e Azure em sistemas de alta responsabilidade no setor público e em startup de tecnologia jurídica com IA. Desenvolvi funcionalidades … que reduziu 96% … ( E o que for interessante para a exigência da vaga)
+EXPERIÊNCIA
+Nome da Empresa
+	Remoto
+	Engenheiro de Software
+	07/2025 - Presente
+	* Desenvolvi componente reutilizável… reduzindo o volume de código… uma redução de 96% e eliminando duplicação.
+* Desenvolvi a funcionalidade de atualização… em PHP, com cobertura de 100% ….
+* Construí agente de extração de dados com AWS S3...
+* Configurei credenciais de autenticação…
+* Implementei …
+* Desenvolvi …
+* Identifiquei e corrigi bug crítico…
+Nome da Empresa
+	Salvador, Brasil
+	Título de atuação
+	12/2024 - 06/2025
+	* Automatizei a publicação de conteúdo… integrado ao WordPress, reduzindo o ciclo de entrega de 7 a 15 dias para aproximadamente 1 dia, uma redução de até 93%.
+* Corrigi falha …
+* Realizei o primeiro deploy de aplicação…
+
+
+EDUCAÇÃO
+Centro Universitário…
+	Nome da cidade, Brasil
+	Análise e Desenvolvimento de Sistemas 
+	02/2023 - 06/2025
+	* Engenharia de Software, Estrutura de Dados, Banco de Dados, Computação em Nuvem, Padrões de Projetos, Engenharia de Usabilidade, Métodos Ágeis, Segurança Cibernética. (palavra-chave, útil para IA em ATS)
+HABILIDADES (Aqui pode ser projetos OU idiomas; precisa fazer sentido para a vaga em questão)
+Linguagens: PHP, JavaScript, TypeScrip e Python
+Frameworks: Slim Framework, Laravel, WordPress e Django
+Banco de Dados: MySQL, PostgreSQL, SQLite e Oracle
+Cloud & Infra: AWS, Microsoft Azure, Google Cloud e OKD
+Testes: PHPUnit, Testes E2E e Smoke Test
+
+
+Orientações gerais:
+RESUMO ESTRATÉGICO
+💡 Dica da Recrutadora: O resumo não é uma biografia. É o seu "pitch" de vendas. Os recrutadores levam poucos segundos lendo essa parte. Foque em: Anos de experiência + Seu foco principal + Sua maior conquista.
+* Como NÃO fazer: "Sou muito esforçado e busco uma oportunidade na área de tecnologia..."
+* Como fazer (Estrutura): "Profissional com [X] anos de experiência atuando com [Tecnologias principais]. Destaque no desenvolvimento de [tipo de solução], gerando impacto real como [sua maior conquista em números ou resultado de negócio]."
+EXPERIÊNCIA PROFISSIONAL
+💡 Dica da Recrutadora: Esqueça a lista do que você "tinha que fazer" (tarefas). Foque no que você entregou (resultados).
+[Nome da Empresa]
+[Seu Cargo] | [Modelo: Remoto/Presencial] | [Mês/Ano] – [Mês/Ano ou Presente]
+
+
+* A Fórmula do Sucesso: Ação + Contexto/Tecnologia + Impacto (Métrica).
+* Exemplo prático: Em vez de escrever "Fazia manutenção de código", escreva: "Desenvolvi [componente/solução] utilizando [Ferramenta/Linguagem], reduzindo o [tempo/volume/custo] em X%."
+* Exemplo prático 2: "Identifiquei e corrigi falha crítica em [Sistema], recuperando 100% dos dados e eliminando riscos para os clientes."
+* (Escreva de 3 a 5 tópicos por experiência usando essa lógica de impacto).
+EDUCAÇÃO
+[Nome do Curso / Graduação]
+[Nome da Instituição] | [Mês/Ano de início] – [Mês/Ano de conclusão]
+💡 Dica da Recrutadora: Se você já tem bastante experiência, mantenha simples. Se tem pouca experiência, adicione palavras-chave de disciplinas cruciais para a vaga (ex: Computação em Nuvem, Métodos Ágeis).
+HABILIDADES
+💡 Dica da Recrutadora: Facilite a leitura dinâmica organizando por categorias, sempre alinhadas com as exigências da vaga em questão:
+* Linguagens: [Linguagem 1], [Linguagem 2]
+* Ferramentas/Cloud: [Ferramenta 1], [Ferramenta 2]
+* Idiomas: [Apenas se for intermediário ou superior]

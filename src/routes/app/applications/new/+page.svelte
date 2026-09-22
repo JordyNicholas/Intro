@@ -10,6 +10,8 @@
 	import { saveApplication } from '$lib/job/store';
 	import { loadProfile } from '$lib/profile/store';
 	import { loadConnection } from '$lib/ai/connection-store';
+	import { listTemplates, loadPreferredTemplateId } from '$lib/cv/templates';
+	import type { CvTemplate } from '$lib/domain/template';
 
 	let step = $state<'job' | 'company' | 'outputs'>('job');
 	let jobUrl = $state('');
@@ -19,6 +21,8 @@
 	let job = $state<JobTarget | null>(null);
 	let facts = $state<CompanyFact[]>([]);
 	let outputs = $state<ApplicationOutput[]>(['letter']);
+	let templates = $state<CvTemplate[]>([]);
+	let templateId = $state('harvard-college');
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
@@ -26,6 +30,8 @@
 	$effect(() => {
 		if (!browser) return;
 		if (!loadConnection()) goto('/setup/ai');
+		templates = listTemplates();
+		templateId = loadPreferredTemplateId();
 	});
 
 	function toggleOutput(o: ApplicationOutput) {
@@ -113,6 +119,7 @@
 			job,
 			outputs,
 			profileId: profile?.id,
+			templateId: outputs.includes('cv') ? templateId : undefined,
 			companyWebsite: companyWebsite.trim() || undefined,
 			companyNotes: companyNotes.trim() || undefined,
 			companyFacts: facts
@@ -220,7 +227,7 @@
 		<div class="space-y-4">
 			<p class="text-sm text-ink-muted">
 				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next
-				screen. Choose what to generate later (AI generate lands next).
+				screen. Choose outputs and (for CV) a template.
 			</p>
 			<div class="flex flex-wrap gap-3">
 				{#each [
@@ -238,6 +245,30 @@
 					</button>
 				{/each}
 			</div>
+
+			{#if outputs.includes('cv')}
+				<div class="space-y-2 rounded-md border border-rule bg-surface px-4 py-4">
+					<p class="text-sm font-medium">CV template</p>
+					<div class="flex flex-wrap gap-2">
+						{#each templates as tpl}
+							<button
+								type="button"
+								class="min-h-9 rounded-md px-3 text-sm {templateId === tpl.id
+									? 'bg-accent text-canvas'
+									: 'border border-rule'}"
+								onclick={() => (templateId = tpl.id)}
+							>
+								{tpl.name}
+							</button>
+						{/each}
+					</div>
+					<p class="text-xs text-ink-muted">
+						<a href="/app/templates" class="text-accent">Browse templates</a> for sources and blank
+						builder.
+					</p>
+				</div>
+			{/if}
+
 			<div class="flex flex-wrap gap-3">
 				<button type="button" class="btn-secondary" onclick={() => (step = 'company')}>Back</button>
 				<button type="button" class="btn-primary" onclick={create}>Create application</button>

@@ -9,13 +9,19 @@
 	import { loadProfile } from '$lib/profile/store';
 	import LetterEditor from '$lib/components/LetterEditor.svelte';
 	import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
+	import { downloadCvDocxWithHeadings, printCvHtml } from '$lib/cv/export';
+	import { getTemplate, listTemplates } from '$lib/cv/templates';
+	import type { CvTemplate } from '$lib/domain/template';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
 	let notice = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
+	let busyCv = $state(false);
 	let lang = $state<'en' | 'pt'>('en');
+	let cvLang = $state<'en' | 'pt'>('en');
+	let templates = $state<CvTemplate[]>([]);
 
 	$effect(() => {
 		if (!browser) return;
@@ -25,7 +31,9 @@
 		}
 		const id = page.params.id;
 		app = id ? getApplication(id) : null;
+		templates = listTemplates();
 		if (app?.letterLang) lang = app.letterLang;
+		if (app?.cvLang) cvLang = app.cvLang;
 		ready = true;
 		if (!app) notice = 'Application not found.';
 	});
@@ -50,9 +58,14 @@
 			companyFacts: app.companyFacts.map((f) =>
 				f.status === 'rejected' ? f : { ...f, status: 'approved' }
 			),
-			status: app.letterHtml ? 'generated' : 'ready_to_generate'
+			status: app.letterHtml || app.cvHtml ? 'generated' : 'ready_to_generate'
 		});
 		notice = 'Approved facts saved.';
+	}
+
+	function setTemplate(id: string) {
+		if (!app) return;
+		persist({ ...app, templateId: id });
 	}
 
 	async function generateLetter() {
@@ -99,20 +112,81 @@
 		}
 	}
 
-	function onEditorChange(html: string) {
+	async function generateCv() {
+		if (!app) return;
+		const profile = loadProfile();
+		if (!profile) {
+			error = 'Import a profile first (Studio → Profile).';
+			return;
+		}
+		if (!app.outputs.includes('cv')) {
+			error = 'This application does not include a CV output.';
+			return;
+		}
+		busyCv = true;
+		error = null;
+		notice = null;
+		try {
+			const res = await fetch('/api/generate/cv', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					application: app,
+					profile,
+					templateId: app.templateId,
+					lang: cvLang
+				})
+			});
+			const data = await res.json();
+			if (!data.ok) {
+				error = data.message ?? 'CV generate failed.';
+				return;
+			}
+			persist({
+				...app,
+				cvHtml: data.html,
+				cvLang: data.lang,
+				templateId: data.templateId,
+				status: 'generated'
+			});
+			notice = `CV built from profile using ${getTemplate(data.templateId).name} (deterministic).`;
+		} catch {
+			error = 'Could not reach CV generate endpoint.';
+		} finally {
+			busyCv = false;
+		}
+	}
+
+	function onLetterChange(html: string) {
 		if (!app) return;
 		persist({ ...app, letterHtml: html });
 	}
 
-	async function exportDocx() {
+	function onCvChange(html: string) {
+		if (!app) return;
+		persist({ ...app, cvHtml: html });
+	}
+
+	async function exportLetterDocx() {
 		if (!app?.letterHtml) return;
 		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
 		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
 	}
 
-	function exportPdf() {
+	function exportLetterPdf() {
 		if (!app?.letterHtml) return;
 		printLetterHtml(app.letterHtml, app.label || 'Cover letter');
+	}
+
+	async function exportCvDocx() {
+		if (!app?.cvHtml) return;
+		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
+	}
+
+	function exportCvPdf() {
+		if (!app?.cvHtml) return;
+		printCvHtml(app.cvHtml, app.label || 'CV');
 	}
 
 	function remove() {
@@ -138,6 +212,9 @@
 				<p class="text-ink-muted">
 					Outputs: {app.outputs.join(' · ')} · Status: {app.status} · Approved facts:
 					{approvedFacts(app).length}/{app.companyFacts.length}
+					{#if app.templateId}
+						· Template {getTemplate(app.templateId).name}
+					{/if}
 					{#if app.letterVia}
 						· Letter via {app.letterVia}
 					{/if}
@@ -211,6 +288,65 @@
 				{/if}
 			</section>
 
+			{#if app.outputs.includes('cv')}
+				<section class="space-y-3 border-t border-rule/70 pt-8">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<h2 class="font-display text-xl font-semibold">CV</h2>
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								class="min-h-9 rounded-md px-3 text-sm {cvLang === 'en'
+									? 'bg-accent text-canvas'
+									: 'border border-rule'}"
+								onclick={() => (cvLang = 'en')}
+							>
+								EN
+							</button>
+							<button
+								type="button"
+								class="min-h-9 rounded-md px-3 text-sm {cvLang === 'pt'
+									? 'bg-accent text-canvas'
+									: 'border border-rule'}"
+								onclick={() => (cvLang = 'pt')}
+							>
+								PT
+							</button>
+						</div>
+					</div>
+
+					<div class="flex flex-wrap gap-2">
+						{#each templates as tpl}
+							<button
+								type="button"
+								class="min-h-9 rounded-md px-3 text-sm {(app.templateId ?? 'harvard-college') ===
+								tpl.id
+									? 'bg-accent text-canvas'
+									: 'border border-rule'}"
+								onclick={() => setTemplate(tpl.id)}
+							>
+								{tpl.name}
+							</button>
+						{/each}
+					</div>
+					<p class="text-xs text-ink-muted">
+						<a href="/app/templates" class="text-accent">Template sources</a> · Profile facts only —
+						no invented employers or metrics.
+					</p>
+
+					<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
+						{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
+					</button>
+
+					{#if app.cvHtml}
+						<LetterEditor html={app.cvHtml} onChange={onCvChange} />
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-secondary" onclick={exportCvDocx}>Download DOCX</button>
+							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Print / PDF</button>
+						</div>
+					{/if}
+				</section>
+			{/if}
+
 			{#if app.outputs.includes('letter')}
 				<section class="space-y-3 border-t border-rule/70 pt-8">
 					<div class="flex flex-wrap items-center justify-between gap-3">
@@ -242,22 +378,17 @@
 					</button>
 
 					{#if app.letterHtml}
-						<LetterEditor html={app.letterHtml} onChange={onEditorChange} />
+						<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
 						<div class="flex flex-wrap gap-3">
-							<button type="button" class="btn-secondary" onclick={exportDocx}>Download DOCX</button>
-							<button type="button" class="btn-secondary" onclick={exportPdf}>Print / PDF</button>
+							<button type="button" class="btn-secondary" onclick={exportLetterDocx}
+								>Download DOCX</button
+							>
+							<button type="button" class="btn-secondary" onclick={exportLetterPdf}
+								>Print / PDF</button
+							>
 						</div>
 					{/if}
 				</section>
-			{/if}
-
-			{#if app.outputs.includes('cv') && !app.outputs.includes('letter')}
-				<p class="text-sm text-ink-muted border-t border-rule/70 pt-6">
-					CV generate lands with templates in a follow-up. Letter-only flow is available when letter
-					is selected as an output.
-				</p>
-			{:else if app.outputs.includes('cv')}
-				<p class="text-sm text-ink-muted">CV generate + templates come next.</p>
 			{/if}
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">

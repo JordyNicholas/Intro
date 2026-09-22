@@ -40,6 +40,8 @@ export const ApplicationSchema = v.object({
 	companyFacts: v.array(CompanyFactSchema),
 	outputs: v.array(ApplicationOutputSchema),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
+	cvHtml: v.optional(v.string()),
+	cvLang: v.optional(v.picklist(['en', 'pt'])),
 	letterHtml: v.optional(v.string()),
 	letterLang: v.optional(v.picklist(['en', 'pt'])),
 	letterVia: v.optional(v.picklist(['deterministic', 'llm']))
@@ -68,6 +70,7 @@ export function createApplication(partial: {
 	job: JobTarget;
 	outputs: ApplicationOutput[];
 	profileId?: string;
+	templateId?: string;
 	companyWebsite?: string;
 	companyNotes?: string;
 	companyFacts?: CompanyFact[];
@@ -81,6 +84,7 @@ export function createApplication(partial: {
 		createdAt: now,
 		updatedAt: now,
 		profileId: partial.profileId,
+		templateId: partial.templateId,
 		label,
 		job: partial.job,
 		companyWebsite: partial.companyWebsite,
