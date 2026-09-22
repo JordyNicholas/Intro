@@ -1,9 +1,12 @@
-<!-- BEGIN:nextjs-agent-rules -->
+## Project configuration
 
-# This is NOT the Next.js you know
+- **Language:** TypeScript
+- **App:** SvelteKit (Svelte 5 runes)
+- **Package manager:** Bun
+- **Styling:** CSS variables + UnoCSS (ink-on-vellum tokens in `src/app.css`)
+- **Validation:** Valibot (add as schemas grow)
+- **AI:** `LlmProvider` port — `noop` + Gemini wired; see `docs/reference/ai-connection.md`
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Read `docs/design/SOLUTION_DESIGN.md` and `docs/design/STACK.md` before adding features.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+Do not reintroduce Next.js/React for the product app. Legacy letter code is under `legacy/letter-studio/` only.

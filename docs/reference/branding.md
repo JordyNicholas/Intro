@@ -9,11 +9,11 @@ Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESI
 
 ## Decision (adopted)
 
-| Option | Status |
-| --- | --- |
+| Option                                     | Status                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
 | **A. Lightweight landing + in-app studio** | **Adopted** — brand-first `/` (or `/welcome`) → AI setup → core workflow |
-| B. Full marketing site / CMS | Reject for v1 |
-| C. AI-first positioning (“IntroGPT”) | **Rejected** — see [AI posture](#ai-posture) |
+| B. Full marketing site / CMS               | Reject for v1                                                            |
+| C. AI-first positioning (“IntroGPT”)       | **Rejected** — see [AI posture](#ai-posture)                             |
 
 Channel default: founder-led demos; EN first with PT support in product copy where the letter/CV language already exists.
 
@@ -21,15 +21,15 @@ Channel default: founder-led demos; EN first with PT support in product copy whe
 
 ## Market & narrative
 
-| | |
-| --- | --- |
-| **Name** | **Intro** — product and shorthand. Never “Intro AI”, “IntroGPT”, or AI-first lockups. |
-| **One-line** | Turn one profile into role-fit introductions — CV and cover letter, on your terms. |
-| **ICP (v1)** | Individual job seekers who already have a CV/LinkedIn export and want tailored applications without inventing claims. |
-| **ICP (later)** | Recruiters / agencies who need house templates (blank + uploaded models) and repeatable application packs. |
-| **Jobs** | Import a profile → pick a model → target a job → generate CV and/or letter → edit → export DOCX/PDF. |
-| **Substitutes** | ChatGPT paste-ups; generic CV builders that invent metrics; separate tools for letter vs CV with no shared profile. |
-| **Proof points (honest)** | User-owned facts; BYO AI connection; editable drafts before export; optional outputs (CV, letter, or both). |
+|                           |                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Name**                  | **Intro** — product and shorthand. Never “Intro AI”, “IntroGPT”, or AI-first lockups.                                 |
+| **One-line**              | Turn one profile into role-fit introductions — CV and cover letter, on your terms.                                    |
+| **ICP (v1)**              | Individual job seekers who already have a CV/LinkedIn export and want tailored applications without inventing claims. |
+| **ICP (later)**           | Recruiters / agencies who need house templates (blank + uploaded models) and repeatable application packs.            |
+| **Jobs**                  | Import a profile → pick a model → target a job → generate CV and/or letter → edit → export DOCX/PDF.                  |
+| **Substitutes**           | ChatGPT paste-ups; generic CV builders that invent metrics; separate tools for letter vs CV with no shared profile.   |
+| **Proof points (honest)** | User-owned facts; BYO AI connection; editable drafts before export; optional outputs (CV, letter, or both).           |
 
 ### WhatsApp / short pitch (EN)
 
@@ -54,18 +54,18 @@ Channel default: founder-led demos; EN first with PT support in product copy whe
 
 Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
 
-| Element | Rule |
-| --- | --- |
-| **Metaphor** | Document desk — ink, paper, first line of a letter |
-| **Canvas** | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché |
-| **Ink (primary text)** | Deep slate / near-black (`--ink`) |
-| **Accent** | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent |
-| **Secondary** | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids |
-| **Type — brand** | Expressive display serif for the wordmark and landing hero only (e.g. Newsreader or Fraunces) |
-| **Type — UI** | Distinct sans for controls (e.g. Outfit or Source Sans 3) — not Inter / Roboto / Arial |
-| **Mark** | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. |
-| **Atmosphere** | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used |
-| **Motion** | 2–3 intentional one-shots on landing (rise / mark draw); respect `prefers-reduced-motion` |
+| Element                | Rule                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Metaphor**           | Document desk — ink, paper, first line of a letter                                                           |
+| **Canvas**             | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché          |
+| **Ink (primary text)** | Deep slate / near-black (`--ink`)                                                                            |
+| **Accent**             | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent                        |
+| **Secondary**          | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids                            |
+| **Type — brand**       | Expressive display serif for the wordmark and landing hero only (e.g. Newsreader or Fraunces)                |
+| **Type — UI**          | Distinct sans for controls (e.g. Outfit or Source Sans 3) — not Inter / Roboto / Arial                       |
+| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. |
+| **Atmosphere**         | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used             |
+| **Motion**             | 2–3 intentional one-shots on landing (rise / mark draw); respect `prefers-reduced-motion`                    |
 
 ### Hard rules
 
@@ -94,12 +94,12 @@ Exact hex values land with the first UI PR; this doc locks **direction**, not fi
 
 ## Logotype (L1 + L2)
 
-| Unit | Treatment | Primary uses |
-| --- | --- | --- |
-| **Glyph (flat)** | Accent `currentColor`, no tile | Shell, mobile header |
-| **Tile** | Accent rounded square + light glyph | Favicon / app icons (radius ≈ 20–25% of side, not a circle) |
-| **Wordmark** | Display serif, tracking tight | Beside glyph; landing hero oversized |
-| **Lockup** | Glyph left + wordmark right | Default nav / setup headers |
+| Unit             | Treatment                           | Primary uses                                                |
+| ---------------- | ----------------------------------- | ----------------------------------------------------------- |
+| **Glyph (flat)** | Accent `currentColor`, no tile      | Shell, mobile header                                        |
+| **Tile**         | Accent rounded square + light glyph | Favicon / app icons (radius ≈ 20–25% of side, not a circle) |
+| **Wordmark**     | Display serif, tracking tight       | Beside glyph; landing hero oversized                        |
+| **Lockup**       | Glyph left + wordmark right         | Default nav / setup headers                                 |
 
 Clear space ≥ ⅛ mark width. Min glyph 16 CSS px. Assets live under `static/brand/` (or framework equivalent) once designed.
 
@@ -111,12 +111,12 @@ Clear space ≥ ⅛ mark width. Min glyph 16 CSS px. Assets live under `static/b
 Landing → AI setup wizard → connection test → Core studio
 ```
 
-| Surface | Role |
-| --- | --- |
-| **Landing** | Brand + one-line + how-it-works (`#how`) + CTA to configure AI |
-| **AI setup** | Canonical wizard — see [`ai-connection.md`](./ai-connection.md) |
-| **Studio** | Desktop-first shell; responsive mobile islands (Flux lesson) |
-| **Settings → AI** | Re-run wizard / change connection without wiping Profile |
+| Surface           | Role                                                            |
+| ----------------- | --------------------------------------------------------------- |
+| **Landing**       | Brand + one-line + how-it-works (`#how`) + CTA to configure AI  |
+| **AI setup**      | Canonical wizard — see [`ai-connection.md`](./ai-connection.md) |
+| **Studio**        | Desktop-first shell; responsive mobile islands (Flux lesson)    |
+| **Settings → AI** | Re-run wizard / change connection without wiping Profile        |
 
 ### Landing first viewport
 
@@ -129,10 +129,10 @@ Below the fold `#how`: Import → Template → Job → Edit & export. Short hone
 
 ### Shell (responsive)
 
-| Breakpoint | Chrome |
-| --- | --- |
-| **Desktop (`md+`)** | Left rail (Applications, Profile, Templates, Settings) + editor + optional preview |
-| **Mobile** | Top lockup + floating/island nav; single-column wizards; preview as full-screen sheet |
+| Breakpoint          | Chrome                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| **Desktop (`md+`)** | Left rail (Applications, Profile, Templates, Settings) + editor + optional preview    |
+| **Mobile**          | Top lockup + floating/island nav; single-column wizards; preview as full-screen sheet |
 
 Tap targets ≥ 44px on mobile. Document editing is possible on phone; **review + export** are the mobile priority.
 
@@ -140,11 +140,11 @@ Tap targets ≥ 44px on mobile. Document editing is possible on phone; **review 
 
 ## Sales / leave-behinds (later)
 
-| Surface | v1 |
-| --- | --- |
-| Brand + narrative | This doc |
-| Public landing | First UI epic |
-| Founder one-pager | Optional after landing ships |
+| Surface                 | v1                                    |
+| ----------------------- | ------------------------------------- |
+| Brand + narrative       | This doc                              |
+| Public landing          | First UI epic                         |
+| Founder one-pager       | Optional after landing ships          |
 | Partner / recruiter kit | After blank + uploaded templates ship |
 
 ---

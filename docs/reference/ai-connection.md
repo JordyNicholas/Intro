@@ -23,14 +23,14 @@ That keeps cost and vendor choice with the user and matches desktop-first execut
 
 One shell, kind-specific middle step. Do not invent a different funnel per vendor.
 
-| Step | ID | Purpose |
-| --- | --- | --- |
-| 1 | `kind` | Choose **API** · **Local** · **CLI** · **Manual only** |
-| 2 | `provider` | Choose provider filtered by kind |
-| 3 | `connect` | Kind-specific credentials / path / endpoint |
-| 4 | `model` | Model id (picker or free text) |
-| 5 | `test` | Run connection test (`completeJson` ping) |
-| 6 | `confirm` | Persist `AiConnection` → enter studio |
+| Step | ID         | Purpose                                                |
+| ---- | ---------- | ------------------------------------------------------ |
+| 1    | `kind`     | Choose **API** · **Local** · **CLI** · **Manual only** |
+| 2    | `provider` | Choose provider filtered by kind                       |
+| 3    | `connect`  | Kind-specific credentials / path / endpoint            |
+| 4    | `model`    | Model id (picker or free text)                         |
+| 5    | `test`     | Run connection test (`completeJson` ping)              |
+| 6    | `confirm`  | Persist `AiConnection` → enter studio                  |
 
 **Manual only** skips steps 2–5 and stores `kind: "manual"`. Generate actions stay disabled with a CTA back to this wizard.
 
@@ -49,12 +49,12 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 
 ### API (`kind: "api"`)
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `provider` | yes | `openai` \| `gemini` \| `openrouter` \| (extensible) |
-| `apiKey` | yes | Secret |
-| `baseUrl` | no | Override; empty = provider default |
-| `model` | yes | e.g. `gpt-4.1-mini`, `gemini-2.0-flash` |
+| Field      | Required | Notes                                                |
+| ---------- | -------- | ---------------------------------------------------- |
+| `provider` | yes      | `openai` \| `gemini` \| `openrouter` \| (extensible) |
+| `apiKey`   | yes      | Secret                                               |
+| `baseUrl`  | no       | Override; empty = provider default                   |
+| `model`    | yes      | e.g. `gpt-4.1-mini`, `gemini-2.0-flash`              |
 
 **Test:** authenticated JSON completion with a tiny fixed schema `{ "ok": true }`.
 
@@ -62,22 +62,22 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 
 ### Local (`kind: "local"`)
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `provider` | yes | `ollama` (v1); LM Studio-compatible later if needed |
-| `endpoint` | yes | Default `http://127.0.0.1:11434` |
-| `model` | yes | Must exist on the daemon |
+| Field      | Required | Notes                                               |
+| ---------- | -------- | --------------------------------------------------- |
+| `provider` | yes      | `ollama` (v1); LM Studio-compatible later if needed |
+| `endpoint` | yes      | Default `http://127.0.0.1:11434`                    |
+| `model`    | yes      | Must exist on the daemon                            |
 
 **Test:** reachability (e.g. Ollama `/api/tags`) + tiny generate/chat JSON.
 
 ### CLI (`kind: "cli"`)
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `provider` | yes | `gemini-cli` \| `cursor-cli` \| `claude-code` \| … |
-| `binaryPath` | no | Empty = auto-detect on `PATH` / known install dirs |
-| `model` | no | Empty = CLI default |
-| `allowExternal` | depends | Required when excerpts/prompts leave the machine |
+| Field           | Required | Notes                                              |
+| --------------- | -------- | -------------------------------------------------- |
+| `provider`      | yes      | `gemini-cli` \| `cursor-cli` \| `claude-code` \| … |
+| `binaryPath`    | no       | Empty = auto-detect on `PATH` / known install dirs |
+| `model`         | no       | Empty = CLI default                                |
+| `allowExternal` | depends  | Required when excerpts/prompts leave the machine   |
 
 **Test:** non-interactive invoke (`-p` / headless) with tiny prompt; parse JSON; surface timeout/PATH errors.
 
@@ -93,18 +93,17 @@ No connect fields. Studio works; AI steps disabled.
 
 ```ts
 type ConnectionTestResult =
-  | { ok: true; latencyMs: number; model: string }
-  | { ok: false; code: string; message: string };
+	{ ok: true; latencyMs: number; model: string } | { ok: false; code: string; message: string };
 ```
 
-| `code` (examples) | Meaning |
-| --- | --- |
-| `unreachable` | Endpoint / daemon / binary missing |
-| `unauthorized` | Bad API key |
-| `model_not_found` | Model id unknown |
-| `invalid_json` | Model returned non-JSON / failed schema |
-| `timeout` | Exceeded timeout |
-| `external_blocked` | CLI needs `allowExternal` |
+| `code` (examples)  | Meaning                                 |
+| ------------------ | --------------------------------------- |
+| `unreachable`      | Endpoint / daemon / binary missing      |
+| `unauthorized`     | Bad API key                             |
+| `model_not_found`  | Model id unknown                        |
+| `invalid_json`     | Model returned non-JSON / failed schema |
+| `timeout`          | Exceeded timeout                        |
+| `external_blocked` | CLI needs `allowExternal`               |
 
 Confirm is **disabled** until `ok: true` (except Manual only).
 
@@ -114,17 +113,17 @@ Confirm is **disabled** until `ok: true` (except Manual only).
 
 ```ts
 type AiConnection = {
-  kind: "api" | "local" | "cli" | "manual";
-  provider: string; // "manual" | "gemini" | "ollama" | "cursor-cli" | …
-  model?: string;
-  baseUrl?: string;
-  endpoint?: string;
-  binaryPath?: string;
-  allowExternal?: boolean;
-  /** Secret material stored via vault ref — never plain in backups/logs */
-  secretRef?: string;
-  testedAt?: string; // ISO
-  status: "ready" | "needs_setup" | "manual";
+	kind: 'api' | 'local' | 'cli' | 'manual';
+	provider: string; // "manual" | "gemini" | "ollama" | "cursor-cli" | …
+	model?: string;
+	baseUrl?: string;
+	endpoint?: string;
+	binaryPath?: string;
+	allowExternal?: boolean;
+	/** Secret material stored via vault ref — never plain in backups/logs */
+	secretRef?: string;
+	testedAt?: string; // ISO
+	status: 'ready' | 'needs_setup' | 'manual';
 };
 ```
 
@@ -146,11 +145,11 @@ Core studio AI steps (ingest assist, company extract, tailor CV/letter) all call
 
 ## v1 adapter priority
 
-1. `noop` (tests / fixtures)  
-2. Gemini API (BYOK)  
-3. OpenAI / OpenRouter (BYOK)  
-4. Ollama (local)  
-5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists  
+1. `noop` (tests / fixtures)
+2. Gemini API (BYOK)
+3. OpenAI / OpenRouter (BYOK)
+4. Ollama (local)
+5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists
 
 Expand the registry without changing the wizard shell.
 
@@ -158,7 +157,7 @@ Expand the registry without changing the wizard shell.
 
 ## Non-goals
 
-- Intro-hosted multi-tenant model billing in v1  
-- Using Cursor Cloud Agents API as the app’s chat-completions backend  
-- Running user CLIs on a remote server as if they were local  
+- Intro-hosted multi-tenant model billing in v1
+- Using Cursor Cloud Agents API as the app’s chat-completions backend
+- Running user CLIs on a remote server as if they were local
 - Trusting prompts alone for anti-hallucination (validators remain mandatory — see solution design)
