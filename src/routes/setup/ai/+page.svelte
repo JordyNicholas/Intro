@@ -1,0 +1,305 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import {
+		DEFAULT_ENDPOINTS,
+		DEFAULT_MODELS,
+		PROVIDERS_BY_KIND,
+		type AiConnection,
+		type AiKind,
+		type ConnectionTestResult
+	} from '$lib/domain/ai-connection';
+	import { saveConnection } from '$lib/ai/connection-store';
+
+	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
+	type Step = (typeof steps)[number];
+
+	let stepIndex = $state(0);
+	let kind = $state<AiKind | null>(null);
+	let provider = $state('');
+	let apiKey = $state('');
+	let baseUrl = $state('');
+	let endpoint = $state(DEFAULT_ENDPOINTS.ollama);
+	let binaryPath = $state('');
+	let allowExternal = $state(false);
+	let model = $state('');
+	let testing = $state(false);
+	let testResult = $state<ConnectionTestResult | null>(null);
+
+	const step = $derived(steps[stepIndex]);
+	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
+
+	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
+
+	function selectKind(next: AiKind) {
+		kind = next;
+		provider = '';
+		testResult = null;
+		if (next === 'manual') {
+			stepIndex = steps.indexOf('confirm');
+			return;
+		}
+		stepIndex = steps.indexOf('provider');
+	}
+
+	function selectProvider(id: string) {
+		provider = id;
+		model = DEFAULT_MODELS[id] ?? '';
+		if (id === 'ollama') endpoint = DEFAULT_ENDPOINTS.ollama;
+		testResult = null;
+		stepIndex = steps.indexOf('connect');
+	}
+
+	function buildConnection(status: AiConnection['status']): AiConnection {
+		if (kind === 'manual' || !kind) {
+			return { kind: 'manual', provider: 'manual', status: 'manual' };
+		}
+		return {
+			kind,
+			provider,
+			model: model.trim() || undefined,
+			baseUrl: baseUrl.trim() || undefined,
+			endpoint: kind === 'local' ? endpoint.trim() || undefined : undefined,
+			binaryPath: kind === 'cli' ? binaryPath.trim() || undefined : undefined,
+			allowExternal: kind === 'cli' ? allowExternal : undefined,
+			apiKey: kind === 'api' ? apiKey : undefined,
+			testedAt: status === 'ready' ? new Date().toISOString() : undefined,
+			status
+		};
+	}
+
+	async function runTest() {
+		if (!kind || kind === 'manual') return;
+		testing = true;
+		testResult = null;
+		try {
+			const response = await fetch('/api/ai/test', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(buildConnection('needs_setup'))
+			});
+			testResult = (await response.json()) as ConnectionTestResult;
+		} catch {
+			testResult = {
+				ok: false,
+				code: 'unreachable',
+				message: 'Could not reach the Intro test endpoint.'
+			};
+		} finally {
+			testing = false;
+		}
+	}
+
+	function goNextFromConnect() {
+		testResult = null;
+		stepIndex = steps.indexOf('model');
+	}
+
+	function goNextFromModel() {
+		testResult = null;
+		stepIndex = steps.indexOf('test');
+	}
+
+	function confirm() {
+		if (kind === 'manual') {
+			saveConnection(buildConnection('manual'));
+			goto('/app');
+			return;
+		}
+		if (!testResult?.ok) return;
+		saveConnection(buildConnection('ready'));
+		goto('/app');
+	}
+
+	function back() {
+		testResult = null;
+		if (kind === 'manual' && step === 'confirm') {
+			kind = null;
+			stepIndex = 0;
+			return;
+		}
+		if (stepIndex > 0) stepIndex -= 1;
+	}
+</script>
+
+<svelte:head>
+	<title>Configure AI — Intro</title>
+</svelte:head>
+
+<div class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+	<div class="space-y-2">
+		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI setup · {stepLabel}</p>
+		<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
+		<p class="text-ink-muted leading-relaxed">
+			Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
+			continue in manual mode without generate.
+		</p>
+	</div>
+
+	<!-- progress -->
+	<ol class="flex flex-wrap gap-2" aria-label="Setup steps">
+		{#each steps as s, i}
+			<li
+				class="h-1.5 w-8 rounded-full {i <= stepIndex ? 'bg-accent' : 'bg-rule'}"
+				title={s}
+			></li>
+		{/each}
+	</ol>
+
+	{#if step === 'kind'}
+		<div class="grid gap-3" role="list">
+			{#each [
+				{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' },
+				{ id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' },
+				{
+					id: 'cli' as const,
+					title: 'CLI',
+					body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).'
+				},
+				{
+					id: 'manual' as const,
+					title: 'Manual only',
+					body: 'Skip AI for now. Import and edit without generate.'
+				}
+			] as option}
+				<button
+					type="button"
+					class="rounded-md border border-rule bg-surface px-4 py-4 text-left transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
+					onclick={() => selectKind(option.id)}
+				>
+					<span class="block font-semibold text-ink">{option.title}</span>
+					<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
+				</button>
+			{/each}
+		</div>
+	{:else if step === 'provider'}
+		<div class="grid gap-3">
+			{#each providers as p}
+				<button
+					type="button"
+					class="rounded-md border border-rule bg-surface px-4 py-4 text-left transition-colors hover:border-accent"
+					onclick={() => selectProvider(p.id)}
+				>
+					<span class="font-semibold text-ink">{p.label}</span>
+					{#if p.desktopOnly}
+						<span class="mt-1 block text-sm text-ink-muted">Desktop shell required to test.</span>
+					{/if}
+				</button>
+			{/each}
+			<button type="button" class="btn-secondary self-start" onclick={back}>Back</button>
+		</div>
+	{:else if step === 'connect'}
+		<div class="space-y-4">
+			{#if kind === 'api'}
+				<label class="block space-y-1.5">
+					<span class="text-sm font-medium text-ink">API key</span>
+					<input class="field-input" type="password" autocomplete="off" bind:value={apiKey} />
+				</label>
+				<label class="block space-y-1.5">
+					<span class="text-sm font-medium text-ink">Base URL (optional)</span>
+					<input
+						class="field-input"
+						type="url"
+						placeholder="Provider default"
+						bind:value={baseUrl}
+					/>
+				</label>
+			{:else if kind === 'local'}
+				<label class="block space-y-1.5">
+					<span class="text-sm font-medium text-ink">Endpoint</span>
+					<input class="field-input" type="url" bind:value={endpoint} />
+				</label>
+			{:else if kind === 'cli'}
+				<label class="block space-y-1.5">
+					<span class="text-sm font-medium text-ink">Binary path (optional)</span>
+					<input
+						class="field-input"
+						type="text"
+						placeholder="Auto-detect on PATH"
+						bind:value={binaryPath}
+					/>
+				</label>
+				<label class="flex items-start gap-3 text-sm text-ink">
+					<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
+					<span>Allow prompts to leave this machine when the CLI requires it.</span>
+				</label>
+			{/if}
+			<div class="flex flex-wrap gap-3">
+				<button type="button" class="btn-secondary" onclick={back}>Back</button>
+				<button type="button" class="btn-primary" onclick={goNextFromConnect}>Continue</button>
+			</div>
+		</div>
+	{:else if step === 'model'}
+		<div class="space-y-4">
+			<label class="block space-y-1.5">
+				<span class="text-sm font-medium text-ink">Model</span>
+				<input class="field-input" type="text" bind:value={model} placeholder="model id" />
+			</label>
+			<div class="flex flex-wrap gap-3">
+				<button type="button" class="btn-secondary" onclick={back}>Back</button>
+				<button type="button" class="btn-primary" onclick={goNextFromModel}>Continue</button>
+			</div>
+		</div>
+	{:else if step === 'test'}
+		<div class="space-y-4">
+			<p class="text-sm text-ink-muted">
+				We send a tiny JSON ping through your provider. Confirm stays locked until the test passes.
+			</p>
+			{#if testResult}
+				<div
+					class="rounded-md border px-4 py-3 text-sm {testResult.ok
+						? 'border-accent/40 bg-accent-soft/40 text-ink'
+						: 'border-danger/40 bg-danger/5 text-danger'}"
+					role="status"
+				>
+					{#if testResult.ok}
+						Connected to <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.
+					{:else}
+						<strong>{testResult.code}</strong> — {testResult.message}
+					{/if}
+				</div>
+			{/if}
+			<div class="flex flex-wrap gap-3">
+				<button type="button" class="btn-secondary" onclick={back}>Back</button>
+				<button type="button" class="btn-secondary" onclick={runTest} disabled={testing}>
+					{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
+				</button>
+				<button
+					type="button"
+					class="btn-primary"
+					disabled={!testResult?.ok}
+					onclick={() => (stepIndex = steps.indexOf('confirm'))}
+				>
+					Continue
+				</button>
+			</div>
+		</div>
+	{:else if step === 'confirm'}
+		<div class="space-y-4">
+			{#if kind === 'manual'}
+				<p class="text-ink-muted">
+					Manual mode saved. You can import and edit without AI generate. Revisit Settings → AI
+					anytime.
+				</p>
+			{:else}
+				<p class="text-ink-muted">
+					Save <strong>{provider}</strong>
+					{#if model}
+						· <strong>{model}</strong>
+					{/if}
+					and open the studio.
+				</p>
+			{/if}
+			<div class="flex flex-wrap gap-3">
+				<button type="button" class="btn-secondary" onclick={back}>Back</button>
+				<button
+					type="button"
+					class="btn-primary"
+					disabled={kind !== 'manual' && !testResult?.ok}
+					onclick={confirm}
+				>
+					Enter studio
+				</button>
+			</div>
+		</div>
+	{/if}
+</div>

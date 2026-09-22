@@ -91,20 +91,20 @@ AiConnection  // see ai-connection.md
 
 ## Use cases
 
-| Use case | AI? | Notes |
-| --- | --- | --- |
-| `configureAi` / `testAiConnection` | probe only | Wizard |
-| `ingestProfilePdf` | optional structure assist | Parser first; LLM normalize |
-| `ingestProfileUrl` | optional | Best-effort fetch; fail → PDF/paste |
-| `ingestProfilePaste` | optional | Structure pass |
-| `normalizeProfile` | yes | Merge partials → Profile |
-| `selectTemplate` | no | Curated / blank / upload→schema |
-| `ingestJob` | light extract | URL then paste fallback |
-| `researchCompany` | extract only | Fallback ladder below |
-| `approveCompanyFacts` | no | User gate |
-| `generateDocuments` | yes | Honors `outputs[]` |
-| `updateDraft` | no | TipTap edits |
-| `exportDocument` | no | DOCX / PDF |
+| Use case                           | AI?                       | Notes                               |
+| ---------------------------------- | ------------------------- | ----------------------------------- |
+| `configureAi` / `testAiConnection` | probe only                | Wizard                              |
+| `ingestProfilePdf`                 | optional structure assist | Parser first; LLM normalize         |
+| `ingestProfileUrl`                 | optional                  | Best-effort fetch; fail → PDF/paste |
+| `ingestProfilePaste`               | optional                  | Structure pass                      |
+| `normalizeProfile`                 | yes                       | Merge partials → Profile            |
+| `selectTemplate`                   | no                        | Curated / blank / upload→schema     |
+| `ingestJob`                        | light extract             | URL then paste fallback             |
+| `researchCompany`                  | extract only              | Fallback ladder below               |
+| `approveCompanyFacts`              | no                        | User gate                           |
+| `generateDocuments`                | yes                       | Honors `outputs[]`                  |
+| `updateDraft`                      | no                        | TipTap edits                        |
+| `exportDocument`                   | no                        | DOCX / PDF                          |
 
 ---
 
@@ -112,33 +112,33 @@ AiConnection  // see ai-connection.md
 
 ### Profile
 
-1. **PDF/DOCX export** → parse → structure  
-2. **LinkedIn URL** → fetch if possible → structure  
-3. **Paste** → structure  
-4. Manual form always available  
+1. **PDF/DOCX export** → parse → structure
+2. **LinkedIn URL** → fetch if possible → structure
+3. **Paste** → structure
+4. Manual form always available
 
 Each path has its own prompt module (`ingest_pdf` | `ingest_linkedin_url` | `ingest_paste`) + shared `normalize_profile`.
 
 ### Job
 
-1. **URL** fetch  
+1. **URL** fetch
 2. On failure/empty → **paste** (keep URL for reference)
 
 ### Company facts fallback ladder
 
-1. Job post blurb / metadata  
-2. Company website (user-pasted or discovered)  
-3. About / careers subpages  
-4. User notes  
-5. Optional LinkedIn company (only with a reliable path later)  
-6. **Skip** — tailor from job + profile only  
+1. Job post blurb / metadata
+2. Company website (user-pasted or discovered)
+3. About / careers subpages
+4. User notes
+5. Optional LinkedIn company (only with a reliable path later)
+6. **Skip** — tailor from job + profile only
 
 Facts land as `proposed`; generation uses **approved** only (or explicit “approve all proposed” action).
 
 ### Templates
 
-1. Curated library (3–5) — default  
-2. Blank model — user builds structure  
+1. Curated library (3–5) — default
+2. Blank model — user builds structure
 3. Uploaded model — map to schema (inspiration, not pixel clone)
 
 ---
@@ -163,10 +163,10 @@ src/modules/ai/prompts/
 
 **Guardrails (always):**
 
-- Use only allowlisted Profile + approved CompanyFacts for factual claims  
-- Never invent employers, dates, titles, metrics  
-- Emit `needs_user_input` / omit rather than guess  
-- Match language requested (EN/PT)  
+- Use only allowlisted Profile + approved CompanyFacts for factual claims
+- Never invent employers, dates, titles, metrics
+- Emit `needs_user_input` / omit rather than guess
+- Match language requested (EN/PT)
 - Respect `outputs` (do not generate unrequested docs)
 
 **Post-validators (code, mandatory):** strip/flag non-allowlisted claims; letter path may patch fields consumed by a deterministic renderer when present.
@@ -177,11 +177,11 @@ src/modules/ai/prompts/
 
 ```ts
 interface LlmProvider {
-  completeJson<T>(input: {
-    messages: { role: "system" | "user" | "assistant"; content: string }[];
-    schema: unknown; // Valibot / JSON Schema
-    timeoutMs?: number;
-  }): Promise<T>;
+	completeJson<T>(input: {
+		messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+		schema: unknown; // Valibot / JSON Schema
+		timeoutMs?: number;
+	}): Promise<T>;
 }
 ```
 
@@ -191,16 +191,16 @@ Registry resolves from `AiConnection` (see [`ai-connection.md`](../reference/ai-
 
 ## UX flow wiring
 
-| Route (indicative) | Screen |
-| --- | --- |
-| `/` | Marketing landing (brand-first) |
-| `/setup/ai` | AI connection wizard |
-| `/app` | Studio home (applications list) |
-| `/app/profile` | Profile editor |
-| `/app/templates` | Template picker / blank builder |
-| `/app/applications/new` | Job + outputs + generate |
-| `/app/applications/[id]` | TipTap edit + preview |
-| `/app/settings/ai` | Reconfigure connection |
+| Route (indicative)       | Screen                          |
+| ------------------------ | ------------------------------- |
+| `/`                      | Marketing landing (brand-first) |
+| `/setup/ai`              | AI connection wizard            |
+| `/app`                   | Studio home (applications list) |
+| `/app/profile`           | Profile editor                  |
+| `/app/templates`         | Template picker / blank builder |
+| `/app/applications/new`  | Job + outputs + generate        |
+| `/app/applications/[id]` | TipTap edit + preview           |
+| `/app/settings/ai`       | Reconfigure connection          |
 
 Gate: entering generate without `AiConnection.status === "ready"` redirects to setup (unless manual and user only edits).
 
@@ -208,9 +208,9 @@ Gate: entering generate without `AiConnection.status === "ready"` redirects to s
 
 ## Export
 
-- **Source of truth:** TipTap-bound `DocumentDraft` in store  
-- **DOCX** and **PDF** are render adapters  
-- User chooses format(s) at download time  
+- **Source of truth:** TipTap-bound `DocumentDraft` in store
+- **DOCX** and **PDF** are render adapters
+- User chooses format(s) at download time
 
 ---
 
@@ -218,9 +218,9 @@ Gate: entering generate without `AiConnection.status === "ready"` redirects to s
 
 Current Next.js `buildLetter` / `LetterStudio` remains the factual letter baseline until the SvelteKit studio absorbs:
 
-- PROFILE allowlist discipline  
-- EN/PT letter structure  
-- Print/PDF expectations  
+- PROFILE allowlist discipline
+- EN/PT letter structure
+- Print/PDF expectations
 
 Migration plan: port PROFILE + letter section model into domain; TipTap letter template mirrors today’s one-page constraints; deterministic fallback without AI still available.
 
@@ -228,22 +228,22 @@ Migration plan: port PROFILE + letter section model into domain; TipTap letter t
 
 ## Build order
 
-1. Docs lock (this PR)  
-2. SvelteKit + Bun scaffold + branding tokens + landing  
-3. AI wizard + `LlmProvider` (noop + Gemini)  
-4. Profile ingest (PDF → paste; URL later) + store  
-5. Job ingest + company ladder + fact approval  
-6. Letter generate + TipTap edit + export (reuse letter quality bar)  
-7. CV templates (3–5 + blank) + CV generate  
-8. Desktop shell + CLI/Ollama adapters  
-9. Uploaded template → schema  
+1. Docs lock (this PR)
+2. SvelteKit + Bun scaffold + branding tokens + landing
+3. AI wizard + `LlmProvider` (noop + Gemini)
+4. Profile ingest (PDF → paste; URL later) + store
+5. Job ingest + company ladder + fact approval
+6. Letter generate + TipTap edit + export (reuse letter quality bar)
+7. CV templates (3–5 + blank) + CV generate
+8. Desktop shell + CLI/Ollama adapters
+9. Uploaded template → schema
 
 ---
 
 ## Non-goals (v1)
 
-- Multi-tenant SaaS billing for model usage  
-- Pixel-perfect clone of arbitrary CV PDFs  
-- Deep LinkedIn scrape as the primary profile source  
-- Editable PDF round-trip  
+- Multi-tenant SaaS billing for model usage
+- Pixel-perfect clone of arbitrary CV PDFs
+- Deep LinkedIn scrape as the primary profile source
+- Editable PDF round-trip
 - Replacing user review with fully automatic send

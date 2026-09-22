@@ -1,0 +1,115 @@
+:root {
+	/* Ink-on-vellum — distinct from Flux teal and purple AI chrome */
+	--canvas: #f3efe6;
+	--canvas-muted: #e8e2d6;
+	--surface: #faf7f1;
+	--ink: #1a2330;
+	--ink-muted: #5a6574;
+	--accent: #1e4d6b;
+	--accent-soft: #c5d7e4;
+	--rule: #cfc6b6;
+	--danger: #8b2e2e;
+
+	--font-display: 'Newsreader Variable', 'Newsreader', Georgia, serif;
+	--font-sans: 'Outfit Variable', 'Outfit', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	min-height: 100%;
+	font-family: var(--font-sans);
+	color: var(--ink);
+	background-color: var(--canvas);
+	background-image:
+		radial-gradient(ellipse 90% 60% at 10% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%),
+		radial-gradient(ellipse 70% 50% at 100% 0%, color-mix(in srgb, var(--ink) 6%, transparent), transparent 50%);
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.paper-grain {
+	position: relative;
+}
+
+.paper-grain::before {
+	content: '';
+	pointer-events: none;
+	position: absolute;
+	inset: 0;
+	opacity: 0.035;
+	background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes mark-draw {
+	from {
+		stroke-dashoffset: 120;
+		opacity: 0.4;
+	}
+	to {
+		stroke-dashoffset: 0;
+		opacity: 1;
+	}
+}
+
+.motion-rise {
+	animation: rise 0.7s ease-out both;
+}
+
+.motion-rise-delay-1 {
+	animation-delay: 0.08s;
+}
+
+.motion-rise-delay-2 {
+	animation-delay: 0.16s;
+}
+
+.motion-rise-delay-3 {
+	animation-delay: 0.24s;
+}
+
+.motion-mark {
+	stroke-dasharray: 120;
+	animation: mark-draw 1s ease-out both;
+}

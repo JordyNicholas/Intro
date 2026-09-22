@@ -9,49 +9,49 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../reference/brandi
 
 ## Locked choices
 
-| Layer | Choice | Notes |
-| --- | --- | --- |
-| **Product shape** | Desktop-first, responsive web UI | Tauri (or equivalent) shell wrapping the web UI for CLI/Ollama; pure browser = API/manual only |
-| **App framework** | **SvelteKit** | Full-stack UI + local routes; not Next/React |
-| **Language** | TypeScript | Shared domain types |
-| **Runtime (dev/app)** | **Bun** | Install/run/test; Node-compatible fallback OK if needed |
-| **UI styling** | CSS variables + **UnoCSS** (or vanilla-extract) | Not Tailwind-as-default; tokens from branding doc |
-| **Fonts** | Display serif + UI sans via self-host or fontsource | See branding kit |
-| **Validation** | **Valibot** | Not Zod |
-| **DB** | **Drizzle** + **libSQL / Turso** | Local SQLite file in desktop/dev; remote Turso optional later |
-| **Editor** | **TipTap** | In-app CV + letter drafts |
-| **AI port** | `LlmProvider.completeJson` | Adapters: noop, gemini, openai, openrouter, ollama, cli-* |
-| **Default AI (dev)** | Gemini BYOK + noop tests | No Anthropic requirement |
-| **Docs in** | PDF/DOCX parsers at the edge | `pdf-parse` / similar + `mammoth` (DOCX); LinkedIn URL fetch best-effort |
-| **Docs out** | DOCX + PDF adapters | Edit in TipTap → export; no PDF editing |
-| **Fetch** | Server/desktop HTTP | Job URL + company site; paste fallbacks |
-| **Test** | Vitest | Unit domain + prompt builder + validators |
-| **E2E (later)** | Playwright | Studio + setup wizard |
+| Layer                 | Choice                                              | Notes                                                                                          |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Product shape**     | Desktop-first, responsive web UI                    | Tauri (or equivalent) shell wrapping the web UI for CLI/Ollama; pure browser = API/manual only |
+| **App framework**     | **SvelteKit**                                       | Full-stack UI + local routes; not Next/React                                                   |
+| **Language**          | TypeScript                                          | Shared domain types                                                                            |
+| **Runtime (dev/app)** | **Bun**                                             | Install/run/test; Node-compatible fallback OK if needed                                        |
+| **UI styling**        | CSS variables + **UnoCSS** (or vanilla-extract)     | Not Tailwind-as-default; tokens from branding doc                                              |
+| **Fonts**             | Display serif + UI sans via self-host or fontsource | See branding kit                                                                               |
+| **Validation**        | **Valibot**                                         | Not Zod                                                                                        |
+| **DB**                | **Drizzle** + **libSQL / Turso**                    | Local SQLite file in desktop/dev; remote Turso optional later                                  |
+| **Editor**            | **TipTap**                                          | In-app CV + letter drafts                                                                      |
+| **AI port**           | `LlmProvider.completeJson`                          | Adapters: noop, gemini, openai, openrouter, ollama, cli-*                                      |
+| **Default AI (dev)**  | Gemini BYOK + noop tests                            | No Anthropic requirement                                                                       |
+| **Docs in**           | PDF/DOCX parsers at the edge                        | `pdf-parse` / similar + `mammoth` (DOCX); LinkedIn URL fetch best-effort                       |
+| **Docs out**          | DOCX + PDF adapters                                 | Edit in TipTap → export; no PDF editing                                                        |
+| **Fetch**             | Server/desktop HTTP                                 | Job URL + company site; paste fallbacks                                                        |
+| **Test**              | Vitest                                              | Unit domain + prompt builder + validators                                                      |
+| **E2E (later)**       | Playwright                                          | Studio + setup wizard                                                                          |
 
 ---
 
 ## Explicitly rejected (for this product)
 
-| Reject | Why |
-| --- | --- |
+| Reject                                | Why                                            |
+| ------------------------------------- | ---------------------------------------------- |
 | Next.js + React + shadcn continuation | Current Intro MVP stack; rebuild target is new |
-| Fastify + Prisma + Postgres | Flux |
-| LangGraph / CrewAI as core | Specwright lane |
-| Vercel AI SDK as the only path | Keep vendor-agnostic `LlmProvider` |
-| Cursor Cloud Agents as inference API | Agent API ≠ chat completions |
-| Editable PDF as source of truth | DOCX/PDF are exports |
+| Fastify + Prisma + Postgres           | Flux                                           |
+| LangGraph / CrewAI as core            | Specwright lane                                |
+| Vercel AI SDK as the only path        | Keep vendor-agnostic `LlmProvider`             |
+| Cursor Cloud Agents as inference API  | Agent API ≠ chat completions                   |
+| Editable PDF as source of truth       | DOCX/PDF are exports                           |
 
 ---
 
 ## Desktop vs browser capability matrix
 
-| Capability | Desktop shell | Browser-only |
-| --- | --- | --- |
-| API BYOK | yes | yes (key in vault / session) |
-| Ollama localhost | yes | only if user exposes endpoint (dev) |
-| Provider CLI | yes | **no** |
-| Local SQLite file | yes | memory / remote Turso |
-| File drag-drop PDF/DOCX | yes | yes |
+| Capability              | Desktop shell | Browser-only                        |
+| ----------------------- | ------------- | ----------------------------------- |
+| API BYOK                | yes           | yes (key in vault / session)        |
+| Ollama localhost        | yes           | only if user exposes endpoint (dev) |
+| Provider CLI            | yes           | **no**                              |
+| Local SQLite file       | yes           | memory / remote Turso               |
+| File drag-drop PDF/DOCX | yes           | yes                                 |
 
 Marketing and responsive layout work in both; **CLI kind** is desktop-gated in the AI wizard.
 
@@ -59,7 +59,7 @@ Marketing and responsive layout work in both; **CLI kind** is desktop-gated in t
 
 ## Migration note
 
-The existing Next.js letter studio on `main` remains until the SvelteKit app is scaffolded. Do not mix frameworks in one app runtime. Option A: replace in place on a long-lived branch; Option B: `apps/studio` SvelteKit alongside temporary `apps/legacy-letter`. Prefer **replace in place** once scaffold lands to avoid dual product confusion.
+SvelteKit is the app at the repo root. The former Next.js letter desk is archived under `legacy/letter-studio/`. Master PDFs remain in `letters/`. Do not mix Next/React into the product app runtime.
 
 ---
 
