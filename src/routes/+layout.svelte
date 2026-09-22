@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '@fontsource-variable/newsreader';
-	import '@fontsource-variable/outfit';
 	import 'virtual:uno.css';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';

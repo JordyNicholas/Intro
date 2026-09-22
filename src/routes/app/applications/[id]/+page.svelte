@@ -262,21 +262,21 @@
 							<li class="rounded-md border border-rule px-4 py-3 space-y-2">
 								<p class="text-sm text-ink">{fact.claim}</p>
 								<p class="text-xs text-ink-muted">{fact.sourceType} · {fact.status}</p>
-								<div class="flex flex-wrap gap-2">
+								<div class="flex flex-wrap gap-3">
 									<button
 										type="button"
-										class="min-h-9 rounded-md px-3 text-sm {fact.status === 'approved'
-											? 'bg-accent text-canvas'
-											: 'border border-rule'}"
+										class="min-h-9 px-1 text-sm {fact.status === 'approved'
+											? 'border-0 border-b-2 border-accent text-accent'
+											: 'btn-secondary'}"
 										onclick={() => setFactStatus(fact.id, 'approved')}
 									>
 										Approve
 									</button>
 									<button
 										type="button"
-										class="min-h-9 rounded-md px-3 text-sm {fact.status === 'rejected'
-											? 'bg-danger text-canvas'
-											: 'border border-rule'}"
+										class="min-h-9 px-1 text-sm {fact.status === 'rejected'
+											? 'border-0 border-b-2 border-danger text-danger'
+											: 'btn-secondary'}"
 										onclick={() => setFactStatus(fact.id, 'rejected')}
 									>
 										Reject

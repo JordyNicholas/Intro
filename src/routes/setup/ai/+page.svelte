@@ -163,10 +163,10 @@
 			] as option}
 				<button
 					type="button"
-					class="rounded-md border border-rule bg-surface px-4 py-4 text-left transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
+					class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
 					onclick={() => selectKind(option.id)}
 				>
-					<span class="block font-semibold text-ink">{option.title}</span>
+					<span class="block font-display text-lg font-semibold text-ink">{option.title}</span>
 					<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
 				</button>
 			{/each}
@@ -176,10 +176,10 @@
 			{#each providers as p}
 				<button
 					type="button"
-					class="rounded-md border border-rule bg-surface px-4 py-4 text-left transition-colors hover:border-accent"
+					class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent"
 					onclick={() => selectProvider(p.id)}
 				>
-					<span class="font-semibold text-ink">{p.label}</span>
+					<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
 					{#if p.desktopOnly}
 						<span class="mt-1 block text-sm text-ink-muted">Desktop shell required to test.</span>
 					{/if}
@@ -246,15 +246,21 @@
 			</p>
 			{#if testResult}
 				<div
-					class="rounded-md border px-4 py-3 text-sm {testResult.ok
-						? 'border-accent/40 bg-accent-soft/40 text-ink'
-						: 'border-danger/40 bg-danger/5 text-danger'}"
-					role="status"
+					class="status-note"
+					data-tone={testResult.ok ? 'ok' : 'fail'}
+					role={testResult.ok ? 'status' : 'alert'}
 				>
 					{#if testResult.ok}
-						Connected to <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.
+						<span class="status-note__label">Connected</span>
+						<span
+							>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span
+						>
 					{:else}
-						<strong>{testResult.code}</strong> — {testResult.message}
+						<span class="status-note__label">Couldn’t connect</span>
+						<span>{testResult.message}</span>
+						{#if testResult.code}
+							<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
+						{/if}
 					{/if}
 				</div>
 			{/if}

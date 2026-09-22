@@ -22,15 +22,20 @@ export default defineConfig({
 		},
 		fontFamily: {
 			display: 'var(--font-display)',
-			sans: 'var(--font-sans)'
+			serif: 'var(--font-serif)',
+			sans: 'var(--font-serif)'
+		},
+		borderRadius: {
+			md: '2px'
 		}
 	},
 	shortcuts: {
+		/* Editorial actions — ruled ink, not SaaS pills */
 		'btn-primary':
-			'inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-5 text-base font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft',
+			'inline-flex min-h-10 items-center justify-center border border-accent bg-accent px-5 py-2 font-serif text-[0.95rem] tracking-wide text-canvas transition-[background-color,color,opacity] hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-40',
 		'btn-secondary':
-			'inline-flex min-h-11 items-center justify-center rounded-md border border-rule bg-transparent px-5 text-base font-medium text-ink transition-colors hover:bg-canvas-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft',
+			'inline-flex min-h-10 items-center justify-center border border-transparent border-b-rule bg-transparent px-1 py-2 font-serif text-[0.95rem] tracking-wide text-ink transition-colors hover:border-b-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-40',
 		'field-input':
-			'w-full min-h-11 rounded-md border border-rule bg-surface px-3 text-ink placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft'
+			'w-full min-h-10 border-0 border-b border-rule bg-transparent px-0 py-2 font-serif text-ink placeholder:text-ink-muted focus-visible:border-b-accent focus-visible:outline-none'
 	}
 });
