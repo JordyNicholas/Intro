@@ -170,13 +170,14 @@ function sectionHtml(
 			const blocks = profile.education
 				.map((ed) => {
 					if (layout === 'br-strategic') {
+						// Modelo BR: instituição → curso → período (+ keywords)
 						const degree = clean(ed.degree);
 						const school = clean(ed.school);
 						const when = [clean(ed.start), clean(ed.end)].filter(Boolean).join(' – ');
 						const details = ed.details.map((d) => `<li>${escapeHtml(d)}</li>`).join('');
 						const lines = [
-							degree ? `<strong>${escapeHtml(degree)}</strong>` : '',
-							school ? escapeHtml(school) : '',
+							school ? `<strong>${escapeHtml(school)}</strong>` : '',
+							degree ? escapeHtml(degree) : '',
 							when ? `<span style="color:#5a6574">${escapeHtml(when)}</span>` : ''
 						].filter(Boolean);
 						return `<p style="margin:0.6em 0 0.15em">${lines.join('<br>') || '<strong>Educação</strong>'}</p>${
@@ -235,10 +236,12 @@ export function buildCvHtml(input: BuildCvInput): string {
 	const labels = resolveLabels(template, lang);
 
 	const id = profile.identity;
+	const br = (template.layout ?? 'us-classic') === 'br-strategic';
+	const contactSep = br ? ' • ' : ' · ';
 	const headerBits = [
 		clean(id.fullName) || (lang === 'pt' ? 'Candidato' : 'Candidate'),
 		clean(id.headline),
-		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(' · ')
+		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(contactSep)
 	].filter(Boolean);
 
 	const body = order
