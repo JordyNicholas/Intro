@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import type { Profile } from '$lib/domain/profile';
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
+	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	type Mode = 'file' | 'url' | 'paste';
 
@@ -110,6 +111,9 @@
 	}
 
 	function resetProfile() {
+		if (!confirmInterrupt('Clearing the profile removes imported facts from this browser.')) {
+			return;
+		}
 		clearProfile();
 		profile = null;
 		info = 'Profile cleared.';

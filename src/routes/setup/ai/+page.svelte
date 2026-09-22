@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import {
 		DEFAULT_ENDPOINTS,
 		DEFAULT_MODELS,
@@ -8,8 +9,9 @@
 		type AiKind,
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
-	import { saveConnection } from '$lib/ai/connection-store';
+	import { saveConnection, loadConnection } from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
+	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
 	type Step = (typeof steps)[number];
@@ -30,6 +32,22 @@
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
+
+	function aiSetupInProgress(): boolean {
+		if (stepIndex === 0 && !kind) return false;
+		return Boolean(kind);
+	}
+
+	onMount(() => {
+		const onBeforeUnload = (event: BeforeUnloadEvent) => {
+			if (aiSetupInProgress() && !testResult?.ok && kind !== 'manual') {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		};
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	});
 
 	function selectKind(next: AiKind) {
 		kind = next;
@@ -101,6 +119,14 @@
 	}
 
 	function confirm() {
+		const existing = loadConnection();
+		if (existing?.status === 'ready') {
+			const reason =
+				kind === 'manual'
+					? 'Manual only disables generate and replaces your current AI connection.'
+					: 'Saving replaces your current AI connection settings.';
+			if (!confirmInterrupt(reason)) return;
+		}
 		if (kind === 'manual') {
 			saveConnection(buildConnection('manual'));
 			goto('/app');

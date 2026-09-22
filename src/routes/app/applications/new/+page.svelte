@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import {
 		createApplication,
 		type ApplicationOutput,
@@ -8,10 +9,18 @@
 		type JobTarget
 	} from '$lib/domain/application';
 	import { saveApplication } from '$lib/job/store';
+	import {
+		clearWizardDraft,
+		loadWizardDraft,
+		saveWizardDraft,
+		type WizardDraft
+	} from '$lib/job/wizard-draft';
 	import { loadProfile } from '$lib/profile/store';
 	import { loadConnection } from '$lib/ai/connection-store';
-	import { listTemplates, loadPreferredTemplateId } from '$lib/cv/templates';
+	import { listTemplates, loadPreferredTemplateId, savePreferredTemplateId } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
+	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
+	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
 
 	let step = $state<'job' | 'company' | 'outputs'>('job');
 	let jobUrl = $state('');
@@ -26,12 +35,77 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
+	let hydrated = $state(false);
+
+	function snapshot(): Omit<WizardDraft, 'updatedAt'> {
+		return {
+			step,
+			jobUrl,
+			jobPaste,
+			companyWebsite,
+			companyNotes,
+			job,
+			facts,
+			outputs,
+			templateId
+		};
+	}
+
+	function persistDraft() {
+		if (!browser || !hydrated) return;
+		saveWizardDraft(snapshot());
+	}
+
+	function applyDraft(draft: WizardDraft) {
+		step = draft.step;
+		jobUrl = draft.jobUrl;
+		jobPaste = draft.jobPaste;
+		companyWebsite = draft.companyWebsite;
+		companyNotes = draft.companyNotes;
+		job = draft.job;
+		facts = draft.facts;
+		outputs = draft.outputs.length ? draft.outputs : ['letter'];
+		templateId = draft.templateId;
+	}
+
+	onMount(() => {
+		if (!loadConnection()) {
+			goto('/setup/ai');
+			return;
+		}
+		templates = listTemplates();
+		const draft = loadWizardDraft();
+		if (draft) {
+			applyDraft(draft);
+			const preferred = loadPreferredTemplateId();
+			if (preferred) templateId = preferred;
+		} else {
+			templateId = loadPreferredTemplateId();
+		}
+		hydrated = true;
+
+		const onBeforeUnload = (event: BeforeUnloadEvent) => {
+			if (wizardHasProgress(snapshot())) {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		};
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	});
 
 	$effect(() => {
-		if (!browser) return;
-		if (!loadConnection()) goto('/setup/ai');
-		templates = listTemplates();
-		templateId = loadPreferredTemplateId();
+		if (!hydrated) return;
+		void step;
+		void jobUrl;
+		void jobPaste;
+		void companyWebsite;
+		void companyNotes;
+		void job;
+		void facts;
+		void outputs;
+		void templateId;
+		persistDraft();
 	});
 
 	function toggleOutput(o: ApplicationOutput) {
@@ -41,6 +115,11 @@
 		} else {
 			outputs = [...outputs, o];
 		}
+	}
+
+	function selectTemplate(id: string) {
+		templateId = id;
+		savePreferredTemplateId(id);
 	}
 
 	async function ingestJob() {
@@ -125,7 +204,19 @@
 			companyFacts: facts
 		});
 		saveApplication(app);
+		clearWizardDraft();
 		goto(`/app/applications/${app.id}`);
+	}
+
+	function cancelWizard() {
+		if (
+			wizardHasProgress(snapshot()) &&
+			!confirmInterrupt('This application draft is not finished.')
+		) {
+			return;
+		}
+		clearWizardDraft();
+		goto('/app');
 	}
 </script>
 
@@ -154,14 +245,20 @@
 	</ol>
 
 	{#if error}
-		<p class="text-sm text-danger" role="alert">{error}</p>
+		<div class="status-note" data-tone="fail" role="alert">
+			<span class="status-note__label">Could not continue</span>
+			{error}
+		</div>
 	{/if}
 	{#if warning}
-		<p class="text-sm text-ink-muted" role="status">{warning}</p>
+		<div class="status-note" role="status">
+			<span class="status-note__label">Note</span>
+			{warning}
+		</div>
 	{/if}
 
 	{#if step === 'job'}
-		<div class="space-y-4 rounded-md border border-rule bg-surface px-4 py-5">
+		<div class="space-y-5 border-t border-rule/70 pt-6">
 			<label class="block space-y-1.5">
 				<span class="text-sm font-medium">Job post URL</span>
 				<input class="field-input" type="url" placeholder="https://…" bind:value={jobUrl} />
@@ -183,18 +280,18 @@
 				>
 					{busy ? 'Fetching…' : 'Continue'}
 				</button>
-				<a href="/app" class="btn-secondary no-underline">Cancel</a>
+				<button type="button" class="btn-secondary" onclick={cancelWizard}>Cancel</button>
 			</div>
 		</div>
 	{:else if step === 'company'}
-		<div class="space-y-4">
+		<div class="space-y-5">
 			{#if job}
-				<div class="rounded-md border border-rule px-4 py-3 text-sm">
+				<div class="border-y border-rule/70 py-3 text-sm">
 					<p class="font-semibold text-ink">{job.jobTitle ?? 'Role TBD'}</p>
 					<p class="text-ink-muted">{job.companyName ?? 'Company TBD'}</p>
 				</div>
 			{/if}
-			<div class="space-y-4 rounded-md border border-rule bg-surface px-4 py-5">
+			<div class="space-y-5">
 				<label class="block space-y-1.5">
 					<span class="text-sm font-medium">Company website (optional)</span>
 					<input
@@ -224,7 +321,7 @@
 			</div>
 		</div>
 	{:else}
-		<div class="space-y-4">
+		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
 				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next
 				screen. Choose outputs and (for CV) a template.
@@ -236,9 +333,11 @@
 				] as opt}
 					<button
 						type="button"
-						class="min-h-11 rounded-md px-4 text-sm font-medium {outputs.includes(opt.id)
-							? 'bg-accent text-canvas'
-							: 'border border-rule bg-surface'}"
+						class="min-h-11 border px-4 text-sm font-medium transition-colors {outputs.includes(
+							opt.id
+						)
+							? 'border-accent bg-accent text-canvas'
+							: 'border-rule bg-transparent hover:border-accent'}"
 						onclick={() => toggleOutput(opt.id)}
 					>
 						{opt.label}
@@ -247,25 +346,14 @@
 			</div>
 
 			{#if outputs.includes('cv')}
-				<div class="space-y-2 rounded-md border border-rule bg-surface px-4 py-4">
-					<p class="text-sm font-medium">CV template</p>
-					<div class="flex flex-wrap gap-2">
-						{#each templates as tpl}
-							<button
-								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {templateId === tpl.id
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
-								onclick={() => (templateId = tpl.id)}
-							>
-								{tpl.name}
-							</button>
-						{/each}
-					</div>
-					<p class="text-xs text-ink-muted">
-						<a href="/app/templates" class="text-accent">Browse templates</a> for sources and blank
-						builder.
-					</p>
+				<div class="border-t border-rule/70 pt-5">
+					<TemplatePicker
+						{templates}
+						selectedId={templateId}
+						onSelect={selectTemplate}
+						browseHref="/app/templates?return=/app/applications/new"
+						browseLabel="Browse templates"
+					/>
 				</div>
 			{/if}
 

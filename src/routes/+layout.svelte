@@ -5,6 +5,7 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
+	import StudioNav from '$lib/components/studio/StudioNav.svelte';
 	import { connectionLabel, loadConnection } from '$lib/ai/connection-store';
 	import type { AiConnection } from '$lib/domain/ai-connection';
 
@@ -18,6 +19,9 @@
 	});
 
 	const isMarketing = $derived(page.url.pathname === '/');
+	const showStudioChrome = $derived(
+		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
+	);
 </script>
 
 <svelte:head>
@@ -40,6 +44,11 @@
 					{connectionLabel(connection)}
 				</p>
 			</div>
+			{#if showStudioChrome}
+				<div class="mx-auto max-w-5xl px-4 sm:px-6">
+					<StudioNav />
+				</div>
+			{/if}
 		</header>
 	{/if}
 

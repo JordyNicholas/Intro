@@ -1,0 +1,53 @@
+# UX conventions — Intro
+
+**Status:** Living  
+**Companions:** [`branding.md`](./branding.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md)
+
+Shared product conventions that keep the letter-desk feel consistent across studio surfaces.
+
+---
+
+## Visual pattern (all Intro surfaces)
+
+1. **Ink-on-vellum tokens** from `src/app.css` — no purple AI chrome, no dashboard card walls.
+2. **One composition per viewport** — brand/section title, one support line, primary actions.
+3. **Cards only for interaction** — provider pickers, template choosers. Lists use hairline rules, not boxed grids.
+4. **Studio chrome** — top lockup + `StudioNav` (Applications · Profile · Templates · AI). Desktop left-rail can replace this later without changing routes.
+5. **Controls** — `btn-primary` / `btn-secondary` / `field-input` shortcuts; sharp corners.
+
+---
+
+## Confirm before interrupt
+
+Any action that **abandons in-progress work** asks once via `confirmInterrupt(reason)` (`src/lib/ux/confirm-interrupt.ts`).
+
+| Moment | Example reason |
+| ------ | -------------- |
+| Leave new-application wizard with draft | “This application draft is not finished.” |
+| Cancel wizard | Same |
+| Clear / replace profile while editing | “Clearing the profile removes imported facts.” |
+| Overwrite generated CV / letter | “Regenerate replaces the current draft.” |
+| Leave AI setup mid-wizard (optional) | “AI setup is not finished.” |
+
+Do **not** confirm:
+
+- Saving / continuing within the same flow
+- Navigating when there is no dirty state
+- Opening Browse templates (draft is persisted to `sessionStorage`)
+
+Message shape: short reason + “Continue and leave this progress behind?”
+
+---
+
+## Wizard draft persistence
+
+New application progress is stored in `sessionStorage` under `intro-application-wizard-v1` until **Create application** succeeds or the user confirms discard.
+
+- **Browse templates** keeps the draft and returns via `?return=/app/applications/new`.
+- In-wizard **Back** restores the previous step from the same draft (not a blank remount).
+
+---
+
+## Template previews
+
+Selecting a CV model shows a miniature paper preview (`TemplatePreview`) of section order and heading style — structure only, never copyrighted sample content.

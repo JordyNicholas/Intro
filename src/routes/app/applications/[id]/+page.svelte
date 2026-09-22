@@ -12,6 +12,8 @@
 	import { downloadCvDocxWithHeadings, printCvHtml } from '$lib/cv/export';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
+	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
+	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -79,6 +81,12 @@
 			error = 'This application does not include a cover letter. Create one with letter selected.';
 			return;
 		}
+		if (
+			app.letterHtml &&
+			!confirmInterrupt('Regenerate replaces the current cover letter draft.')
+		) {
+			return;
+		}
 		busy = true;
 		error = null;
 		notice = null;
@@ -121,6 +129,9 @@
 		}
 		if (!app.outputs.includes('cv')) {
 			error = 'This application does not include a CV output.';
+			return;
+		}
+		if (app.cvHtml && !confirmInterrupt('Regenerate replaces the current CV draft.')) {
 			return;
 		}
 		busyCv = true;
@@ -191,6 +202,9 @@
 
 	function remove() {
 		if (!app) return;
+		if (!confirmInterrupt('Deleting this application removes its drafts and exports from this browser.')) {
+			return;
+		}
 		deleteApplication(app.id);
 		goto('/app');
 	}
@@ -314,24 +328,15 @@
 						</div>
 					</div>
 
-					<div class="flex flex-wrap gap-2">
-						{#each templates as tpl}
-							<button
-								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {(app.templateId ?? 'harvard-college') ===
-								tpl.id
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
-								onclick={() => setTemplate(tpl.id)}
-							>
-								{tpl.name}
-							</button>
-						{/each}
+					<div class="space-y-2">
+						<TemplatePicker
+							{templates}
+							selectedId={app.templateId ?? 'harvard-college'}
+							onSelect={setTemplate}
+							browseHref="/app/templates"
+							browseLabel="Template sources"
+						/>
 					</div>
-					<p class="text-xs text-ink-muted">
-						<a href="/app/templates" class="text-accent">Template sources</a> · Profile facts only —
-						no invented employers or metrics.
-					</p>
 
 					<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
 						{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
