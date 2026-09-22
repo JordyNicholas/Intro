@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { buildLetterDeterministic, allowlistFromContext } from './build';
+import type { Profile } from '$lib/domain/profile';
+import type { JobTarget } from '$lib/domain/application';
+
+const profile: Profile = {
+	id: 'p1',
+	updatedAt: new Date().toISOString(),
+	identity: {
+		fullName: 'Jordan Example',
+		email: 'jordan@example.com',
+		headline: 'Platform Engineer',
+		location: 'Cruzeiro, SP'
+	},
+	summary: 'Builds reliable data platforms on AWS.',
+	experience: [
+		{
+			id: 'e1',
+			title: 'Platform Engineer',
+			company: 'Acme Cloud',
+			start: '2022',
+			end: 'Present',
+			bullets: ['Led PostgreSQL upgrade on Aurora', 'Built Step Functions recovery workflow']
+		}
+	],
+	education: [{ id: 'ed1', school: 'State University', degree: 'B.Sc. CS', details: [] }],
+	skills: ['TypeScript', 'AWS', 'PostgreSQL'],
+	languages: ['English', 'Portuguese'],
+	links: [],
+	rawSources: [],
+	needsUserInput: []
+};
+
+const job: JobTarget = {
+	source: 'paste',
+	rawText: 'Senior Platform Engineer at Northwind',
+	companyName: 'Northwind',
+	jobTitle: 'Senior Platform Engineer',
+	keywords: ['typescript', 'aws']
+};
+
+describe('buildLetterDeterministic', () => {
+	it('uses profile and job without inventing employers', () => {
+		const letter = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [
+				{
+					id: 'f1',
+					claim: 'Northwind builds mid-market SaaS analytics.',
+					sourceType: 'user_notes',
+					status: 'approved'
+				}
+			],
+			lang: 'en'
+		});
+		expect(letter.plainText).toContain('Jordan Example');
+		expect(letter.plainText).toContain('Northwind');
+		expect(letter.plainText).toMatch(/PostgreSQL/i);
+		expect(letter.html).toContain('<p>');
+		const allow = allowlistFromContext({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en'
+		});
+		expect(allow).toContain('Acme Cloud');
+		expect(allow).not.toContain('Invented Corp');
+	});
+});

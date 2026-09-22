@@ -39,7 +39,10 @@ export const ApplicationSchema = v.object({
 	companyNotes: v.optional(v.string()),
 	companyFacts: v.array(CompanyFactSchema),
 	outputs: v.array(ApplicationOutputSchema),
-	status: v.picklist(['draft', 'ready_to_generate', 'generated'])
+	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
+	letterHtml: v.optional(v.string()),
+	letterLang: v.optional(v.picklist(['en', 'pt'])),
+	letterVia: v.optional(v.picklist(['deterministic', 'llm']))
 });
 
 export type JobTarget = v.InferOutput<typeof JobTargetSchema>;
