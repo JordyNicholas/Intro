@@ -238,7 +238,8 @@
 			{#if provider === 'gemini'}
 				<div class="space-y-2">
 					<p class="text-sm text-ink-muted">
-						Free-tier Gemini keys need a current Flash id. Older ids such as
+						Default matches Google AI Studio’s sample:
+						<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
 						<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
 					</p>
 					<ul class="grid gap-2" role="list">

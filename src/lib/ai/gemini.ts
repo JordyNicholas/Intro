@@ -47,14 +47,18 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 				.filter(Boolean)
 				.join('\n\n');
 
-			const url = `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(options.apiKey)}`;
+			// Match Google AI Studio’s sample: path + X-goog-api-key (not ?key=).
+			const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), timeoutMs);
 
 			try {
 				const response = await fetch(url, {
 					method: 'POST',
-					headers: { 'content-type': 'application/json' },
+					headers: {
+						'Content-Type': 'application/json',
+						'X-goog-api-key': options.apiKey
+					},
 					signal: controller.signal,
 					body: JSON.stringify({
 						contents: [{ role: 'user', parts: [{ text: prompt }] }],

@@ -32,21 +32,47 @@ Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolvePr
 
 ### Recommended model ids (as of 2026-09)
 
-| Model id                 | When to use                                      |
-| ------------------------ | ------------------------------------------------ |
-| `gemini-3.5-flash-lite`  | **Default.** Highest free-tier headroom for setup |
-| `gemini-3.5-flash`       | Better quality; still free-tier eligible         |
-| `gemini-3.8-flash`       | Newest Flash; check AI Studio rate limits        |
+| Model id                 | When to use                                              |
+| ------------------------ | -------------------------------------------------------- |
+| `gemini-flash-latest`    | **Default.** Same alias as Google AI Studio’s sample curl |
+| `gemini-3.5-flash-lite`  | Pin a stable id; higher free-tier headroom               |
+| `gemini-3.5-flash`       | Better quality; still free-tier eligible                 |
+| `gemini-3.8-flash`       | Newest Flash; check AI Studio rate limits                |
 
 Do **not** use retired ids such as `gemini-2.0-flash` or `gemini-2.0-flash-lite` — Google shut them down (2026-06-01). They return HTTP 404 and Intro maps that to `model_not_found`.
+
+### Smoke-test your key (AI Studio sample)
+
+Intro’s connection test hits the same endpoint shape. Outside the app:
+
+```bash
+curl "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent" \
+  -H 'Content-Type: application/json' \
+  -H "X-goog-api-key: $GEMINI_API_KEY" \
+  -X POST \
+  -d '{
+    "contents": [
+      {
+        "parts": [
+          {
+            "text": "Explain how AI works in a few words"
+          }
+        ]
+      }
+    ]
+  }'
+```
+
+The adapter sends `X-goog-api-key` (not `?key=`) and uses your chosen model id in the path. For generate steps it also asks for JSON via `responseMimeType`.
 
 List models for your key:
 
 ```bash
-curl "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API_KEY"
+curl "https://generativelanguage.googleapis.com/v1beta/models" \
+  -H "X-goog-api-key: $GEMINI_API_KEY"
 ```
 
-Use the short id after `models/` (e.g. `gemini-3.5-flash-lite`). Intro also strips a leading `models/` if you paste the full resource name.
+Use the short id after `models/` (e.g. `gemini-flash-latest`). Intro also strips a leading `models/` if you paste the full resource name.
 
 Default base URL (leave blank in the wizard unless you have a proxy):
 
@@ -86,7 +112,7 @@ Confirm stays disabled until the test passes (except Manual only).
 - Port: `LlmProvider.completeJson` in `src/lib/domain/ai-connection.ts`.
 - Gemini adapter: `src/lib/ai/gemini.ts` (model helpers in `gemini-model.ts`).
 - Registry: `src/lib/ai/registry.ts` — add providers here without changing the wizard shell.
-- Secrets: never log `apiKey`; do not put keys in query strings.
+- Secrets: never log `apiKey`; Gemini uses the `X-goog-api-key` header (same as AI Studio).
 - When Google retires a default model, update `DEFAULT_MODELS.gemini`, `GEMINI_SUGGESTED_MODELS`, and this table in the same change.
 
 Official model catalog: [Gemini API models](https://ai.google.dev/gemini-api/docs/models).

@@ -56,7 +56,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 | `provider` | yes      | `openai` \| `gemini` \| `openrouter` \| (extensible) |
 | `apiKey`   | yes      | Secret                                               |
 | `baseUrl`  | no       | Override; empty = provider default                   |
-| `model`    | yes      | e.g. `gpt-4.1-mini`, `gemini-3.5-flash-lite`         |
+| `model`    | yes      | e.g. `gpt-4.1-mini`, `gemini-flash-latest`           |
 
 **Test:** authenticated JSON completion with a tiny fixed schema `{ "ok": true }`.
 

@@ -6,12 +6,21 @@ export function normalizeGeminiModelId(model: string): string {
 	return trimmed.replace(/^models\//i, '');
 }
 
-/** Free-tier-friendly defaults shown in the AI setup wizard. */
+/**
+ * Free-tier-friendly defaults shown in the AI setup wizard.
+ * `gemini-flash-latest` matches Google AI Studio’s sample curl and tracks the
+ * current Flash alias so fixed ids do not go stale overnight.
+ */
 export const GEMINI_SUGGESTED_MODELS = [
+	{
+		id: 'gemini-flash-latest',
+		label: 'Flash (latest)',
+		note: 'Same alias as Google AI Studio’s sample curl'
+	},
 	{
 		id: 'gemini-3.5-flash-lite',
 		label: '3.5 Flash-Lite',
-		note: 'Best free-tier quota for setup and light generate'
+		note: 'Pin a stable id; higher free-tier headroom'
 	},
 	{
 		id: 'gemini-3.5-flash',
