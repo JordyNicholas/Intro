@@ -60,7 +60,8 @@ export const PROVIDERS_BY_KIND: Record<
 };
 
 export const DEFAULT_MODELS: Record<string, string> = {
-	gemini: 'gemini-2.0-flash',
+	/** Free-tier-friendly Flash-Lite — see docs/reference/ai-integration.md */
+	gemini: 'gemini-3.5-flash-lite',
 	openai: 'gpt-4.1-mini',
 	openrouter: 'openai/gpt-4.1-mini',
 	ollama: 'llama3.2',

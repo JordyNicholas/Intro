@@ -3,7 +3,9 @@
 **Status:** Locked for v1  
 **Rule:** AI-backed steps run only after a configured connection passes a **test**, or the user explicitly chooses **Manual only** (no generate).
 
-Companion: [`branding.md`](./branding.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md)
+Companion: [`branding.md`](./branding.md) · [`ai-integration.md`](./ai-integration.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md)
+
+**Operator guide:** for BYOK setup, free-tier Gemini model ids, and `model_not_found` troubleshooting, see [`ai-integration.md`](./ai-integration.md).
 
 ---
 
@@ -54,7 +56,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 | `provider` | yes      | `openai` \| `gemini` \| `openrouter` \| (extensible) |
 | `apiKey`   | yes      | Secret                                               |
 | `baseUrl`  | no       | Override; empty = provider default                   |
-| `model`    | yes      | e.g. `gpt-4.1-mini`, `gemini-2.0-flash`              |
+| `model`    | yes      | e.g. `gpt-4.1-mini`, `gemini-3.5-flash-lite`         |
 
 **Test:** authenticated JSON completion with a tiny fixed schema `{ "ok": true }`.
 

@@ -5,7 +5,7 @@
 - **Package manager:** Bun
 - **Styling:** CSS variables + UnoCSS (ink-on-vellum tokens in `src/app.css`)
 - **Validation:** Valibot (add as schemas grow)
-- **AI:** `LlmProvider` port — `noop` + Gemini wired; see `docs/reference/ai-connection.md`
+- **AI:** `LlmProvider` port — `noop` + Gemini wired; see `docs/reference/ai-connection.md` and `docs/reference/ai-integration.md`
 
 Read `docs/design/SOLUTION_DESIGN.md` and `docs/design/STACK.md` before adding features.
 

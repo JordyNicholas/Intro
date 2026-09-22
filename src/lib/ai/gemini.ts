@@ -1,4 +1,5 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import { geminiModelNotFoundMessage, normalizeGeminiModelId } from './gemini-model';
 
 type GeminiOptions = {
 	apiKey: string;
@@ -22,6 +23,7 @@ function extractJson(text: string): unknown {
 export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 	const base = (options.baseUrl?.replace(/\/$/, '') ||
 		'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+	const model = normalizeGeminiModelId(options.model);
 
 	return {
 		id: 'gemini',
@@ -45,7 +47,7 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 				.filter(Boolean)
 				.join('\n\n');
 
-			const url = `${base}/models/${encodeURIComponent(options.model)}:generateContent?key=${encodeURIComponent(options.apiKey)}`;
+			const url = `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(options.apiKey)}`;
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -71,7 +73,7 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 						});
 					}
 					if (response.status === 404) {
-						throw Object.assign(new Error(`Model not found: ${options.model}`), {
+						throw Object.assign(new Error(geminiModelNotFoundMessage(model)), {
 							code: 'model_not_found'
 						});
 					}
