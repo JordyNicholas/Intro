@@ -128,7 +128,7 @@
 		if (existing?.status === 'ready') {
 			const reason =
 				kind === 'manual'
-					? 'Manual only disables generate and replaces your current AI connection.'
+					? 'Manual only turns off the LLM and replaces your current AI connection. Deterministic generate still works.'
 					: 'Saving replaces your current AI connection settings.';
 			if (!confirmInterrupt(reason)) return;
 		}
@@ -183,7 +183,7 @@
 		<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
 		<p class="text-ink-muted leading-relaxed">
 			Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
-			continue in manual mode without generate.
+			continue in manual mode (deterministic generate only).
 		</p>
 	</div>
 
@@ -215,7 +215,7 @@
 				{
 					id: 'manual' as const,
 					title: 'Manual only',
-					body: 'Skip AI for now. Import and edit without generate.'
+					body: 'Skip the LLM for now. Import, edit, and use deterministic generate.'
 				}
 			] as option}
 				<button
@@ -367,8 +367,8 @@
 		<div class="space-y-4">
 			{#if kind === 'manual'}
 				<p class="text-ink-muted">
-					Manual mode saved. You can import and edit without AI generate. Revisit Settings → AI
-					anytime.
+					Manual mode saved. You can import and edit; generate uses a deterministic
+					template (no LLM) until you add a connection. Revisit Studio → AI anytime.
 				</p>
 			{:else}
 				<p class="text-ink-muted">

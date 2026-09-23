@@ -1,8 +1,8 @@
 # Solution design — Intro
 
-**Status:** Locked for implementation planning  
+**Status:** Locked architecture; implementation status in [`../ROADMAP.md`](../ROADMAP.md)  
 **Scope:** Domain model, ports & adapters, pipelines, prompt library, UX flow wiring.  
-**Companions:** [`STACK.md`](./STACK.md) · [`../reference/branding.md`](../reference/branding.md) · [`../reference/ai-connection.md`](../reference/ai-connection.md)
+**Companions:** [`STACK.md`](./STACK.md) · [`../ROADMAP.md`](../ROADMAP.md) · [`../reference/branding.md`](../reference/branding.md) · [`../reference/ai-connection.md`](../reference/ai-connection.md)
 
 ---
 
@@ -40,6 +40,8 @@ Intro is **ports and adapters** (hexagonal), desktop-first.
 ```
 
 **Dependency rule:** domain/application never import SvelteKit, Bun APIs, vendor SDKs, TipTap, or fetch HTML parsers. Adapters live at the edge.
+
+**Implementation note:** v1 uses folder modules under `src/lib/` (`ai/`, `profile/`, `job/`, `cv/`, `letter/`) rather than formal `ports/` packages. Named port interfaces appear when a second adapter for that concern lands.
 
 ---
 
@@ -79,12 +81,14 @@ Application {
 }
 
 DocumentDraft {
-  // structured sections for TipTap binding
+  // optional structured TipTap binding — v1 stores HTML on Application
   title?, blocks[]
 }
 
 AiConnection  // see ai-connection.md
 ```
+
+**Drafts today:** `Application.cvHtml` and `Application.letterHtml` (TipTap-bound HTML). A richer `DocumentDraft` remains optional if structured sections become necessary.
 
 **Allowlist for generation:** Profile facts + **approved** CompanyFacts (+ job raw text for keyword alignment). Nothing else may appear as a hard claim.
 
@@ -114,11 +118,11 @@ AiConnection  // see ai-connection.md
 ### Profile
 
 1. **PDF/DOCX export** → parse → structure
-2. **LinkedIn URL** → fetch if possible → structure
+2. **LinkedIn / profile URL** → fetch if possible → structure
 3. **Paste** → structure
 4. Manual form always available
 
-Each path has its own prompt module (`ingest_pdf` | `ingest_linkedin_url` | `ingest_paste`) + shared `normalize_profile`.
+Each path has its own prompt module (`ingest_pdf` | `ingest_linkedin_url` | `ingest_paste`) + shared `normalize_profile`. Runtime today: heuristic parsers; LLM modules are registered for later assist.
 
 ### Job
 
@@ -189,25 +193,25 @@ Registry resolves from `AiConnection` (see [`ai-connection.md`](../reference/ai-
 
 ## UX flow wiring
 
-| Route (indicative)       | Screen                          |
+| Route                    | Screen                          |
 | ------------------------ | ------------------------------- |
 | `/`                      | Marketing landing (brand-first) |
-| `/setup/ai`              | AI connection wizard            |
+| `/setup/ai`              | AI connection wizard (also reconfigure) |
 | `/app`                   | Studio home (applications list) |
 | `/app/profile`           | Profile editor                  |
 | `/app/templates`         | Template picker / blank builder |
-| `/app/applications/new`  | Job + outputs + generate        |
-| `/app/applications/[id]` | TipTap edit + preview           |
-| `/app/settings/ai`       | Reconfigure connection          |
+| `/app/applications/new`  | Job + outputs + company facts   |
+| `/app/applications/[id]` | TipTap edit + preview + export  |
 
-Gate: entering generate without `AiConnection.status === "ready"` redirects to setup (unless manual and user only edits).
+Gate: studio routes require a configured connection (`ready` or `manual`); otherwise redirect to `/setup/ai`. Manual mode allows deterministic generate (no LLM). LLM generate needs `status === "ready"` with a resolved provider.
 
 ---
 
 ## Export
 
-- **Source of truth:** TipTap-bound `DocumentDraft` in store
-- **DOCX** and **PDF** are render adapters
+- **Source of truth:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`)
+- **DOCX:** render adapter (`docx` + download) — shipped
+- **PDF:** browser print-to-PDF today; dedicated PDF adapter still open (see roadmap)
 - User chooses format(s) at download time
 
 ---
@@ -226,15 +230,17 @@ Migration plan: port PROFILE + letter section model into domain; TipTap letter t
 
 ## Build order
 
-1. Docs lock (this PR)
-2. SvelteKit + Bun scaffold + branding tokens + landing
-3. AI wizard + `LlmProvider` (noop + Gemini)
-4. Profile ingest (PDF → paste; URL later) + store
-5. Job ingest + company ladder + fact approval
-6. Letter generate + TipTap edit + export (reuse letter quality bar)
-7. CV templates (3–5 + blank) + CV generate
-8. Desktop shell + CLI/Ollama adapters
-9. Uploaded template → schema
+Status summary — detail and next PRs in [`../ROADMAP.md`](../ROADMAP.md).
+
+1. Docs lock — **done**
+2. SvelteKit + Bun scaffold + branding tokens + landing — **done**
+3. AI wizard + `LlmProvider` (noop + Gemini) — **done** (other providers wizard-only)
+4. Profile ingest (PDF/DOCX → paste + URL best-effort) + store — **done**
+5. Job ingest + company ladder + fact approval — **done**
+6. Letter generate + TipTap edit + export — **done** (PDF = print)
+7. CV templates (3–5 + blank) + CV generate — **done**
+8. Desktop shell + CLI/Ollama adapters — **open**
+9. Uploaded template → schema — **open**
 
 ---
 
