@@ -41,13 +41,16 @@
 			return;
 		}
 		const id = page.params.id;
-		app = id ? getApplication(id) : null;
-		templates = listTemplates();
-		letterTemplates = listLetterTemplates();
-		if (app?.letterLang) lang = app.letterLang;
-		if (app?.cvLang) cvLang = app.cvLang;
+		const nextApp = id ? getApplication(id) : null;
+		const nextTemplates = listTemplates();
+		const nextLetterTemplates = listLetterTemplates();
+		app = nextApp;
+		templates = nextTemplates;
+		letterTemplates = nextLetterTemplates;
+		if (nextApp?.letterLang) lang = nextApp.letterLang;
+		if (nextApp?.cvLang) cvLang = nextApp.cvLang;
 		ready = true;
-		if (!app) notice = 'Application not found.';
+		if (!nextApp) notice = 'Application not found.';
 	});
 
 	function persist(next: Application) {

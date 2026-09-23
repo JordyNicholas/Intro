@@ -17,12 +17,17 @@
 
 	$effect(() => {
 		if (!browser) return;
-		connection = loadConnection();
-		profile = loadProfile();
-		applications = listApplications();
-		hasDraft = Boolean(loadWizardDraft());
+		// Read into locals first — assigning then reading `$state` in the same effect loops.
+		const nextConnection = loadConnection();
+		const nextProfile = loadProfile();
+		const nextApplications = listApplications();
+		const nextDraft = Boolean(loadWizardDraft());
+		connection = nextConnection;
+		profile = nextProfile;
+		applications = nextApplications;
+		hasDraft = nextDraft;
 		ready = true;
-		if (!connection) {
+		if (!nextConnection) {
 			goto('/setup/ai');
 		}
 	});

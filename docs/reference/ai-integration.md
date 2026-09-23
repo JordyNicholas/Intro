@@ -125,7 +125,7 @@ Choose **Manual only** when you have no key yet or want to import/edit without a
 
 ## Scenario: CLI
 
-Wizard steps exist so the funnel stays stable. Connection tests return `external_blocked` until the desktop shell ships. Prefer API or Local until then.
+Set `INTRO_DESKTOP=1` (or run inside the Tauri shell). Connection test uses the CLI adapter via `/api/ai/cli-complete`. Without desktop flags, tests return `external_blocked`.
 
 ---
 

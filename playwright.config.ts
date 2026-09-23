@@ -7,7 +7,9 @@ const config = {
 	retries: process.env.CI ? 1 : 0,
 	use: {
 		baseURL: 'http://127.0.0.1:4317',
-		trace: 'on-first-retry'
+		trace: 'on-first-retry',
+		// SvelteKit SSR paints before hydration; default 'load' races onclick handlers.
+		navigationTimeout: 30_000
 	},
 	webServer: {
 		command: 'bun run dev',
