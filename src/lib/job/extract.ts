@@ -2,8 +2,7 @@ import { cryptoRandomId } from '$lib/domain/profile';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyJobTarget } from '$lib/domain/application';
 
-const TITLE_HINTS =
-	/(?:job title|position|role)\s*[:\-–—]\s*(.+)/i;
+const TITLE_HINTS = /(?:job title|position|role)\s*[:\-–—]\s*(.+)/i;
 
 const STOP = new Set([
 	'and',
@@ -90,7 +89,11 @@ export function extractJobFromText(
 
 	const companyLine = lines.find((l) => /^(company|employer)\s*[:\-]/i.test(l));
 	if (companyLine) {
-		companyName = companyLine.split(/[:\-–—]/).slice(1).join(':').trim();
+		companyName = companyLine
+			.split(/[:\-–—]/)
+			.slice(1)
+			.join(':')
+			.trim();
 	}
 
 	// Common boards: first substantial line = title, second mentions company
@@ -161,7 +164,10 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 	const para = job.rawText
 		.split(/\n\s*\n/)
 		.map((p) => p.replace(/\s+/g, ' ').trim())
-		.find((p) => isUsefulClaim(p.slice(0, 220)) && /(we|our|company|mission|product|team|building)/i.test(p));
+		.find(
+			(p) =>
+				isUsefulClaim(p.slice(0, 220)) && /(we|our|company|mission|product|team|building)/i.test(p)
+		);
 	if (para) {
 		facts.push({
 			id: cryptoRandomId(),

@@ -51,7 +51,10 @@ export function buildCompanyBriefingDeterministic(input: {
 
 	const freq = new Map<string, number>();
 	for (const claim of claims) {
-		for (const w of claim.toLowerCase().replace(/[^a-z0-9+#.\s-]/gi, ' ').split(/\s+/)) {
+		for (const w of claim
+			.toLowerCase()
+			.replace(/[^a-z0-9+#.\s-]/gi, ' ')
+			.split(/\s+/)) {
 			if (w.length < 4 || THEME_STOP.has(w)) continue;
 			freq.set(w, (freq.get(w) ?? 0) + 1);
 		}
@@ -104,7 +107,7 @@ export async function briefCompany(
 				job: input.job ?? { source: 'paste', rawText: '', keywords: [] },
 				approvedFacts: input.facts.filter((f) => f.status !== 'rejected')
 			})
-		: [...claims, companyName, jobTitle, input.userNotes].filter(Boolean) as string[];
+		: ([...claims, companyName, jobTitle, input.userNotes].filter(Boolean) as string[]);
 
 	try {
 		const { messages, schema } = buildPrompt('brief_company', {
@@ -127,7 +130,10 @@ export async function briefCompany(
 		});
 
 		const summary = (result.summary ?? '').trim();
-		const themes = (result.themes ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 8);
+		const themes = (result.themes ?? [])
+			.map((t) => t.trim())
+			.filter(Boolean)
+			.slice(0, 8);
 		if (summary.length < 40 || themes.length < 1) {
 			return fallback;
 		}

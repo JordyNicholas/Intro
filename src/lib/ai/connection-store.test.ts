@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	hasConfiguredConnection,
-	studioHomeHref,
-	connectionLabel
-} from './connection-store';
+import { hasConfiguredConnection, studioHomeHref, connectionLabel } from './connection-store';
 import type { AiConnection } from '$lib/domain/ai-connection';
 
 const ready: AiConnection = {

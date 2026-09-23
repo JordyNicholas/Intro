@@ -120,7 +120,9 @@ async function keychainDelete(): Promise<void> {
  * Desktop secret store: OS keychain via Tauri when available, with a durable
  * localStorage cache so INTRO_DESKTOP=1 without a shell still survives restarts.
  */
-export function createDesktopSecretStore(): SecretStore & { seedFromKeychain(value: string): void } {
+export function createDesktopSecretStore(): SecretStore & {
+	seedFromKeychain(value: string): void;
+} {
 	let memory: string | null = null;
 	try {
 		if (typeof localStorage !== 'undefined') {

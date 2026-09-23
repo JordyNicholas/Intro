@@ -2,10 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { STORAGE_KEY } from '$lib/domain/ai-connection';
 import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
 import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
-import {
-	CUSTOM_TEMPLATE_STORAGE_KEY,
-	PREFERRED_TEMPLATE_STORAGE_KEY
-} from '$lib/domain/template';
+import { CUSTOM_TEMPLATE_STORAGE_KEY, PREFERRED_TEMPLATE_STORAGE_KEY } from '$lib/domain/template';
 import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
 
 vi.mock('$app/environment', () => ({ browser: true }));

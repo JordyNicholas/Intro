@@ -9,7 +9,10 @@ function grounded(text: string | undefined, corpus: string): string | undefined 
 	if (!t) return undefined;
 	const hay = corpus.toLowerCase();
 	if (hay.includes(t.toLowerCase())) return t;
-	const tokens = t.toLowerCase().split(/[^a-z0-9+#.]+/i).filter((w) => w.length >= 4);
+	const tokens = t
+		.toLowerCase()
+		.split(/[^a-z0-9+#.]+/i)
+		.filter((w) => w.length >= 4);
 	if (tokens.length === 0) return undefined;
 	if (tokens.every((w) => hay.includes(w))) return t;
 	return undefined;
@@ -61,7 +64,7 @@ export async function extractJobWithLlm(
 		};
 
 		const llmFacts: CompanyFact[] = Array.isArray(raw.proposedFacts)
-			? raw.proposedFacts
+			? (raw.proposedFacts
 					.map((f) => {
 						const claim = grounded(f?.claim, corpus);
 						if (!claim) return null;
@@ -73,7 +76,7 @@ export async function extractJobWithLlm(
 							status: 'proposed' as const
 						};
 					})
-					.filter(Boolean) as CompanyFact[]
+					.filter(Boolean) as CompanyFact[])
 			: [];
 
 		const facts = llmFacts.length ? llmFacts : factsFromJob(job);

@@ -5,8 +5,7 @@ import { ALL_SECTIONS } from '$lib/domain/template';
 const HEADING_ALIASES: { id: CvSectionId; patterns: RegExp }[] = [
 	{
 		id: 'summary',
-		patterns:
-			/^(summary|profile|objective|professional summary|about|about me|resumo|objetivo)\b/i
+		patterns: /^(summary|profile|objective|professional summary|about|about me|resumo|objetivo)\b/i
 	},
 	{
 		id: 'experience',
@@ -89,8 +88,7 @@ export function inferTemplateSchemaFromText(
 		? sections
 		: (['experience', 'education', 'skills'] as CvSectionId[]);
 
-	const avgLen =
-		lines.length === 0 ? 80 : lines.reduce((n, l) => n + l.length, 0) / lines.length;
+	const avgLen = lines.length === 0 ? 80 : lines.reduce((n, l) => n + l.length, 0) / lines.length;
 	const density: CvTemplate['density'] =
 		avgLen < 42 || lines.length > 80 ? 'compact' : avgLen > 70 ? 'air' : 'balanced';
 
@@ -101,11 +99,12 @@ export function inferTemplateSchemaFromText(
 			: 'plain';
 
 	const baseName = options?.filename
-		? options.filename.replace(/\.(pdf|docx)$/i, '').replace(/[_-]+/g, ' ').trim()
+		? options.filename
+				.replace(/\.(pdf|docx)$/i, '')
+				.replace(/[_-]+/g, ' ')
+				.trim()
 		: '';
-	const suggestedName = baseName
-		? `Uploaded · ${baseName.slice(0, 48)}`
-		: 'Uploaded model';
+	const suggestedName = baseName ? `Uploaded · ${baseName.slice(0, 48)}` : 'Uploaded model';
 
 	return {
 		sections: resolved.filter((id) => ALL_SECTIONS.includes(id)),

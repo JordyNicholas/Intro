@@ -21,13 +21,13 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 
 Any action that **abandons in-progress work** asks once via `confirmInterrupt(reason)` (`src/lib/ux/confirm-interrupt.ts`).
 
-| Moment | Example reason |
-| ------ | -------------- |
-| Leave new-application wizard with draft | “This application draft is not finished.” |
-| Cancel wizard | Same |
-| Clear / replace profile while editing | “Clearing the profile removes imported facts.” |
-| Overwrite generated CV / letter | “Regenerate replaces the current draft.” |
-| Leave AI setup mid-wizard (optional) | “AI setup is not finished.” |
+| Moment                                  | Example reason                                 |
+| --------------------------------------- | ---------------------------------------------- |
+| Leave new-application wizard with draft | “This application draft is not finished.”      |
+| Cancel wizard                           | Same                                           |
+| Clear / replace profile while editing   | “Clearing the profile removes imported facts.” |
+| Overwrite generated CV / letter         | “Regenerate replaces the current draft.”       |
+| Leave AI setup mid-wizard (optional)    | “AI setup is not finished.”                    |
 
 Do **not** confirm:
 

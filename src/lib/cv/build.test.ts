@@ -141,9 +141,7 @@ describe('buildCvHtml', () => {
 					start: '07/2025',
 					end: 'Presente',
 					location: 'Remoto',
-					bullets: [
-						'Desenvolvi componente em TypeScript, reduzindo duplicação em 40%.'
-					]
+					bullets: ['Desenvolvi componente em TypeScript, reduzindo duplicação em 40%.']
 				}
 			],
 			education: [

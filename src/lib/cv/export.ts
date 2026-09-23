@@ -5,20 +5,12 @@ import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
 import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
 
 /** Reuse letter DOCX adapter for CV HTML. */
-export async function downloadCvDocx(options: {
-	html: string;
-	filename: string;
-}): Promise<void> {
-	const name = options.filename.endsWith('.docx')
-		? options.filename
-		: `${options.filename}.docx`;
+export async function downloadCvDocx(options: { html: string; filename: string }): Promise<void> {
+	const name = options.filename.endsWith('.docx') ? options.filename : `${options.filename}.docx`;
 	await downloadLetterDocx({ html: options.html, filename: name });
 }
 
-export async function downloadCvPdf(options: {
-	html: string;
-	filename: string;
-}): Promise<void> {
+export async function downloadCvPdf(options: { html: string; filename: string }): Promise<void> {
 	await downloadPdf(options);
 }
 

@@ -4,11 +4,7 @@ import { buildPdfBytes, buildPdfDocument } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
-		expect(htmlToLines('<p>Hello</p><p>World<br/>again</p>')).toEqual([
-			'Hello',
-			'World',
-			'again'
-		]);
+		expect(htmlToLines('<p>Hello</p><p>World<br/>again</p>')).toEqual(['Hello', 'World', 'again']);
 	});
 
 	it('marks CV headings', () => {

@@ -26,11 +26,7 @@
 	);
 
 	const densityClass = $derived(
-		template.density === 'compact'
-			? 'gap-1'
-			: template.density === 'air'
-				? 'gap-2.5'
-				: 'gap-1.5'
+		template.density === 'compact' ? 'gap-1' : template.density === 'air' ? 'gap-2.5' : 'gap-1.5'
 	);
 </script>
 
@@ -90,7 +86,9 @@
 
 	.template-preview--interactive {
 		cursor: pointer;
-		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+		transition:
+			border-color 0.15s ease,
+			box-shadow 0.15s ease;
 	}
 
 	.template-preview--interactive:hover {

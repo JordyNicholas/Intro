@@ -9,15 +9,15 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 
 ## What is wired today
 
-| Kind   | Provider     | Status                                      |
-| ------ | ------------ | ------------------------------------------- |
-| API    | Gemini       | Wired (`completeJson` + connection test)    |
-| API    | OpenAI       | Wired (Chat Completions + `json_object`)    |
-| API    | OpenRouter   | Wired (OpenAI-compatible + attribution headers) |
-| Local  | Ollama       | Wired (`/api/tags` probe + `/api/chat` JSON)|
-| CLI    | *            | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked` |
-| Manual | —            | Works; deterministic generate (no LLM)      |
-| Test   | `noop`       | Fixtures / unit tests only                  |
+| Kind   | Provider   | Status                                                          |
+| ------ | ---------- | --------------------------------------------------------------- |
+| API    | Gemini     | Wired (`completeJson` + connection test)                        |
+| API    | OpenAI     | Wired (Chat Completions + `json_object`)                        |
+| API    | OpenRouter | Wired (OpenAI-compatible + attribution headers)                 |
+| Local  | Ollama     | Wired (`/api/tags` probe + `/api/chat` JSON)                    |
+| CLI    | *          | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked` |
+| Manual | —          | Works; deterministic generate (no LLM)                          |
+| Test   | `noop`     | Fixtures / unit tests only                                      |
 
 Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolveProvider` → adapter (`src/lib/ai/`).
 
@@ -32,12 +32,12 @@ Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolvePr
 
 ### Recommended model ids (as of 2026-09)
 
-| Model id                 | When to use                                              |
-| ------------------------ | -------------------------------------------------------- |
-| `gemini-flash-latest`    | **Default.** Same alias as Google AI Studio’s sample curl |
-| `gemini-3.5-flash-lite`  | Pin a stable id; higher free-tier headroom               |
-| `gemini-3.5-flash`       | Better quality; still free-tier eligible                 |
-| `gemini-3.8-flash`       | Newest Flash; check AI Studio rate limits                |
+| Model id                | When to use                                               |
+| ----------------------- | --------------------------------------------------------- |
+| `gemini-flash-latest`   | **Default.** Same alias as Google AI Studio’s sample curl |
+| `gemini-3.5-flash-lite` | Pin a stable id; higher free-tier headroom                |
+| `gemini-3.5-flash`      | Better quality; still free-tier eligible                  |
+| `gemini-3.8-flash`      | Newest Flash; check AI Studio rate limits                 |
 
 Do **not** use retired ids such as `gemini-2.0-flash` or `gemini-2.0-flash-lite` — Google shut them down (2026-06-01). They return HTTP 404 and Intro maps that to `model_not_found`.
 
@@ -131,14 +131,14 @@ Set `INTRO_DESKTOP=1` (or run inside the Tauri shell). Connection test uses the 
 
 ## Failure codes (connection test)
 
-| `code`             | Typical cause                                      | What to do                                      |
-| ------------------ | -------------------------------------------------- | ----------------------------------------------- |
-| `model_not_found`  | Retired, misspelled, or not pulled (Ollama)        | Fix model id; for Ollama run `ollama pull …`    |
-| `unauthorized`     | Missing/invalid API key, or key restricted         | Regenerate key; retry                           |
-| `unreachable`      | Network, bad base URL, daemon down, or outage      | Check URL/endpoint; start Ollama; retry         |
-| `timeout`          | Slow network or overloaded free tier               | Retry; try a smaller/faster model               |
-| `invalid_json`     | Model replied but not `{"ok":true}`                | Retest; try another model                       |
-| `external_blocked` | CLI kind in browser                                | Use API/Local, or wait for desktop shell        |
+| `code`             | Typical cause                                 | What to do                                   |
+| ------------------ | --------------------------------------------- | -------------------------------------------- |
+| `model_not_found`  | Retired, misspelled, or not pulled (Ollama)   | Fix model id; for Ollama run `ollama pull …` |
+| `unauthorized`     | Missing/invalid API key, or key restricted    | Regenerate key; retry                        |
+| `unreachable`      | Network, bad base URL, daemon down, or outage | Check URL/endpoint; start Ollama; retry      |
+| `timeout`          | Slow network or overloaded free tier          | Retry; try a smaller/faster model            |
+| `invalid_json`     | Model replied but not `{"ok":true}`           | Retest; try another model                    |
+| `external_blocked` | CLI kind in browser                           | Use API/Local, or wait for desktop shell     |
 
 Confirm stays disabled until the test passes (except Manual only).
 

@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	createOllamaProvider,
-	listOllamaModels,
-	ollamaModelAvailable
-} from './ollama';
+import { createOllamaProvider, listOllamaModels, ollamaModelAvailable } from './ollama';
 
 describe('ollama provider', () => {
 	afterEach(() => {

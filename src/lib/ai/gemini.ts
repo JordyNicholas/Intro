@@ -10,8 +10,9 @@ type GeminiOptions = {
 };
 
 export function createGeminiProvider(options: GeminiOptions): LlmProvider {
-	const base = (options.baseUrl?.replace(/\/$/, '') ||
-		'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
+	const base = (
+		options.baseUrl?.replace(/\/$/, '') || 'https://generativelanguage.googleapis.com/v1beta'
+	).replace(/\/$/, '');
 	const model = normalizeGeminiModelId(options.model);
 
 	return {

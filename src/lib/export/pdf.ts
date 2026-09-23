@@ -17,7 +17,14 @@ export type PdfPreset = 'letter' | 'cv';
 
 const PRESETS: Record<
 	PdfPreset,
-	{ body: number; heading: number; title: number; lineHeight: number; afterHeading: number; afterBody: number }
+	{
+		body: number;
+		heading: number;
+		title: number;
+		lineHeight: number;
+		afterHeading: number;
+		afterBody: number;
+	}
 > = {
 	letter: {
 		body: 11,
@@ -205,20 +212,13 @@ export async function downloadLetterPdf(options: {
 }): Promise<void> {
 	const lines = htmlToLetterLines(options.html);
 	const bytes = await buildPdfBytes({ lines, preset: 'letter' });
-	const filename = options.filename.endsWith('.pdf')
-		? options.filename
-		: `${options.filename}.pdf`;
+	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	saveAs(bytesToBlob(bytes, 'application/pdf'), filename);
 }
 
-export async function downloadCvPdf(options: {
-	html: string;
-	filename: string;
-}): Promise<void> {
+export async function downloadCvPdf(options: { html: string; filename: string }): Promise<void> {
 	const lines = htmlToCvLines(options.html);
 	const bytes = await buildPdfBytes({ lines, preset: 'cv' });
-	const filename = options.filename.endsWith('.pdf')
-		? options.filename
-		: `${options.filename}.pdf`;
+	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	saveAs(bytesToBlob(bytes, 'application/pdf'), filename);
 }

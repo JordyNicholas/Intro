@@ -1,10 +1,7 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
-import {
-	normalizeProfileWithLlm,
-	providerFromConnection
-} from '$lib/profile/normalize-with-llm';
+import { normalizeProfileWithLlm, providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 /**
  * Best-effort URL fetch. LinkedIn and many boards block bots —

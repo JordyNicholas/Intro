@@ -1,10 +1,6 @@
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
-import {
-	getLetterTemplate,
-	letterClose,
-	letterSalutation
-} from '$lib/domain/letter-template';
+import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
 
@@ -38,7 +34,9 @@ function asSentence(value: string): string {
 }
 
 function pickBullets(profile: Profile, limit = 4): string[] {
-	const fromJobs = profile.experience.flatMap((e) => e.bullets.map((b) => clean(b))).filter(Boolean);
+	const fromJobs = profile.experience
+		.flatMap((e) => e.bullets.map((b) => clean(b)))
+		.filter(Boolean);
 	return fromJobs.slice(0, limit);
 }
 
@@ -84,13 +82,9 @@ function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): st
 	if (claim) {
 		const short = claim.length > 180 ? `${claim.slice(0, 177)}…` : claim;
 		if (lang === 'en') {
-			return company
-				? `What draws me to ${company}: ${asSentence(short)}`
-				: asSentence(short);
+			return company ? `What draws me to ${company}: ${asSentence(short)}` : asSentence(short);
 		}
-		return company
-			? `O que me atrai em ${company}: ${asSentence(short)}`
-			: asSentence(short);
+		return company ? `O que me atrai em ${company}: ${asSentence(short)}` : asSentence(short);
 	}
 	if (lang === 'en') {
 		return company
@@ -136,9 +130,7 @@ function openingLine(
 			? `I am writing to apply for the ${role} role at ${company}.`
 			: `I am writing to apply for ${role}.`;
 	}
-	return company
-		? `Candidato-me à vaga de ${role} em ${company}.`
-		: `Candidato-me a ${role}.`;
+	return company ? `Candidato-me à vaga de ${role} em ${company}.` : `Candidato-me a ${role}.`;
 }
 
 function closeOffer(company: string, lang: LetterLang): string {
@@ -180,7 +172,8 @@ function slotText(
 		role: string;
 	}
 ): string {
-	const bulletLimit = ctx.template.length === 'brief' ? 1 : ctx.template.length === 'concise' ? 2 : 3;
+	const bulletLimit =
+		ctx.template.length === 'brief' ? 1 : ctx.template.length === 'concise' ? 2 : 3;
 	switch (slot) {
 		case 'opening':
 			return openingLine(ctx.company, ctx.role, ctx.lang, ctx.template);
@@ -210,13 +203,10 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 	const { profile, job, approvedFacts } = input;
 	const lang = input.lang ?? template.defaultLang ?? 'en';
 	const company = clean(job.companyName);
-	const role =
-		clean(job.jobTitle) || (lang === 'en' ? 'the open role' : 'a vaga em aberto');
+	const role = clean(job.jobTitle) || (lang === 'en' ? 'the open role' : 'a vaga em aberto');
 
 	const ctx = { profile, job, approvedFacts, lang, template, company, role };
-	const paragraphs = template.slots
-		.map((slot) => slotText(slot, ctx))
-		.filter(Boolean);
+	const paragraphs = template.slots.map((slot) => slotText(slot, ctx)).filter(Boolean);
 
 	const name = clean(profile.identity.fullName) || 'Candidate';
 	const hello = letterSalutation(template, lang);

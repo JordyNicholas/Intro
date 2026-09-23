@@ -42,7 +42,6 @@ export const briefCompanyPrompt: PromptModule<BriefCompanyContext> = {
 		factClaims: input.factClaims,
 		userNotes: input.userNotes,
 		allowlist: input.allowlist,
-		pipeline:
-			'profile + job + company facts → company briefing → tailored CV / cover letter'
+		pipeline: 'profile + job + company facts → company briefing → tailored CV / cover letter'
 	})
 };

@@ -15,7 +15,10 @@
 		saveUploadedTemplate,
 		clearUploadedTemplate
 	} from '$lib/cv/templates';
-	import { buildUploadedTemplate, type InferredTemplateSchema } from '$lib/cv/infer-template-schema';
+	import {
+		buildUploadedTemplate,
+		type InferredTemplateSchema
+	} from '$lib/cv/infer-template-schema';
 	import TemplatePreview from '$lib/components/cv/TemplatePreview.svelte';
 	import SampleCvDialog from '$lib/components/cv/SampleCvDialog.svelte';
 	import { loadWizardDraft } from '$lib/job/wizard-draft';
@@ -255,11 +258,7 @@
 			{#each templates.filter((t) => t.kind === 'curated') as tpl}
 				<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
 					<div class="shrink-0 space-y-1">
-						<TemplatePreview
-							template={tpl}
-							size="md"
-							onOpenSample={() => (sampleTemplate = tpl)}
-						/>
+						<TemplatePreview template={tpl} size="md" onOpenSample={() => (sampleTemplate = tpl)} />
 						<p class="text-xs text-ink-muted">Click for sample</p>
 					</div>
 					<div class="min-w-0 flex-1 space-y-3">
@@ -384,8 +383,8 @@
 						<div class="space-y-1">
 							<h2 class="font-display text-xl font-semibold">From file</h2>
 							<p class="text-sm text-ink-muted">
-								Upload a PDF or DOCX CV. Intro maps headings to a section order — inspiration
-								only, not a layout clone. Edit, then save as your Uploaded model.
+								Upload a PDF or DOCX CV. Intro maps headings to a section order — inspiration only,
+								not a layout clone. Edit, then save as your Uploaded model.
 							</p>
 						</div>
 						<button
@@ -457,9 +456,7 @@
 								>Save uploaded model</button
 							>
 							{#if uploadedPreview}
-								<button type="button" class="btn-outline" onclick={removeUploaded}
-									>Remove</button
-								>
+								<button type="button" class="btn-outline" onclick={removeUploaded}>Remove</button>
 							{/if}
 						</div>
 					{/if}
@@ -477,9 +474,5 @@
 {/if}
 
 {#if sampleTemplate}
-	<SampleCvDialog
-		template={sampleTemplate}
-		open={true}
-		onClose={() => (sampleTemplate = null)}
-	/>
+	<SampleCvDialog template={sampleTemplate} open={true} onClose={() => (sampleTemplate = null)} />
 {/if}

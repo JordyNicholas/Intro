@@ -33,7 +33,10 @@
 					AI settings
 				</a>
 			{:else}
-				<a href="/setup/ai" class="text-sm font-medium text-accent underline-offset-4 hover:underline">
+				<a
+					href="/setup/ai"
+					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
+				>
 					Configure AI
 				</a>
 			{/if}
@@ -82,30 +85,13 @@
 					How it works
 				</h2>
 				<p class="text-base leading-relaxed text-ink-muted sm:text-lg">
-					One profile, many applications. Works with your API key, Ollama, or a provider CLI —
-					Intro does not sell the model.
+					One profile, many applications. Works with your API key, Ollama, or a provider CLI — Intro
+					does not sell the model.
 				</p>
 			</div>
 
 			<ol class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-				{#each [
-					{
-						title: 'Import profile',
-						body: 'PDF or DOCX first, then LinkedIn URL or paste — all become a structured profile you can edit.'
-					},
-					{
-						title: 'Pick a model',
-						body: 'Choose a curated template, start from blank, or upload a model as structure inspiration.'
-					},
-					{
-						title: 'Target the job',
-						body: 'Paste a job URL (or the description). Approve company facts before they enter the draft.'
-					},
-					{
-						title: 'Edit & export',
-						body: 'Generate CV, letter, or both. Edit in-app, then download DOCX or PDF.'
-					}
-				] as step, i}
+				{#each [{ title: 'Import profile', body: 'PDF or DOCX first, then LinkedIn URL or paste — all become a structured profile you can edit.' }, { title: 'Pick a model', body: 'Choose a curated template, start from blank, or upload a model as structure inspiration.' }, { title: 'Target the job', body: 'Paste a job URL (or the description). Approve company facts before they enter the draft.' }, { title: 'Edit & export', body: 'Generate CV, letter, or both. Edit in-app, then download DOCX or PDF.' }] as step, i}
 					<li class="flex flex-col gap-2">
 						<span class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{String(i + 1).padStart(2, '0')}

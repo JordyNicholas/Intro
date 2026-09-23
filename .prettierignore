@@ -7,3 +7,10 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Legacy Next.js desk — own tooling; not part of product lint
+/legacy/
+
+# Generated / sample artifacts
+/src-tauri/gen/
+/letters/

@@ -27,7 +27,9 @@ describe('prompt factory', () => {
 			lang: 'en' as const,
 			templateId: 'harvard-mcs',
 			templateName: 'Harvard MCS',
-			templateGuidance: ['One page max; concise and factual — avoid flowery language (Harvard MCS).'],
+			templateGuidance: [
+				'One page max; concise and factual — avoid flowery language (Harvard MCS).'
+			],
 			length: 'standard' as const,
 			slots: ['opening', 'proof', 'why_company'],
 			targetParagraphs: { min: 3, max: 5 },

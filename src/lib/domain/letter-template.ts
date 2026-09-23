@@ -226,10 +226,7 @@ export function listLetterTemplates(): LetterTemplate[] {
 	return CURATED_LETTER_TEMPLATES;
 }
 
-export function letterSalutation(
-	template: LetterTemplate,
-	lang: 'en' | 'pt'
-): string {
+export function letterSalutation(template: LetterTemplate, lang: 'en' | 'pt'): string {
 	if (lang === 'pt') {
 		if (template.salutationStyle === 'sir_madam') return 'Prezados Senhores,';
 		if (template.salutationStyle === 'plain') return 'Olá,';

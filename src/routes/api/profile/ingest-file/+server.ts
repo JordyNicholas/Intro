@@ -2,10 +2,7 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { structureProfileFromText } from '$lib/profile/structure';
-import {
-	normalizeProfileWithLlm,
-	providerFromConnection
-} from '$lib/profile/normalize-with-llm';
+import { normalizeProfileWithLlm, providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 function parseConnection(raw: FormDataEntryValue | null): AiConnection | null {
 	if (typeof raw !== 'string' || !raw.trim()) return null;

@@ -14,13 +14,7 @@ export const JobTargetSchema = v.object({
 export const CompanyFactSchema = v.object({
 	id: v.string(),
 	claim: v.string(),
-	sourceType: v.picklist([
-		'job_post',
-		'company_site',
-		'about_page',
-		'user_notes',
-		'linkedin'
-	]),
+	sourceType: v.picklist(['job_post', 'company_site', 'about_page', 'user_notes', 'linkedin']),
 	sourceUrl: v.optional(v.string()),
 	status: v.picklist(['proposed', 'approved', 'rejected'])
 });

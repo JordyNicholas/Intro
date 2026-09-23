@@ -18,7 +18,11 @@
 	import { loadProfile } from '$lib/profile/store';
 	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
-	import { listTemplates, loadPreferredTemplateId, savePreferredTemplateId } from '$lib/cv/templates';
+	import {
+		listTemplates,
+		loadPreferredTemplateId,
+		savePreferredTemplateId
+	} from '$lib/cv/templates';
 	import {
 		DEFAULT_LETTER_TEMPLATE_ID,
 		listLetterTemplates,
@@ -313,8 +317,7 @@
 				<textarea
 					class="field-input min-h-40 py-3"
 					placeholder="Paste the full posting if the URL fails or as the primary source…"
-					bind:value={jobPaste}
-				></textarea>
+					bind:value={jobPaste}></textarea>
 			</label>
 			<label class="flex items-start gap-3 text-sm text-ink">
 				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
@@ -364,8 +367,7 @@
 					<textarea
 						class="field-input min-h-28 py-3"
 						placeholder="Why this company, product one-liner, anything you already know…"
-						bind:value={companyNotes}
-					></textarea>
+						bind:value={companyNotes}></textarea>
 				</label>
 				<div class="flex flex-wrap gap-3">
 					<button type="button" class="btn-secondary" onclick={() => (step = 'job')}>Back</button>
@@ -381,17 +383,16 @@
 	{:else}
 		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
-				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next
-				screen. Choose outputs and models for each.
+				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next screen.
+				Choose outputs and models for each.
 			</p>
 			<div class="flex flex-wrap gap-3">
-				{#each [
-					{ id: 'letter' as const, label: 'Cover letter' },
-					{ id: 'cv' as const, label: 'CV' }
-				] as opt}
+				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt}
 					<button
 						type="button"
-						class={outputs.includes(opt.id) ? 'chip-btn-active min-h-11 px-4' : 'chip-btn min-h-11 px-4'}
+						class={outputs.includes(opt.id)
+							? 'chip-btn-active min-h-11 px-4'
+							: 'chip-btn min-h-11 px-4'}
 						onclick={() => toggleOutput(opt.id)}
 					>
 						{opt.label}

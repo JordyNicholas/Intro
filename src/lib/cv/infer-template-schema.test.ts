@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	buildUploadedTemplate,
-	inferTemplateSchemaFromText
-} from './infer-template-schema';
+import { buildUploadedTemplate, inferTemplateSchemaFromText } from './infer-template-schema';
 
 describe('inferTemplateSchemaFromText', () => {
 	it('maps heading order from a classic CV', () => {

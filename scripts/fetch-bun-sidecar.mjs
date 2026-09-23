@@ -8,7 +8,14 @@
  *   INTRO_TARGET_TRIPLE — default: `rustc -vV` host
  *   INTRO_BUN_FORCE — set to re-download
  */
-import { createWriteStream, existsSync, mkdirSync, chmodSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+	createWriteStream,
+	existsSync,
+	mkdirSync,
+	chmodSync,
+	unlinkSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';

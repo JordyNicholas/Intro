@@ -90,10 +90,9 @@ function runCli(binary: string, args: string[], timeoutMs: number): Promise<stri
 			clearTimeout(timer);
 			if (code !== 0) {
 				reject(
-					Object.assign(
-						new Error(stderr.slice(0, 300) || `CLI exited with code ${code}`),
-						{ code: 'unreachable' }
-					)
+					Object.assign(new Error(stderr.slice(0, 300) || `CLI exited with code ${code}`), {
+						code: 'unreachable'
+					})
 				);
 				return;
 			}
