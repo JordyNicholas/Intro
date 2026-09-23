@@ -18,12 +18,16 @@ export const WizardDraftSchema = v.object({
 	facts: v.array(CompanyFactSchema),
 	outputs: v.array(ApplicationOutputSchema),
 	templateId: v.string(),
+	letterTemplateId: v.optional(v.string()),
 	updatedAt: v.string()
 });
 
 export type WizardDraft = v.InferOutput<typeof WizardDraftSchema>;
 
-export function emptyWizardDraft(templateId = 'harvard-college'): WizardDraft {
+export function emptyWizardDraft(
+	templateId = 'harvard-college',
+	letterTemplateId = 'us-classic'
+): WizardDraft {
 	return {
 		step: 'job',
 		jobUrl: '',
@@ -34,6 +38,7 @@ export function emptyWizardDraft(templateId = 'harvard-college'): WizardDraft {
 		facts: [],
 		outputs: ['letter'],
 		templateId,
+		letterTemplateId,
 		updatedAt: new Date().toISOString()
 	};
 }

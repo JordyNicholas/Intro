@@ -28,6 +28,12 @@ describe('prompt factory', () => {
 	it('composes guardrails + tailor_letter context from user data', () => {
 		const built = buildPrompt('tailor_letter', {
 			lang: 'en' as const,
+			templateId: 'us-classic',
+			templateName: 'US Classic',
+			templateGuidance: ['Formal US professional tone — clear and confident, not hype.'],
+			length: 'standard' as const,
+			slots: ['opening', 'proof', 'why_company'],
+			targetParagraphs: { min: 4, max: 7 },
 			jobTitle: 'Engineer',
 			companyName: 'Acme',
 			allowlist: ['Acme', 'TypeScript'],
@@ -42,14 +48,19 @@ describe('prompt factory', () => {
 		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
 		expect(built.messages[0]?.content).toMatch(/ANTI-HALLUCINATION/i);
 		expect(built.messages[0]?.content).toMatch(/cover letter/i);
+		expect(built.messages[0]?.content).toMatch(/templateGuidance/i);
 		const user = JSON.parse(built.messages[1]!.content) as {
 			relationship: { companyName: string };
 			companyBriefing: { summary: string };
 			allowlist: string[];
+			templateId: string;
+			templateGuidance: string[];
 		};
 		expect(user.relationship.companyName).toBe('Acme');
 		expect(user.companyBriefing.summary).toMatch(/Acme/);
 		expect(user.allowlist).toContain('TypeScript');
+		expect(user.templateId).toBe('us-classic');
+		expect(user.templateGuidance[0]).toMatch(/Formal US/i);
 		expect(built.schema.required).toContain('paragraphs');
 	});
 

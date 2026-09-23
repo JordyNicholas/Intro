@@ -54,8 +54,10 @@ describe('buildLetterDeterministic', () => {
 			],
 			lang: 'en'
 		});
+		expect(letter.templateId).toBe('us-classic');
 		expect(letter.plainText).toContain('Jordan Example');
 		expect(letter.plainText).toContain('Northwind');
+		expect(letter.plainText).toMatch(/Dear Hiring Team/i);
 		expect(letter.plainText).toMatch(/PostgreSQL/i);
 		expect(letter.html).toContain('<p>');
 		const allow = allowlistFromContext({
@@ -66,5 +68,39 @@ describe('buildLetterDeterministic', () => {
 		});
 		expect(allow).toContain('Acme Cloud');
 		expect(allow).not.toContain('Invented Corp');
+	});
+
+	it('follows UK traditional slots and salutation', () => {
+		const letter = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'uk-traditional'
+		});
+		expect(letter.templateId).toBe('uk-traditional');
+		expect(letter.plainText).toMatch(/Dear Sir or Madam/i);
+		expect(letter.plainText).toMatch(/wish to apply/i);
+		expect(letter.plainText).toMatch(/Yours faithfully/i);
+		expect(letter.plainText).toMatch(/Education:/i);
+	});
+
+	it('keeps concise model shorter', () => {
+		const classic = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'us-classic'
+		});
+		const concise = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'concise'
+		});
+		expect(concise.paragraphs.length).toBeLessThan(classic.paragraphs.length);
+		expect(concise.plainText).not.toMatch(/Education:/i);
 	});
 });

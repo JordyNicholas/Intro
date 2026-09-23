@@ -13,6 +13,14 @@
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
+	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
+	import {
+		DEFAULT_LETTER_TEMPLATE_ID,
+		getLetterTemplate,
+		listLetterTemplates,
+		savePreferredLetterTemplateId
+	} from '$lib/letter/templates';
+	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	let app = $state<Application | null>(null);
@@ -24,6 +32,7 @@
 	let lang = $state<'en' | 'pt'>('en');
 	let cvLang = $state<'en' | 'pt'>('en');
 	let templates = $state<CvTemplate[]>([]);
+	let letterTemplates = $state<LetterTemplate[]>([]);
 
 	$effect(() => {
 		if (!browser) return;
@@ -34,6 +43,7 @@
 		const id = page.params.id;
 		app = id ? getApplication(id) : null;
 		templates = listTemplates();
+		letterTemplates = listLetterTemplates();
 		if (app?.letterLang) lang = app.letterLang;
 		if (app?.cvLang) cvLang = app.cvLang;
 		ready = true;
@@ -73,6 +83,12 @@
 		persist({ ...app, templateId: id });
 	}
 
+	function setLetterTemplate(id: string) {
+		if (!app) return;
+		persist({ ...app, letterTemplateId: id });
+		savePreferredLetterTemplateId(id);
+	}
+
 	async function generateLetter() {
 		if (!app) return;
 		const profile = loadProfile();
@@ -110,13 +126,14 @@
 				letterHtml: data.html,
 				letterLang: data.lang,
 				letterVia: data.via,
+				letterTemplateId: data.letterTemplateId ?? app.letterTemplateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
 			notice =
 				data.via === 'llm'
-					? 'Letter tailored with your AI connection (facts allowlisted).'
-					: 'Letter built deterministically from your profile and approved facts.';
+					? `Letter tailored with ${getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name} (facts allowlisted).`
+					: `Letter built with ${getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name} (deterministic).`;
 		} catch {
 			error = 'Could not reach generate endpoint.';
 		} finally {
@@ -241,6 +258,9 @@
 					{/if}
 					{#if app.letterVia}
 						· Letter via {app.letterVia}
+					{/if}
+					{#if app.letterTemplateId}
+						· Letter model {getLetterTemplate(app.letterTemplateId).name}
 					{/if}
 					{#if app.companyBriefing}
 						· Briefing {app.companyBriefing.via ?? 'saved'}
@@ -410,6 +430,12 @@
 							</button>
 						</div>
 					</div>
+
+					<LetterTemplatePicker
+						templates={letterTemplates}
+						selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
+						onSelect={setLetterTemplate}
+					/>
 
 					<button type="button" class="btn-primary" disabled={busy} onclick={generateLetter}>
 						{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}

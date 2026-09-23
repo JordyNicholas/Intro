@@ -32,4 +32,6 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 | `br-estrategico` | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized) |
 | `blank` | User-defined order |
 
-See `src/lib/domain/template.ts` for `source` metadata (`name`, `org`, `url`, `notes`, optional `referenceFile`) and per-template `guidance` strings fed to `tailor_cv`.
+## Cover letter models
+
+See [`letter-models.md`](./letter-models.md) — curated letter shapes (`us-classic`, `uk-traditional`, `br-formal`, `concise`) with slots + guidance.

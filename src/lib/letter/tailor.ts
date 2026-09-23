@@ -1,5 +1,11 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
+import type { LetterTemplate } from '$lib/domain/letter-template';
+import {
+	getLetterTemplate,
+	letterClose,
+	letterSalutation
+} from '$lib/domain/letter-template';
 import {
 	buildLetterDeterministic,
 	type LetterBuildInput,
@@ -22,8 +28,15 @@ export type TailorLetterInput = LetterBuildInput & {
 export async function tailorLetter(
 	input: TailorLetterInput,
 	provider: LlmProvider | null
-): Promise<BuiltLetter & { via: 'deterministic' | 'llm'; companyBriefing?: CompanyBriefing }> {
-	const base = buildLetterDeterministic(input);
+): Promise<
+	BuiltLetter & {
+		via: 'deterministic' | 'llm';
+		companyBriefing?: CompanyBriefing;
+	}
+> {
+	const template: LetterTemplate = input.template ?? getLetterTemplate(input.templateId);
+	const withTemplate: LetterBuildInput = { ...input, template };
+	const base = buildLetterDeterministic(withTemplate);
 
 	const facts = input.companyFacts?.length
 		? input.companyFacts
@@ -54,9 +67,17 @@ export async function tailorLetter(
 	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
 	allowlist.push(...companyBriefing.themes);
 
+	const { min, max } = template.targetParagraphs;
+
 	try {
 		const { messages, schema } = buildPrompt('tailor_letter', {
 			lang: input.lang,
+			templateId: template.id,
+			templateName: template.name,
+			templateGuidance: template.guidance,
+			length: template.length,
+			slots: template.slots,
+			targetParagraphs: template.targetParagraphs,
 			candidateName: input.profile.identity.fullName,
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: input.job.jobTitle,
@@ -80,20 +101,20 @@ export async function tailorLetter(
 		const paragraphs = (result.paragraphs ?? [])
 			.map((p) => p.trim())
 			.filter((p) => p.length > 20)
-			.slice(0, 8);
+			.slice(0, max);
 
-		if (paragraphs.length < 3) {
+		if (paragraphs.length < min) {
 			return { ...base, via: 'deterministic', companyBriefing };
 		}
 
 		const safe = paragraphs.filter((p) => textLooksGrounded(p, allowlist));
-		if (safe.length < 3) {
+		if (safe.length < min) {
 			return { ...base, via: 'deterministic', companyBriefing };
 		}
 
 		const name = input.profile.identity.fullName?.trim() || 'Candidate';
-		const hello = input.lang === 'en' ? 'Dear Hiring Team,' : 'Prezada equipe de seleção,';
-		const signoff = input.lang === 'en' ? 'Sincerely,' : 'Atenciosamente,';
+		const hello = letterSalutation(template, input.lang);
+		const signoff = letterClose(template, input.lang);
 		const header = [
 			input.profile.identity.fullName,
 			input.profile.identity.headline,
@@ -112,7 +133,14 @@ export async function tailorLetter(
 			`<p>${escape(signoff)}<br>${escape(name)}</p>`
 		].join('');
 
-		return { html, plainText, paragraphs: safe, via: 'llm', companyBriefing };
+		return {
+			html,
+			plainText,
+			paragraphs: safe,
+			templateId: template.id,
+			via: 'llm',
+			companyBriefing
+		};
 	} catch {
 		return { ...base, via: 'deterministic', companyBriefing };
 	}

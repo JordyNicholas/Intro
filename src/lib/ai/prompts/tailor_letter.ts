@@ -2,6 +2,13 @@ import type { PromptModule } from './types';
 
 export type TailorLetterContext = {
 	lang: 'en' | 'pt';
+	templateId: string;
+	templateName: string;
+	/** Editorial writing rules from the chosen letter model. */
+	templateGuidance: string[];
+	length: 'standard' | 'concise' | 'brief';
+	slots: string[];
+	targetParagraphs: { min: number; max: number };
 	candidateName?: string;
 	candidateHeadline?: string;
 	jobTitle?: string;
@@ -22,10 +29,12 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',
 		'Relate the candidate (draft + allowlist), the job, and the company briefing into a coherent formal letter body.',
+		'Follow templateGuidance as editorial rules for this letter model (tone, length, emphasis) — still never invent facts.',
+		'Respect targetParagraphs min/max and the spirit of the slot order (slots) — tighten, do not invent new sections of fact.',
 		'When companyBriefing is present, use it for a grounded “why this company” angle — never invent culture or metrics beyond it.',
 		'Use formal professional wording. Prefer concrete overlap (skills, domain, themes) over generic enthusiasm.',
 		'Keep salutation and sign-off out of the paragraphs array — body only.',
-		'Return JSON: { "paragraphs": string[] } with 4–7 short paragraphs.'
+		'Return JSON: { "paragraphs": string[] }.'
 	].join(' '),
 	schema: {
 		type: 'object',
@@ -38,6 +47,12 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	buildContext: (input) => ({
 		pipeline: 'profile + job + companyBriefing → tailored cover letter',
 		lang: input.lang,
+		templateId: input.templateId,
+		templateName: input.templateName,
+		templateGuidance: input.templateGuidance,
+		length: input.length,
+		slots: input.slots,
+		targetParagraphs: input.targetParagraphs,
 		relationship: {
 			candidateName: input.candidateName,
 			candidateHeadline: input.candidateHeadline,

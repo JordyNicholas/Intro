@@ -19,8 +19,16 @@
 	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { listTemplates, loadPreferredTemplateId, savePreferredTemplateId } from '$lib/cv/templates';
+	import {
+		DEFAULT_LETTER_TEMPLATE_ID,
+		listLetterTemplates,
+		loadPreferredLetterTemplateId,
+		savePreferredLetterTemplateId
+	} from '$lib/letter/templates';
 	import type { CvTemplate } from '$lib/domain/template';
+	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
+	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
 	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
 
 	const STEP_META = [
@@ -38,7 +46,9 @@
 	let facts = $state<CompanyFact[]>([]);
 	let outputs = $state<ApplicationOutput[]>(['letter']);
 	let templates = $state<CvTemplate[]>([]);
+	let letterTemplates = $state<LetterTemplate[]>([]);
 	let templateId = $state('harvard-college');
+	let letterTemplateId = $state(DEFAULT_LETTER_TEMPLATE_ID);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
@@ -54,7 +64,8 @@
 			job,
 			facts,
 			outputs,
-			templateId
+			templateId,
+			letterTemplateId
 		};
 	}
 
@@ -73,6 +84,7 @@
 		facts = draft.facts;
 		outputs = draft.outputs.length ? draft.outputs : ['letter'];
 		templateId = draft.templateId;
+		letterTemplateId = draft.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID;
 	}
 
 	onMount(() => {
@@ -85,13 +97,16 @@
 			return;
 		}
 		templates = listTemplates();
+		letterTemplates = listLetterTemplates();
 		const draft = loadWizardDraft();
 		if (draft) {
 			applyDraft(draft);
 			const preferred = loadPreferredTemplateId();
 			if (preferred) templateId = preferred;
+			letterTemplateId = loadPreferredLetterTemplateId();
 		} else {
 			templateId = loadPreferredTemplateId();
+			letterTemplateId = loadPreferredLetterTemplateId();
 		}
 		hydrated = true;
 
@@ -116,6 +131,7 @@
 		void facts;
 		void outputs;
 		void templateId;
+		void letterTemplateId;
 		persistDraft();
 	});
 
@@ -131,6 +147,11 @@
 	function selectTemplate(id: string) {
 		templateId = id;
 		savePreferredTemplateId(id);
+	}
+
+	function selectLetterTemplate(id: string) {
+		letterTemplateId = id;
+		savePreferredLetterTemplateId(id);
 	}
 
 	async function ingestJob() {
@@ -210,6 +231,7 @@
 			outputs,
 			profileId: profile?.id,
 			templateId: outputs.includes('cv') ? templateId : undefined,
+			letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,
 			companyWebsite: companyWebsite.trim() || undefined,
 			companyNotes: companyNotes.trim() || undefined,
 			companyFacts: facts
@@ -338,7 +360,7 @@
 		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
 				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next
-				screen. Choose outputs and (for CV) a template.
+				screen. Choose outputs and models for each.
 			</p>
 			<div class="flex flex-wrap gap-3">
 				{#each [
@@ -354,6 +376,16 @@
 					</button>
 				{/each}
 			</div>
+
+			{#if outputs.includes('letter')}
+				<div class="border-t border-rule/70 pt-5">
+					<LetterTemplatePicker
+						templates={letterTemplates}
+						selectedId={letterTemplateId}
+						onSelect={selectLetterTemplate}
+					/>
+				</div>
+			{/if}
 
 			{#if outputs.includes('cv')}
 				<div class="border-t border-rule/70 pt-5">
