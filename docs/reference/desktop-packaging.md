@@ -1,6 +1,6 @@
 # Desktop packaging — Intro
 
-**Status:** Working notes for unsigned builds + signing later  
+**Status:** Packaged studio server + CI signing gates  
 **Companion:** [`../decisions/001-desktop-tauri.md`](../decisions/001-desktop-tauri.md) · [`../../src-tauri/README.md`](../../src-tauri/README.md)
 
 ## Dev vs package
@@ -8,24 +8,21 @@
 | Mode | Command | What loads |
 | ---- | ------- | ---------- |
 | Env flags only | `bun run desktop:dev` | Vite on `:4317` with CLI + keychain secretRef |
-| Studio sidecar script | `bun run studio:serve` | Preview if `build/` exists, else Vite `dev` |
+| Studio sidecar script | `bun run studio:serve` | Packaged resources → `build/` → Vite `dev` |
+| Desktop Node build | `bun run build:desktop` | `@sveltejs/adapter-node` → `build/` |
+| Stage for Tauri | `bun run package:studio-resources` | Copies `build/` → `src-tauri/resources/studio/` |
 | Tauri + Vite | `bun run tauri:dev` | Native shell; `devUrl` → `:4317` |
-| Packaged app | `bun run tauri:build` | Bootstrap UI calls `ensure_studio` (spawn `studio:serve` when the repo is found), then navigates to `:4317` |
+| Packaged app | `bun run tauri:build` | `beforeBuildCommand` builds + packs studio; `ensure_studio` starts it |
 
-### `ensure_studio` (sidecar spawn)
+### `ensure_studio` (embedded runtime)
 
-The packaged shell probes `127.0.0.1:4317`. If it is down, Tauri runs:
+Order of operations when `:4317` is down:
 
-```bash
-bun run studio:serve
-```
+1. **Packaged resources** — `resource_dir/studio/index.js` (adapter-node output). Spawn with **bun**, then **node**.
+2. **Repo checkout** — `bun run studio:serve` from `INTRO_REPO_ROOT` or a discovered Intro root.
+3. Otherwise surface a clear error in the bootstrap UI.
 
-from the Intro checkout. Resolution order:
-
-1. `INTRO_REPO_ROOT` (absolute path to the repo)
-2. Walk from cwd / executable looking for `package.json` + `src-tauri/`
-
-Requirements: **Bun on `PATH`**. A fully embedded Node/Bun binary inside the installer is still a follow-up.
+Still requires Bun or Node on the machine PATH (the JS runtime is not vendored into the installer yet — that remains a size/trade-off follow-up).
 
 ## Unsigned installers
 
@@ -33,19 +30,19 @@ Requirements: **Bun on `PATH`**. A fully embedded Node/Bun binary inside the ins
 bun run tauri:build
 ```
 
-Artifacts land under `src-tauri/target/release/bundle/` (platform-specific). These are **unsigned**.
+Artifacts: `src-tauri/target/release/bundle/`. CI Linux job: [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml).
 
-CI: [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml) builds a Linux unsigned bundle on `v*` tags or `workflow_dispatch`.
+## Signing (secrets in GitHub only)
 
-## Signing later (no secrets in-repo)
+Do **not** commit certificates or passwords. Configure repository secrets, then tag `v*` or run **Desktop build** via `workflow_dispatch`:
 
-Do **not** commit certificates, notary credentials, or Apple/Windows secrets. When ready:
+| Platform | Job runs when these secrets are set |
+| -------- | ----------------------------------- |
+| macOS | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `KEYCHAIN_PASSWORD`, plus notary `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` |
+| Windows | `TAURI_SIGNING_PRIVATE_KEY` (and optional `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) |
+| Linux | Always builds **unsigned** AppImage/deb |
 
-1. **macOS** — Developer ID Application cert + notarytool; configure via Tauri env (`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`) or CI OIDC. See Tauri “macOS code signing” docs.
-2. **Windows** — Authenticode cert; set `TAURI_SIGNING_PRIVATE_KEY` / certificate thumbprint per Tauri Windows signing docs.
-3. **Linux** — usually distribute `.deb`/`.AppImage` unsigned or via distro packaging; optional GPG detach-sign of checksums.
-
-Prefer CI secrets managers over local `.env` files checked into git. The macOS signed job in `desktop-build.yml` is intentionally disabled (`if: false`) until those secrets exist.
+Missing secrets → signed jobs are skipped (no failure).
 
 ## Keychain
 
