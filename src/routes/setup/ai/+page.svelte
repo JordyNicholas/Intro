@@ -50,6 +50,10 @@
 	let ollamaModels = $state<string[]>([]);
 	let ollamaModelsLoading = $state(false);
 	let ollamaModelsError = $state<string | null>(null);
+	/** Live models from Cursor CLI (`agent --list-models`). */
+	let cliModels = $state<{ id: string; label: string }[]>([]);
+	let cliModelsLoading = $state(false);
+	let cliModelsError = $state<string | null>(null);
 
 	const step = $derived(steps[stepIndex]);
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
@@ -63,6 +67,13 @@
 			id,
 			label: id,
 			note: 'Installed on this Ollama daemon'
+		}))
+	);
+	const cliLiveSuggestions = $derived(
+		cliModels.map((m) => ({
+			id: m.id,
+			label: m.label,
+			note: 'From agent --list-models on this machine'
 		}))
 	);
 
@@ -108,6 +119,12 @@
 		provider = id;
 		model = DEFAULT_MODELS[id] ?? '';
 		if (id === 'ollama') endpoint = DEFAULT_ENDPOINTS.ollama;
+		// Cursor / Claude Code send prompts off-machine — require allowExternal.
+		if (id === 'cursor-cli' || id === 'claude-code') {
+			allowExternal = true;
+		}
+		cliModels = [];
+		cliModelsError = null;
 		testResult = null;
 		stepIndex = steps.indexOf('connect');
 	}
@@ -158,6 +175,9 @@
 		if (provider === 'ollama') {
 			void refreshOllamaModels();
 		}
+		if (provider === 'cursor-cli') {
+			void refreshCliModels();
+		}
 	}
 
 	async function refreshOllamaModels() {
@@ -188,6 +208,38 @@
 			ollamaModelsError = 'Could not reach Intro’s Ollama models endpoint.';
 		} finally {
 			ollamaModelsLoading = false;
+		}
+	}
+
+	async function refreshCliModels() {
+		if (provider !== 'cursor-cli') return;
+		cliModelsLoading = true;
+		cliModelsError = null;
+		try {
+			const params = new URLSearchParams({ provider: 'cursor-cli' });
+			if (binaryPath.trim()) params.set('binaryPath', binaryPath.trim());
+			const res = await fetch(`/api/ai/cli-models?${params}`);
+			const data = (await res.json()) as {
+				ok?: boolean;
+				models?: { id: string; label: string }[];
+				message?: string;
+			};
+			if (!data.ok || !Array.isArray(data.models)) {
+				cliModels = [];
+				cliModelsError = data.message ?? 'Could not list Cursor CLI models.';
+				return;
+			}
+			cliModels = data.models;
+			if (cliModels.length && model && !cliModels.some((m) => m.id === model)) {
+				model = cliModels[0]?.id ?? model;
+			} else if (cliModels.length && !model.trim()) {
+				model = cliModels[0]?.id ?? '';
+			}
+		} catch {
+			cliModels = [];
+			cliModelsError = 'Could not reach Intro’s CLI models endpoint.';
+		} finally {
+			cliModelsLoading = false;
 		}
 	}
 
@@ -347,7 +399,9 @@
 								<input
 									class="field-input"
 									type="text"
-									placeholder="Auto-detect on PATH"
+									placeholder={provider === 'cursor-cli'
+										? 'agent (or cursor-agent) on PATH'
+										: 'Auto-detect on PATH'}
 									bind:value={binaryPath}
 								/>
 							</label>
@@ -355,6 +409,14 @@
 								<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
 								<span>Allow prompts to leave this machine when the CLI requires it.</span>
 							</label>
+							{#if provider === 'cursor-cli'}
+								<p class="text-sm text-ink-muted">
+									Install Cursor CLI, run <code class="text-ink">agent login</code>, and use the
+									desktop shell (<code class="text-ink">bun run tauri:dev</code> or
+									<code class="text-ink">INTRO_DESKTOP=1</code>). Details:
+									<code class="text-ink">docs/howto/cli-providers.md</code>.
+								</p>
+							{/if}
 						{/if}
 						<div class="flex flex-wrap gap-3">
 							<button type="button" class="btn-secondary" onclick={back}>Back</button>
@@ -446,6 +508,82 @@
 									</p>
 								{/if}
 								{#if !ollamaLiveSuggestions.length || ollamaModelsError}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each otherSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+														>{suggestion.id}</span
+													>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
+						{:else if provider === 'cursor-cli'}
+							<div class="space-y-2">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<p class="text-sm text-ink-muted">
+										Models from your Cursor account via <code class="text-ink"
+											>agent --list-models</code
+										>. Leave blank to use the CLI default.
+									</p>
+									<button
+										type="button"
+										class="btn-outline text-xs"
+										disabled={cliModelsLoading}
+										onclick={() => void refreshCliModels()}
+									>
+										{cliModelsLoading ? 'Refreshing…' : 'Refresh list'}
+									</button>
+								</div>
+								{#if cliModelsError}
+									<p class="status-note" data-tone="fail" role="status">
+										<span class="status-note__label">CLI</span>
+										{cliModelsError} Showing suggested ids below — or paste any id from
+										<code class="text-ink">agent --list-models</code>.
+									</p>
+								{/if}
+								{#if cliLiveSuggestions.length}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each cliLiveSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+														>{suggestion.id}</span
+													>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{:else if !cliModelsLoading && !cliModelsError}
+									<p class="text-sm text-ink-muted">
+										No models returned yet. Sign in with
+										<code class="text-ink">agent login</code>, then refresh — or pick a suggestion:
+									</p>
+								{/if}
+								{#if !cliLiveSuggestions.length || cliModelsError}
 									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
 										{#each otherSuggestions as suggestion (suggestion.id)}
 											<li>

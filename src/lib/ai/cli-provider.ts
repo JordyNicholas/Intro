@@ -23,7 +23,10 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 	return {
 		id: options.id,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
-			if (!options.allowExternal && options.id.includes('cursor')) {
+			if (
+				!options.allowExternal &&
+				(options.id.includes('cursor') || options.id === 'claude-code')
+			) {
 				throw Object.assign(
 					new Error('This CLI requires allowExternal when prompts leave the machine.'),
 					{ code: 'external_blocked' }
@@ -42,7 +45,7 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 					const res = await fetch('/api/ai/cli-complete', {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
-						body: JSON.stringify(payload)
+						body: JSON.stringify({ ...payload, provider: options.id })
 					});
 					const data = (await res.json()) as {
 						ok?: boolean;

@@ -45,6 +45,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 - Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup` (append `· re-enter key` when the session secret is missing).
 - Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.
 - **Ollama model step:** `GET /api/ai/ollama-models?endpoint=…` proxies the daemon’s `/api/tags` so the wizard lists installed models (with suggested pulls as fallback).
+- **Cursor CLI model step:** `GET /api/ai/cli-models?provider=cursor-cli` runs `agent --list-models` (desktop only) and falls back to suggested ids.
 
 ---
 
@@ -155,7 +156,7 @@ Core studio AI steps (ingest assist, company extract, tailor CV/letter) all call
 2. Gemini API (BYOK) — **wired**
 3. OpenAI / OpenRouter (BYOK) — **wired**
 4. Ollama (local) — **wired**
-5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists — **open**
+5. CLI adapters (Gemini CLI, Cursor CLI, Claude Code) when desktop runtime exists — **wired** (`cli-invoke` + spawn; Cursor model list via `--list-models`)
 
 Expand the registry without changing the wizard shell.
 

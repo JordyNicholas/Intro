@@ -64,9 +64,9 @@ export const DEFAULT_MODELS: Record<string, string> = {
 	openai: 'gpt-4.1-mini',
 	openrouter: 'openai/gpt-4.1-mini',
 	ollama: 'llama3.2',
-	'gemini-cli': '',
-	'cursor-cli': '',
-	'claude-code': ''
+	'gemini-cli': 'gemini-2.5-flash',
+	'cursor-cli': 'auto',
+	'claude-code': 'sonnet'
 };
 
 export const DEFAULT_ENDPOINTS: Record<string, string> = {

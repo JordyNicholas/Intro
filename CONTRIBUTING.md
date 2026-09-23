@@ -4,7 +4,7 @@ Thanks for helping make Intro better. This guide is for people who want to chang
 
 ## Before you start
 
-1. Read [docs/HOWTO.md](docs/HOWTO.md) so you know the product path.
+1. Read [docs/HOWTO.md](docs/HOWTO.md) (and [CLI providers](docs/howto/cli-providers.md) if you touch desktop AI) so you know the product path.
 2. Skim [docs/design/SOLUTION_DESIGN.md](docs/design/SOLUTION_DESIGN.md) and [docs/design/STACK.md](docs/design/STACK.md).
 3. Prefer small, focused pull requests (one concern per PR).
 
