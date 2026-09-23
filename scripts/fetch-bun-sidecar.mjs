@@ -4,20 +4,21 @@
  * Output: src-tauri/binaries/intro-bun-<target-triple>[.exe]
  *
  * Env:
- *   INTRO_BUN_VERSION  — default 1.2.23 (override to pin)
+ *   INTRO_BUN_VERSION  — default from bun-runtime.mjs
  *   INTRO_TARGET_TRIPLE — default: `rustc -vV` host
+ *   INTRO_BUN_FORCE — set to re-download
  */
-import { createWriteStream, existsSync, mkdirSync, chmodSync, unlinkSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, chmodSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
+import { DEFAULT_BUN_VERSION, TRIPLE_MAP, bunReleaseUrl } from './lib/bun-runtime.mjs';
 
 const root = resolve(import.meta.dir, '..');
 const binariesDir = join(root, 'src-tauri', 'binaries');
-const version = process.env.INTRO_BUN_VERSION ?? '1.2.23';
+const version = process.env.INTRO_BUN_VERSION ?? DEFAULT_BUN_VERSION;
 
 function hostTriple() {
 	if (process.env.INTRO_TARGET_TRIPLE?.trim()) return process.env.INTRO_TARGET_TRIPLE.trim();
@@ -26,15 +27,6 @@ function hostTriple() {
 	if (!match) throw new Error('Could not parse rustc host triple');
 	return match[1];
 }
-
-/** @type {Record<string, { bun: string; archive: 'zip' | 'tgz'; exe?: boolean }>} */
-const TRIPLE_MAP = {
-	'x86_64-unknown-linux-gnu': { bun: 'linux-x64', archive: 'zip' },
-	'aarch64-unknown-linux-gnu': { bun: 'linux-aarch64', archive: 'zip' },
-	'x86_64-apple-darwin': { bun: 'darwin-x64', archive: 'zip' },
-	'aarch64-apple-darwin': { bun: 'darwin-aarch64', archive: 'zip' },
-	'x86_64-pc-windows-msvc': { bun: 'windows-x64', archive: 'zip', exe: true }
-};
 
 const triple = hostTriple();
 const mapping = TRIPLE_MAP[triple];
@@ -52,7 +44,7 @@ if (existsSync(outPath) && !process.env.INTRO_BUN_FORCE) {
 	process.exit(0);
 }
 
-const url = `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-${mapping.bun}.zip`;
+const url = bunReleaseUrl(version, mapping.bun);
 console.log(`Fetching ${url}`);
 
 const res = await fetch(url);
@@ -62,10 +54,8 @@ if (!res.ok) {
 }
 
 const zipPath = join(tmpdir(), `intro-bun-${version}-${mapping.bun}.zip`);
-const file = createWriteStream(zipPath);
-await pipeline(Readable.fromWeb(res.body), file);
+await pipeline(Readable.fromWeb(res.body), createWriteStream(zipPath));
 
-// Prefer system unzip; fall back to bun's built-in via JS unzip if needed.
 const extractDir = join(tmpdir(), `intro-bun-extract-${Date.now()}`);
 mkdirSync(extractDir, { recursive: true });
 try {
@@ -73,8 +63,7 @@ try {
 		stdio: 'inherit'
 	});
 } catch {
-	// Busybox / environments without unzip — use bun's ZipReader if available later.
-	console.error('unzip failed; install unzip or extract manually');
+	console.error('unzip failed; install unzip');
 	process.exit(1);
 }
 
@@ -96,10 +85,8 @@ try {
 	/* ignore */
 }
 
-// Placeholder so `binaries/intro-bun` path exists for tooling that lists without triple
 const placeholder = join(binariesDir, 'README.md');
 if (!existsSync(placeholder)) {
-	const { writeFileSync } = await import('node:fs');
 	writeFileSync(
 		placeholder,
 		[
