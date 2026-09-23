@@ -122,7 +122,7 @@ AiConnection  // see ai-connection.md
 3. **Paste** → structure
 4. Manual form always available
 
-Each path has its own prompt module (`ingest_pdf` | `ingest_linkedin_url` | `ingest_paste`) + shared `normalize_profile`. Runtime today: heuristic parsers; LLM modules are registered for later assist.
+Each path uses heuristic parsers, then optional shared `normalize_profile` when `assist` is on.
 
 ### Job
 
@@ -153,7 +153,6 @@ Facts land as `proposed`; generation uses **approved** only (or explicit “appr
 ```text
 src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
   types.ts · guardrails.ts · builder.ts
-  ingest_pdf.ts · ingest_linkedin_url.ts · ingest_paste.ts
   normalize_profile.ts
   extract_job.ts · extract_company.ts
   brief_company.ts           # intermediate CompanyBriefing
