@@ -188,6 +188,12 @@
 			if (data.warning) warning = String(data.warning);
 			if (String(data.via ?? '').includes('paste_fallback')) {
 				warning = data.warning ?? 'URL failed — used pasted description.';
+			} else if (String(data.via ?? '').includes('llm')) {
+				warning = 'Job extract refined with AI assist (grounded claims only).';
+			} else if (assist) {
+				warning = 'AI assist unavailable or fell back — used deterministic job extract.';
+			} else {
+				warning = data.warning ? String(data.warning) : null;
 			}
 			step = 'company';
 		} catch {
@@ -222,7 +228,14 @@
 				return;
 			}
 			if (data.ok && Array.isArray(data.facts)) {
-				facts = [...facts, ...(data.facts as CompanyFact[])];
+				const incoming = data.facts as CompanyFact[];
+				facts = [...facts, ...incoming];
+				const via = String(data.via ?? '');
+				if (via === 'llm') {
+					warning = `Company research used AI assist (${incoming.length} new proposed fact${incoming.length === 1 ? '' : 's'}).`;
+				} else if (incoming.length) {
+					warning = `Company research added ${incoming.length} proposed fact${incoming.length === 1 ? '' : 's'} (deterministic).`;
+				}
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
 			step = 'outputs';
@@ -326,9 +339,10 @@
 					Use AI to refine job extract
 					<span class="block text-ink-muted">
 						{#if canAssist}
-							Still starts from deterministic parse; LLM only keeps grounded claims.
+							Assist is <strong>on</strong> for this wizard when checked — including company research
+							next. Still starts from deterministic parse; LLM only keeps grounded claims.
 						{:else}
-							Needs a ready AI connection (not Manual).
+							Needs a ready AI connection (not Manual). Opt-in stays off until you connect.
 						{/if}
 					</span>
 				</span>
@@ -369,6 +383,20 @@
 						class="field-input min-h-28 py-3"
 						placeholder="Why this company, product one-liner, anything you already know…"
 						bind:value={companyNotes}></textarea>
+				</label>
+				<label class="flex items-start gap-3 text-sm text-ink">
+					<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
+					<span>
+						Use AI to refine company facts
+						<span class="block text-ink-muted">
+							{#if canAssist}
+								Same assist setting as the job step. Heuristic facts first; LLM only adds grounded
+								claims.
+							{:else}
+								Needs a ready AI connection (not Manual).
+							{/if}
+						</span>
+					</span>
 				</label>
 				<div class="flex flex-wrap gap-3">
 					<button type="button" class="btn-secondary" onclick={() => (step = 'job')}>Back</button>
