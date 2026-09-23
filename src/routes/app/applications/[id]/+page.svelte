@@ -24,6 +24,14 @@
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 	import type { Component } from 'svelte';
 	import { onDestroy } from 'svelte';
+	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
+
+	type EditorProps = {
+		html: string;
+		onChange?: (html: string) => void;
+		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
+		reviseEnabled?: boolean;
+	};
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -36,10 +44,9 @@
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	/** Lazy TipTap editor — loaded only when a draft exists (P1). */
-	let LetterEditor = $state<Component<{ html: string; onChange?: (html: string) => void }> | null>(
-		null
-	);
+	let LetterEditor = $state<Component<EditorProps> | null>(null);
 	let editorLoading = $state(false);
+	let reviseEnabled = $state(false);
 
 	const persistDraft = debounce((next: Application) => {
 		saveApplication(next);
@@ -60,6 +67,8 @@
 		letterTemplates = nextLetterTemplates;
 		if (nextApp?.letterLang) lang = nextApp.letterLang;
 		if (nextApp?.cvLang) cvLang = nextApp.cvLang;
+		const connection = loadConnection();
+		reviseEnabled = Boolean(connection && connection.status === 'ready');
 		ready = true;
 		if (!nextApp) notice = 'Application not found.';
 	});
@@ -246,6 +255,85 @@
 		const next = { ...app, cvHtml: html };
 		app = next;
 		persistDraft(next);
+	}
+
+	function reviseNotice(
+		via: string,
+		fallbackReason: TailorFallbackReason | undefined,
+		latencyMs?: number
+	) {
+		const latency = typeof latencyMs === 'number' ? ` · ${latencyMs}ms` : '';
+		if (via === 'llm') {
+			notice = `Selection rewritten with grounded AI assist${latency}.`;
+			return;
+		}
+		switch (fallbackReason) {
+			case 'no_provider':
+				notice = `Rewrite needs a ready AI connection (Manual keeps the original).${latency}`;
+				break;
+			case 'ungrounded':
+				notice = `Rewrite failed grounding checks — kept your original text.${latency}`;
+				break;
+			case 'incomplete':
+				notice = `Rewrite returned too little text — kept your original.${latency}`;
+				break;
+			case 'error':
+				notice = `Rewrite request failed — kept your original text.${latency}`;
+				break;
+			default:
+				notice = `Selection unchanged.${latency}`;
+		}
+	}
+
+	async function reviseSelection(
+		kind: 'letter' | 'cv',
+		req: ReviseSelectionRequest
+	): Promise<string | null> {
+		if (!app) return null;
+		const profile = loadProfile();
+		if (!profile) {
+			error = 'Import a profile first (Studio → Profile).';
+			return null;
+		}
+		error = null;
+		try {
+			const connection = loadConnection();
+			const res = await fetch('/api/revise', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					application: app,
+					profile,
+					connection,
+					lang: kind === 'cv' ? cvLang : lang,
+					documentKind: kind,
+					selectedText: req.selectedText,
+					surroundingText: req.surroundingText
+				})
+			});
+			const data = await res.json();
+			if (!data.ok) {
+				error = data.message ?? 'Rewrite failed.';
+				return null;
+			}
+			reviseNotice(
+				data.via,
+				data.fallbackReason as TailorFallbackReason | undefined,
+				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
+			);
+			return data.via === 'llm' ? String(data.text ?? '') : null;
+		} catch {
+			error = 'Could not reach revise endpoint.';
+			return null;
+		}
+	}
+
+	async function reviseLetterSelection(req: ReviseSelectionRequest) {
+		return reviseSelection('letter', req);
+	}
+
+	async function reviseCvSelection(req: ReviseSelectionRequest) {
+		return reviseSelection('cv', req);
 	}
 
 	async function exportLetterDocx() {
@@ -510,14 +598,20 @@
 						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit</p>
 						<h2 class="font-display text-xl font-semibold">Refine in place</h2>
 						<p class="text-sm text-ink-muted">
-							Edits save in this browser. Regenerate replaces the draft if you confirm.
+							Edits save in this browser. Select text to rewrite in place when AI is connected.
+							Regenerate replaces the draft if you confirm.
 						</p>
 					</div>
 					{#if app.cvHtml}
 						<div class="space-y-2">
 							<h3 class="font-display text-lg font-semibold">CV draft</h3>
 							{#if LetterEditor}
-								<LetterEditor html={app.cvHtml} onChange={onCvChange} />
+								<LetterEditor
+									html={app.cvHtml}
+									onChange={onCvChange}
+									{reviseEnabled}
+									onReviseSelection={reviseCvSelection}
+								/>
 							{:else}
 								<p class="text-sm text-ink-muted">Loading editor…</p>
 							{/if}
@@ -527,7 +621,12 @@
 						<div class="space-y-2">
 							<h3 class="font-display text-lg font-semibold">Letter draft</h3>
 							{#if LetterEditor}
-								<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
+								<LetterEditor
+									html={app.letterHtml}
+									onChange={onLetterChange}
+									{reviseEnabled}
+									onReviseSelection={reviseLetterSelection}
+								/>
 							{:else}
 								<p class="text-sm text-ink-muted">Loading editor…</p>
 							{/if}

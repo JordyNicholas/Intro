@@ -1,0 +1,58 @@
+import type { PromptModule } from './types';
+
+export type ReviseInPlaceContext = {
+	lang: 'en' | 'pt';
+	documentKind: 'letter' | 'cv';
+	selectedText: string;
+	/** Nearby draft text for tone continuity (optional). */
+	surroundingText?: string;
+	candidateName?: string;
+	candidateHeadline?: string;
+	jobTitle?: string;
+	companyName?: string;
+	jobKeywords?: string[];
+	companyBriefing?: {
+		summary: string;
+		themes: string[];
+		toneNotes?: string;
+	};
+	allowlist: string[];
+};
+
+export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
+	step: 'revise_in_place',
+	useGuardrails: true,
+	instructions: [
+		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
+		'Improve clarity, formality, and fit to the job/company — do not invent facts.',
+		'Use only the allowlist and other fields in the user JSON. Prefer rephrasing selectedText.',
+		'When companyBriefing is present, stay consistent with it; never add new company claims.',
+		'Keep roughly the same length (±30%). Match lang (en or pt).',
+		'Return a single rewritten passage as plain text (no markdown fences, no salutation/sign-off unless already in the selection).',
+		'Return JSON: { "text": string }.'
+	].join(' '),
+	schema: {
+		type: 'object',
+		properties: {
+			text: { type: 'string' }
+		},
+		required: ['text'],
+		additionalProperties: false
+	},
+	buildContext: (input) => ({
+		pipeline: 'selected draft span → grounded rewrite in place',
+		lang: input.lang,
+		documentKind: input.documentKind,
+		relationship: {
+			candidateName: input.candidateName,
+			candidateHeadline: input.candidateHeadline,
+			jobTitle: input.jobTitle,
+			companyName: input.companyName,
+			jobKeywords: input.jobKeywords ?? []
+		},
+		companyBriefing: input.companyBriefing ?? null,
+		allowlist: input.allowlist,
+		selectedText: input.selectedText,
+		surroundingText: input.surroundingText ?? null
+	})
+};

@@ -1,0 +1,88 @@
+import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
+import type { Profile } from '$lib/domain/profile';
+import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
+import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import { buildPrompt } from '$lib/ai/prompts';
+
+export type ReviseInPlaceInput = {
+	profile: Profile;
+	job: JobTarget;
+	approvedFacts: CompanyFact[];
+	companyBriefing?: CompanyBriefing | null;
+	lang: 'en' | 'pt';
+	documentKind: 'letter' | 'cv';
+	selectedText: string;
+	surroundingText?: string;
+};
+
+export type ReviseInPlaceResult = {
+	text: string;
+	via: 'llm' | 'unchanged';
+	fallbackReason?: TailorFallbackReason;
+};
+
+/**
+ * One-shot grounded rewrite of a selected draft span. No chat — keep original on failure.
+ */
+export async function reviseInPlace(
+	input: ReviseInPlaceInput,
+	provider: LlmProvider | null
+): Promise<ReviseInPlaceResult> {
+	const selected = input.selectedText.trim();
+	if (selected.length < 12) {
+		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
+	}
+
+	if (!provider) {
+		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'no_provider' };
+	}
+
+	const allowlist = allowlistFromProfileJobFacts({
+		profile: input.profile,
+		job: input.job,
+		approvedFacts: input.approvedFacts
+	});
+	if (input.companyBriefing?.summary) allowlist.push(input.companyBriefing.summary);
+	allowlist.push(...(input.companyBriefing?.themes ?? []));
+
+	try {
+		const { messages, schema } = buildPrompt('revise_in_place', {
+			lang: input.lang,
+			documentKind: input.documentKind,
+			selectedText: selected,
+			surroundingText: input.surroundingText?.trim() || undefined,
+			candidateName: input.profile.identity.fullName,
+			candidateHeadline: input.profile.identity.headline,
+			jobTitle: input.job.jobTitle,
+			companyName: input.job.companyName,
+			jobKeywords: input.job.keywords,
+			companyBriefing: input.companyBriefing
+				? {
+						summary: input.companyBriefing.summary,
+						themes: input.companyBriefing.themes,
+						toneNotes: input.companyBriefing.toneNotes
+					}
+				: undefined,
+			allowlist
+		});
+
+		const result = await provider.completeJson<{ text?: string }>({
+			messages,
+			schema,
+			timeoutMs: 45_000
+		});
+
+		const rewritten = (result.text ?? '').trim();
+		if (rewritten.length < 12) {
+			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
+		}
+		if (!textLooksGrounded(rewritten, allowlist)) {
+			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'ungrounded' };
+		}
+
+		return { text: rewritten, via: 'llm' };
+	} catch {
+		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'error' };
+	}
+}

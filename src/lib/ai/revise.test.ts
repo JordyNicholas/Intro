@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyFact, JobTarget } from '$lib/domain/application';
+import { emptyProfile } from '$lib/domain/profile';
+import { reviseInPlace } from './revise';
+
+const job: JobTarget = {
+	source: 'paste',
+	rawText: 'Acme Cloud hiring Platform Engineer',
+	companyName: 'Acme Cloud',
+	jobTitle: 'Platform Engineer',
+	keywords: ['platform', 'TypeScript']
+};
+
+const facts: CompanyFact[] = [
+	{
+		id: 'f1',
+		claim: 'Acme Cloud builds data platforms.',
+		sourceType: 'job_post',
+		status: 'approved'
+	}
+];
+
+const profile = emptyProfile({
+	identity: { fullName: 'Jane Doe', headline: 'Platform Engineer' },
+	experience: [
+		{
+			id: 'e1',
+			company: 'Acme Cloud',
+			title: 'SWE',
+			bullets: ['Shipped the billing API in TypeScript']
+		}
+	],
+	skills: ['TypeScript']
+});
+
+describe('reviseInPlace', () => {
+	it('returns no_provider when connection is missing', async () => {
+		const result = await reviseInPlace(
+			{
+				profile,
+				job,
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+			},
+			null
+		);
+		expect(result.via).toBe('unchanged');
+		expect(result.fallbackReason).toBe('no_provider');
+	});
+
+	it('rewrites when LLM output is grounded', async () => {
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					text: 'At Acme Cloud I ship TypeScript systems on the billing API for Platform Engineer roles.'
+				} as T;
+			}
+		};
+		const result = await reviseInPlace(
+			{
+				profile,
+				job,
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+			},
+			provider
+		);
+		expect(result.via).toBe('llm');
+		expect(result.text).toMatch(/Acme Cloud/);
+	});
+
+	it('keeps original when rewrite fails grounding', async () => {
+		const original = 'I enjoy building reliable systems at Acme Cloud.';
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					text: 'I personally invented cold fusion reactors across seventeen galaxies in 2019 with classified orbital yields.'
+				} as T;
+			}
+		};
+		const result = await reviseInPlace(
+			{
+				profile,
+				job,
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: original
+			},
+			provider
+		);
+		expect(result.via).toBe('unchanged');
+		expect(result.fallbackReason).toBe('ungrounded');
+		expect(result.text).toBe(original);
+	});
+});

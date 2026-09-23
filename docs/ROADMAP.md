@@ -68,7 +68,7 @@ Strategy locks: browser LinkedIn walkthrough first; generate→edit MVP; assist 
 | 1     | Demo-ready studio | **Done** (#29)     | U1–U6 wizard/profile/spine/templates/motion                                                        |
 | 2     | Assist honesty    | **Done** (#30)     | A2–A4, A6 grounding / via / fallback / repair                                                      |
 | 3     | Snappy craft      | **Done** (this PR) | P1 lazy TipTap+export · P2 debounce persist · P4 parallel about fetches · P3 Bun download progress |
-| 4     | Revise-in-place   | Planned            | **A1** — select paragraph/section → one grounded rewrite (no chat)                                 |
+| 4     | Revise-in-place   | **Done** (this PR) | **A1** — select paragraph/section → one grounded rewrite (no chat)                                 |
 
 ---
 
