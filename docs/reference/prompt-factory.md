@@ -73,8 +73,8 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | Step | Module | Runtime |
 | ---- | ------ | ------- |
 | `connection_test` | yes | AI setup test (no product preface) |
-| `ingest_*` / `normalize_profile` | yes (prompts ready) | Heuristic parsers still primary; LLM path can adopt later |
-| `extract_job` / `extract_company` | yes (prompts ready) | Deterministic extract today; prompts ready for LLM assist |
+| `ingest_*` / `normalize_profile` | yes | Heuristic primary; optional LLM normalize via `assist` on profile ingest |
+| `extract_job` / `extract_company` | yes | Deterministic primary; optional LLM refine via `assist` on job ingest (`extract_job`) |
 | `brief_company` | yes | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
 | `tailor_cv` | yes | `/api/generate/cv` via `tailorCv` |
 | `tailor_letter` | yes | `/api/generate/letter` via `tailorLetter` |

@@ -1,10 +1,21 @@
 import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
+import {
+	normalizeProfileWithLlm,
+	providerFromConnection
+} from '$lib/profile/normalize-with-llm';
 
 export const POST: RequestHandler = async ({ request }) => {
-	let body: { text?: string; label?: string };
+	let body: {
+		text?: string;
+		label?: string;
+		assist?: boolean;
+		connection?: AiConnection | null;
+		lang?: 'en' | 'pt';
+	};
 	try {
-		body = (await request.json()) as { text?: string; label?: string };
+		body = (await request.json()) as typeof body;
 	} catch {
 		return Response.json(
 			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
@@ -24,9 +35,19 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const profile = structureProfileFromText(text, {
+	const heuristic = structureProfileFromText(text, {
 		source: { kind: 'paste', label: body.label?.trim() || 'Pasted profile' }
 	});
 
-	return Response.json({ ok: true, profile });
+	const provider = body.assist ? providerFromConnection(body.connection) : null;
+	if (provider) {
+		const { profile, via } = await normalizeProfileWithLlm(heuristic, {
+			sourceText: text,
+			provider,
+			lang: body.lang
+		});
+		return Response.json({ ok: true, profile, via });
+	}
+
+	return Response.json({ ok: true, profile: heuristic, via: 'deterministic' });
 };

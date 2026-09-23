@@ -1,10 +1,27 @@
 import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { structureProfileFromText } from '$lib/profile/structure';
+import {
+	normalizeProfileWithLlm,
+	providerFromConnection
+} from '$lib/profile/normalize-with-llm';
+
+function parseConnection(raw: FormDataEntryValue | null): AiConnection | null {
+	if (typeof raw !== 'string' || !raw.trim()) return null;
+	try {
+		return JSON.parse(raw) as AiConnection;
+	} catch {
+		return null;
+	}
+}
 
 export const POST: RequestHandler = async ({ request }) => {
 	const form = await request.formData();
 	const file = form.get('file');
+	const assist = String(form.get('assist') ?? '') === 'true' || form.get('assist') === '1';
+	const connection = parseConnection(form.get('connection'));
+	const lang = form.get('lang') === 'pt' ? 'pt' : 'en';
 
 	if (!(file instanceof File)) {
 		return Response.json(
@@ -34,11 +51,26 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
-		const profile = structureProfileFromText(text, {
+		const heuristic = structureProfileFromText(text, {
 			source: { kind, label: file.name }
 		});
 
-		return Response.json({ ok: true, profile, textLength: text.length });
+		const provider = assist ? providerFromConnection(connection) : null;
+		if (provider) {
+			const { profile, via } = await normalizeProfileWithLlm(heuristic, {
+				sourceText: text,
+				provider,
+				lang
+			});
+			return Response.json({ ok: true, profile, textLength: text.length, via });
+		}
+
+		return Response.json({
+			ok: true,
+			profile: heuristic,
+			textLength: text.length,
+			via: 'deterministic'
+		});
 	} catch (error) {
 		const code =
 			error && typeof error === 'object' && 'code' in error
