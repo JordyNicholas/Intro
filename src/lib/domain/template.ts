@@ -262,3 +262,4 @@ export function getTemplate(id: string | undefined | null): CvTemplate {
 
 export const CUSTOM_TEMPLATE_STORAGE_KEY = 'intro-custom-template-v1';
 export const PREFERRED_TEMPLATE_STORAGE_KEY = 'intro-preferred-template-v1';
+export const UPLOADED_TEMPLATE_STORAGE_KEY = 'intro-uploaded-template-v1';

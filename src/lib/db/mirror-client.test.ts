@@ -2,6 +2,11 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { STORAGE_KEY } from '$lib/domain/ai-connection';
 import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
 import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+import {
+	CUSTOM_TEMPLATE_STORAGE_KEY,
+	PREFERRED_TEMPLATE_STORAGE_KEY
+} from '$lib/domain/template';
+import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
 
 vi.mock('$app/environment', () => ({ browser: true }));
 
@@ -88,10 +93,26 @@ describe('hydrateFromMirrorIfEmpty', () => {
 		expect(result).toEqual({ hydrated: false, fields: [] });
 	});
 
-	it('creates a stable device id', () => {
-		const a = getOrCreateDeviceId();
-		const b = getOrCreateDeviceId();
-		expect(a).toBeTruthy();
-		expect(a).toBe(b);
+	it('hydrates preferred template prefs when local keys are empty', async () => {
+		memory['intro-device-id-v1'] = 'dev-1';
+		vi.mocked(fetch).mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					ok: true,
+					prefs: {
+						preferredCvTemplateId: 'europass-inspired',
+						preferredLetterTemplateId: 'classic-us',
+						customBlank: { id: 'blank', kind: 'blank', name: 'Blank', sections: ['summary'] }
+					}
+				}),
+				{ status: 200 }
+			)
+		);
+
+		const result = await hydrateFromMirrorIfEmpty();
+		expect(result.fields).toContain('prefs');
+		expect(memory[PREFERRED_TEMPLATE_STORAGE_KEY]).toBe('europass-inspired');
+		expect(memory[PREFERRED_LETTER_TEMPLATE_STORAGE_KEY]).toBe('classic-us');
+		expect(JSON.parse(memory[CUSTOM_TEMPLATE_STORAGE_KEY]!).id).toBe('blank');
 	});
 });

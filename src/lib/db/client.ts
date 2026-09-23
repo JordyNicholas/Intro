@@ -41,7 +41,14 @@ export async function ensureSchema(): Promise<void> {
 			profile_json TEXT,
 			applications_json TEXT,
 			connection_public_json TEXT,
+			prefs_json TEXT,
 			updated_at TEXT NOT NULL
 		)
 	`);
+	// Older local DBs created before prefs_json — best-effort migrate.
+	try {
+		await client.execute(`ALTER TABLE synced_state ADD COLUMN prefs_json TEXT`);
+	} catch {
+		/* column already exists */
+	}
 }

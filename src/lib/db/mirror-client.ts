@@ -2,7 +2,14 @@ import { browser } from '$app/environment';
 import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
 import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
 import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+import {
+	CUSTOM_TEMPLATE_STORAGE_KEY,
+	PREFERRED_TEMPLATE_STORAGE_KEY,
+	UPLOADED_TEMPLATE_STORAGE_KEY
+} from '$lib/domain/template';
+import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
 import { publicConnection } from '$lib/ai/secret-vault';
+import type { SyncPrefs } from './sync-prefs';
 
 const DEVICE_KEY = 'intro-device-id-v1';
 
@@ -27,6 +34,7 @@ export function mirrorSync(partial: {
 	profile?: unknown;
 	applications?: unknown;
 	connectionPublic?: unknown;
+	prefs?: SyncPrefs | null;
 }): void {
 	if (!browser) return;
 	const deviceId = getOrCreateDeviceId();
@@ -40,9 +48,15 @@ export function mirrorSync(partial: {
 	});
 }
 
+export type HydrateField =
+	| 'profile'
+	| 'applications'
+	| 'connection'
+	| 'prefs';
+
 export type HydrateResult = {
 	hydrated: boolean;
-	fields: Array<'profile' | 'applications' | 'connection'>;
+	fields: HydrateField[];
 };
 
 type SyncGetResponse = {
@@ -50,6 +64,7 @@ type SyncGetResponse = {
 	profile?: unknown;
 	applications?: unknown;
 	connectionPublic?: AiConnection | null;
+	prefs?: SyncPrefs | null;
 };
 
 /**
@@ -72,7 +87,7 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 	}
 	if (!data?.ok) return empty;
 
-	const fields: HydrateResult['fields'] = [];
+	const fields: HydrateField[] = [];
 
 	try {
 		const profileMissing = !localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -109,6 +124,40 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 			});
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
 			fields.push('connection');
+		}
+
+		const prefs = data.prefs;
+		if (prefs && typeof prefs === 'object') {
+			let prefsTouched = false;
+			if (
+				!localStorage.getItem(PREFERRED_TEMPLATE_STORAGE_KEY) &&
+				prefs.preferredCvTemplateId
+			) {
+				localStorage.setItem(PREFERRED_TEMPLATE_STORAGE_KEY, prefs.preferredCvTemplateId);
+				prefsTouched = true;
+			}
+			if (
+				!localStorage.getItem(PREFERRED_LETTER_TEMPLATE_STORAGE_KEY) &&
+				prefs.preferredLetterTemplateId
+			) {
+				localStorage.setItem(
+					PREFERRED_LETTER_TEMPLATE_STORAGE_KEY,
+					prefs.preferredLetterTemplateId
+				);
+				prefsTouched = true;
+			}
+			if (!localStorage.getItem(CUSTOM_TEMPLATE_STORAGE_KEY) && prefs.customBlank) {
+				localStorage.setItem(CUSTOM_TEMPLATE_STORAGE_KEY, JSON.stringify(prefs.customBlank));
+				prefsTouched = true;
+			}
+			if (!localStorage.getItem(UPLOADED_TEMPLATE_STORAGE_KEY) && prefs.uploadedTemplate) {
+				localStorage.setItem(
+					UPLOADED_TEMPLATE_STORAGE_KEY,
+					JSON.stringify(prefs.uploadedTemplate)
+				);
+				prefsTouched = true;
+			}
+			if (prefsTouched) fields.push('prefs');
 		}
 	} catch {
 		return empty;

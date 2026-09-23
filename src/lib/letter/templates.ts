@@ -6,6 +6,7 @@ import {
 	listLetterTemplates,
 	type LetterTemplate
 } from '$lib/domain/letter-template';
+import { mirrorSync } from '$lib/db/mirror-client';
 
 export {
 	DEFAULT_LETTER_TEMPLATE_ID,
@@ -28,4 +29,5 @@ export function loadPreferredLetterTemplateId(): string {
 export function savePreferredLetterTemplateId(id: string): void {
 	if (!browser) return;
 	localStorage.setItem(PREFERRED_LETTER_TEMPLATE_STORAGE_KEY, id);
+	mirrorSync({ prefs: { preferredLetterTemplateId: id } });
 }
