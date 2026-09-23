@@ -15,15 +15,12 @@ if (!version || !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) {
 const root = join(import.meta.dir, '..');
 
 const pkgPath = join(root, 'package.json');
-const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version: string };
+const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 pkg.version = version;
 writeFileSync(pkgPath, `${JSON.stringify(pkg, null, '\t')}\n`);
 
 const tauriPath = join(root, 'src-tauri/tauri.conf.json');
-const tauri = JSON.parse(readFileSync(tauriPath, 'utf8')) as {
-	version?: string;
-	productName?: string;
-};
+const tauri = JSON.parse(readFileSync(tauriPath, 'utf8'));
 tauri.version = version;
 writeFileSync(tauriPath, `${JSON.stringify(tauri, null, '\t')}\n`);
 
