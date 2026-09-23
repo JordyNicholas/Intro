@@ -229,9 +229,8 @@
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">
-				Curated section orders, a blank builder, or upload a CV to infer a model. Click a miniature
-				for a John Doe sample. Your Profile facts fill the real document — uploads inspire structure
-				only, never pixel clones.
+				Pick a curated model for most applications. Build a blank order or upload a CV only when you
+				need a custom section map — clicks open a John Doe sample.
 			</p>
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
 				<p class="status-note" data-tone="ok" role="status">
@@ -297,176 +296,201 @@
 			{/each}
 		</ul>
 
-		<section class="space-y-4 border-t border-rule/70 pt-10">
-			<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-				{#if blankPreview}
-					<div class="shrink-0 space-y-1">
-						<TemplatePreview
-							template={blankPreview}
-							size="md"
-							onOpenSample={() => (sampleTemplate = blankPreview)}
-						/>
-						<p class="text-xs text-ink-muted">Click for sample</p>
-					</div>
-				{/if}
-				<div class="min-w-0 flex-1 space-y-4">
-					<div class="flex flex-wrap items-start justify-between gap-3">
-						<div class="space-y-1">
-							<h2 class="font-display text-xl font-semibold">Blank</h2>
-							<p class="text-sm text-ink-muted">
-								Toggle sections to build an order, then save. Use as the application default.
-							</p>
-						</div>
-						<button
-							type="button"
-							class={preferredId === 'blank' ? 'chip-btn-active' : 'chip-btn'}
-							onclick={() => selectPreferred('blank')}
-						>
-							{preferredId === 'blank' ? 'Default' : 'Use as default'}
-						</button>
-					</div>
+		<details
+			class="group border-t border-rule/70 pt-8"
+			open={preferredId === 'blank' ||
+				preferredId === 'uploaded' ||
+				Boolean(inferred) ||
+				Boolean(uploadedPreview)}
+		>
+			<summary
+				class="cursor-pointer list-none font-display text-xl font-semibold text-ink marker:content-none [&::-webkit-details-marker]:hidden"
+			>
+				<span class="border-b border-transparent transition-colors group-open:border-accent"
+					>Build your own</span
+				>
+				<span class="mt-1 block text-sm font-serif font-normal text-ink-muted">
+					Blank section order or upload a CV to infer a model (structure only — not a layout clone).
+				</span>
+			</summary>
 
-					<div class="flex flex-wrap gap-2" role="group" aria-label="Blank CV sections">
-						{#each ALL_SECTIONS as sid (sid)}
-							<button
-								type="button"
-								class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
-								aria-pressed={blankOrder.includes(sid)}
-								onclick={() => toggleBlankSection(sid)}
-							>
-								{SECTION_LABELS[sid]}
-							</button>
-						{/each}
-					</div>
-
-					{#if blankOrder.length}
-						<ol class="space-y-2">
-							{#each blankOrder as sid, i (sid)}
-								<li
-									class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
-								>
-									<span>{i + 1}. {SECTION_LABELS[sid]}</span>
-									<span class="flex gap-2">
-										<button
-											type="button"
-											class="btn-outline min-h-8 px-2 text-sm"
-											onclick={() => moveBlank(sid, -1)}>Up</button
-										>
-										<button
-											type="button"
-											class="btn-outline min-h-8 px-2 text-sm"
-											onclick={() => moveBlank(sid, 1)}>Down</button
-										>
-									</span>
-								</li>
-							{/each}
-						</ol>
-					{:else}
-						<p class="text-sm text-ink-muted">No sections yet — toggle above to build an order.</p>
-					{/if}
-
-					<button type="button" class="btn-primary" onclick={saveBlank}>Save blank order</button>
-				</div>
-			</div>
-		</section>
-
-		<section class="space-y-4 border-t border-rule/70 pt-10">
-			<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-				{#if draftUploadPreview}
-					<div class="shrink-0 space-y-1">
-						<TemplatePreview
-							template={draftUploadPreview}
-							size="md"
-							onOpenSample={() => (sampleTemplate = draftUploadPreview)}
-						/>
-						<p class="text-xs text-ink-muted">Click for sample</p>
-					</div>
-				{/if}
-				<div class="min-w-0 flex-1 space-y-4">
-					<div class="flex flex-wrap items-start justify-between gap-3">
-						<div class="space-y-1">
-							<h2 class="font-display text-xl font-semibold">From file</h2>
-							<p class="text-sm text-ink-muted">
-								Upload a PDF or DOCX CV. Intro maps headings to a section order — inspiration only,
-								not a layout clone. Edit, then save as your Uploaded model.
-							</p>
-						</div>
-						<button
-							type="button"
-							class={preferredId === 'uploaded' ? 'chip-btn-active' : 'chip-btn'}
-							onclick={() => selectPreferred('uploaded')}
-							disabled={!uploadedPreview && !inferred}
-						>
-							{preferredId === 'uploaded' ? 'Default' : 'Use as default'}
-						</button>
-					</div>
-
-					<label class="file-btn inline-flex cursor-pointer">
-						<input
-							type="file"
-							accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-							class="sr-only"
-							onchange={onUploadFile}
-							disabled={uploading}
-						/>
-						<span>{uploading ? 'Reading…' : 'Upload PDF or DOCX'}</span>
-					</label>
-
-					{#if inferred || uploadedPreview}
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">Model name</span>
-							<input class="field-input" type="text" bind:value={uploadName} />
-						</label>
-
-						<div class="flex flex-wrap gap-2" role="group" aria-label="Uploaded CV sections">
-							{#each ALL_SECTIONS as sid (sid)}
+			<div class="mt-8 space-y-10">
+				<section class="space-y-4">
+					<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+						{#if blankPreview}
+							<div class="shrink-0 space-y-1">
+								<TemplatePreview
+									template={blankPreview}
+									size="md"
+									onOpenSample={() => (sampleTemplate = blankPreview)}
+								/>
+								<p class="text-xs text-ink-muted">Click for sample</p>
+							</div>
+						{/if}
+						<div class="min-w-0 flex-1 space-y-4">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="space-y-1">
+									<h2 class="font-display text-lg font-semibold">Blank</h2>
+									<p class="text-sm text-ink-muted">
+										Toggle sections to build an order, then save. Use as the application default.
+									</p>
+								</div>
 								<button
 									type="button"
-									class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
-									aria-pressed={uploadOrder.includes(sid)}
-									onclick={() => toggleUploadSection(sid)}
+									class={preferredId === 'blank' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => selectPreferred('blank')}
 								>
-									{SECTION_LABELS[sid]}
+									{preferredId === 'blank' ? 'Default' : 'Use as default'}
 								</button>
-							{/each}
-						</div>
+							</div>
 
-						{#if uploadOrder.length}
-							<ol class="space-y-2">
-								{#each uploadOrder as sid, i (sid)}
-									<li
-										class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
+							<div class="flex flex-wrap gap-2" role="group" aria-label="Blank CV sections">
+								{#each ALL_SECTIONS as sid (sid)}
+									<button
+										type="button"
+										class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+										aria-pressed={blankOrder.includes(sid)}
+										onclick={() => toggleBlankSection(sid)}
 									>
-										<span>{i + 1}. {SECTION_LABELS[sid]}</span>
-										<span class="flex gap-2">
-											<button
-												type="button"
-												class="btn-outline min-h-8 px-2 text-sm"
-												onclick={() => moveUpload(sid, -1)}>Up</button
-											>
-											<button
-												type="button"
-												class="btn-outline min-h-8 px-2 text-sm"
-												onclick={() => moveUpload(sid, 1)}>Down</button
-											>
-										</span>
-									</li>
+										{SECTION_LABELS[sid]}
+									</button>
 								{/each}
-							</ol>
-						{/if}
+							</div>
 
-						<div class="flex flex-wrap gap-3">
-							<button type="button" class="btn-primary" onclick={saveUploaded}
-								>Save uploaded model</button
+							{#if blankOrder.length}
+								<ol class="space-y-2">
+									{#each blankOrder as sid, i (sid)}
+										<li
+											class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
+										>
+											<span>{i + 1}. {SECTION_LABELS[sid]}</span>
+											<span class="flex gap-2">
+												<button
+													type="button"
+													class="btn-outline min-h-8 px-2 text-sm"
+													onclick={() => moveBlank(sid, -1)}>Up</button
+												>
+												<button
+													type="button"
+													class="btn-outline min-h-8 px-2 text-sm"
+													onclick={() => moveBlank(sid, 1)}>Down</button
+												>
+											</span>
+										</li>
+									{/each}
+								</ol>
+							{:else}
+								<p class="text-sm text-ink-muted">
+									No sections yet — toggle above to build an order.
+								</p>
+							{/if}
+
+							<button type="button" class="btn-primary" onclick={saveBlank}>Save blank order</button
 							>
-							{#if uploadedPreview}
-								<button type="button" class="btn-outline" onclick={removeUploaded}>Remove</button>
+						</div>
+					</div>
+				</section>
+
+				<section class="space-y-4 border-t border-rule/50 pt-8">
+					<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+						{#if draftUploadPreview}
+							<div class="shrink-0 space-y-1">
+								<TemplatePreview
+									template={draftUploadPreview}
+									size="md"
+									onOpenSample={() => (sampleTemplate = draftUploadPreview)}
+								/>
+								<p class="text-xs text-ink-muted">Click for sample</p>
+							</div>
+						{/if}
+						<div class="min-w-0 flex-1 space-y-4">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="space-y-1">
+									<h2 class="font-display text-lg font-semibold">From file</h2>
+									<p class="text-sm text-ink-muted">
+										Upload a PDF or DOCX. Intro maps headings to a section order — inspiration only.
+									</p>
+								</div>
+								<button
+									type="button"
+									class={preferredId === 'uploaded' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => selectPreferred('uploaded')}
+									disabled={!uploadedPreview && !inferred}
+								>
+									{preferredId === 'uploaded' ? 'Default' : 'Use as default'}
+								</button>
+							</div>
+
+							<label class="file-btn inline-flex cursor-pointer">
+								<input
+									type="file"
+									accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+									class="sr-only"
+									onchange={onUploadFile}
+									disabled={uploading}
+								/>
+								<span>{uploading ? 'Reading…' : 'Upload PDF or DOCX'}</span>
+							</label>
+
+							{#if inferred || uploadedPreview}
+								<label class="block space-y-1.5">
+									<span class="text-sm font-medium text-ink">Model name</span>
+									<input class="field-input" type="text" bind:value={uploadName} />
+								</label>
+
+								<div class="flex flex-wrap gap-2" role="group" aria-label="Uploaded CV sections">
+									{#each ALL_SECTIONS as sid (sid)}
+										<button
+											type="button"
+											class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+											aria-pressed={uploadOrder.includes(sid)}
+											onclick={() => toggleUploadSection(sid)}
+										>
+											{SECTION_LABELS[sid]}
+										</button>
+									{/each}
+								</div>
+
+								{#if uploadOrder.length}
+									<ol class="space-y-2">
+										{#each uploadOrder as sid, i (sid)}
+											<li
+												class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
+											>
+												<span>{i + 1}. {SECTION_LABELS[sid]}</span>
+												<span class="flex gap-2">
+													<button
+														type="button"
+														class="btn-outline min-h-8 px-2 text-sm"
+														onclick={() => moveUpload(sid, -1)}>Up</button
+													>
+													<button
+														type="button"
+														class="btn-outline min-h-8 px-2 text-sm"
+														onclick={() => moveUpload(sid, 1)}>Down</button
+													>
+												</span>
+											</li>
+										{/each}
+									</ol>
+								{/if}
+
+								<div class="flex flex-wrap gap-3">
+									<button type="button" class="btn-primary" onclick={saveUploaded}
+										>Save uploaded model</button
+									>
+									{#if uploadedPreview}
+										<button type="button" class="btn-outline" onclick={removeUploaded}
+											>Remove</button
+										>
+									{/if}
+								</div>
 							{/if}
 						</div>
-					{/if}
-				</div>
+					</div>
+				</section>
 			</div>
-		</section>
+		</details>
 
 		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-8">
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
