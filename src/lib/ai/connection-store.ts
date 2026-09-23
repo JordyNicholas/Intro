@@ -1,12 +1,24 @@
 import { browser } from '$app/environment';
 import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
+import {
+	clearSessionSecret,
+	connectionMissingApiKey,
+	hydrateConnection,
+	publicConnection,
+	writeSessionSecret
+} from './secret-vault';
+
+export { connectionMissingApiKey } from './secret-vault';
 
 export function loadConnection(): AiConnection | null {
 	if (!browser) return null;
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return null;
-		return JSON.parse(raw) as AiConnection;
+		const persisted = JSON.parse(raw) as AiConnection;
+		return hydrateConnection(persisted, sessionStorage, (publicConn) => {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(publicConn));
+		});
 	} catch {
 		return null;
 	}
@@ -14,12 +26,18 @@ export function loadConnection(): AiConnection | null {
 
 export function saveConnection(connection: AiConnection): void {
 	if (!browser) return;
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(connection));
+	if (connection.kind === 'api' && connection.provider !== 'noop') {
+		writeSessionSecret(sessionStorage, connection.apiKey);
+	} else {
+		clearSessionSecret(sessionStorage);
+	}
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(publicConnection(connection)));
 }
 
 export function clearConnection(): void {
 	if (!browser) return;
 	localStorage.removeItem(STORAGE_KEY);
+	clearSessionSecret(sessionStorage);
 }
 
 /** Ready or manual — user already completed AI setup for this browser. */
@@ -37,5 +55,9 @@ export function connectionLabel(connection: AiConnection | null): string {
 	if (!connection || connection.status === 'needs_setup') return 'Needs setup';
 	if (connection.kind === 'manual' || connection.status === 'manual') return 'Manual only';
 	const model = connection.model ? ` · ${connection.model}` : '';
-	return `Connected · ${connection.provider}${model}`;
+	const base = `Connected · ${connection.provider}${model}`;
+	if (connectionMissingApiKey(connection)) {
+		return `${base} · re-enter key`;
+	}
+	return base;
 }
