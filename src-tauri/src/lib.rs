@@ -9,6 +9,7 @@ const DEFAULT_SERVICE: &str = "intro.ai";
 const DEFAULT_ACCOUNT: &str = "api-key";
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
+const BUN_SIDECAR: &str = "binaries/intro-bun";
 
 #[tauri::command]
 fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
@@ -87,37 +88,53 @@ fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
 	}
 }
 
-fn spawn_with_runner(
-	app: &AppHandle,
-	runner: &str,
-	studio_dir: &Path,
-	extra_env: &[(&str, &str)]
-) -> Result<(), String> {
-	let mut cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
+fn apply_studio_env<'a>(
+	mut cmd: tauri_plugin_shell::process::Command
+) -> tauri_plugin_shell::process::Command {
 	cmd = cmd
 		.env("HOST", STUDIO_HOST)
 		.env("PORT", STUDIO_PORT.to_string())
 		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
 		.env("INTRO_DESKTOP", "1")
 		.env("INTRO_DATABASE_URL", "file:./data/intro.db");
-	for (k, v) in extra_env {
-		cmd = cmd.env(*k, *v);
-	}
-	cmd.spawn()
+	cmd
+}
+
+fn spawn_with_runner(app: &AppHandle, runner: &str, studio_dir: &Path) -> Result<(), String> {
+	let cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
+	apply_studio_env(cmd)
+		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn {runner}: {e}"))
 }
 
+fn spawn_with_sidecar(app: &AppHandle, studio_dir: &Path) -> Result<(), String> {
+	let cmd = app
+		.shell()
+		.sidecar(BUN_SIDECAR)
+		.map_err(|e| format!("Sidecar {BUN_SIDECAR} unavailable: {e}"))?
+		.args(["index.js"])
+		.current_dir(studio_dir);
+	apply_studio_env(cmd)
+		.spawn()
+		.map(|_| ())
+		.map_err(|e| format!("Failed to spawn vendored Bun sidecar: {e}"))
+}
+
 fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, String> {
-	// Prefer Bun, then Node — either can run adapter-node output.
-	if spawn_with_runner(app, "bun", studio_dir, &[]).is_ok() {
+	// 1) Vendored Bun sidecar (no PATH dependency)
+	if spawn_with_sidecar(app, studio_dir).is_ok() {
+		return Ok("started-packaged-sidecar".into());
+	}
+	// 2) System Bun / Node fallbacks
+	if spawn_with_runner(app, "bun", studio_dir).is_ok() {
 		return Ok("started-packaged-bun".into());
 	}
-	spawn_with_runner(app, "node", studio_dir, &[])
+	spawn_with_runner(app, "node", studio_dir)
 		.map(|_| "started-packaged-node".into())
 		.map_err(|e| {
 			format!(
-				"Packaged studio found at {} but neither bun nor node could start it. {e}",
+				"Packaged studio at {} could not start (sidecar, bun, and node all failed). {e}",
 				studio_dir.display()
 			)
 		})
@@ -145,7 +162,7 @@ fn wait_until_ready() -> bool {
 	false
 }
 
-/// Probe :4317; if down, prefer packaged adapter-node resources, else repo `studio:serve`.
+/// Probe :4317; if down, prefer packaged studio + vendored Bun, else repo `studio:serve`.
 #[tauri::command]
 async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	if studio_reachable() {
@@ -159,7 +176,7 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	} else {
 		return Err(
 			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
-(set INTRO_REPO_ROOT). Install Bun or Node, or run `bun run desktop:dev`."
+(set INTRO_REPO_ROOT). Run `bun run tauri:build` (vendors Bun) or `bun run desktop:dev`."
 				.into()
 		);
 	};

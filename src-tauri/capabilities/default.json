@@ -10,6 +10,11 @@
 			"identifier": "shell:allow-spawn",
 			"allow": [
 				{
+					"name": "binaries/intro-bun",
+					"sidecar": true,
+					"args": true
+				},
+				{
 					"name": "bun",
 					"cmd": "bun",
 					"args": true,
@@ -26,6 +31,11 @@
 		{
 			"identifier": "shell:allow-execute",
 			"allow": [
+				{
+					"name": "binaries/intro-bun",
+					"sidecar": true,
+					"args": true
+				},
 				{
 					"name": "bun",
 					"cmd": "bun",
