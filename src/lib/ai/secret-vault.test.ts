@@ -111,4 +111,15 @@ describe('secret vault', () => {
 		writeSessionSecret(store, '  ');
 		expect(readSessionSecret(store)).toBeUndefined();
 	});
+
+	it('desktop store caches secrets and reports keychain ref', async () => {
+		const { KEYCHAIN_SECRET_REF, preferredSecretRef, createDesktopSecretStore } =
+			await import('./secret-vault');
+		const store = createDesktopSecretStore();
+		writeSessionSecret(store, 'sk-desktop');
+		expect(readSessionSecret(store)).toBe('sk-desktop');
+		expect(preferredSecretRef({ __INTRO_DESKTOP__: true })).toBe(KEYCHAIN_SECRET_REF);
+		store.seedFromKeychain('sk-from-os');
+		expect(readSessionSecret(store)).toBe('sk-from-os');
+	});
 });

@@ -11,19 +11,19 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../
 
 | Layer                 | Choice                                              | Notes                                                                                          |
 | --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Product shape**     | Desktop-first, responsive web UI                    | Tauri scaffold + `INTRO_DESKTOP`; browser = API/Ollama/Manual |
+| **Product shape**     | Desktop-first, responsive web UI                    | Tauri 2 (`tauri:dev` / `tauri:build`) + `INTRO_DESKTOP`; browser = API/Ollama/Manual |
 | **App framework**     | **SvelteKit**                                       | Full-stack UI + local routes; not Next/React                                                   |
 | **Language**          | TypeScript                                          | Shared domain types                                                                            |
 | **Runtime (dev/app)** | **Bun**                                             | Install/run/test; Node-compatible fallback OK if needed                                        |
 | **UI styling**        | CSS variables + **UnoCSS**                          | Tokens from branding doc / `src/app.css`                                                       |
 | **Fonts**             | Newsreader (serif) for brand + UI                   | One letter-desk voice; see branding kit                                                        |
 | **Validation**        | **Valibot**                                         | Not Zod                                                                                        |
-| **DB**                | **Drizzle** + **libSQL / Turso**                    | Opt-in `INTRO_DATABASE_URL`; browser default localStorage + session secret                     |
+| **DB**                | **Drizzle** + **libSQL / Turso**                    | Opt-in `INTRO_DATABASE_URL`; dual-write + pull-on-empty; browser localStorage + session/keychain |
 | **Editor**            | **TipTap**                                          | Shared editor for CV + letter HTML                                                             |
 | **AI port**           | `LlmProvider.completeJson`                          | Wired: noop, gemini, openai, openrouter, ollama, cli (desktop)                                 |
 | **Default AI (dev)**  | Gemini BYOK + noop tests                            | No Anthropic requirement                                                                       |
 | **Docs in**           | PDF/DOCX parsers at the edge                        | **`unpdf`** (PDF) + **`mammoth`** (DOCX); URL fetch best-effort                                |
-| **Docs out**          | DOCX + PDF adapters                                 | DOCX + **pdf-lib** PDF download; print remains as preview fallback; no PDF editing |
+| **Docs out**          | DOCX + PDF adapters                                 | DOCX + **pdf-lib** (letter/CV presets, headings, emphasis); print preview; no PDF editing |
 | **Fetch**             | Server/desktop HTTP                                 | Job URL + company site; paste fallbacks                                                        |
 | **Test**              | Vitest + **Playwright**                             | Unit + E2E smoke (`bun run test:e2e`)                                                          |
 | **E2E**               | Playwright                                          | Landing + Manual AI → studio                                                                   |

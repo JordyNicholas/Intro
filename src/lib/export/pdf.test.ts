@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlToCvLines, htmlToLines } from './html-lines';
+import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
 import { buildPdfBytes } from './pdf';
 
 describe('html lines', () => {
@@ -13,18 +13,33 @@ describe('html lines', () => {
 
 	it('marks CV headings', () => {
 		expect(htmlToCvLines('<h2>Experience</h2><p>Did things</p>')).toEqual([
-			{ text: 'Experience', heading: true },
-			{ text: 'Did things', heading: false }
+			{ text: 'Experience', heading: true, bold: true },
+			{ text: 'Did things' }
 		]);
+	});
+
+	it('promotes bold letter lead-in to title', () => {
+		const lines = htmlToLetterLines('<p><strong>Ada Lovelace</strong></p><p>Dear team,</p>');
+		expect(lines[0]).toMatchObject({ text: 'Ada Lovelace', title: true, bold: true });
+		expect(lines[1]?.text).toBe('Dear team,');
+	});
+
+	it('keeps emphasis flags', () => {
+		expect(htmlToCvLines('<p><em>quietly</em></p>')[0]).toMatchObject({
+			text: 'quietly',
+			italic: true
+		});
 	});
 });
 
 describe('buildPdfBytes', () => {
-	it('produces a non-empty PDF', async () => {
+	it('produces a non-empty PDF with cv preset', async () => {
 		const bytes = await buildPdfBytes({
+			preset: 'cv',
 			lines: [
-				{ text: 'Cover letter', heading: true },
-				{ text: 'Dear Hiring Manager, I am writing to apply.' }
+				{ text: 'Ada Lovelace', title: true, bold: true },
+				{ text: 'Experience', heading: true, bold: true },
+				{ text: 'Built analytical engines.', italic: true }
 			]
 		});
 		expect(bytes.byteLength).toBeGreaterThan(100);

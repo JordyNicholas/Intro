@@ -6,6 +6,7 @@ import {
 	connectionMissingApiKey,
 	hydrateConnection,
 	publicConnection,
+	resolveSecretStore,
 	writeSessionSecret
 } from './secret-vault';
 
@@ -17,7 +18,8 @@ export function loadConnection(): AiConnection | null {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return null;
 		const persisted = JSON.parse(raw) as AiConnection;
-		return hydrateConnection(persisted, sessionStorage, (publicConn) => {
+		const secretStore = resolveSecretStore();
+		return hydrateConnection(persisted, secretStore, (publicConn) => {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(publicConn));
 		});
 	} catch {
@@ -27,10 +29,11 @@ export function loadConnection(): AiConnection | null {
 
 export function saveConnection(connection: AiConnection): void {
 	if (!browser) return;
+	const secretStore = resolveSecretStore();
 	if (connection.kind === 'api' && connection.provider !== 'noop') {
-		writeSessionSecret(sessionStorage, connection.apiKey);
+		writeSessionSecret(secretStore, connection.apiKey);
 	} else {
-		clearSessionSecret(sessionStorage);
+		clearSessionSecret(secretStore);
 	}
 	const pub = publicConnection(connection);
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
@@ -39,8 +42,9 @@ export function saveConnection(connection: AiConnection): void {
 
 export function clearConnection(): void {
 	if (!browser) return;
+	const secretStore = resolveSecretStore();
 	localStorage.removeItem(STORAGE_KEY);
-	clearSessionSecret(sessionStorage);
+	clearSessionSecret(secretStore);
 	mirrorSync({ connectionPublic: null });
 }
 

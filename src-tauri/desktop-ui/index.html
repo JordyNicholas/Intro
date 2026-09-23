@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Intro</title>
+		<style>
+			:root {
+				--canvas: #f4efe6;
+				--ink: #2d3741;
+				--muted: #5c6570;
+				--accent: #3d5a4c;
+			}
+			html,
+			body {
+				margin: 0;
+				min-height: 100%;
+				background: radial-gradient(1200px 600px at 20% 0%, #ebe4d6 0%, var(--canvas) 55%);
+				color: var(--ink);
+				font-family: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+			}
+			main {
+				max-width: 28rem;
+				margin: 0 auto;
+				padding: 4rem 1.5rem;
+			}
+			h1 {
+				font-size: 2.5rem;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+				margin: 0 0 0.75rem;
+			}
+			p {
+				color: var(--muted);
+				line-height: 1.55;
+			}
+			a {
+				color: var(--accent);
+			}
+			code {
+				font-family: ui-monospace, monospace;
+				font-size: 0.9em;
+			}
+		</style>
+		<script>
+			// Prefer the local SvelteKit server when it is already up (tauri:dev / desktop:dev).
+			fetch('http://127.0.0.1:4317/', { mode: 'no-cors' })
+				.then(() => {
+					location.replace('http://127.0.0.1:4317/');
+				})
+				.catch(() => {
+					document.getElementById('hint').hidden = false;
+				});
+		</script>
+	</head>
+	<body>
+		<main>
+			<h1>Intro</h1>
+			<p>
+				Desktop shell is ready. Start the studio server, then this window will open the app
+				automatically.
+			</p>
+			<p id="hint" hidden>
+				In a terminal: <code>bun run desktop:dev</code> or <code>bun run tauri:dev</code>
+			</p>
+		</main>
+	</body>
+</html>
