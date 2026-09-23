@@ -3,6 +3,7 @@ import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
+import { assembleLetterHtml } from '$lib/export/doc-chrome';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { narrativeClaims } from '$lib/text/claims';
 
@@ -261,12 +262,14 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		name
 	].join('\n');
 
-	const html = [
-		`<p>${header.map(escapeHtml).join('<br>')}</p>`,
-		`<p>${escapeHtml(hello)}</p>`,
-		...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
-		`<p>${escapeHtml(signoff)}<br>${escapeHtml(name)}</p>`
-	].join('');
+	const html = assembleLetterHtml({
+		length: template.length,
+		headerLines: header,
+		salutation: hello,
+		paragraphs,
+		close: signoff,
+		signName: name
+	});
 
 	return { html, plainText, paragraphs, templateId: template.id };
 }

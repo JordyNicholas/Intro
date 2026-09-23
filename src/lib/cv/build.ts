@@ -2,6 +2,7 @@ import type { JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
+import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 
@@ -18,19 +19,25 @@ function escapeHtml(s: string): string {
 }
 
 function heading(label: string, style: CvTemplate['headingStyle']): string {
-	if (style === 'accent') {
-		return `<h2 style="color:#1e4d6b;font-size:12pt;margin:1.1em 0 0.35em;letter-spacing:0.04em;text-transform:uppercase">${escapeHtml(label)}</h2>`;
-	}
-	if (style === 'ruled') {
-		return `<h2 style="font-size:12pt;margin:1.1em 0 0.35em;border-bottom:1px solid #cfc6b6;padding-bottom:0.2em;letter-spacing:0.04em;text-transform:uppercase">${escapeHtml(label)}</h2>`;
-	}
-	return `<h2 style="font-size:12pt;margin:1.1em 0 0.35em;letter-spacing:0.04em;text-transform:uppercase">${escapeHtml(label)}</h2>`;
+	return cvHeadingHtml(label, style, escapeHtml);
 }
 
 function densityStyle(density: CvTemplate['density']): string {
-	if (density === 'compact') return 'font-size:10pt;line-height:1.35';
-	if (density === 'air') return 'font-size:11.5pt;line-height:1.55';
-	return 'font-size:11pt;line-height:1.45';
+	return cvDensityStyle(density).wrapper;
+}
+
+function wrapCvSheet(template: CvTemplate, inner: string): string {
+	const density = template.density ?? 'balanced';
+	const headingStyle = template.headingStyle ?? 'plain';
+	const layout = template.layout ?? 'us-classic';
+	const classes = [
+		'doc-sheet',
+		'doc-cv',
+		`doc-cv--${density}`,
+		`doc-cv--heading-${headingStyle}`,
+		`doc-cv--layout-${layout}`
+	].join(' ');
+	return `<div class="${classes}" data-cv-density="${density}" data-cv-heading="${headingStyle}" data-cv-layout="${layout}" style="${densityStyle(density)}">${inner}</div>`;
 }
 
 function scoreBullet(bullet: string, job: JobTarget | null): number {
@@ -368,7 +375,7 @@ export function assembleCvHtmlFromTailored(input: {
 		parts.push(heading(label, input.template.headingStyle));
 		parts.push(bodyPlainToHtml(body));
 	}
-	return `<div style="${densityStyle(input.template.density)}">${parts.join('')}</div>`;
+	return wrapCvSheet(input.template, parts.join(''));
 }
 
 /**
@@ -396,10 +403,21 @@ export function buildCvHtml(input: BuildCvInput): string {
 		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(contactSep)
 	].filter(Boolean);
 
+	const name = headerBits[0] ?? '';
+	const meta = headerBits.slice(1);
+	const headerHtml = [
+		name
+			? `<h1 class="doc-name" style="font-size:15pt;font-weight:600;margin:0 0 0.2em;letter-spacing:0;text-transform:none;border:0">${escapeHtml(name)}</h1>`
+			: '',
+		meta.length
+			? `<p class="doc-meta" style="margin:0 0 0.8em;color:#5a6574">${meta.map(escapeHtml).join('<br>')}</p>`
+			: ''
+	].join('');
+
 	const body = order
 		.map((sid) => sectionHtml(sid, profile, template, labels))
 		.filter(Boolean)
 		.join('');
 
-	return `<div style="${densityStyle(template.density)}"><p style="margin:0 0 0.8em">${headerBits.map(escapeHtml).join('<br>')}</p>${body}</div>`;
+	return wrapCvSheet(template, `${headerHtml}${body}`);
 }

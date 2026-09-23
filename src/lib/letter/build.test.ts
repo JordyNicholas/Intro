@@ -59,7 +59,8 @@ describe('buildLetterDeterministic', () => {
 		expect(letter.plainText).toContain('Northwind');
 		expect(letter.plainText).toMatch(/Dear Hiring Team/i);
 		expect(letter.plainText).toMatch(/PostgreSQL/i);
-		expect(letter.html).toContain('<p>');
+		expect(letter.html).toContain('doc-letter');
+		expect(letter.html).toContain('doc-p');
 		const allow = allowlistFromContext({
 			profile,
 			job,
