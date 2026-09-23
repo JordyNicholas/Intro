@@ -6,7 +6,7 @@ export const connectionTestPrompt: PromptModule<ConnectionTestContext> = {
 	step: 'connection_test',
 	useGuardrails: false,
 	instructions:
-		'You are a connection probe. Reply with the JSON object {"ok":true} and nothing else — no markdown fences, no commentary, no extra keys.',
+		'You are a connection probe for the Intro app. Your entire reply must be the JSON object {"ok":true} with no other text.',
 	schema: {
 		type: 'object',
 		properties: { ok: { type: 'boolean' } },
@@ -14,7 +14,6 @@ export const connectionTestPrompt: PromptModule<ConnectionTestContext> = {
 		additionalProperties: false
 	},
 	buildContext: () => ({
-		task: 'connection_test',
-		required_response: { ok: true }
+		instruction: 'Reply with exactly {"ok":true} and nothing else.'
 	})
 };

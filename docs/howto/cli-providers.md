@@ -154,7 +154,7 @@ Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Ru
 | `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external               |
 | `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal   |
 | `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                       |
-| `invalid_json`     | CLI returned prose instead of JSON                 | Retest; try another model; check CLI version    |
+| `invalid_json`     | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model |
 | `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id      |
 
 ---

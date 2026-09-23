@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { createCliProvider } from './cli-provider';
+import { buildCliJsonPrompt, createCliProvider, exampleJsonFromSchema } from './cli-provider';
+
+describe('exampleJsonFromSchema', () => {
+	it('builds a ping example from the connection_test schema', () => {
+		expect(
+			exampleJsonFromSchema({
+				type: 'object',
+				properties: { ok: { type: 'boolean' } },
+				required: ['ok']
+			})
+		).toEqual({ ok: true });
+	});
+});
+
+describe('buildCliJsonPrompt', () => {
+	it('asks for an example object instead of dumping JSON Schema', () => {
+		const prompt = buildCliJsonPrompt({
+			messages: [
+				{ role: 'system', content: 'You are a connection probe.' },
+				{ role: 'user', content: '{"instruction":"Reply with exactly {\\"ok\\":true}"}' }
+			],
+			schema: {
+				type: 'object',
+				properties: { ok: { type: 'boolean' } },
+				required: ['ok']
+			}
+		});
+		expect(prompt).toContain('{"ok":true}');
+		expect(prompt).not.toMatch(/JSON Schema/i);
+		expect(prompt).not.toContain('"type":"object"');
+	});
+});
 
 describe('createCliProvider', () => {
 	it('blocks cursor CLIs without allowExternal', async () => {
