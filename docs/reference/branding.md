@@ -3,7 +3,7 @@
 **Status:** Locked for v1 identity  
 **Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
 
-Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md)
+Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md) · [`ux-conventions.md`](./ux-conventions.md)
 
 ---
 

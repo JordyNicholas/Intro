@@ -1,5 +1,21 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
+	import {
+		connectionLabel,
+		hasConfiguredConnection,
+		loadConnection
+	} from '$lib/ai/connection-store';
+	import type { AiConnection } from '$lib/domain/ai-connection';
+
+	let connection = $state<AiConnection | null>(null);
+
+	$effect(() => {
+		if (!browser) return;
+		connection = loadConnection();
+	});
+
+	const configured = $derived(hasConfiguredConnection(connection));
 </script>
 
 <svelte:head>
@@ -8,10 +24,19 @@
 
 <div class="flex min-h-dvh flex-col">
 	<header class="mx-auto flex w-full max-w-5xl items-center justify-end px-4 py-5 sm:px-6">
-		<nav aria-label="Primary">
-			<a href="/setup/ai" class="text-sm font-medium text-accent underline-offset-4 hover:underline">
-				Configure AI
-			</a>
+		<nav aria-label="Primary" class="flex flex-wrap items-center gap-4">
+			{#if configured}
+				<a href="/app" class="text-sm font-medium text-accent underline-offset-4 hover:underline">
+					Open studio
+				</a>
+				<a href="/setup/ai" class="text-sm text-ink-muted underline-offset-4 hover:underline">
+					AI settings
+				</a>
+			{:else}
+				<a href="/setup/ai" class="text-sm font-medium text-accent underline-offset-4 hover:underline">
+					Configure AI
+				</a>
+			{/if}
 		</nav>
 	</header>
 
@@ -31,11 +56,21 @@
 					CV and cover letter, tailored to the job — on your terms. You bring the AI; Intro keeps
 					the facts yours.
 				</p>
+				{#if configured}
+					<p class="text-sm text-ink-muted" role="status">
+						{connectionLabel(connection)} — your connection is saved in this browser.
+					</p>
+				{/if}
 			</div>
 
 			<div class="motion-rise motion-rise-delay-2 flex flex-wrap items-center gap-3">
-				<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
-				<a href="#how" class="btn-secondary no-underline">See how it works</a>
+				{#if configured}
+					<a href="/app" class="btn-primary no-underline">Open studio</a>
+					<a href="/setup/ai" class="btn-secondary no-underline">Change AI settings</a>
+				{:else}
+					<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
+					<a href="#how" class="btn-secondary no-underline">See how it works</a>
+				{/if}
 			</div>
 		</div>
 	</section>
@@ -82,7 +117,11 @@
 			</ol>
 
 			<div>
-				<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
+				{#if configured}
+					<a href="/app" class="btn-primary no-underline">Open studio</a>
+				{:else}
+					<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
+				{/if}
 			</div>
 		</div>
 	</section>

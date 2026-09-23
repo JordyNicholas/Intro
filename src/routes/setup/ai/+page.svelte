@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import {
 		DEFAULT_ENDPOINTS,
 		DEFAULT_MODELS,
@@ -8,8 +9,9 @@
 		type AiKind,
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
-	import { saveConnection } from '$lib/ai/connection-store';
+	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection } from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
+	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
 	type Step = (typeof steps)[number];
@@ -25,11 +27,32 @@
 	let model = $state('');
 	let testing = $state(false);
 	let testResult = $state<ConnectionTestResult | null>(null);
+	let existing = $state<AiConnection | null>(null);
+	let changing = $state(false);
 
 	const step = $derived(steps[stepIndex]);
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
+	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing);
+
+	function aiSetupInProgress(): boolean {
+		if (showExistingGate) return false;
+		if (stepIndex === 0 && !kind) return false;
+		return Boolean(kind);
+	}
+
+	onMount(() => {
+		existing = loadConnection();
+		const onBeforeUnload = (event: BeforeUnloadEvent) => {
+			if (aiSetupInProgress() && !testResult?.ok && kind !== 'manual') {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		};
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	});
 
 	function selectKind(next: AiKind) {
 		kind = next;
@@ -101,6 +124,14 @@
 	}
 
 	function confirm() {
+		const existing = loadConnection();
+		if (existing?.status === 'ready') {
+			const reason =
+				kind === 'manual'
+					? 'Manual only disables generate and replaces your current AI connection.'
+					: 'Saving replaces your current AI connection settings.';
+			if (!confirmInterrupt(reason)) return;
+		}
 		if (kind === 'manual') {
 			saveConnection(buildConnection('manual'));
 			goto('/app');
@@ -127,6 +158,26 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+	{#if showExistingGate && existing}
+		<div class="space-y-2">
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI settings</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Already connected</h1>
+			<p class="text-ink-muted leading-relaxed">
+				Your AI connection is saved in this browser for the session. You can return to the studio
+				or change the connection.
+			</p>
+		</div>
+		<div class="status-note" data-tone="ok" role="status">
+			<span class="status-note__label">Current</span>
+			{connectionLabel(existing)}
+		</div>
+		<div class="flex flex-wrap gap-3">
+			<a href="/app" class="btn-primary no-underline">Continue to studio</a>
+			<button type="button" class="btn-secondary" onclick={() => (changing = true)}>
+				Change connection
+			</button>
+		</div>
+	{:else}
 	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI setup · {stepLabel}</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
@@ -335,5 +386,6 @@
 				</button>
 			</div>
 		</div>
+	{/if}
 	{/if}
 </div>

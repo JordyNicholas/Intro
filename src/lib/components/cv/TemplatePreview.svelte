@@ -1,0 +1,168 @@
+<script lang="ts">
+	import type { CvTemplate } from '$lib/domain/template';
+
+	type Props = {
+		template: CvTemplate;
+		/** Compact chip preview vs larger browse card */
+		size?: 'sm' | 'md';
+	};
+
+	let { template, size = 'sm' }: Props = $props();
+
+	const sectionLabels: Record<string, string> = {
+		summary: 'Summary',
+		experience: 'Experience',
+		education: 'Education',
+		skills: 'Skills',
+		languages: 'Languages',
+		links: 'Links',
+		leadership: 'Leadership'
+	};
+
+	const order = $derived(
+		template.sections.length ? template.sections : (['summary', 'experience', 'education'] as const)
+	);
+
+	const densityClass = $derived(
+		template.density === 'compact'
+			? 'gap-1'
+			: template.density === 'air'
+				? 'gap-2.5'
+				: 'gap-1.5'
+	);
+</script>
+
+<div
+	class="template-preview template-preview--{size}"
+	data-heading={template.headingStyle}
+	aria-hidden="true"
+>
+	<div class="template-preview__page {densityClass}">
+		<div class="template-preview__name"></div>
+		<div class="template-preview__meta"></div>
+		{#each order as sid}
+			<div class="template-preview__section" data-style={template.headingStyle}>
+				<span class="template-preview__heading">{sectionLabels[sid] ?? sid}</span>
+				<span class="template-preview__lines">
+					<span></span>
+					<span></span>
+					{#if template.density !== 'compact'}
+						<span></span>
+					{/if}
+				</span>
+			</div>
+		{/each}
+		{#if !template.sections.length}
+			<p class="template-preview__empty">Blank</p>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.template-preview {
+		pointer-events: none;
+		overflow: hidden;
+		border: 1px solid var(--rule);
+		background: var(--surface);
+		box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+	}
+
+	.template-preview--sm {
+		width: 7.5rem;
+		height: 9.5rem;
+	}
+
+	.template-preview--md {
+		width: 11rem;
+		height: 14rem;
+	}
+
+	.template-preview__page {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		padding: 0.55rem 0.5rem;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--surface) 92%, white),
+			var(--surface)
+		);
+	}
+
+	.template-preview__name {
+		height: 0.35rem;
+		width: 55%;
+		background: var(--ink);
+		opacity: 0.75;
+	}
+
+	.template-preview__meta {
+		margin-top: 0.25rem;
+		height: 0.2rem;
+		width: 70%;
+		background: var(--ink-muted);
+		opacity: 0.35;
+	}
+
+	.template-preview__section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		min-height: 0;
+	}
+
+	.template-preview__heading {
+		font-size: 0.45rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink);
+		line-height: 1.2;
+	}
+
+	.template-preview__section[data-style='ruled'] .template-preview__heading {
+		border-bottom: 1px solid var(--rule);
+		padding-bottom: 0.1rem;
+	}
+
+	.template-preview__section[data-style='accent'] .template-preview__heading {
+		color: var(--accent);
+	}
+
+	.template-preview__lines {
+		display: flex;
+		flex-direction: column;
+		gap: 0.12rem;
+	}
+
+	.template-preview__lines span {
+		display: block;
+		height: 0.15rem;
+		background: var(--rule);
+	}
+
+	.template-preview__lines span:nth-child(1) {
+		width: 100%;
+	}
+	.template-preview__lines span:nth-child(2) {
+		width: 88%;
+	}
+	.template-preview__lines span:nth-child(3) {
+		width: 72%;
+	}
+
+	.template-preview__empty {
+		margin: auto 0 0;
+		font-size: 0.55rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-muted);
+	}
+
+	.template-preview--md .template-preview__heading {
+		font-size: 0.58rem;
+	}
+
+	.template-preview--md .template-preview__name {
+		height: 0.45rem;
+	}
+</style>
