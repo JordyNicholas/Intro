@@ -56,8 +56,12 @@
 	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
+	const hasAnyDraft = $derived(Boolean(app?.cvHtml || app?.letterHtml));
 	const factPartitions = $derived(
 		app ? partitionCompanyFacts(app.companyFacts) : { metadata: [], narrative: [] }
+	);
+	const narrativeProposed = $derived(
+		factPartitions.narrative.filter((f) => f.status === 'proposed').length
 	);
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
@@ -153,13 +157,35 @@
 
 	function setTemplate(id: string) {
 		if (!app) return;
+		if (id === app.templateId) return;
+		if (
+			app.cvHtml &&
+			!confirmInterrupt('Changing the CV model keeps the current draft until you regenerate.')
+		) {
+			return;
+		}
 		persist({ ...app, templateId: id });
+		notice = app.cvHtml
+			? 'CV model updated. Regenerate the CV column to apply the new structure.'
+			: null;
 	}
 
 	function setLetterTemplate(id: string) {
 		if (!app) return;
+		if (id === (app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID)) return;
+		if (
+			app.letterHtml &&
+			!confirmInterrupt(
+				'Changing the letter model keeps the current draft until you regenerate.'
+			)
+		) {
+			return;
+		}
 		persist({ ...app, letterTemplateId: id });
 		savePreferredLetterTemplateId(id);
+		notice = app.letterHtml
+			? 'Letter model updated. Regenerate the letter column to apply the new structure.'
+			: null;
 	}
 
 	function setAppLang(next: ApplicationLang) {
@@ -464,19 +490,48 @@
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
 		{:else}
-			<div class="motion-rise space-y-2">
-				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
-				<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
-				<p class="text-sm text-ink-muted leading-relaxed">
-					{app.outputs.join(' · ')}
-					{#if app.job.jobTitle || app.job.companyName}
-						· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(' at ')}
-					{/if}
-					· {approvedFacts(app).length} approved facts
-				</p>
-				<p class="text-xs text-ink-muted" aria-hidden="true">
-					1 Facts → 2 Generate → 3 Edit & export · Language: {lang.toUpperCase()}
-				</p>
+			<div class="motion-rise space-y-3">
+				<div class="flex flex-wrap items-start justify-between gap-4">
+					<div class="min-w-0 space-y-2">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
+						<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
+						<p class="text-sm text-ink-muted leading-relaxed">
+							{app.outputs.join(' · ')}
+							{#if app.job.jobTitle || app.job.companyName}
+								· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(' at ')}
+							{/if}
+							· {approvedFacts(app).length} approved facts
+							{#if narrativeProposed}
+								· {narrativeProposed} narrative to review
+							{/if}
+						</p>
+						<p class="text-xs text-ink-muted" aria-hidden="true">
+							1 Facts → 2 Generate → 3 Edit & export
+						</p>
+					</div>
+					<div class="shrink-0 space-y-1.5">
+						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Language</p>
+						<div class="flex flex-wrap gap-2" role="group" aria-label="Application language">
+							<button
+								type="button"
+								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+								onclick={() => setAppLang('en')}
+							>
+								EN
+							</button>
+							<button
+								type="button"
+								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+								onclick={() => setAppLang('pt')}
+							>
+								PT
+							</button>
+						</div>
+						<p class="max-w-[14rem] text-xs text-ink-muted leading-snug">
+							Applies to briefing, CV, letter, and rewrite.
+						</p>
+					</div>
+				</div>
 			</div>
 
 			{#if notice}
@@ -493,41 +548,12 @@
 			{/if}
 
 			<section class="space-y-3 border-t border-rule/70 pt-8">
-				<div class="flex flex-wrap items-start justify-between gap-3">
-					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Language</p>
-						<h2 class="font-display text-xl font-semibold">Application language</h2>
-						<p class="text-sm text-ink-muted">
-							One language for company briefing, CV, cover letter, and in-place rewrite.
-						</p>
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<button
-							type="button"
-							class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-							onclick={() => setAppLang('en')}
-						>
-							EN
-						</button>
-						<button
-							type="button"
-							class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-							onclick={() => setAppLang('pt')}
-						>
-							PT
-						</button>
-					</div>
-				</div>
-			</section>
-
-			<section class="space-y-3 border-t border-rule/70 pt-8">
 				<div class="space-y-1">
 					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
 					<h2 class="font-display text-xl font-semibold">Company facts</h2>
 					<p class="text-sm text-ink-muted">
-						Review each claim before generate. <strong>Proposed</strong> means not yet trusted —
-						approve only what you can stand behind. Generation uses <strong>approved</strong> facts plus
-						your profile.
+						Review narrative claims before generate. Job fields are shown for context only.
+						Generation uses <strong>approved</strong> narrative facts plus your profile.
 					</p>
 				</div>
 				{#if app.job.url || app.job.source}
@@ -540,14 +566,16 @@
 						{/if}
 					</p>
 				{/if}
-				<div class="flex flex-wrap justify-end gap-3">
-					<button type="button" class="btn-outline" onclick={approveAll}
-						>Approve all proposed</button
-					>
-				</div>
+				{#if factPartitions.narrative.some((f) => f.status === 'proposed')}
+					<div class="flex flex-wrap justify-end gap-3">
+						<button type="button" class="btn-outline" onclick={approveAll}
+							>Approve all proposed</button
+						>
+					</div>
+				{/if}
 				{#if !app.companyFacts.length}
-					<p class="text-sm text-ink-muted">
-						No facts yet — drafts will rely on profile + job title/company.
+					<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
+						No facts yet — drafts will rely on profile + job title/company. You can still generate.
 					</p>
 				{:else}
 					{#if factPartitions.metadata.length}
@@ -628,8 +656,8 @@
 								{/each}
 							</ul>
 						</div>
-					{:else if !factPartitions.metadata.length}
-						<p class="text-sm text-ink-muted">
+					{:else if factPartitions.metadata.length}
+						<p class="pt-3 text-sm text-ink-muted">
 							No narrative company claims yet — drafts will rely on profile + job title/company.
 						</p>
 					{/if}
@@ -641,6 +669,9 @@
 						{#if app.companyBriefing.themes.length}
 							<p class="text-xs text-ink-muted">
 								Themes: {app.companyBriefing.themes.join(' · ')}
+								{#if app.companyBriefing.lang}
+									· {app.companyBriefing.lang.toUpperCase()}
+								{/if}
 							</p>
 						{/if}
 					</div>
@@ -652,8 +683,10 @@
 					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
 					<h2 class="font-display text-xl font-semibold">Build drafts</h2>
 					<p class="text-sm text-ink-muted">
-						Pick models, then generate in {lang.toUpperCase()}. Edit and export sit beside each other
-						when both outputs are on.
+						Pick a model per column, then generate in {lang.toUpperCase()}.
+						{#if dualOutputs}
+							Columns stay side by side on wide screens.
+						{/if}
 					</p>
 				</div>
 
@@ -663,8 +696,13 @@
 						: 'space-y-6'}
 				>
 					{#if showCv}
-						<div class="space-y-3 min-w-0">
-							<h3 class="font-display text-lg font-semibold">CV</h3>
+						<div class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0">
+							<div class="flex flex-wrap items-baseline justify-between gap-2">
+								<h3 class="font-display text-lg font-semibold">CV</h3>
+								<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
+									{app.cvHtml ? 'Draft ready' : 'Not generated'}
+								</p>
+							</div>
 							<TemplatePicker
 								{templates}
 								selectedId={app.templateId ?? 'harvard-college'}
@@ -679,8 +717,18 @@
 					{/if}
 
 					{#if showLetter}
-						<div class="space-y-3 min-w-0 {showCv && !dualOutputs ? 'border-t border-rule/50 pt-6' : ''}">
-							<h3 class="font-display text-lg font-semibold">Cover letter</h3>
+						<div
+							class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0 {showCv &&
+							!dualOutputs
+								? 'border-t border-rule/50 pt-6'
+								: ''}"
+						>
+							<div class="flex flex-wrap items-baseline justify-between gap-2">
+								<h3 class="font-display text-lg font-semibold">Cover letter</h3>
+								<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
+									{app.letterHtml ? 'Draft ready' : 'Not generated'}
+								</p>
+							</div>
 							<LetterTemplatePicker
 								templates={letterTemplates}
 								selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
@@ -694,34 +742,40 @@
 				</div>
 			</section>
 
-			{#if app.cvHtml || app.letterHtml}
-				<section class="space-y-4 border-t border-rule/70 pt-8">
-					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit & export</p>
-						<h2 class="font-display text-xl font-semibold">Refine and download</h2>
-						<p class="text-sm text-ink-muted">
-							Edits save in this browser. Select text to rewrite when AI is connected. Regenerate replaces
-							a draft if you confirm.
-						</p>
-					</div>
+			<section class="space-y-4 border-t border-rule/70 pt-8">
+				<div class="space-y-1">
+					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit & export</p>
+					<h2 class="font-display text-xl font-semibold">Refine and download</h2>
+					<p class="text-sm text-ink-muted">
+						{#if hasAnyDraft}
+							Edits save in this browser. Select text to rewrite when AI is connected. Regenerate
+							replaces a column’s draft if you confirm.
+						{:else}
+							Generate a draft above to unlock the editor and export for that column.
+						{/if}
+					</p>
+				</div>
 
-					<div
-						class={app.cvHtml && app.letterHtml
-							? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start'
-							: 'space-y-6'}
-					>
-						{#if app.cvHtml}
-							<div class="min-w-0 space-y-3">
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<h3 class="font-display text-lg font-semibold">CV draft</h3>
+				<div
+					class={dualOutputs ? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start' : 'space-y-6'}
+				>
+					{#if showCv}
+						<div class="min-w-0 space-y-3">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<h3 class="font-display text-lg font-semibold">CV draft</h3>
+								{#if app.cvHtml}
 									<div class="flex flex-wrap gap-2">
 										<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
 											>DOCX</button
 										>
-										<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}>PDF</button>
+										<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}
+											>PDF</button
+										>
 										<button type="button" class="btn-outline text-xs" onclick={printCv}>Print</button>
 									</div>
-								</div>
+								{/if}
+							</div>
+							{#if app.cvHtml}
 								{#if LetterEditor}
 									<LetterEditor
 										html={app.cvHtml}
@@ -732,13 +786,31 @@
 								{:else}
 									<p class="text-sm text-ink-muted">Loading editor…</p>
 								{/if}
-							</div>
-						{/if}
+							{:else}
+								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted">
+									<p class="font-medium text-ink">No CV draft yet</p>
+									<p class="mt-1 leading-relaxed">
+										Choose a model in the CV column above, then Generate. Export appears here after
+										the first draft.
+									</p>
+									<button
+										type="button"
+										class="btn-outline mt-4"
+										disabled={busyCv}
+										onclick={generateCv}
+									>
+										{busyCv ? 'Generating…' : 'Generate CV now'}
+									</button>
+								</div>
+							{/if}
+						</div>
+					{/if}
 
-						{#if app.letterHtml}
-							<div class="min-w-0 space-y-3">
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+					{#if showLetter}
+						<div class="min-w-0 space-y-3">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+								{#if app.letterHtml}
 									<div class="flex flex-wrap gap-2">
 										<button type="button" class="btn-outline text-xs" onclick={exportLetterDocx}
 											>DOCX</button
@@ -750,7 +822,9 @@
 											>Print</button
 										>
 									</div>
-								</div>
+								{/if}
+							</div>
+							{#if app.letterHtml}
 								{#if LetterEditor}
 									<LetterEditor
 										html={app.letterHtml}
@@ -761,11 +835,27 @@
 								{:else}
 									<p class="text-sm text-ink-muted">Loading editor…</p>
 								{/if}
-							</div>
-						{/if}
-					</div>
-				</section>
-			{/if}
+							{:else}
+								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted">
+									<p class="font-medium text-ink">No letter draft yet</p>
+									<p class="mt-1 leading-relaxed">
+										Choose a model in the letter column above, then Generate. Export appears here
+										after the first draft.
+									</p>
+									<button
+										type="button"
+										class="btn-outline mt-4"
+										disabled={busy}
+										onclick={generateLetter}
+									>
+										{busy ? 'Generating…' : 'Generate letter now'}
+									</button>
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			</section>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
 				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
