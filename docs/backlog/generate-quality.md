@@ -25,7 +25,7 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 | GQ-L4 | Generate CV/letter + revise + brief all read `app.lang` | **Done** |
 | GQ-L5 | Docs: HOWTO + SOLUTION_DESIGN language rule | **Done** |
 
-### Phase 2 — Wrong / misaligned content _(this PR)_
+### Phase 2 — Wrong / misaligned content _(done — #47)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
@@ -35,17 +35,17 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 | GQ-C4 | Profile→experience sanity (orphan wraps, junk bullets) | **Done** |
 | GQ-C5 | Golden fixtures from real bad outputs (anonymized) | **Done** |
 
-### Phase 3 — Document design _(derive from models)_
+### Phase 3 — Document design _(derive from models)_ _(this PR)_
 
 Document look must come from the **chosen CV / letter model** where the model already defines visual or structural parameters — not a one-size generic sheet.
 
 | ID | Item | Model fields to honor |
 | --- | --- | --- |
-| GQ-D1 | Shared paper chrome (margins, type scale, list rhythm) with **model overrides** | CV: `density`, `headingStyle`, `layout`; Letter: `length`, `salutationStyle`, `closeStyle` |
-| GQ-D2 | Letter HTML/editor/print/PDF emit geometry from letter model (not bare `<p>` soup) | `slots`, `length`, salutation/close |
-| GQ-D3 | CV preview/export match template chrome (ruled/accent/plain, BR layout, skills) | `sections`, `sectionLabels*`, `layout` |
-| GQ-D4 | DOCX structure follows the same model-derived blocks | export adapters |
-| GQ-D5 | Optional: extend models with explicit design tokens later (margins, name size) only if density/headingStyle prove insufficient | domain templates |
+| GQ-D1 | Shared paper chrome (margins, type scale, list rhythm) with **model overrides** | **Done** — `export/doc-chrome.ts` |
+| GQ-D2 | Letter HTML/editor/print/PDF emit geometry from letter model (not bare `<p>` soup) | **Done** — `assembleLetterHtml` + length classes |
+| GQ-D3 | CV preview/export match template chrome (ruled/accent/plain, BR layout, skills) | **Done** — density/heading/layout classes |
+| GQ-D4 | DOCX structure follows the same model-derived blocks | **Done** — spacing from length/density |
+| GQ-D5 | Optional: extend models with explicit design tokens later | Deferred — density/headingStyle sufficient for now |
 
 **Rule for Phase 3:** If a model already expresses a design knob, builders and exporters must read it. Do not invent a parallel design system that ignores templates.
 

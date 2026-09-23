@@ -36,6 +36,14 @@ export function shouldJoinBulletContinuation(prev: string, line: string): boolea
 	const prevBody = p.replace(BULLET_PREFIX, '').trim();
 	const prevIncomplete = !/[.!?…:]$/.test(prevBody);
 	// Capitalized wrap fragment of an unfinished bullet (e.g. "Lambda and Step Functions…")
+	// Do not join a new accomplishment that opens with a strong action verb.
+	if (
+		/^(Led|Built|Developed|Created|Managed|Designed|Implemented|Architected|Improved|Reduced|Increased|Shipped|Owned|Ran|Wrote|Authored|Drove|Launched|Desenvolv|Arquitet|Implement|Criou|Liderei|Atuei)\b/i.test(
+			l
+		)
+	) {
+		return false;
+	}
 	if (
 		prevIncomplete &&
 		l.length < 140 &&

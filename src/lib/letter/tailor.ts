@@ -6,6 +6,7 @@ import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/le
 import { buildLetterDeterministic, type LetterBuildInput, type BuiltLetter } from './build';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
+import { assembleLetterHtml } from '$lib/export/doc-chrome';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 
 export type TailorLetterInput = LetterBuildInput & {
@@ -130,14 +131,14 @@ export async function tailorLetter(
 			signoff,
 			name
 		].join('\n');
-		const escape = (s: string) =>
-			s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-		const html = [
-			`<p>${header.map(escape).join('<br>')}</p>`,
-			`<p>${escape(hello)}</p>`,
-			...safe.map((p) => `<p>${escape(p)}</p>`),
-			`<p>${escape(signoff)}<br>${escape(name)}</p>`
-		].join('');
+		const html = assembleLetterHtml({
+			length: template.length,
+			headerLines: header,
+			salutation: hello,
+			paragraphs: safe,
+			close: signoff,
+			signName: name
+		});
 
 		return {
 			html,

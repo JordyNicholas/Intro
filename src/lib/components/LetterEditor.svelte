@@ -167,9 +167,47 @@
 </div>
 
 <style>
+	:global(.letter-editor .doc-letter--brief),
+	:global(.letter-editor .doc-cv--compact) {
+		font-size: 0.95rem;
+		line-height: 1.35;
+	}
+	:global(.letter-editor .doc-letter--concise) {
+		line-height: 1.4;
+	}
+	:global(.letter-editor .doc-letter--standard),
+	:global(.letter-editor .doc-cv--balanced) {
+		line-height: 1.5;
+	}
+	:global(.letter-editor .doc-cv--air) {
+		font-size: 1.02rem;
+		line-height: 1.55;
+	}
+	:global(.letter-editor .doc-name),
+	:global(.letter-editor h1.doc-name) {
+		font-size: 1.25rem;
+		font-weight: 600;
+		margin: 0 0 0.25em;
+		letter-spacing: 0;
+		text-transform: none;
+		border: 0;
+	}
+	:global(.letter-editor .doc-meta) {
+		color: var(--ink-muted);
+		margin: 0 0 0.9em;
+	}
+	:global(.letter-editor .doc-salutation) {
+		margin: 0 0 0.85em;
+	}
+	:global(.letter-editor .doc-close) {
+		margin: 1.1em 0 0;
+	}
 	:global(.letter-editor p) {
 		margin: 0 0 0.85em;
-		line-height: 1.5;
+		line-height: inherit;
+	}
+	:global(.letter-editor .doc-letter--brief .doc-p) {
+		margin-bottom: 0.55em;
 	}
 	:global(.letter-editor ul) {
 		margin: 0.2em 0 0.7em;
@@ -180,13 +218,23 @@
 		margin: 0.15em 0;
 		line-height: 1.4;
 	}
-	:global(.letter-editor h2) {
+	:global(.letter-editor h2),
+	:global(.letter-editor .doc-h) {
 		font-size: 0.95rem;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		margin: 1em 0 0.35em;
-		border-bottom: 1px solid var(--rule);
 		padding-bottom: 0.15em;
+	}
+	:global(.letter-editor .doc-h--ruled) {
+		border-bottom: 1px solid var(--rule);
+	}
+	:global(.letter-editor .doc-h--accent) {
+		color: var(--accent);
+		border: 0;
+	}
+	:global(.letter-editor .doc-h--plain) {
+		border: 0;
 	}
 	:global(.letter-editor:focus) {
 		outline: none;

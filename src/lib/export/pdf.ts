@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { cvDensityStyle, letterLengthStyle, type CvDensity, type LetterLength } from './doc-chrome';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
 import { saveBlob } from './save-blob';
 import newsreaderRegularUrl from './fonts/Newsreader-Regular.ttf?url';
@@ -15,17 +16,16 @@ const RULE = rgb(0.72, 0.7, 0.66);
 
 export type PdfPreset = 'letter' | 'cv';
 
-const PRESETS: Record<
-	PdfPreset,
-	{
-		body: number;
-		heading: number;
-		title: number;
-		lineHeight: number;
-		afterHeading: number;
-		afterBody: number;
-	}
-> = {
+type PdfMetrics = {
+	body: number;
+	heading: number;
+	title: number;
+	lineHeight: number;
+	afterHeading: number;
+	afterBody: number;
+};
+
+const PRESETS: Record<PdfPreset, PdfMetrics> = {
 	letter: {
 		body: 11,
 		heading: 12,
@@ -43,6 +43,35 @@ const PRESETS: Record<
 		afterBody: 4
 	}
 };
+
+function resolvePreset(
+	preset: PdfPreset,
+	options?: { letterLength?: LetterLength; cvDensity?: CvDensity }
+): PdfMetrics {
+	const base = PRESETS[preset];
+	if (preset === 'letter' && options?.letterLength) {
+		const m = letterLengthStyle(options.letterLength).pdf;
+		return {
+			...base,
+			body: m.body,
+			title: m.title,
+			lineHeight: m.lineHeight,
+			afterBody: m.afterBody
+		};
+	}
+	if (preset === 'cv' && options?.cvDensity) {
+		const m = cvDensityStyle(options.cvDensity).pdf;
+		return {
+			...base,
+			body: m.body,
+			title: m.title,
+			lineHeight: m.lineHeight,
+			afterBody: m.afterBody,
+			afterHeading: m.afterHeading
+		};
+	}
+	return base;
+}
 
 async function loadFontBytes(url: string): Promise<Uint8Array> {
 	// Browser / Tauri: Vite serves the ?url asset — fetch it.
@@ -140,8 +169,13 @@ function pickFont(
 export async function buildPdfDocument(options: {
 	lines: PdfLine[];
 	preset?: PdfPreset;
+	letterLength?: LetterLength;
+	cvDensity?: CvDensity;
 }): Promise<{ bytes: Uint8Array; branded: boolean }> {
-	const preset = PRESETS[options.preset ?? 'letter'];
+	const preset = resolvePreset(options.preset ?? 'letter', {
+		letterLength: options.letterLength,
+		cvDensity: options.cvDensity
+	});
 	const doc = await PDFDocument.create();
 	const fonts = await embedBrandFonts(doc);
 	const maxWidth = PAGE_WIDTH - MARGIN * 2;
@@ -200,6 +234,8 @@ export async function buildPdfDocument(options: {
 export async function buildPdfBytes(options: {
 	lines: PdfLine[];
 	preset?: PdfPreset;
+	letterLength?: LetterLength;
+	cvDensity?: CvDensity;
 }): Promise<Uint8Array> {
 	const { bytes } = await buildPdfDocument(options);
 	return bytes;
@@ -211,19 +247,46 @@ function bytesToBlob(bytes: Uint8Array, type: string): Blob {
 	return new Blob([copy], { type });
 }
 
+function detectLetterLength(html: string, explicit?: LetterLength): LetterLength | undefined {
+	if (explicit) return explicit;
+	const m = html.match(/data-letter-length="(standard|concise|brief)"/);
+	if (m?.[1] === 'concise' || m?.[1] === 'brief' || m?.[1] === 'standard') return m[1];
+	return undefined;
+}
+
+function detectCvDensity(html: string, explicit?: CvDensity): CvDensity | undefined {
+	if (explicit) return explicit;
+	const m = html.match(/data-cv-density="(compact|balanced|air)"/);
+	if (m?.[1] === 'compact' || m?.[1] === 'balanced' || m?.[1] === 'air') return m[1];
+	return undefined;
+}
+
 export async function downloadLetterPdf(options: {
 	html: string;
 	filename: string;
+	letterLength?: LetterLength;
 }): Promise<void> {
 	const lines = htmlToLetterLines(options.html);
-	const bytes = await buildPdfBytes({ lines, preset: 'letter' });
+	const bytes = await buildPdfBytes({
+		lines,
+		preset: 'letter',
+		letterLength: detectLetterLength(options.html, options.letterLength)
+	});
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
 }
 
-export async function downloadCvPdf(options: { html: string; filename: string }): Promise<void> {
+export async function downloadCvPdf(options: {
+	html: string;
+	filename: string;
+	cvDensity?: CvDensity;
+}): Promise<void> {
 	const lines = htmlToCvLines(options.html);
-	const bytes = await buildPdfBytes({ lines, preset: 'cv' });
+	const bytes = await buildPdfBytes({
+		lines,
+		preset: 'cv',
+		cvDensity: detectCvDensity(options.html, options.cvDensity)
+	});
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
 }
