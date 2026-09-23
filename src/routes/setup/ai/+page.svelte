@@ -9,7 +9,7 @@
 		type AiKind,
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
-	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection } from '$lib/ai/connection-store';
+	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
@@ -35,7 +35,10 @@
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
-	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing);
+	const missingKey = $derived(connectionMissingApiKey(existing));
+	const showExistingGate = $derived(
+		hasConfiguredConnection(existing) && !changing && !missingKey
+	);
 	const otherSuggestions = $derived(suggestedModelsFor(provider || null));
 
 	function aiSetupInProgress(): boolean {
@@ -46,6 +49,15 @@
 
 	onMount(() => {
 		existing = loadConnection();
+		if (connectionMissingApiKey(existing) && existing) {
+			changing = true;
+			kind = existing.kind;
+			provider = existing.provider;
+			model = existing.model ?? '';
+			baseUrl = existing.baseUrl ?? '';
+			endpoint = existing.endpoint ?? DEFAULT_ENDPOINTS.ollama;
+			stepIndex = steps.indexOf('connect');
+		}
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (aiSetupInProgress() && !testResult?.ok && kind !== 'manual') {
 				event.preventDefault();
@@ -187,6 +199,15 @@
 			Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
 			continue in manual mode (deterministic generate only).
 		</p>
+		{#if missingKey && existing}
+			<div class="status-note" data-tone="fail" role="status">
+				<span class="status-note__label">Session key needed</span>
+				<span>
+					{existing.provider} is still configured, but the API key is only kept for this browser
+					tab session. Paste the key again to resume LLM generate.
+				</span>
+			</div>
+		{/if}
 	</div>
 
 	<!-- progress -->

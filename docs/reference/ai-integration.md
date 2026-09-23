@@ -151,7 +151,7 @@ Confirm stays disabled until the test passes (except Manual only).
 - OpenAI / OpenRouter: `src/lib/ai/openai-compatible.ts`.
 - Ollama: `src/lib/ai/ollama.ts`.
 - Registry: `src/lib/ai/registry.ts` — add providers here without changing the wizard shell.
-- Secrets: never log `apiKey`; Gemini uses `X-goog-api-key`; OpenAI-family uses `Authorization: Bearer`.
+- Secrets: never log `apiKey`. Durable store holds only `secretRef`; keys live in `sessionStorage` (`secret-vault.ts`). Gemini uses `X-goog-api-key`; OpenAI-family uses `Authorization: Bearer`.
 - When a default model id goes stale, update `DEFAULT_MODELS`, suggested-model lists, and this guide in the same change.
 
 Official catalogs: [Gemini models](https://ai.google.dev/gemini-api/docs/models) · [OpenAI models](https://platform.openai.com/docs/models) · [OpenRouter models](https://openrouter.ai/models) · [Ollama library](https://ollama.com/library).

@@ -48,6 +48,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | Export | DOCX download; print-to-PDF | `cv/export.ts`, `letter/export.ts` |
 | Prompts | Factory + guardrails; tailor + briefing + connection_test wired | `src/lib/ai/prompts/` |
 | Persistence (dev) | Browser `localStorage` / `sessionStorage` | `*-store.ts` modules |
+| API secrets | Session vault (`sessionStorage`); no durable plaintext key | `secret-vault.ts`, `connection-store.ts` |
 | Tests | Vitest unit coverage for domain / prompts / tailor paths | `src/lib/**/*.test.ts` |
 
 ---
@@ -58,8 +59,8 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | ---- | ----- | ------ |
 | Non-Gemini providers | OpenAI / OpenRouter / Ollama wired | CLI still desktop-gated |
 | CLI kind | Blocked with `external_blocked` in browser | Desktop shell + CLI adapter |
-| Secrets | `apiKey` in `localStorage` (plaintext) | Vault / OS keychain via `secretRef` |
-| Persistence | `localStorage` | Drizzle + libSQL (desktop file) / optional Turso |
+| Secrets | API key in `sessionStorage`; metadata in `localStorage` | OS keychain on desktop |
+| Persistence | `localStorage` (profile/apps) + session secret | Drizzle + libSQL (desktop file) / optional Turso |
 | PDF export | `window.print()` | Dedicated PDF render adapter from draft HTML |
 | Draft model | `Application.cvHtml` / `letterHtml` strings | Optional richer `DocumentDraft` if TipTap needs structured sections |
 | Ingest / extract LLM assist | Prompt modules exist; heuristics run | Optional LLM normalize / extract behind same ports |
@@ -78,7 +79,7 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 1. ~~**OpenAI adapter**~~ — **done**
 2. ~~**OpenRouter adapter**~~ — **done**
 3. ~~**Ollama adapter**~~ — **done**
-4. **Secret handling** — stop persisting raw keys in plain `localStorage`; session vault or encrypted store; align with `secretRef` in `AiConnection`.
+4. ~~**Secret handling**~~ — **done** (session vault; desktop keychain still open with §8)
 5. **Optional LLM ingest/extract** — wire `ingest_*` / `normalize_profile` / `extract_*` behind feature flags or “assist” toggle; keep heuristic fallback.
 
 ### B — Desktop shell + CLI (build order §8)
@@ -115,7 +116,6 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 
 | Priority | PR theme | Unblocks |
 | -------- | -------- | -------- |
-| P1 | Secret vault / no plaintext keys | Trust bar before desktop |
 | P1 | PDF export adapter | Matches “export DOCX \| PDF” promise |
 | P2 | Desktop shell + CLI | Build order §8 |
 | P2 | Uploaded template → schema | Build order §9 |
