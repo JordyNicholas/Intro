@@ -4,11 +4,12 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 
 ## Start here
 
-| I am…                   | Read                                     |
-| ----------------------- | ---------------------------------------- |
-| Using the app           | [HOWTO.md](./HOWTO.md)                   |
-| Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
-| Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)               |
+| I am…                   | Read                                                       |
+| ----------------------- | ---------------------------------------------------------- |
+| Using the app           | [HOWTO.md](./HOWTO.md)                                     |
+| Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md)                   |
+| Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)                                 |
+| Generate-quality track  | [backlog/generate-quality.md](./backlog/generate-quality.md) |
 
 ## Users & product
 

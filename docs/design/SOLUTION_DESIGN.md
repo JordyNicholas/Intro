@@ -74,6 +74,7 @@ JobTarget {
 Application {
   profileId, templateId,          // CV model
   letterTemplateId?,              // cover-letter model
+  lang: "en" | "pt",              // whole-process language (briefing + CV + letter + revise)
   job, companyFacts[],
   outputs: ("cv" | "letter")[],
   cvDraft?, letterDraft?,
@@ -89,6 +90,8 @@ AiConnection  // see ai-connection.md
 ```
 
 **Drafts today:** `Application.cvHtml` and `Application.letterHtml` (TipTap-bound HTML). A richer `DocumentDraft` remains optional if structured sections become necessary.
+
+**Language:** `Application.lang` is the single language for briefing, CV, letter, and revise. Legacy `cvLang` / `letterLang` are read aliases only.
 
 **Allowlist for generation:** Profile facts + **approved** CompanyFacts (+ job raw text for keyword alignment). Nothing else may appear as a hard claim.
 
@@ -200,7 +203,7 @@ Registry resolves from `AiConnection` (see [`ai-connection.md`](../reference/ai-
 | `/app/profile`           | Profile editor                          |
 | `/app/templates`         | Template picker / blank builder         |
 | `/app/applications/new`  | Job + outputs + company facts           |
-| `/app/applications/[id]` | Shared facts → side-by-side CV|letter generate/edit/export |
+| `/app/applications/[id]` | One app language · shared facts → side-by-side CV|letter |
 
 Gate: studio routes require a configured connection (`ready` or `manual`); otherwise redirect to `/setup/ai`. Manual mode allows deterministic generate (no LLM). LLM generate needs `status === "ready"` with a resolved provider.
 

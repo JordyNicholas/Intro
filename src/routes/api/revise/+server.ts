@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { approvedFacts } from '$lib/domain/application';
+import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 import { resolveProvider } from '$lib/ai/registry';
 import { reviseInPlace } from '$lib/ai/revise';
 
@@ -29,7 +29,6 @@ export const POST: RequestHandler = async ({ request }) => {
 	const profile = body.profile;
 	const selectedText = body.selectedText?.trim() ?? '';
 	const documentKind = body.documentKind === 'cv' ? 'cv' : 'letter';
-	const lang = body.lang === 'pt' ? 'pt' : 'en';
 
 	if (!application || !profile) {
 		return Response.json(
@@ -41,6 +40,12 @@ export const POST: RequestHandler = async ({ request }) => {
 			{ status: 400 }
 		);
 	}
+
+	const lang =
+		body.lang === 'pt' || body.lang === 'en'
+			? body.lang
+			: resolveApplicationLang(application, 'en');
+
 	if (selectedText.length < 12) {
 		return Response.json(
 			{

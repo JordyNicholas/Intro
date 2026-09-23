@@ -19,6 +19,8 @@ export const WizardDraftSchema = v.object({
 	outputs: v.array(ApplicationOutputSchema),
 	templateId: v.string(),
 	letterTemplateId: v.optional(v.string()),
+	/** Whole-application language for generate / briefing. */
+	lang: v.optional(v.picklist(['en', 'pt'])),
 	updatedAt: v.string()
 });
 
@@ -39,6 +41,7 @@ export function emptyWizardDraft(
 		outputs: ['letter'],
 		templateId,
 		letterTemplateId,
+		lang: 'en',
 		updatedAt: new Date().toISOString()
 	};
 }
