@@ -44,7 +44,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | Export | DOCX + PDF + Print | `export/pdf.ts` (Newsreader embed, letter/CV presets) |
 | Secrets | Session vault (browser) · keychain adapter (desktop) | `secret-vault.ts` |
 | Durable sync | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
-| Desktop | Tauri 2 + packaged adapter-node studio + `ensure_studio` | `build:desktop`, `src-tauri/resources/studio` |
+| Desktop | Tauri 2 + packaged studio + vendored Bun sidecar | `fetch:bun-sidecar`, `ensure_studio` |
 | CI | Unit/e2e; unsigned Linux; signed macOS/Windows when secrets set | `.github/workflows/` |
 | E2E | Playwright smoke | `e2e/smoke.spec.ts` |
 
@@ -54,8 +54,8 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 | Item | Today | Later |
 | ---- | ----- | ----- |
-| Signed installers | CI jobs run when Apple/Windows secrets exist | Store secrets in GitHub and cut a `v*` tag |
-| Vendored JS runtime | Packaged `resources/studio` + system bun/node | Ship Bun/Node binary inside the installer |
+| Signed installers | CI jobs when Apple/Windows secrets exist | Add secrets and cut a `v*` tag |
+| Sidecar size | Vendored Bun ~100MB per target (downloaded at build) | Optional slim Node runtime or on-demand download |
 
 ---
 
@@ -63,7 +63,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
 
-Follow-ups if desired: vendor Bun/Node into the package to remove the PATH dependency.
+Follow-ups if desired: shrink the vendored runtime, enable signing secrets in CI.
 
 ---
 
