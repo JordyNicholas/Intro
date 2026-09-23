@@ -37,7 +37,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const response = await fetch(url, {
 			signal: controller.signal,
 			headers: {
-				'user-agent': 'IntroProfileIngest/0.1 (+https://github.com/JordyNicholas/Intro)',
+				'user-agent': 'IntroProfileIngest/0.1',
 				accept: 'text/html,application/xhtml+xml,text/plain'
 			},
 			redirect: 'follow'

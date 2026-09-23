@@ -1,19 +1,58 @@
 # Intro documentation
 
-Design and product locks for Intro. Implementation follows these docs; if code and docs disagree, update the docs in the same change.
+Product and engineering docs for **Intro**. The app lives at the repo root (SvelteKit). Keep docs in sync with code in the same PR when behavior changes.
 
-The **product app** is SvelteKit at the repo root. The former Next.js letter desk is archived under `legacy/letter-studio/`.
+## Start here
 
-| I want to…                        | Go to                                                                |
-| --------------------------------- | -------------------------------------------------------------------- |
-| See what’s done vs still open     | [`ROADMAP.md`](./ROADMAP.md)                                         |
-| Understand brand, market, landing | [`reference/branding.md`](./reference/branding.md)                   |
-| Configure AI (API / local / CLI)  | [`reference/ai-connection.md`](./reference/ai-connection.md)         |
-| Wire BYOK / debug Gemini failures | [`reference/ai-integration.md`](./reference/ai-integration.md)       |
-| Prompt factory (per-step modules) | [`reference/prompt-factory.md`](./reference/prompt-factory.md)       |
-| UX conventions (confirm, drafts)  | [`reference/ux-conventions.md`](./reference/ux-conventions.md)       |
-| Package / sign the desktop shell  | [`reference/desktop-packaging.md`](./reference/desktop-packaging.md) |
-| See the locked stack              | [`design/STACK.md`](./design/STACK.md)                               |
-| See architecture & domain model   | [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md)           |
-| Read ADRs (Tauri, Drizzle)        | [`decisions/`](./decisions/)                                         |
-| CV / letter model references      | [`models/README.md`](./models/README.md)                             |
+| I am…                   | Read                                     |
+| ----------------------- | ---------------------------------------- |
+| Using the app           | [HOWTO.md](./HOWTO.md)                   |
+| Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)               |
+
+## Users & product
+
+| Doc                                                          | Role                                                |
+| ------------------------------------------------------------ | --------------------------------------------------- |
+| [HOWTO.md](./HOWTO.md)                                       | Walkthrough: AI setup → profile → generate → export |
+| [reference/branding.md](./reference/branding.md)             | Name, positioning, visual tokens                    |
+| [reference/ux-conventions.md](./reference/ux-conventions.md) | Confirm-before-interrupt, wizard drafts             |
+
+## AI
+
+| Doc                                                          | Role                        |
+| ------------------------------------------------------------ | --------------------------- |
+| [reference/ai-connection.md](./reference/ai-connection.md)   | Wizard kinds and adapters   |
+| [reference/ai-integration.md](./reference/ai-integration.md) | BYOK, models, failure codes |
+| [reference/prompt-factory.md](./reference/prompt-factory.md) | Per-step prompt modules     |
+
+## Architecture
+
+| Doc                                                      | Role                     |
+| -------------------------------------------------------- | ------------------------ |
+| [design/STACK.md](./design/STACK.md)                     | Locked stack             |
+| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md) | Domain model & pipelines |
+| [decisions/](./decisions/)                               | ADRs (Tauri, Drizzle)    |
+
+## Desktop & templates
+
+| Doc                                                                | Role                           |
+| ------------------------------------------------------------------ | ------------------------------ |
+| [reference/desktop-packaging.md](./reference/desktop-packaging.md) | Tauri build, lazy Bun, signing |
+| [models/README.md](./models/README.md)                             | CV / letter model references   |
+
+## Repo map
+
+```text
+README.md          Project overview (open source)
+CONTRIBUTING.md    Contributor guide
+LICENSE            MIT
+docs/HOWTO.md      User how-to
+docs/design/       Architecture
+docs/reference/    Product & AI reference
+docs/decisions/    ADRs
+docs/models/       Template bibliography
+src/               SvelteKit product
+src-tauri/         Desktop shell
+legacy/            Archived sample letter desk (not the product)
+```

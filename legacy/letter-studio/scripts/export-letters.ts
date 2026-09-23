@@ -110,7 +110,7 @@ const chrome = '/usr/bin/google-chrome';
 
 for (const lang of ['en', 'pt'] as const) {
 	const letter = buildLetter({ ...DEFAULT_FIELDS, lang });
-	const stem = lang === 'en' ? 'Jordy_Nicholas_Cover_Letter_EN' : 'Jordy_Nicholas_Cover_Letter_PT';
+	const stem = lang === 'en' ? 'Sample_Cover_Letter_EN' : 'Sample_Cover_Letter_PT';
 	const htmlPath = resolve(outDir, `${stem}.html`);
 	const pdfPath = resolve(outDir, `${stem}.pdf`);
 	const txtPath = resolve(outDir, `${stem}.txt`);

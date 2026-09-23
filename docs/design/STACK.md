@@ -59,7 +59,7 @@ Marketing and responsive layout work in both; **CLI kind** is desktop-gated in t
 
 ## Migration note
 
-SvelteKit is the app at the repo root. The former Next.js letter desk is archived under `legacy/letter-studio/`. Master PDFs remain in `letters/`. Do not mix Next/React into the product app runtime.
+SvelteKit is the app at the repo root. The former Next.js letter desk is archived under `legacy/letter-studio/` (sample data only). Do not mix Next/React into the product app runtime.
 
 ---
 

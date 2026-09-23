@@ -4,7 +4,7 @@ import { structureProfileFromText } from './structure';
 const SAMPLE = `
 Jordan Example
 Platform Engineer
-Cruzeiro, SP · jordan@example.com · +55 12 99999-0000
+Boston, MA · jordan@example.com · +1 (555) 010-0000
 https://linkedin.com/in/jordan
 
 Summary

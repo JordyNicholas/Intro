@@ -29,7 +29,7 @@ export async function fetchPageText(
 			signal: controller.signal,
 			redirect: 'follow',
 			headers: {
-				'user-agent': 'IntroJobIngest/0.1 (+https://github.com/JordyNicholas/Intro)',
+				'user-agent': 'IntroJobIngest/0.1',
 				accept: 'text/html,application/xhtml+xml,text/plain'
 			}
 		});

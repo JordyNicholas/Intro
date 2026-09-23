@@ -15,7 +15,7 @@ Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESI
 | B. Full marketing site / CMS               | Reject for v1                                                            |
 | C. AI-first positioning (“IntroGPT”)       | **Rejected** — see [AI posture](#ai-posture)                             |
 
-Channel default: founder-led demos; EN first with PT support in product copy where the letter/CV language already exists.
+Channel default: demos and open-source distribution; EN first with PT support in product copy where letter/CV language already exists.
 
 ---
 
