@@ -268,79 +268,60 @@
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
 		{:else}
-			<div class="space-y-2">
+			<div class="motion-rise space-y-2">
 				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
 				<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
-				<p class="text-ink-muted">
-					Outputs: {app.outputs.join(' · ')} · Status: {app.status} · Approved facts:
-					{approvedFacts(app).length}/{app.companyFacts.length}
-					{#if app.templateId}
-						· Template {getTemplate(app.templateId).name}
+				<p class="text-sm text-ink-muted leading-relaxed">
+					{app.outputs.join(' · ')}
+					{#if app.job.jobTitle || app.job.companyName}
+						· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(' at ')}
 					{/if}
-					{#if app.letterVia}
-						· Letter via {app.letterVia}
-					{/if}
-					{#if app.letterTemplateId}
-						· Letter model {getLetterTemplate(app.letterTemplateId).name}
-					{/if}
-					{#if app.companyBriefing}
-						· Briefing {app.companyBriefing.via ?? 'saved'}
-					{/if}
+					· {approvedFacts(app).length} approved facts
+				</p>
+				<p class="text-xs text-ink-muted" aria-hidden="true">
+					1 Facts → 2 Generate → 3 Edit → 4 Export
 				</p>
 			</div>
 
-			{#if app.companyBriefing?.summary}
-				<section class="space-y-2 rounded-md border border-rule/70 px-4 py-3">
-					<h2 class="font-display text-lg font-semibold">Company briefing</h2>
-					<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
-					{#if app.companyBriefing.themes.length}
-						<p class="text-xs text-ink-muted">
-							Themes: {app.companyBriefing.themes.join(' · ')}
-						</p>
-					{/if}
-				</section>
-			{/if}
-
 			{#if notice}
-				<p class="text-sm text-accent" role="status">{notice}</p>
+				<p class="status-note" data-tone="ok" role="status">
+					<span class="status-note__label">Note</span>
+					{notice}
+				</p>
 			{/if}
 			{#if error}
-				<p class="text-sm text-danger" role="alert">{error}</p>
+				<p class="status-note" data-tone="fail" role="alert">
+					<span class="status-note__label">Issue</span>
+					{error}
+				</p>
 			{/if}
 
-			<section class="space-y-3">
-				<h2 class="font-display text-xl font-semibold">Job</h2>
-				<div class="rounded-md border border-rule px-4 py-3 text-sm space-y-1">
-					<p><span class="text-ink-muted">Title:</span> {app.job.jobTitle ?? '—'}</p>
-					<p><span class="text-ink-muted">Company:</span> {app.job.companyName ?? '—'}</p>
-					<p>
-						<span class="text-ink-muted">Source:</span>
-						{app.job.source}{#if app.job.url}
+			<section class="space-y-3 border-t border-rule/70 pt-8">
+				<div class="space-y-1">
+					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
+					<h2 class="font-display text-xl font-semibold">Company facts</h2>
+					<p class="text-sm text-ink-muted">
+						Approve only claims you trust. Generation uses <strong>approved</strong> facts plus your profile.
+					</p>
+				</div>
+				{#if app.job.url || app.job.source}
+					<p class="text-xs text-ink-muted">
+						Job source: {app.job.source}{#if app.job.url}
 							·
 							<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
 								>{app.job.url}</a
 							>
 						{/if}
 					</p>
-				</div>
-			</section>
-
-			<section class="space-y-4">
-				<div class="flex flex-wrap items-end justify-between gap-3 border-b border-rule/70 pb-3">
-					<div class="space-y-1">
-						<h2 class="font-display text-xl font-semibold">Company facts</h2>
-						<p class="text-sm text-ink-muted">
-							Approve only claims you trust. Generation uses <strong>approved</strong> facts plus your
-							profile — reject anything that looks like page chrome or guesswork.
-						</p>
-					</div>
+				{/if}
+				<div class="flex flex-wrap justify-end gap-3">
 					<button type="button" class="btn-outline" onclick={approveAll}
 						>Approve all proposed</button
 					>
 				</div>
 				{#if !app.companyFacts.length}
 					<p class="text-sm text-ink-muted">
-						No facts yet — letter will rely on profile + job title/company.
+						No facts yet — drafts will rely on profile + job title/company.
 					</p>
 				{:else}
 					<ul class="divide-y divide-rule/70 border-y border-rule/70">
@@ -384,99 +365,136 @@
 						{/each}
 					</ul>
 				{/if}
+				{#if app.companyBriefing?.summary}
+					<div class="space-y-2 border-t border-rule/50 pt-4">
+						<h3 class="font-display text-base font-semibold">Company briefing</h3>
+						<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
+						{#if app.companyBriefing.themes.length}
+							<p class="text-xs text-ink-muted">
+								Themes: {app.companyBriefing.themes.join(' · ')}
+							</p>
+						{/if}
+					</div>
+				{/if}
 			</section>
 
-			{#if app.outputs.includes('cv')}
-				<section class="space-y-3 border-t border-rule/70 pt-8">
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<h2 class="font-display text-xl font-semibold">CV</h2>
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-								onclick={() => (cvLang = 'en')}
-							>
-								EN
-							</button>
-							<button
-								type="button"
-								class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-								onclick={() => (cvLang = 'pt')}
-							>
-								PT
-							</button>
-						</div>
-					</div>
+			<section class="space-y-6 border-t border-rule/70 pt-8">
+				<div class="space-y-1">
+					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
+					<h2 class="font-display text-xl font-semibold">Build drafts</h2>
+					<p class="text-sm text-ink-muted">
+						Pick models, then generate. Edit and export come next.
+					</p>
+				</div>
 
-					<div class="space-y-2">
+				{#if app.outputs.includes('cv')}
+					<div class="space-y-3">
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<h3 class="font-display text-lg font-semibold">CV</h3>
+							<div class="flex flex-wrap gap-2">
+								<button
+									type="button"
+									class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => (cvLang = 'en')}
+								>
+									EN
+								</button>
+								<button
+									type="button"
+									class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => (cvLang = 'pt')}
+								>
+									PT
+								</button>
+							</div>
+						</div>
 						<TemplatePicker
 							{templates}
 							selectedId={app.templateId ?? 'harvard-college'}
 							onSelect={setTemplate}
 							browseHref="/app/templates"
-							browseLabel="Template sources"
+							browseLabel="Browse templates"
 						/>
+						<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
+							{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
+						</button>
 					</div>
+				{/if}
 
-					<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
-						{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
-					</button>
+				{#if app.outputs.includes('letter')}
+					<div class="space-y-3 {app.outputs.includes('cv') ? 'border-t border-rule/50 pt-6' : ''}">
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<h3 class="font-display text-lg font-semibold">Cover letter</h3>
+							<div class="flex flex-wrap gap-2">
+								<button
+									type="button"
+									class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => (lang = 'en')}
+								>
+									EN
+								</button>
+								<button
+									type="button"
+									class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => (lang = 'pt')}
+								>
+									PT
+								</button>
+							</div>
+						</div>
+						<LetterTemplatePicker
+							templates={letterTemplates}
+							selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
+							onSelect={setLetterTemplate}
+						/>
+						<button type="button" class="btn-primary" disabled={busy} onclick={generateLetter}>
+							{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}
+						</button>
+					</div>
+				{/if}
+			</section>
 
+			{#if app.cvHtml || app.letterHtml}
+				<section class="space-y-6 border-t border-rule/70 pt-8">
+					<div class="space-y-1">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit</p>
+						<h2 class="font-display text-xl font-semibold">Refine in place</h2>
+						<p class="text-sm text-ink-muted">
+							Edits save in this browser. Regenerate replaces the draft if you confirm.
+						</p>
+					</div>
 					{#if app.cvHtml}
-						<LetterEditor html={app.cvHtml} onChange={onCvChange} />
-						<div class="flex flex-wrap gap-3">
-							<button type="button" class="btn-secondary" onclick={exportCvDocx}
-								>Download DOCX</button
-							>
-							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Download PDF</button
-							>
-							<button type="button" class="btn-outline" onclick={printCv}>Print</button>
+						<div class="space-y-2">
+							<h3 class="font-display text-lg font-semibold">CV draft</h3>
+							<LetterEditor html={app.cvHtml} onChange={onCvChange} />
+						</div>
+					{/if}
+					{#if app.letterHtml}
+						<div class="space-y-2">
+							<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+							<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
 						</div>
 					{/if}
 				</section>
-			{/if}
 
-			{#if app.outputs.includes('letter')}
-				<section class="space-y-3 border-t border-rule/70 pt-8">
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<h2 class="font-display text-xl font-semibold">Cover letter</h2>
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-								onclick={() => (lang = 'en')}
-							>
-								EN
-							</button>
-							<button
-								type="button"
-								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-								onclick={() => (lang = 'pt')}
-							>
-								PT
-							</button>
-						</div>
+				<section class="space-y-4 border-t border-rule/70 pt-8">
+					<div class="space-y-1">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">4 · Export</p>
+						<h2 class="font-display text-xl font-semibold">Download or print</h2>
 					</div>
-
-					<LetterTemplatePicker
-						templates={letterTemplates}
-						selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
-						onSelect={setLetterTemplate}
-					/>
-
-					<button type="button" class="btn-primary" disabled={busy} onclick={generateLetter}>
-						{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}
-					</button>
-
+					{#if app.cvHtml}
+						<div class="flex flex-wrap items-center gap-3">
+							<span class="text-sm text-ink-muted">CV</span>
+							<button type="button" class="btn-outline" onclick={exportCvDocx}>DOCX</button>
+							<button type="button" class="btn-outline" onclick={exportCvPdf}>PDF</button>
+							<button type="button" class="btn-outline" onclick={printCv}>Print</button>
+						</div>
+					{/if}
 					{#if app.letterHtml}
-						<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
-						<div class="flex flex-wrap gap-3">
-							<button type="button" class="btn-secondary" onclick={exportLetterDocx}
-								>Download DOCX</button
-							>
-							<button type="button" class="btn-secondary" onclick={exportLetterPdf}
-								>Download PDF</button
-							>
+						<div class="flex flex-wrap items-center gap-3">
+							<span class="text-sm text-ink-muted">Letter</span>
+							<button type="button" class="btn-outline" onclick={exportLetterDocx}>DOCX</button>
+							<button type="button" class="btn-outline" onclick={exportLetterPdf}>PDF</button>
 							<button type="button" class="btn-outline" onclick={printLetter}>Print</button>
 						</div>
 					{/if}

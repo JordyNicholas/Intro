@@ -16,7 +16,7 @@
 		},
 		{
 			href: '/setup/ai',
-			label: 'AI',
+			label: 'Connection',
 			match: (p: string) => p.startsWith('/setup')
 		}
 	] as const;
