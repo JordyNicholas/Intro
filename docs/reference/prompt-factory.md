@@ -17,10 +17,7 @@ src/lib/ai/prompts/
   guardrails.ts            # PRODUCT_PREFACE + CORE_GUARDRAILS
   builder.ts               # registry + buildPrompt(step, input)
   connection_test.ts
-  ingest_pdf.ts
-  ingest_linkedin_url.ts
-  ingest_paste.ts
-  normalize_profile.ts
+  normalize_profile.ts     # shared after heuristic PDF/URL/paste ingest
   extract_job.ts
   extract_company.ts
   brief_company.ts         # intermediate company briefing
@@ -55,7 +52,7 @@ function buildPrompt(step: PromptStep, input: unknown): BuiltPrompt;
 ## Pipeline (complementary steps)
 
 ```text
-ingest / normalize profile
+normalize_profile (optional assist after heuristics)
         ↓
 extract_job + extract_company  →  proposed facts (user approves)
         ↓
@@ -70,16 +67,15 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 
 ## Steps & wiring today
 
-| Step                              | Module | Runtime                                                                                 |
-| --------------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| `connection_test`                 | yes    | AI setup test (no product preface)                                                      |
-| `ingest_*` / `normalize_profile`  | yes    | Heuristic primary; optional LLM normalize via `assist` on profile ingest                |
-| `extract_job` / `extract_company` | yes    | Deterministic primary; optional LLM refine via `assist` on job + company research       |
-| `brief_company`                   | yes    | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
-| `tailor_cv`                       | yes    | `/api/generate/cv` via `tailorCv`                                                       |
-| `tailor_letter`                   | yes    | `/api/generate/letter` via `tailorLetter`                                               |
-
-Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks.
+| Step                                                                                                                                                                                                  | Module | Runtime                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `connection_test`                                                                                                                                                                                     | yes    | AI setup test (no product preface)                                                      |
+| `normalize_profile`                                                                                                                                                                                   | yes    | Heuristic primary; optional LLM normalize via `assist` on profile ingest                |
+| `extract_job` / `extract_company`                                                                                                                                                                     | yes    | Deterministic primary; optional LLM refine via `assist` on job + company research       |
+| `brief_company`                                                                                                                                                                                       | yes    | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
+| `tailor_cv`                                                                                                                                                                                           | yes    | `/api/generate/cv` via `tailorCv`                                                       |
+| `tailor_letter`                                                                                                                                                                                       | yes    | `/api/generate/letter` via `tailorLetter`                                               |
+| Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks. |
 
 **CV model guidance:** each curated CV template carries `guidance[]` (editorial rules). `tailorCv` passes them as `templateGuidance` so the LLM follows the chosen model’s writing style — not only section order. Visual chrome (`density`, `headingStyle`) stays in HTML assembly.
 

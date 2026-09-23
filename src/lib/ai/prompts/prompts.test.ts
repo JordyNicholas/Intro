@@ -9,9 +9,6 @@ describe('prompt factory', () => {
 				'connection_test',
 				'extract_company',
 				'extract_job',
-				'ingest_linkedin_url',
-				'ingest_paste',
-				'ingest_pdf',
 				'normalize_profile',
 				'tailor_cv',
 				'tailor_letter'
@@ -127,15 +124,15 @@ describe('prompt factory', () => {
 		expect(built.messages[0]?.content).toMatch(/JSON only/i);
 	});
 
-	it('builds ingest_pdf with truncated extracted text', () => {
-		const built = buildPrompt('ingest_pdf', {
-			fileName: 'cv.pdf',
-			extractedText: 'Ada Lovelace\nMathematician',
+	it('builds normalize_profile with partial profile context', () => {
+		const built = buildPrompt('normalize_profile', {
+			partialProfile: { identity: { fullName: 'Ada Lovelace' } },
 			lang: 'en' as const
 		});
-		expect(built.step).toBe('ingest_pdf');
-		const user = JSON.parse(built.messages[1]!.content) as { source: string; fileName: string };
-		expect(user.source).toBe('pdf');
-		expect(user.fileName).toBe('cv.pdf');
+		expect(built.step).toBe('normalize_profile');
+		const user = JSON.parse(built.messages[1]!.content) as {
+			partialProfile: { identity: { fullName: string } };
+		};
+		expect(user.partialProfile.identity.fullName).toBe('Ada Lovelace');
 	});
 });

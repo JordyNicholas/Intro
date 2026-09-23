@@ -1,7 +1,7 @@
 /**
  * Prompt factory — one module per pipeline step, composed by buildPrompt(step, input).
  *
- * Pipeline story: ingest/normalize profile → extract job & company → brief company → tailor CV/letter.
+ * Pipeline story: normalize profile → extract job & company → brief company → tailor CV/letter.
  *
  * @example
  * const { messages, schema } = buildPrompt('tailor_letter', { lang, allowlist, companyBriefing, ... });
@@ -12,9 +12,6 @@ export { CORE_GUARDRAILS, PRODUCT_PREFACE } from './guardrails';
 export { buildPrompt, getPromptModule, listPromptSteps } from './builder';
 
 export { connectionTestPrompt, type ConnectionTestContext } from './connection_test';
-export { ingestPdfPrompt, type IngestPdfContext } from './ingest_pdf';
-export { ingestLinkedinUrlPrompt, type IngestLinkedinUrlContext } from './ingest_linkedin_url';
-export { ingestPastePrompt, type IngestPasteContext } from './ingest_paste';
 export { normalizeProfilePrompt, type NormalizeProfileContext } from './normalize_profile';
 export { extractJobPrompt, type ExtractJobContext } from './extract_job';
 export { extractCompanyPrompt, type ExtractCompanyContext } from './extract_company';

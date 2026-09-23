@@ -2,13 +2,9 @@ import type { LlmMessage } from '$lib/domain/ai-connection';
 
 /**
  * One pipeline step → one prompt module.
- * Different user paths (PDF vs URL vs paste, CV vs letter) register here
- * without changing the builder or LlmProvider port.
+ * Different user paths (PDF vs URL vs paste) share `normalize_profile` after heuristics.
  */
 export type PromptStep =
-	| 'ingest_pdf'
-	| 'ingest_linkedin_url'
-	| 'ingest_paste'
 	| 'normalize_profile'
 	| 'extract_job'
 	| 'extract_company'
