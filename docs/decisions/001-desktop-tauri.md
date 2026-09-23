@@ -24,5 +24,6 @@ Scaffold under `src-tauri/` is buildable (`bun run tauri:dev` / `tauri:build`). 
 - Browser stays the primary dev loop (`bun run dev`)
 - `bun run desktop:dev` sets env flags without Rust; `bun run tauri:dev` runs the real shell
 - CLI connection tests stop returning `external_blocked` when desktop env is set
-- Packaged installers include adapter-node `resources/studio`; `ensure_studio` starts it with bun/node (fallback: repo `studio:serve`)
+- Packaged installers include adapter-node `resources/studio` and a vendored Bun sidecar (`binaries/intro-bun-<triple>`, fetched at build time)
+- `ensure_studio` starts studio with sidecar → system bun/node → repo `studio:serve`
 - CI builds unsigned Linux always; macOS/Windows signed jobs run only when repository secrets are configured

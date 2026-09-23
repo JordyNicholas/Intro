@@ -1,28 +1,27 @@
 # Desktop packaging — Intro
 
-**Status:** Packaged studio server + CI signing gates  
+**Status:** Vendored Bun sidecar + packaged studio server  
 **Companion:** [`../decisions/001-desktop-tauri.md`](../decisions/001-desktop-tauri.md) · [`../../src-tauri/README.md`](../../src-tauri/README.md)
 
 ## Dev vs package
 
 | Mode | Command | What loads |
 | ---- | ------- | ---------- |
-| Env flags only | `bun run desktop:dev` | Vite on `:4317` with CLI + keychain secretRef |
-| Studio sidecar script | `bun run studio:serve` | Packaged resources → `build/` → Vite `dev` |
-| Desktop Node build | `bun run build:desktop` | `@sveltejs/adapter-node` → `build/` |
-| Stage for Tauri | `bun run package:studio-resources` | Copies `build/` → `src-tauri/resources/studio/` |
-| Tauri + Vite | `bun run tauri:dev` | Native shell; `devUrl` → `:4317` |
-| Packaged app | `bun run tauri:build` | `beforeBuildCommand` builds + packs studio; `ensure_studio` starts it |
+| Env flags only | `bun run desktop:dev` | Vite on `:4317` |
+| Studio script | `bun run studio:serve` | Packaged resources → `build/` → Vite `dev` |
+| Desktop Node build | `bun run build:desktop` | adapter-node → `build/` |
+| Stage studio | `bun run package:studio-resources` | → `src-tauri/resources/studio/` |
+| Fetch Bun sidecar | `bun run fetch:bun-sidecar` | → `src-tauri/binaries/intro-bun-<triple>` (~100MB, gitignored) |
+| Tauri + Vite | `bun run tauri:dev` | Shell + `devUrl` `:4317` |
+| Packaged app | `bun run tauri:build` | Builds studio + fetches Bun + bundles both |
 
-### `ensure_studio` (embedded runtime)
+### `ensure_studio` order
 
-Order of operations when `:4317` is down:
+1. Vendored **Bun sidecar** (`binaries/intro-bun`) + packaged `resources/studio`
+2. System `bun` / `node` + packaged studio
+3. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-1. **Packaged resources** — `resource_dir/studio/index.js` (adapter-node output). Spawn with **bun**, then **node**.
-2. **Repo checkout** — `bun run studio:serve` from `INTRO_REPO_ROOT` or a discovered Intro root.
-3. Otherwise surface a clear error in the bootstrap UI.
-
-Still requires Bun or Node on the machine PATH (the JS runtime is not vendored into the installer yet — that remains a size/trade-off follow-up).
+Packaged installers no longer require Bun/Node on PATH when the sidecar fetch succeeded at build time.
 
 ## Unsigned installers
 
@@ -30,20 +29,18 @@ Still requires Bun or Node on the machine PATH (the JS runtime is not vendored i
 bun run tauri:build
 ```
 
-Artifacts: `src-tauri/target/release/bundle/`. CI Linux job: [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml).
+`beforeBuildCommand` runs `build:desktop`, `package:studio-resources`, and `fetch:bun-sidecar`.
 
 ## Signing (secrets in GitHub only)
 
-Do **not** commit certificates or passwords. Configure repository secrets, then tag `v*` or run **Desktop build** via `workflow_dispatch`:
+| Platform | Job runs when |
+| -------- | ------------- |
+| macOS | `APPLE_CERTIFICATE` + `APPLE_SIGNING_IDENTITY` (+ related secrets) are set |
+| Windows | `TAURI_SIGNING_PRIVATE_KEY` is set |
+| Linux | Always **unsigned** |
 
-| Platform | Job runs when these secrets are set |
-| -------- | ----------------------------------- |
-| macOS | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `KEYCHAIN_PASSWORD`, plus notary `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` |
-| Windows | `TAURI_SIGNING_PRIVATE_KEY` (and optional `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) |
-| Linux | Always builds **unsigned** AppImage/deb |
-
-Missing secrets → signed jobs are skipped (no failure).
+See [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml). Never commit certificates.
 
 ## Keychain
 
-Packaged shells expose `keychain_get` / `keychain_set` / `keychain_delete`. Browser builds keep `sessionStorage`.
+`keychain_get` / `keychain_set` / `keychain_delete`. Browser keeps `sessionStorage`.

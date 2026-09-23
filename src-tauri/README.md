@@ -4,37 +4,24 @@ Wraps the SvelteKit UI. Browser remains the primary day-to-day loop (`bun run de
 
 ## Prerequisites
 
-- Rust toolchain (`rustc` / `cargo`, recent stable)
-- Linux: WebKitGTK (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, …) for `tauri build`
-- **Bun or Node** on `PATH` to run the packaged adapter-node studio
+- Rust toolchain + (Linux) WebKitGTK for `tauri build`
+- Bun to **build** the app (`fetch:bun-sidecar` downloads a runtime into the package)
 
 ## Commands
 
 ```bash
-# Dev shell (starts Vite on :4317, unlocks CLI + keychain commands)
-bun run tauri:dev
-
-# Env-flag desktop without compiling Rust
-bun run desktop:dev
-
-# Production-like Node server (adapter-node)
-bun run build:desktop
-bun run package:studio-resources   # → src-tauri/resources/studio
-bun run studio:serve
-
-# Package installers (builds + packs studio, then tauri build)
-bun run tauri:build
+bun run tauri:dev          # shell + Vite
+bun run desktop:dev        # Vite with desktop env flags
+bun run build:desktop      # adapter-node server
+bun run package:studio-resources
+bun run fetch:bun-sidecar  # ~100MB, gitignored
+bun run tauri:build        # all of the above via beforeBuildCommand
 ```
 
-`ensure_studio` prefers packaged `resources/studio`, then repo `studio:serve`. See [`docs/reference/desktop-packaging.md`](../docs/reference/desktop-packaging.md).
+`ensure_studio` prefers the **vendored Bun sidecar** + packaged studio, then system bun/node, then repo `studio:serve`. See [`docs/reference/desktop-packaging.md`](../docs/reference/desktop-packaging.md).
 
 ## Capabilities
 
-- `window.__INTRO_DESKTOP__` → CLI adapters
-- OS keychain: `keychain_get` / `keychain_set` / `keychain_delete`
-- Packaged studio server (adapter-node) bundled into installers
-- `secretRef: "keychain"` on desktop; browser keeps `sessionStorage`
-
-## Notes
-
-- Signing uses GitHub Actions secrets only (see packaging doc).
+- CLI via `window.__INTRO_DESKTOP__`
+- OS keychain commands
+- Packaged adapter-node studio + embedded Bun (`binaries/intro-bun-<triple>`)

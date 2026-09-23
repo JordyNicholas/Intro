@@ -70,9 +70,8 @@
 				<code>http://127.0.0.1:4317</code>.
 			</p>
 			<p>
-				Packaged builds embed the studio server under resources and start it with
-				<code>bun</code> or <code>node</code>. Dev checkouts can also use
-				<code>INTRO_REPO_ROOT</code> + <code>studio:serve</code>.
+				Packaged builds embed the studio server and a vendored Bun runtime. System
+				<code>bun</code>/<code>node</code> remain fallbacks for development.
 			</p>
 			<div class="status" id="status" role="status">Starting studio…</div>
 			<button type="button" id="retry">Retry</button>

@@ -38,3 +38,4 @@ vite.config.ts.timestamp-*
 # Tauri
 /src-tauri/target
 /src-tauri/resources/studio
+/src-tauri/binaries/intro-bun-*

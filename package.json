@@ -19,6 +19,7 @@
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
 		"studio:serve": "bun ./scripts/studio-serve.mjs",
 		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",
+		"fetch:bun-sidecar": "bun ./scripts/fetch-bun-sidecar.mjs",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"tauri:build": "tauri build"
