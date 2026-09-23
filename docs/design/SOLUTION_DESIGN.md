@@ -144,7 +144,7 @@ Facts land as `proposed`; generation uses **approved** only (or explicit “appr
 
 1. Curated library (3–5) — default
 2. Blank model — user builds structure
-3. Uploaded model — map to schema (inspiration, not pixel clone)
+3. Uploaded model — map to schema (inspiration, not pixel clone) — **shipped** via `/app/templates` + `inferTemplateSchemaFromText`
 
 ---
 
@@ -240,7 +240,7 @@ Status summary — detail and next PRs in [`../ROADMAP.md`](../ROADMAP.md).
 6. Letter generate + TipTap edit + export — **done** (DOCX + pdf-lib PDF; print preview)
 7. CV templates (3–5 + blank) + CV generate — **done**
 8. Desktop shell + CLI adapters — **open** (Ollama done without desktop)
-9. Uploaded template → schema — **open**
+9. Uploaded template → schema — **done**
 
 ---
 

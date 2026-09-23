@@ -9,9 +9,13 @@
 		ALL_SECTIONS,
 		listTemplates,
 		loadPreferredTemplateId,
+		loadUploadedTemplate,
 		saveCustomBlank,
-		savePreferredTemplateId
+		savePreferredTemplateId,
+		saveUploadedTemplate,
+		clearUploadedTemplate
 	} from '$lib/cv/templates';
+	import { buildUploadedTemplate, type InferredTemplateSchema } from '$lib/cv/infer-template-schema';
 	import TemplatePreview from '$lib/components/cv/TemplatePreview.svelte';
 	import SampleCvDialog from '$lib/components/cv/SampleCvDialog.svelte';
 	import { loadWizardDraft } from '$lib/job/wizard-draft';
@@ -30,9 +34,15 @@
 	let preferredId = $state('harvard-college');
 	let blankOrder = $state<CvSectionId[]>([]);
 	let notice = $state<string | null>(null);
+	let error = $state<string | null>(null);
 	let ready = $state(false);
 	let hasWizardDraft = $state(false);
 	let sampleTemplate = $state<CvTemplate | null>(null);
+	let uploading = $state(false);
+	let inferred = $state<InferredTemplateSchema | null>(null);
+	let uploadName = $state('');
+	let uploadOrder = $state<CvSectionId[]>([]);
+	let uploadedPreview = $state<CvTemplate | null>(null);
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
 
@@ -42,19 +52,36 @@
 		return { ...blank, sections: blankOrder };
 	});
 
+	const draftUploadPreview = $derived.by(() => {
+		if (!inferred) return uploadedPreview;
+		return buildUploadedTemplate(inferred, {
+			name: uploadName,
+			sections: uploadOrder
+		});
+	});
+
 	onMount(() => {
 		if (!browser) return;
 		if (!loadConnection()) {
 			goto('/setup/ai');
 			return;
 		}
-		templates = listTemplates();
+		refreshTemplates();
 		preferredId = loadPreferredTemplateId();
 		const blank = templates.find((t) => t.id === 'blank');
 		blankOrder = blank?.sections?.length ? [...blank.sections] : [];
+		if (uploadedPreview) {
+			uploadName = uploadedPreview.name;
+			uploadOrder = [...uploadedPreview.sections];
+		}
 		hasWizardDraft = Boolean(loadWizardDraft());
 		ready = true;
 	});
+
+	function refreshTemplates() {
+		templates = listTemplates();
+		uploadedPreview = loadUploadedTemplate();
+	}
 
 	function selectPreferred(id: string) {
 		preferredId = id;
@@ -88,9 +115,103 @@
 			return;
 		}
 		saveCustomBlank(blankOrder);
-		templates = listTemplates();
+		refreshTemplates();
 		selectPreferred('blank');
 		notice = 'Blank section order saved.';
+	}
+
+	function toggleUploadSection(id: CvSectionId) {
+		if (uploadOrder.includes(id)) {
+			uploadOrder = uploadOrder.filter((s) => s !== id);
+		} else {
+			uploadOrder = [...uploadOrder, id];
+		}
+	}
+
+	function moveUpload(id: CvSectionId, dir: -1 | 1) {
+		const i = uploadOrder.indexOf(id);
+		if (i < 0) return;
+		const j = i + dir;
+		if (j < 0 || j >= uploadOrder.length) return;
+		const next = [...uploadOrder];
+		const tmp = next[i]!;
+		next[i] = next[j]!;
+		next[j] = tmp;
+		uploadOrder = next;
+	}
+
+	async function onUploadFile(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		uploading = true;
+		error = null;
+		notice = null;
+		try {
+			const form = new FormData();
+			form.set('file', file);
+			const res = await fetch('/api/templates/infer-from-file', {
+				method: 'POST',
+				body: form
+			});
+			const data = await res.json();
+			if (!data.ok) {
+				error = data.message ?? 'Could not infer a template from that file.';
+				return;
+			}
+			inferred = data.inferred as InferredTemplateSchema;
+			uploadName = inferred.suggestedName;
+			uploadOrder = [...inferred.sections];
+			notice =
+				inferred.matchedHeadings.length > 0
+					? `Inferred ${inferred.sections.length} sections from headings. Review and save.`
+					: 'No clear headings found — started from a classic order. Edit and save.';
+		} catch {
+			error = 'Could not reach the template infer endpoint.';
+		} finally {
+			uploading = false;
+		}
+	}
+
+	function saveUploaded() {
+		if (!inferred && !uploadedPreview) {
+			error = 'Upload a CV first.';
+			return;
+		}
+		if (!uploadOrder.length) {
+			error = 'Pick at least one section before saving.';
+			return;
+		}
+		const base =
+			inferred ??
+			({
+				sections: uploadOrder,
+				density: uploadedPreview?.density ?? 'balanced',
+				headingStyle: uploadedPreview?.headingStyle ?? 'plain',
+				suggestedName: uploadName || 'Uploaded model',
+				matchedHeadings: []
+			} satisfies InferredTemplateSchema);
+		const saved = saveUploadedTemplate(
+			buildUploadedTemplate(base, {
+				name: uploadName,
+				sections: uploadOrder
+			})
+		);
+		inferred = null;
+		refreshTemplates();
+		selectPreferred('uploaded');
+		notice = `Uploaded model saved as “${saved.name}”.`;
+	}
+
+	function removeUploaded() {
+		clearUploadedTemplate();
+		inferred = null;
+		uploadOrder = [];
+		uploadName = '';
+		refreshTemplates();
+		if (preferredId === 'uploaded') selectPreferred('harvard-college');
+		notice = 'Uploaded model removed.';
 	}
 </script>
 
@@ -104,8 +225,9 @@
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">
-				Curated section orders. Click a miniature for a John Doe sample CV. Your Profile facts fill
-				the real document.
+				Curated section orders, a blank builder, or upload a CV to infer a model. Click a miniature
+				for a John Doe sample. Your Profile facts fill the real document — uploads inspire structure
+				only, never pixel clones.
 			</p>
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
 				<p class="status-note" data-tone="ok" role="status">
@@ -122,9 +244,15 @@
 				{notice}
 			</p>
 		{/if}
+		{#if error}
+			<p class="status-note" data-tone="fail" role="alert">
+				<span class="status-note__label">Couldn’t upload</span>
+				{error}
+			</p>
+		{/if}
 
 		<ul class="space-y-10">
-			{#each templates.filter((t) => t.kind !== 'blank') as tpl}
+			{#each templates.filter((t) => t.kind === 'curated') as tpl}
 				<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
 					<div class="shrink-0 space-y-1">
 						<TemplatePreview
@@ -235,6 +363,106 @@
 					{/if}
 
 					<button type="button" class="btn-primary" onclick={saveBlank}>Save blank order</button>
+				</div>
+			</div>
+		</section>
+
+		<section class="space-y-4 border-t border-rule/70 pt-10">
+			<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+				{#if draftUploadPreview}
+					<div class="shrink-0 space-y-1">
+						<TemplatePreview
+							template={draftUploadPreview}
+							size="md"
+							onOpenSample={() => (sampleTemplate = draftUploadPreview)}
+						/>
+						<p class="text-xs text-ink-muted">Click for sample</p>
+					</div>
+				{/if}
+				<div class="min-w-0 flex-1 space-y-4">
+					<div class="flex flex-wrap items-start justify-between gap-3">
+						<div class="space-y-1">
+							<h2 class="font-display text-xl font-semibold">From file</h2>
+							<p class="text-sm text-ink-muted">
+								Upload a PDF or DOCX CV. Intro maps headings to a section order — inspiration
+								only, not a layout clone. Edit, then save as your Uploaded model.
+							</p>
+						</div>
+						<button
+							type="button"
+							class={preferredId === 'uploaded' ? 'chip-btn-active' : 'chip-btn'}
+							onclick={() => selectPreferred('uploaded')}
+							disabled={!uploadedPreview && !inferred}
+						>
+							{preferredId === 'uploaded' ? 'Default' : 'Use as default'}
+						</button>
+					</div>
+
+					<label class="file-btn inline-flex cursor-pointer">
+						<input
+							type="file"
+							accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+							class="sr-only"
+							onchange={onUploadFile}
+							disabled={uploading}
+						/>
+						<span>{uploading ? 'Reading…' : 'Upload PDF or DOCX'}</span>
+					</label>
+
+					{#if inferred || uploadedPreview}
+						<label class="block space-y-1.5">
+							<span class="text-sm font-medium text-ink">Model name</span>
+							<input class="field-input" type="text" bind:value={uploadName} />
+						</label>
+
+						<div class="flex flex-wrap gap-2" role="group" aria-label="Uploaded CV sections">
+							{#each ALL_SECTIONS as sid}
+								<button
+									type="button"
+									class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+									aria-pressed={uploadOrder.includes(sid)}
+									onclick={() => toggleUploadSection(sid)}
+								>
+									{SECTION_LABELS[sid]}
+								</button>
+							{/each}
+						</div>
+
+						{#if uploadOrder.length}
+							<ol class="space-y-2">
+								{#each uploadOrder as sid, i}
+									<li
+										class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
+									>
+										<span>{i + 1}. {SECTION_LABELS[sid]}</span>
+										<span class="flex gap-2">
+											<button
+												type="button"
+												class="btn-outline min-h-8 px-2 text-sm"
+												onclick={() => moveUpload(sid, -1)}>Up</button
+											>
+											<button
+												type="button"
+												class="btn-outline min-h-8 px-2 text-sm"
+												onclick={() => moveUpload(sid, 1)}>Down</button
+											>
+										</span>
+									</li>
+								{/each}
+							</ol>
+						{/if}
+
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-primary" onclick={saveUploaded}
+								>Save uploaded model</button
+							>
+							{#if uploadedPreview}
+								<button type="button" class="btn-outline" onclick={removeUploaded}
+									>Remove</button
+								>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			</div>
 		</section>
