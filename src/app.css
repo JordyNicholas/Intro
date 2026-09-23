@@ -95,6 +95,13 @@ body {
 	-webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+h4 {
+	color: var(--ink);
+}
+
 /* Interactive affordance — always show pointer on actionable controls */
 button:not(:disabled),
 [role='button']:not([aria-disabled='true']),
