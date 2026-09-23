@@ -11,20 +11,20 @@
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
 	import { cryptoRandomId } from '$lib/domain/profile';
 
-	type BusyAction = 'file' | 'url' | 'paste' | null;
+	type BusyAction = 'file' | 'url' | 'paste-cv' | 'paste-li' | null;
 	type Panel = 'import' | 'review';
 
 	let profile = $state<Profile | null>(null);
 	let busyAction = $state<BusyAction>(null);
 	let error = $state<string | null>(null);
 	let info = $state<string | null>(null);
-	let pasteText = $state('');
+	let pasteCvText = $state('');
+	let pasteLiText = $state('');
 	let url = $state('');
 	let fileName = $state<string | null>(null);
 	let assist = $state(false);
 	let canAssist = $state(false);
 	let panel = $state<Panel>('import');
-	let moreSourcesOpen = $state(false);
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
 	const busy = $derived(busyAction !== null);
@@ -75,7 +75,7 @@
 				data.profile as Profile,
 				profile
 					? `Merged facts from ${file.name} into your profile.${viaNote}`
-					: `Imported from ${file.name}. Review fields, then add URL or paste if gaps remain.${viaNote}`
+					: `Imported from ${file.name}. Add LinkedIn next if it fills gaps — sources merge.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -91,8 +91,9 @@
 		input.value = '';
 	}
 
-	async function ingestPaste() {
-		busyAction = 'paste';
+	async function ingestPaste(kind: 'cv' | 'linkedin') {
+		const text = kind === 'cv' ? pasteCvText : pasteLiText;
+		busyAction = kind === 'cv' ? 'paste-cv' : 'paste-li';
 		error = null;
 		info = null;
 		try {
@@ -100,7 +101,7 @@
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					text: pasteText,
+					text,
 					assist,
 					connection: assist ? loadConnection() : null
 				})
@@ -111,11 +112,12 @@
 				return;
 			}
 			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
+			const label = kind === 'cv' ? 'CV paste' : 'LinkedIn paste';
 			applyIncoming(
 				data.profile as Profile,
 				profile
-					? `Merged paste into your profile.${viaNote}`
-					: `Structured from paste. Review fields below.${viaNote}`
+					? `Merged ${label} into your profile.${viaNote}`
+					: `Structured from ${label}. Review fields — you can still add the other source.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -149,8 +151,8 @@
 				data.warning === 'url_best_effort'
 					? `URL import is best-effort — merged where possible. Double-check every field.${viaNote}`
 					: profile
-						? `Merged URL import into your profile.${viaNote}`
-						: `Imported from URL. Review fields below.${viaNote}`
+						? `Merged LinkedIn / URL into your profile.${viaNote}`
+						: `Imported from URL. Review fields — add a CV export if gaps remain.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -175,7 +177,6 @@
 		info = 'Profile cleared.';
 		error = null;
 		panel = 'import';
-		moreSourcesOpen = false;
 	}
 
 	function loadSampleProfile() {
@@ -194,23 +195,38 @@
 		error = null;
 		fileName = null;
 	}
+
+	function addEducation() {
+		if (!profile) return;
+		profile.education = [
+			...profile.education,
+			{ id: cryptoRandomId(), school: '', degree: '', details: [] }
+		];
+	}
+
+	function removeEducation(id: string) {
+		if (!profile) return;
+		profile.education = profile.education.filter((e) => e.id !== id);
+	}
 </script>
 
 <svelte:head>
 	<title>Profile — Intro</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	<div class="motion-rise space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Profile</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight">
 			{profileSummaryLabel(profile)}
 		</h1>
-		<p class="max-w-2xl text-ink-muted leading-relaxed">
+		<p class="max-w-3xl text-ink-muted leading-relaxed">
 			{#if panel === 'import'}
-				Start with a PDF or DOCX you trust. URL and paste are optional ways to fill gaps.
+				Bring a <strong class="font-medium text-ink">CV</strong> and/or
+				<strong class="font-medium text-ink">LinkedIn</strong> — file, link, or paste. Use one source
+				alone, or both so they complement each other; Intro merges instead of replacing.
 			{:else}
-				Review and edit the fields Intro structured. Import again anytime to merge more sources.
+				Review the structured fields. Import again anytime to merge more from CV or LinkedIn.
 			{/if}
 		</p>
 		{#if returnTo === '/app/applications/new'}
@@ -254,6 +270,19 @@
 		</div>
 	{/if}
 
+	{#if error}
+		<div class="status-note" data-tone="fail" role="alert">
+			<span class="status-note__label">Import issue</span>
+			{error}
+		</div>
+	{/if}
+	{#if info}
+		<div class="status-note" data-tone="ok" role="status">
+			<span class="status-note__label">Updated</span>
+			{info}
+		</div>
+	{/if}
+
 	{#if panel === 'import'}
 		<section class="space-y-6">
 			<label class="flex items-start gap-3 text-sm text-ink">
@@ -270,51 +299,96 @@
 				</span>
 			</label>
 
-			<div class="space-y-3">
-				<h2 class="font-display text-lg font-semibold">PDF / DOCX</h2>
-				<p class="text-sm text-ink-muted">Recommended — a CV export you already trust.</p>
-				<div class="flex flex-wrap items-center gap-3">
-					<label class="file-btn relative">
-						{busyAction === 'file' ? 'Reading PDF…' : 'Choose file'}
-						<input
-							type="file"
-							accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-							onchange={onFileChange}
-							disabled={busy}
-						/>
-					</label>
-					{#if fileName}
-						<span class="text-sm text-ink-muted">{fileName}</span>
-					{/if}
-				</div>
-			</div>
+			<div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
+				<!-- CV column -->
+				<div
+					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
+					aria-labelledby="import-cv-heading"
+				>
+					<div class="space-y-1 border-b border-rule/60 pb-4">
+						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Source A</p>
+						<h2 id="import-cv-heading" class="font-display text-xl font-semibold text-ink">
+							Curriculum (CV)
+						</h2>
+						<p class="text-sm text-ink-muted leading-relaxed">
+							PDF/DOCX export, or paste the CV text. Standalone is enough; pairing with LinkedIn
+							fills gaps.
+						</p>
+					</div>
 
-			<div class="space-y-2 border-t border-rule/50 pt-4">
-				<p class="text-sm text-ink-muted">
-					Showing Intro? Load a fictional sample profile — not for real applications.
-				</p>
-				<button type="button" class="btn-outline" disabled={busy} onclick={loadSampleProfile}>
-					Load John Doe sample
-				</button>
-			</div>
-
-			<details class="border-t border-rule/50 pt-4" bind:open={moreSourcesOpen}>
-				<summary class="cursor-pointer text-sm font-medium text-ink">
-					More sources — URL or paste
-				</summary>
-				<div class="mt-4 space-y-6">
 					<div class="space-y-3">
-						<h2 class="font-display text-lg font-semibold">URL</h2>
+						<h3 class="text-sm font-semibold text-ink">Upload PDF / DOCX</h3>
+						<p class="text-sm text-ink-muted">Recommended when you already trust the export.</p>
+						<div class="flex flex-wrap items-center gap-3">
+							<label class="file-btn relative">
+								{busyAction === 'file' ? 'Reading file…' : 'Choose file'}
+								<input
+									type="file"
+									accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+									onchange={onFileChange}
+									disabled={busy}
+								/>
+							</label>
+							{#if fileName}
+								<span class="text-sm text-ink-muted">{fileName}</span>
+							{/if}
+						</div>
+					</div>
+
+					<div class="space-y-3 border-t border-rule/50 pt-5">
+						<h3 class="text-sm font-semibold text-ink">Or paste CV text</h3>
+						<label class="block space-y-1.5">
+							<span class="text-sm text-ink-muted">Full CV copy</span>
+							<textarea
+								class="field-input min-h-32 py-3"
+								bind:value={pasteCvText}
+								placeholder="Paste CV text here…"
+								disabled={busy}></textarea>
+						</label>
+						<button
+							type="button"
+							class="btn-primary self-start"
+							disabled={busy || pasteCvText.trim().length < 40}
+							onclick={() => ingestPaste('cv')}
+						>
+							{busyAction === 'paste-cv' ? 'Structuring…' : 'Add CV paste'}
+						</button>
+					</div>
+				</div>
+
+				<!-- LinkedIn column -->
+				<div
+					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
+					aria-labelledby="import-li-heading"
+				>
+					<div class="space-y-1 border-b border-rule/60 pb-4">
+						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Source B</p>
+						<h2 id="import-li-heading" class="font-display text-xl font-semibold text-ink">
+							LinkedIn / web
+						</h2>
+						<p class="text-sm text-ink-muted leading-relaxed">
+							Profile URL or pasted LinkedIn text. Works alone, or merge after a CV import.
+						</p>
+					</div>
+
+					<div class="space-y-3">
+						<h3 class="text-sm font-semibold text-ink">Profile URL</h3>
 						<p class="text-sm text-ink-muted">
 							LinkedIn or personal site — often blocked; keep a PDF handy as backup.
 						</p>
 						<label class="block space-y-1.5">
-							<span class="text-sm font-medium">Profile URL</span>
-							<input class="field-input" type="url" placeholder="https://…" bind:value={url} />
+							<span class="text-sm text-ink-muted">URL</span>
+							<input
+								class="field-input"
+								type="url"
+								placeholder="https://www.linkedin.com/in/…"
+								bind:value={url}
+								disabled={busy}
+							/>
 						</label>
 						<button
 							type="button"
-							class="btn-primary"
+							class="btn-primary self-start"
 							disabled={busy || !url.trim()}
 							onclick={ingestUrl}
 						>
@@ -322,43 +396,42 @@
 						</button>
 					</div>
 
-					<div class="space-y-3 border-t border-rule/50 pt-6">
-						<h2 class="font-display text-lg font-semibold">Paste</h2>
-						<p class="text-sm text-ink-muted">
-							Drop LinkedIn text or CV copy to fill remaining gaps.
-						</p>
+					<div class="space-y-3 border-t border-rule/50 pt-5">
+						<h3 class="text-sm font-semibold text-ink">Or paste LinkedIn text</h3>
 						<label class="block space-y-1.5">
-							<span class="text-sm font-medium">Paste CV / LinkedIn text</span>
+							<span class="text-sm text-ink-muted">About / experience copy</span>
 							<textarea
-								class="field-input min-h-40 py-3"
-								bind:value={pasteText}
-								placeholder="Paste the full profile text here…"></textarea>
+								class="field-input min-h-32 py-3"
+								bind:value={pasteLiText}
+								placeholder="Paste LinkedIn profile text here…"
+								disabled={busy}></textarea>
 						</label>
 						<button
 							type="button"
-							class="btn-primary"
-							disabled={busy || pasteText.trim().length < 40}
-							onclick={ingestPaste}
+							class="btn-primary self-start"
+							disabled={busy || pasteLiText.trim().length < 40}
+							onclick={() => ingestPaste('linkedin')}
 						>
-							{busyAction === 'paste' ? 'Structuring…' : 'Add from paste'}
+							{busyAction === 'paste-li' ? 'Structuring…' : 'Add LinkedIn paste'}
 						</button>
 					</div>
 				</div>
-			</details>
-		</section>
-	{/if}
+			</div>
 
-	{#if error}
-		<div class="status-note" data-tone="fail" role="alert">
-			<span class="status-note__label">Import issue</span>
-			{error}
-		</div>
-	{/if}
-	{#if info}
-		<div class="status-note" data-tone="ok" role="status">
-			<span class="status-note__label">Updated</span>
-			{info}
-		</div>
+			<div class="flex flex-wrap items-center justify-between gap-3 border-t border-rule/50 pt-4">
+				<div class="space-y-1">
+					<p class="text-sm text-ink-muted">
+						Demo only — load a fictional sample (not for real applications).
+					</p>
+					<button type="button" class="btn-outline" disabled={busy} onclick={loadSampleProfile}>
+						Load John Doe sample
+					</button>
+				</div>
+				{#if !profile}
+					<a href={resolve('/app')} class="btn-outline self-start no-underline">Back to studio</a>
+				{/if}
+			</div>
+		</section>
 	{/if}
 
 	{#if panel === 'review' && profile}
@@ -369,94 +442,202 @@
 			</div>
 		{/if}
 		{#if profile.rawSources.length}
-			<p class="text-xs text-ink-muted">
-				Sources: {profile.rawSources.map((s) => s.kind).join(' · ')}
+			<p class="text-sm text-ink-muted">
+				Sources merged: {profile.rawSources.map((s) => `${s.kind} (${s.label})`).join(' · ')}
 			</p>
 		{/if}
 
-		<section class="space-y-4 border-t border-rule/70 pt-8">
-			<h2 class="font-display text-xl font-semibold">Identity</h2>
-			<div class="grid gap-3 sm:grid-cols-2">
-				<label class="block space-y-1.5 sm:col-span-2">
-					<span class="text-sm font-medium">Full name</span>
-					<input class="field-input" bind:value={profile.identity.fullName} />
-				</label>
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">Email</span>
-					<input class="field-input" bind:value={profile.identity.email} />
-				</label>
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">Phone</span>
-					<input class="field-input" bind:value={profile.identity.phone} />
-				</label>
-				<label class="block space-y-1.5 sm:col-span-2">
-					<span class="text-sm font-medium">Headline</span>
-					<input class="field-input" bind:value={profile.identity.headline} />
-				</label>
-				<label class="block space-y-1.5 sm:col-span-2">
-					<span class="text-sm font-medium">Location</span>
-					<input class="field-input" bind:value={profile.identity.location} />
-				</label>
+		<div class="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+			<div class="space-y-8">
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-identity">
+					<h2 id="review-identity" class="font-display text-xl font-semibold">Identity</h2>
+					<div class="grid gap-4 sm:grid-cols-2">
+						<label class="block space-y-1.5 sm:col-span-2">
+							<span class="text-sm font-medium text-ink">Full name</span>
+							<input class="field-input" bind:value={profile.identity.fullName} />
+						</label>
+						<label class="block space-y-1.5">
+							<span class="text-sm font-medium text-ink">Email</span>
+							<input class="field-input" bind:value={profile.identity.email} />
+						</label>
+						<label class="block space-y-1.5">
+							<span class="text-sm font-medium text-ink">Phone</span>
+							<input class="field-input" bind:value={profile.identity.phone} />
+						</label>
+						<label class="block space-y-1.5 sm:col-span-2">
+							<span class="text-sm font-medium text-ink">Headline</span>
+							<input class="field-input" bind:value={profile.identity.headline} />
+						</label>
+						<label class="block space-y-1.5 sm:col-span-2">
+							<span class="text-sm font-medium text-ink">Location</span>
+							<input class="field-input" bind:value={profile.identity.location} />
+						</label>
+						<label class="block space-y-1.5 sm:col-span-2">
+							<span class="text-sm font-medium text-ink">Summary</span>
+							<textarea class="field-input min-h-28 py-3" bind:value={profile.summary}></textarea>
+						</label>
+					</div>
+				</section>
+
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-experience">
+					<h2 id="review-experience" class="font-display text-xl font-semibold">
+						Experience ({profile.experience.length})
+					</h2>
+					{#each profile.experience as job, i (job.id)}
+						<article class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0">
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Title</span>
+								<input class="field-input" bind:value={job.title} />
+							</label>
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Company</span>
+								<input class="field-input" bind:value={job.company} />
+							</label>
+							<div class="grid grid-cols-2 gap-3">
+								<label class="block space-y-1.5">
+									<span class="text-sm font-medium text-ink">Start</span>
+									<input class="field-input" bind:value={job.start} />
+								</label>
+								<label class="block space-y-1.5">
+									<span class="text-sm font-medium text-ink">End</span>
+									<input class="field-input" bind:value={job.end} />
+								</label>
+							</div>
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Location</span>
+								<input class="field-input" bind:value={job.location} />
+							</label>
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Bullets (one per line)</span>
+								<textarea
+									class="field-input min-h-24 py-3"
+									value={job.bullets.join('\n')}
+									oninput={(e) => {
+										profile!.experience[i].bullets = (e.currentTarget.value || '')
+											.split('\n')
+											.map((s) => s.trim())
+											.filter(Boolean);
+									}}></textarea>
+							</label>
+						</article>
+					{:else}
+						<p class="text-sm text-ink-muted">No experience yet — import a CV or LinkedIn source.</p>
+					{/each}
+				</section>
 			</div>
 
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">Summary</span>
-				<textarea class="field-input min-h-28 py-3" bind:value={profile.summary}></textarea>
-			</label>
+			<div class="space-y-8">
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-education">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h2 id="review-education" class="font-display text-xl font-semibold">
+							Education ({profile.education.length})
+						</h2>
+						<button type="button" class="btn-outline text-xs" onclick={addEducation}>Add</button>
+					</div>
+					{#each profile.education as ed (ed.id)}
+						<article class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0">
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Degree</span>
+								<input class="field-input" bind:value={ed.degree} />
+							</label>
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">School</span>
+								<input class="field-input" bind:value={ed.school} />
+							</label>
+							<div class="grid grid-cols-2 gap-3">
+								<label class="block space-y-1.5">
+									<span class="text-sm font-medium text-ink">Start</span>
+									<input class="field-input" bind:value={ed.start} />
+								</label>
+								<label class="block space-y-1.5">
+									<span class="text-sm font-medium text-ink">End</span>
+									<input class="field-input" bind:value={ed.end} />
+								</label>
+							</div>
+							<button
+								type="button"
+								class="text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+								onclick={() => removeEducation(ed.id)}
+							>
+								Remove
+							</button>
+						</article>
+					{:else}
+						<p class="text-sm text-ink-muted">No education entries yet.</p>
+					{/each}
+				</section>
 
-			<div class="space-y-2">
-				<h2 class="font-display text-xl font-semibold">Experience ({profile.experience.length})</h2>
-				{#each profile.experience as job, i (job.id)}
-					<div class="space-y-2 border-t border-rule/50 pt-3">
-						<input class="field-input" placeholder="Title" bind:value={job.title} />
-						<input class="field-input" placeholder="Company" bind:value={job.company} />
-						<div class="grid grid-cols-2 gap-2">
-							<input class="field-input" placeholder="Start" bind:value={job.start} />
-							<input class="field-input" placeholder="End" bind:value={job.end} />
-						</div>
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-skills">
+					<h2 id="review-skills" class="font-display text-xl font-semibold">Skills & languages</h2>
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">Skills (comma-separated)</span>
 						<textarea
-							class="field-input min-h-24 py-3"
-							placeholder="Bullets (one per line)"
-							value={job.bullets.join('\n')}
+							class="field-input min-h-20 py-3"
+							value={profile.skills.join(', ')}
 							oninput={(e) => {
-								profile!.experience[i].bullets = (e.currentTarget.value || '')
+								profile!.skills = e.currentTarget.value
+									.split(',')
+									.map((s) => s.trim())
+									.filter(Boolean);
+							}}></textarea>
+					</label>
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">Languages (comma-separated)</span>
+						<input
+							class="field-input"
+							value={profile.languages.join(', ')}
+							oninput={(e) => {
+								profile!.languages = e.currentTarget.value
+									.split(',')
+									.map((s) => s.trim())
+									.filter(Boolean);
+							}}
+						/>
+					</label>
+				</section>
+
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-links">
+					<h2 id="review-links" class="font-display text-xl font-semibold">Links</h2>
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">URLs (one per line)</span>
+						<textarea
+							class="field-input min-h-20 py-3"
+							value={profile.links.join('\n')}
+							oninput={(e) => {
+								profile!.links = e.currentTarget.value
 									.split('\n')
 									.map((s) => s.trim())
 									.filter(Boolean);
 							}}></textarea>
-					</div>
-				{/each}
-			</div>
+					</label>
+				</section>
 
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">Skills (comma-separated)</span>
-				<input
-					class="field-input"
-					value={profile.skills.join(', ')}
-					oninput={(e) => {
-						profile!.skills = e.currentTarget.value
-							.split(',')
-							.map((s) => s.trim())
-							.filter(Boolean);
-					}}
-				/>
-			</label>
-
-			<div class="flex flex-wrap gap-3 pt-2">
-				<button type="button" class="btn-primary" onclick={persistEdits}>Save profile</button>
-				{#if returnTo === '/app/applications/new'}
-					<a href={resolve('/app/applications/new')} class="btn-primary no-underline"
-						>Continue to job</a
-					>
-				{/if}
-				<button type="button" class="btn-outline" onclick={() => (panel = 'import')}
-					>Import more</button
-				>
-				<button type="button" class="btn-outline" onclick={resetProfile}>Clear</button>
-				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
+				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-certs">
+					<h2 id="review-certs" class="font-display text-xl font-semibold">Certifications</h2>
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">One per line</span>
+						<textarea
+							class="field-input min-h-24 py-3"
+							value={(profile.certifications ?? []).join('\n')}
+							oninput={(e) => {
+								profile!.certifications = e.currentTarget.value
+									.split('\n')
+									.map((s) => s.trim())
+									.filter(Boolean);
+							}}></textarea>
+					</label>
+				</section>
 			</div>
-		</section>
-	{:else if panel === 'import' && !profile}
-		<a href={resolve('/app')} class="btn-outline self-start no-underline">Back to studio</a>
+		</div>
+
+		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
+			<button type="button" class="btn-primary" onclick={persistEdits}>Save profile</button>
+			{#if returnTo === '/app/applications/new'}
+				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">Continue to job</a>
+			{/if}
+			<button type="button" class="btn-outline" onclick={() => (panel = 'import')}>Import more</button>
+			<button type="button" class="btn-outline" onclick={resetProfile}>Clear</button>
+			<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
+		</div>
 	{/if}
 </div>

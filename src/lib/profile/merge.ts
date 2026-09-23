@@ -78,6 +78,7 @@ export function mergeProfiles(base: Profile | null, incoming: Profile): Profile 
 		skills: mergeUnique(base.skills, incoming.skills),
 		languages: mergeUnique(base.languages, incoming.languages),
 		links: mergeUnique(base.links, incoming.links),
+		certifications: mergeUnique(base.certifications ?? [], incoming.certifications ?? []),
 		rawSources,
 		needsUserInput: mergeUnique(base.needsUserInput, incoming.needsUserInput)
 	});

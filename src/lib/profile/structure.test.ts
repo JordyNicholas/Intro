@@ -28,6 +28,37 @@ Languages
 English, Portuguese
 `;
 
+const PT_CV = `
+Jordy Nicholas Campos da Silva
+Engenheiro de Software Pleno
++55 12 98208-8663 · jordyncdasilva@live.com · Cruzeiro, São Paulo, Brasil
+linkedin.com/in/jordy-nicholas · github.com/JordyNicholas
+RESUMO
+Engenheiro de Software orientado a resultados, com formação em Engenharia da Computação.
+COMPETÊNCIAS TÉCNICAS
+Tecnologias TypeScript, JavaScript, Node.js, React, AWS SDK
+Bancos de Dados PostgreSQL, DynamoDB
+EXPERIÊNCIA PROFISSIONAL
+Coforge jun/2026 – Atual
+Junior Associate – Engineering
+Campinas, SP
+Desenvolveu um pipeline seguro de exportação de dados com AWS Lambda.
+Tecnologias: TypeScript, Node.js
+Encora Inc. set/2025 – jun/2026
+Software Development Specialist
+Campinas, São Paulo, Brasil
+Arquitetou e manteve aplicações cloud distribuídas.
+FORMAÇÃO ACADÊMICA
+Pós-graduação Lato Sensu, Engenharia de Software – PUC Minas (2024 – 2025)
+Bacharelado, Engenharia da Computação – UNISAL / Centro Universitário Salesiano de São Paulo
+(2019 – 2023)
+General Standard Course (C1 English) – Bayswater College, Liverpool (2023)
+Técnico em Informática – ETEC – Escola Técnica Estadual de São Paulo (2015 – 2016)
+CERTIFICAÇÕES
+AWS Certified Cloud Practitioner – AWS (2024)
+Gen AI Training Path – Coursera, em colaboração com Google e Amazon (2025)
+`;
+
 describe('structureProfileFromText', () => {
 	it('extracts identity and sections from paste', () => {
 		const profile = structureProfileFromText(SAMPLE, {
@@ -47,5 +78,30 @@ describe('structureProfileFromText', () => {
 			source: { kind: 'paste', label: 'thin' }
 		});
 		expect(profile.needsUserInput).toContain('experience');
+	});
+
+	it('parses Portuguese CV sections, phone, education, and links', () => {
+		const profile = structureProfileFromText(PT_CV, {
+			source: { kind: 'pdf', label: 'Jordy-CV-pt-br.pdf' }
+		});
+
+		expect(profile.identity.fullName).toMatch(/Jordy Nicholas/i);
+		expect(profile.identity.email).toMatch(/jordyncdasilva@live.com/i);
+		expect(profile.identity.phone).toMatch(/98208/);
+		expect(profile.identity.phone).not.toMatch(/^8208$/);
+		expect(profile.identity.location).toMatch(/Cruzeiro/i);
+		expect(profile.summary).toMatch(/Engenheiro de Software/i);
+		expect(profile.experience.length).toBeGreaterThanOrEqual(2);
+		expect(profile.experience[0]?.company).toMatch(/Coforge/i);
+		expect(profile.experience[0]?.title).toMatch(/Junior Associate/i);
+		expect(profile.education.length).toBeGreaterThanOrEqual(3);
+		expect(profile.education.some((e) => /PUC Minas/i.test(e.school ?? ''))).toBe(true);
+		expect(profile.education.every((e) => !(e.school ?? '').endsWith('('))).toBe(true);
+		expect(profile.links.some((l) => /linkedin\.com\/in\/jordy-nicholas/i.test(l))).toBe(true);
+		expect(profile.links.some((l) => /github\.com\/JordyNicholas/i.test(l))).toBe(true);
+		expect(profile.certifications?.some((c) => /AWS Certified Cloud Practitioner/i.test(c))).toBe(
+			true
+		);
+		expect(profile.skills.some((s) => /TypeScript/i.test(s))).toBe(true);
 	});
 });
