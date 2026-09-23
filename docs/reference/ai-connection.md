@@ -34,16 +34,16 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 | 5    | `test`     | Run connection test (`completeJson` ping)              |
 | 6    | `confirm`  | Persist `AiConnection` → enter studio                  |
 
-**Manual only** skips steps 2–5 and stores `kind: "manual"`. Generate actions stay disabled with a CTA back to this wizard.
+**Manual only** skips steps 2–5 and stores `kind: "manual"`. LLM generate is unavailable; **deterministic** CV/letter build still runs so the studio flow stays usable.
 
 ### Shared UX rules
 
 - Same progress indicator and success/fail screens for every kind.
 - Secrets never in query strings or client logs.
-- Desktop: prefer OS keychain / encrypted local vault for API keys.
+- Desktop: prefer OS keychain / encrypted local vault for API keys (today: browser `localStorage` — see roadmap).
 - Failures are actionable (“Ollama not reachable”, “CLI not on PATH”, “401 invalid key”).
 - Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup`.
-- **Settings → AI** re-opens the wizard; changing connection must not wipe Profile or Applications.
+- Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.
 
 ---
 
@@ -87,7 +87,7 @@ CLI adapters run in the **desktop/local runtime**, never in the browser alone.
 
 ### Manual (`kind: "manual"`)
 
-No connect fields. Studio works; AI steps disabled.
+No connect fields. Studio works; LLM path is off. Generate uses the deterministic builder (same fallback as when a provider fails). Revisit `/setup/ai` to add a key.
 
 ---
 
@@ -122,15 +122,16 @@ type AiConnection = {
 	endpoint?: string;
 	binaryPath?: string;
 	allowExternal?: boolean;
-	/** Secret material stored via vault ref — never plain in backups/logs */
+	/** Secret material — prefer vault ref; browser v1 may hold `apiKey` in localStorage until vault ships */
 	secretRef?: string;
+	apiKey?: string; // transient / browser-only until vault
 	testedAt?: string; // ISO
 	status: 'ready' | 'needs_setup' | 'manual';
 };
 ```
 
-Runtime resolution: `getLlmProvider(connection) → LlmProvider | null`  
-(`null` / manual → generate use cases throw a domain `AiNotConfiguredError`).
+Runtime resolution: `resolveProvider(connection) → LlmProvider | null`  
+(`null` / manual → tailor use cases use **deterministic** fallback; they do not throw `AiNotConfiguredError` in the current app).
 
 ---
 
@@ -138,7 +139,7 @@ Runtime resolution: `getLlmProvider(connection) → LlmProvider | null`
 
 ```text
 Landing → /setup/ai (this wizard) → test pass → Core studio
-                                              ↘ Manual only → Core studio (no generate)
+                                              ↘ Manual only → Core studio (deterministic generate)
 ```
 
 Core studio AI steps (ingest assist, company extract, tailor CV/letter) all call the same `LlmProvider` port. Prompt modules stay vendor-agnostic; only the adapter changes.

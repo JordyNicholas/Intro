@@ -1,9 +1,9 @@
 # Stack — Intro
 
-**Status:** Locked for the product rebuild  
+**Status:** Locked for the product rebuild (implementation progress in [`../ROADMAP.md`](../ROADMAP.md))  
 **Principle:** Deliberately different from Flux (Next/Fastify/Prisma), TokenForge (Vite React + CLI enrichers as the product), Keynest (Angular/Spring), Specwright (FastAPI agent study), and Lume (Expo/Hono). Patterns we **do** reuse: ports & adapters, prompt modules, structured JSON + validators.
 
-Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../reference/branding.md`](../reference/branding.md)
+Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../ROADMAP.md) · [`../reference/branding.md`](../reference/branding.md)
 
 ---
 
@@ -11,19 +11,19 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../reference/brandi
 
 | Layer                 | Choice                                              | Notes                                                                                          |
 | --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Product shape**     | Desktop-first, responsive web UI                    | Tauri (or equivalent) shell wrapping the web UI for CLI/Ollama; pure browser = API/manual only |
+| **Product shape**     | Desktop-first, responsive web UI                    | Tauri (or equivalent) **planned**; browser app ships today (API BYOK + Manual)                 |
 | **App framework**     | **SvelteKit**                                       | Full-stack UI + local routes; not Next/React                                                   |
 | **Language**          | TypeScript                                          | Shared domain types                                                                            |
 | **Runtime (dev/app)** | **Bun**                                             | Install/run/test; Node-compatible fallback OK if needed                                        |
-| **UI styling**        | CSS variables + **UnoCSS** (or vanilla-extract)     | Not Tailwind-as-default; tokens from branding doc                                              |
-| **Fonts**             | Newsreader (serif) for brand + UI               | One letter-desk voice; see branding kit                                                                                |
+| **UI styling**        | CSS variables + **UnoCSS**                          | Tokens from branding doc / `src/app.css`                                                       |
+| **Fonts**             | Newsreader (serif) for brand + UI                   | One letter-desk voice; see branding kit                                                        |
 | **Validation**        | **Valibot**                                         | Not Zod                                                                                        |
-| **DB**                | **Drizzle** + **libSQL / Turso**                    | Local SQLite file in desktop/dev; remote Turso optional later                                  |
-| **Editor**            | **TipTap**                                          | In-app CV + letter drafts                                                                      |
-| **AI port**           | `LlmProvider.completeJson`                          | Adapters: noop, gemini, openai, openrouter, ollama, cli-*                                      |
+| **DB**                | **Drizzle** + **libSQL / Turso** (**planned**)      | Today: browser `localStorage`; desktop file / Turso when persistence ships                     |
+| **Editor**            | **TipTap**                                          | Shared editor for CV + letter HTML                                                             |
+| **AI port**           | `LlmProvider.completeJson`                          | **Wired:** noop, gemini. **Planned:** openai, openrouter, ollama, cli-*                        |
 | **Default AI (dev)**  | Gemini BYOK + noop tests                            | No Anthropic requirement                                                                       |
-| **Docs in**           | PDF/DOCX parsers at the edge                        | `pdf-parse` / similar + `mammoth` (DOCX); LinkedIn URL fetch best-effort                       |
-| **Docs out**          | DOCX + PDF adapters                                 | Edit in TipTap → export; no PDF editing                                                        |
+| **Docs in**           | PDF/DOCX parsers at the edge                        | **`unpdf`** (PDF) + **`mammoth`** (DOCX); URL fetch best-effort                                |
+| **Docs out**          | DOCX + PDF adapters                                 | DOCX shipped; PDF = print-to-PDF until a render adapter lands; no PDF editing                  |
 | **Fetch**             | Server/desktop HTTP                                 | Job URL + company site; paste fallbacks                                                        |
 | **Test**              | Vitest                                              | Unit domain + prompt builder + validators                                                      |
 | **E2E (later)**       | Playwright                                          | Studio + setup wizard                                                                          |

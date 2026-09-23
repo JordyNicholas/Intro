@@ -13,16 +13,18 @@ bun run dev
 
 Open [http://127.0.0.1:4317](http://127.0.0.1:4317).
 
-Flow: **Landing → Configure AI → Studio**.
+Flow: **Landing → Configure AI → Studio** (profile → templates → application → generate → edit → export).
 
 ## Documentation
 
-Start at **[docs/README.md](docs/README.md)**.
+Start at **[docs/README.md](docs/README.md)**. Progress vs remaining work: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
 | Doc | Role |
 | --- | --- |
+| [Roadmap](docs/ROADMAP.md) | Shipped / partial / next PRs |
 | [Brand & market](docs/reference/branding.md) | Identity, landing, visual kit |
 | [AI connection](docs/reference/ai-connection.md) | Wizard + adapters |
+| [AI integration](docs/reference/ai-integration.md) | BYOK, Gemini models, failures |
 | [Stack](docs/design/STACK.md) | SvelteKit + Bun + … |
 | [Solution design](docs/design/SOLUTION_DESIGN.md) | Domain & build order |
 

@@ -16,7 +16,7 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 | API    | OpenRouter   | Wizard only — adapter not wired yet         |
 | Local  | Ollama       | Wizard only — adapter not wired yet         |
 | CLI    | *            | Desktop shell required; not wired in browser|
-| Manual | —            | Works; generate actions stay disabled       |
+| Manual | —            | Works; deterministic generate (no LLM)  |
 | Test   | `noop`       | Fixtures / unit tests only                  |
 
 Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolveProvider` → adapter (`src/lib/ai/`).
@@ -82,7 +82,7 @@ Default base URL (leave blank in the wizard unless you have a proxy):
 
 ## Scenario: Manual only
 
-Choose **Manual only** when you have no key yet or want to import/edit without generate. Studio opens; AI steps show a CTA back to `/setup/ai`.
+Choose **Manual only** when you have no key yet or want to import/edit without an LLM. Studio opens; generate still builds a deterministic CV/letter from profile + job + approved facts. Add Gemini (or another wired provider) later via `/setup/ai` for tailored LLM output.
 
 ---
 
