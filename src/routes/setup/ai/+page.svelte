@@ -20,6 +20,7 @@
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { ollamaModelAvailable } from '$lib/ai/ollama';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
 
@@ -45,6 +46,10 @@
 	let testResult = $state<ConnectionTestResult | null>(null);
 	let existing = $state<AiConnection | null>(null);
 	let changing = $state(false);
+	/** Live models from Ollama `/api/tags` (via Intro proxy). */
+	let ollamaModels = $state<string[]>([]);
+	let ollamaModelsLoading = $state(false);
+	let ollamaModelsError = $state<string | null>(null);
 
 	const step = $derived(steps[stepIndex]);
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
@@ -53,6 +58,13 @@
 	const missingKey = $derived(connectionMissingApiKey(existing));
 	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing && !missingKey);
 	const otherSuggestions = $derived(suggestedModelsFor(provider || null));
+	const ollamaLiveSuggestions = $derived(
+		ollamaModels.map((id) => ({
+			id,
+			label: id,
+			note: 'Installed on this Ollama daemon'
+		}))
+	);
 
 	function aiSetupInProgress(): boolean {
 		if (showExistingGate) return false;
@@ -143,6 +155,40 @@
 	function goNextFromConnect() {
 		testResult = null;
 		stepIndex = steps.indexOf('model');
+		if (provider === 'ollama') {
+			void refreshOllamaModels();
+		}
+	}
+
+	async function refreshOllamaModels() {
+		if (provider !== 'ollama') return;
+		ollamaModelsLoading = true;
+		ollamaModelsError = null;
+		try {
+			const ep = endpoint.trim() || DEFAULT_ENDPOINTS.ollama;
+			const res = await fetch(`/api/ai/ollama-models?endpoint=${encodeURIComponent(ep)}`);
+			const data = (await res.json()) as {
+				ok?: boolean;
+				models?: string[];
+				message?: string;
+			};
+			if (!data.ok || !Array.isArray(data.models)) {
+				ollamaModels = [];
+				ollamaModelsError = data.message ?? 'Could not list Ollama models.';
+				return;
+			}
+			ollamaModels = data.models;
+			if (ollamaModels.length && model && !ollamaModelAvailable(ollamaModels, model)) {
+				model = ollamaModels[0] ?? model;
+			} else if (ollamaModels.length && !model.trim()) {
+				model = ollamaModels[0] ?? '';
+			}
+		} catch {
+			ollamaModels = [];
+			ollamaModelsError = 'Could not reach Intro’s Ollama models endpoint.';
+		} finally {
+			ollamaModelsLoading = false;
+		}
 	}
 
 	function goNextFromModel() {
@@ -351,16 +397,82 @@
 									{/each}
 								</ul>
 							</div>
+						{:else if provider === 'ollama'}
+							<div class="space-y-2">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<p class="text-sm text-ink-muted">
+										Installed models from your Ollama daemon (via <code class="text-ink"
+											>/api/tags</code
+										>).
+									</p>
+									<button
+										type="button"
+										class="btn-outline text-xs"
+										disabled={ollamaModelsLoading}
+										onclick={() => void refreshOllamaModels()}
+									>
+										{ollamaModelsLoading ? 'Refreshing…' : 'Refresh list'}
+									</button>
+								</div>
+								{#if ollamaModelsError}
+									<p class="status-note" data-tone="fail" role="status">
+										<span class="status-note__label">Daemon</span>
+										{ollamaModelsError} Showing suggested pulls below — or paste a model id after
+										<code class="text-ink">ollama pull</code>.
+									</p>
+								{/if}
+								{#if ollamaLiveSuggestions.length}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each ollamaLiveSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{:else if !ollamaModelsLoading && !ollamaModelsError}
+									<p class="text-sm text-ink-muted">
+										No models installed yet. Pull one, then refresh — or pick a suggestion:
+									</p>
+								{/if}
+								{#if !ollamaLiveSuggestions.length || ollamaModelsError}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each otherSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+														>{suggestion.id}</span
+													>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						{:else if otherSuggestions.length}
 							<div class="space-y-2">
 								<p class="text-sm text-ink-muted">
-									{#if provider === 'ollama'}
-										Model must already be pulled on your Ollama daemon (<code class="text-ink"
-											>ollama pull …</code
-										>).
-									{:else}
-										Pick a suggested id or paste any model your key can access.
-									{/if}
+									Pick a suggested id or paste any model your key can access.
 								</p>
 								<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
 									{#each otherSuggestions as suggestion (suggestion.id)}
