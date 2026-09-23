@@ -28,12 +28,12 @@ describe('prompt factory', () => {
 	it('composes guardrails + tailor_letter context from user data', () => {
 		const built = buildPrompt('tailor_letter', {
 			lang: 'en' as const,
-			templateId: 'us-classic',
-			templateName: 'US Classic',
-			templateGuidance: ['Formal US professional tone — clear and confident, not hype.'],
+			templateId: 'harvard-mcs',
+			templateName: 'Harvard MCS',
+			templateGuidance: ['One page max; concise and factual — avoid flowery language (Harvard MCS).'],
 			length: 'standard' as const,
 			slots: ['opening', 'proof', 'why_company'],
-			targetParagraphs: { min: 4, max: 7 },
+			targetParagraphs: { min: 3, max: 5 },
 			jobTitle: 'Engineer',
 			companyName: 'Acme',
 			allowlist: ['Acme', 'TypeScript'],
@@ -59,8 +59,8 @@ describe('prompt factory', () => {
 		expect(user.relationship.companyName).toBe('Acme');
 		expect(user.companyBriefing.summary).toMatch(/Acme/);
 		expect(user.allowlist).toContain('TypeScript');
-		expect(user.templateId).toBe('us-classic');
-		expect(user.templateGuidance[0]).toMatch(/Formal US/i);
+		expect(user.templateId).toBe('harvard-mcs');
+		expect(user.templateGuidance[0]).toMatch(/Harvard MCS/i);
 		expect(built.schema.required).toContain('paragraphs');
 	});
 

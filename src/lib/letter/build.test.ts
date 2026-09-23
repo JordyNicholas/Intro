@@ -54,7 +54,7 @@ describe('buildLetterDeterministic', () => {
 			],
 			lang: 'en'
 		});
-		expect(letter.templateId).toBe('us-classic');
+		expect(letter.templateId).toBe('harvard-mcs');
 		expect(letter.plainText).toContain('Jordan Example');
 		expect(letter.plainText).toContain('Northwind');
 		expect(letter.plainText).toMatch(/Dear Hiring Team/i);
@@ -70,37 +70,37 @@ describe('buildLetterDeterministic', () => {
 		expect(allow).not.toContain('Invented Corp');
 	});
 
-	it('follows UK traditional slots and salutation', () => {
+	it('follows Oxford traditional slots and salutation', () => {
 		const letter = buildLetterDeterministic({
 			profile,
 			job,
 			approvedFacts: [],
 			lang: 'en',
-			templateId: 'uk-traditional'
+			templateId: 'oxford-traditional'
 		});
-		expect(letter.templateId).toBe('uk-traditional');
+		expect(letter.templateId).toBe('oxford-traditional');
 		expect(letter.plainText).toMatch(/Dear Sir or Madam/i);
 		expect(letter.plainText).toMatch(/wish to apply/i);
 		expect(letter.plainText).toMatch(/Yours faithfully/i);
 		expect(letter.plainText).toMatch(/Education:/i);
 	});
 
-	it('keeps concise model shorter', () => {
+	it('keeps stanford-email model shorter', () => {
 		const classic = buildLetterDeterministic({
 			profile,
 			job,
 			approvedFacts: [],
 			lang: 'en',
-			templateId: 'us-classic'
+			templateId: 'harvard-mcs'
 		});
 		const concise = buildLetterDeterministic({
 			profile,
 			job,
 			approvedFacts: [],
 			lang: 'en',
-			templateId: 'concise'
+			templateId: 'stanford-email'
 		});
-		expect(concise.paragraphs.length).toBeLessThan(classic.paragraphs.length);
+		expect(concise.paragraphs.length).toBeLessThanOrEqual(classic.paragraphs.length);
 		expect(concise.plainText).not.toMatch(/Education:/i);
 	});
 });

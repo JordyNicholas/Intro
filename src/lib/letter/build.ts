@@ -125,16 +125,16 @@ function openingLine(
 	lang: LetterLang,
 	template: LetterTemplate
 ): string {
-	const uk = template.id === 'uk-traditional';
+	const oxford = template.id === 'oxford-traditional';
 	if (lang === 'en') {
-		if (uk) {
+		if (oxford) {
 			return company
 				? `I wish to apply for the ${role} position at ${company}.`
 				: `I wish to apply for ${role}.`;
 		}
 		return company
-			? `I am applying for the ${role} role at ${company}.`
-			: `I am applying for ${role}.`;
+			? `I am writing to apply for the ${role} role at ${company}.`
+			: `I am writing to apply for ${role}.`;
 	}
 	return company
 		? `Candidato-me à vaga de ${role} em ${company}.`

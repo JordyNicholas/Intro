@@ -26,7 +26,7 @@ export type WizardDraft = v.InferOutput<typeof WizardDraftSchema>;
 
 export function emptyWizardDraft(
 	templateId = 'harvard-college',
-	letterTemplateId = 'us-classic'
+	letterTemplateId = 'harvard-mcs'
 ): WizardDraft {
 	return {
 		step: 'job',

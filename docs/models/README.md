@@ -34,4 +34,4 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 
 ## Cover letter models
 
-See [`letter-models.md`](./letter-models.md) — curated letter shapes (`us-classic`, `uk-traditional`, `br-formal`, `concise`) with slots + guidance.
+See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta) with slots + guidance — same copyright honesty as CV models.
