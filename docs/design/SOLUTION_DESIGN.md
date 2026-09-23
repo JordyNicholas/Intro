@@ -211,8 +211,8 @@ Gate: studio routes require a configured connection (`ready` or `manual`); other
 
 - **Source of truth:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`)
 - **DOCX:** render adapter (`docx` + download) — shipped
-- **PDF:** browser print-to-PDF today; dedicated PDF adapter still open (see roadmap)
-- User chooses format(s) at download time
+- **PDF:** `pdf-lib` text adapter from HTML lines — shipped; browser print remains as preview fallback
+- User chooses DOCX / PDF / print at download time
 
 ---
 
@@ -237,7 +237,7 @@ Status summary — detail and next PRs in [`../ROADMAP.md`](../ROADMAP.md).
 3. AI wizard + `LlmProvider` (noop + Gemini + OpenAI + OpenRouter + Ollama) — **done** (CLI desktop-gated)
 4. Profile ingest (PDF/DOCX → paste + URL best-effort) + store — **done**
 5. Job ingest + company ladder + fact approval — **done**
-6. Letter generate + TipTap edit + export — **done** (PDF = print)
+6. Letter generate + TipTap edit + export — **done** (DOCX + pdf-lib PDF; print preview)
 7. CV templates (3–5 + blank) + CV generate — **done**
 8. Desktop shell + CLI adapters — **open** (Ollama done without desktop)
 9. Uploaded template → schema — **open**
