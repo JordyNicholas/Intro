@@ -1,7 +1,9 @@
 name: Desktop build
 
-# Unsigned Linux + Windows always. macOS / Windows signed jobs run only when
-# the corresponding repository secrets are set — never commit certs or passwords.
+# Unsigned Linux + Windows always run on v* tags / workflow_dispatch.
+# Signed macOS / Windows jobs are skipped unless repository secrets exist —
+# that is intentional for OSS demos (share unsigned artifacts freely).
+# Never commit certificates or signing keys. See docs/reference/release-checklist.md.
 on:
   workflow_dispatch:
   push:

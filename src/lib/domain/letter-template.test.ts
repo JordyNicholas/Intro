@@ -10,7 +10,14 @@ import {
 describe('letter templates', () => {
 	it('registers reference-backed models with guidance and sources', () => {
 		expect(CURATED_LETTER_TEMPLATES.map((t) => t.id).sort()).toEqual(
-			['br-formal', 'harvard-mcs', 'oxford-traditional', 'stanford-career', 'stanford-email'].sort()
+			[
+				'br-formal',
+				'europass-motivation',
+				'harvard-mcs',
+				'oxford-traditional',
+				'stanford-career',
+				'stanford-email'
+			].sort()
 		);
 		for (const t of CURATED_LETTER_TEMPLATES) {
 			expect(t.guidance.length).toBeGreaterThan(0);

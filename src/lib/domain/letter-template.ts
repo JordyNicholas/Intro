@@ -202,6 +202,33 @@ export const CURATED_LETTER_TEMPLATES: LetterTemplate[] = [
 				'CDC tip: online letters about half the length of a regular cover letter. Local PDF reference.',
 			referenceFile: 'docs/models/Stanford-Resume-and-Cover-Letter-Examples.pdf'
 		}
+	},
+	{
+		id: 'europass-motivation',
+		name: 'Europass Motivation',
+		kind: 'curated',
+		description:
+			'Europass-style motivation letter: why this role, skills and proof, then a clear close — companion to the Europass CV.',
+		slots: ['opening', 'why_company', 'skills', 'proof', 'close_offer'],
+		length: 'standard',
+		salutationStyle: 'hiring_team',
+		closeStyle: 'sincerely',
+		targetParagraphs: { min: 3, max: 5 },
+		defaultLang: 'en',
+		guidance: [
+			'Motivation letter tone: formal EU/Europass — clear purpose, no hype.',
+			'Opening: name the role and organisation; state why you are applying in one grounded sentence.',
+			'Why-company: use only approved briefing / facts — never invent culture or metrics.',
+			'Skills and proof: relate allowlisted experience to the vacancy; prefer two concrete examples over a CV dump.',
+			'Closing: availability and thanks; keep salutation/sign-off styles consistent with the template.'
+		],
+		source: {
+			name: 'Europass / create a cover letter (motivation letter) guidance',
+			org: 'European Union / Europass',
+			url: 'https://europass.europa.eu/en',
+			notes:
+				'Companion to CV model europass. Structure inspired by Europass motivation-letter guidance — not an official generator.'
+		}
 	}
 ];
 

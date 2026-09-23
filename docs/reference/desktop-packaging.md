@@ -43,7 +43,14 @@ Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources`
 | Windows  | `TAURI_SIGNING_PRIVATE_KEY` is set                                         |
 | Linux    | Always **unsigned**                                                        |
 
+Full maintainer checklist (tag cut, secret names, bump script): [`release-checklist.md`](./release-checklist.md).
+
 See [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml). Never commit certificates.
+
+```bash
+bun run bump-version -- 0.1.0
+git tag v0.1.0 && git push origin main --tags
+```
 
 ## Keychain
 

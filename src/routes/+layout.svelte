@@ -57,7 +57,7 @@
 	{#if !isMarketing}
 		<header class="sticky top-0 z-10 border-b border-rule/70 bg-surface/90 backdrop-blur">
 			<div
-				class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
+				class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
 			>
 				<a
 					href={resolve(brandHref as '/' | '/app')}
@@ -86,14 +86,29 @@
 				</div>
 			</div>
 			{#if showStudioChrome}
-				<div class="mx-auto max-w-5xl px-4 sm:px-6">
-					<StudioNav />
+				<!-- Mobile / narrow: horizontal strip under brand -->
+				<div class="mx-auto max-w-6xl px-4 sm:px-6 md:hidden">
+					<StudioNav orientation="horizontal" />
 				</div>
 			{/if}
 		</header>
 	{/if}
 
-	<main class="flex flex-1 flex-col bg-transparent">
-		{@render children()}
-	</main>
+	{#if showStudioChrome}
+		<div class="relative flex flex-1">
+			<aside
+				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] w-56 shrink-0 md:block"
+				aria-label="Studio navigation"
+			>
+				<StudioNav orientation="vertical" />
+			</aside>
+			<main class="flex min-w-0 flex-1 flex-col bg-transparent">
+				{@render children()}
+			</main>
+		</div>
+	{:else}
+		<main class="flex flex-1 flex-col bg-transparent">
+			{@render children()}
+		</main>
+	{/if}
 </div>

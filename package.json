@@ -17,6 +17,7 @@
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run",
 		"test:e2e": "playwright test",
+		"bump-version": "bun ./scripts/bump-version.mjs",
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
 		"studio:serve": "bun ./scripts/studio-serve.mjs",
 		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",

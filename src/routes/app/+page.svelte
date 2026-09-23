@@ -16,6 +16,10 @@
 	let hasDraft = $state(false);
 	let ready = $state(false);
 
+	const hasUsableProfile = $derived(
+		Boolean(profile?.identity?.fullName?.trim() || profile?.experience?.length)
+	);
+
 	$effect(() => {
 		if (!browser) return;
 		// Read into locals first — assigning then reading `$state` in the same effect loops.
@@ -49,18 +53,37 @@
 				Connection: {connectionLabel(connection)}. Profile: {profileSummaryLabel(profile)}.
 			</p>
 			<div class="flex flex-wrap gap-3 pt-1">
-				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">
-					{hasDraft ? 'Continue draft' : 'New application'}
-				</a>
+				{#if hasUsableProfile}
+					<a href={resolve('/app/applications/new')} class="btn-primary no-underline">
+						{hasDraft ? 'Continue draft' : 'New application'}
+					</a>
+					<a href={resolve('/app/templates')} class="btn-outline no-underline">Browse templates</a>
+				{:else}
+					<a href={resolve('/app/profile')} class="btn-primary no-underline">Import profile first</a
+					>
+					<a href={resolve('/app/templates')} class="btn-outline no-underline">Browse templates</a>
+				{/if}
 			</div>
 		</div>
 
 		<section class="motion-rise motion-rise-delay-1 space-y-4 border-t border-rule/70 pt-8">
 			<h2 class="font-display text-xl font-semibold">Recent</h2>
 			{#if !applications.length}
-				<p class="text-sm text-ink-muted">
-					No applications yet. Start with a job URL or paste — then choose CV, letter, or both.
-				</p>
+				<div class="space-y-3 text-sm text-ink-muted">
+					<p>
+						No applications yet. Import a profile (or load the John Doe sample), pick a template,
+						then target a job.
+					</p>
+					<div class="flex flex-wrap gap-3">
+						{#if !hasUsableProfile}
+							<a href={resolve('/app/profile')} class="btn-outline no-underline">Go to Profile</a>
+						{:else}
+							<a href={resolve('/app/applications/new')} class="btn-outline no-underline"
+								>New application</a
+							>
+						{/if}
+					</div>
+				</div>
 			{:else}
 				<ul class="divide-y divide-rule/70 border-y border-rule/70">
 					{#each applications as item (item.id)}

@@ -8,6 +8,8 @@
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
+	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
+	import { cryptoRandomId } from '$lib/domain/profile';
 
 	type BusyAction = 'file' | 'url' | 'paste' | null;
 	type Panel = 'import' | 'review';
@@ -175,6 +177,23 @@
 		panel = 'import';
 		moreSourcesOpen = false;
 	}
+
+	function loadSampleProfile() {
+		if (
+			profile &&
+			!confirmInterrupt('Loading the sample replaces your current profile in this browser.')
+		) {
+			return;
+		}
+		const sample = johnDoeSampleProfile();
+		profile = { ...sample, id: cryptoRandomId(), updatedAt: new Date().toISOString() };
+		saveProfile(profile);
+		panel = 'review';
+		info =
+			'Loaded John Doe sample profile for demos — replace with your own before a real application.';
+		error = null;
+		fileName = null;
+	}
 </script>
 
 <svelte:head>
@@ -268,6 +287,15 @@
 						<span class="text-sm text-ink-muted">{fileName}</span>
 					{/if}
 				</div>
+			</div>
+
+			<div class="space-y-2 border-t border-rule/50 pt-4">
+				<p class="text-sm text-ink-muted">
+					Showing Intro? Load a fictional sample profile — not for real applications.
+				</p>
+				<button type="button" class="btn-outline" disabled={busy} onclick={loadSampleProfile}>
+					Load John Doe sample
+				</button>
 			</div>
 
 			<details class="border-t border-rule/50 pt-4" bind:open={moreSourcesOpen}>
