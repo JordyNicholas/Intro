@@ -5,10 +5,7 @@
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
-	import {
-		connectionMissingApiKey,
-		loadConnection
-	} from '$lib/ai/connection-store';
+	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 
 	let profile = $state<Profile | null>(null);
 	let busy = $state(false);
@@ -27,9 +24,7 @@
 		profile = loadProfile();
 		const connection = loadConnection();
 		const nextCanAssist = Boolean(
-			connection &&
-				connection.status === 'ready' &&
-				!connectionMissingApiKey(connection)
+			connection && connection.status === 'ready' && !connectionMissingApiKey(connection)
 		);
 		canAssist = nextCanAssist;
 		if (!nextCanAssist) assist = false;
@@ -178,8 +173,8 @@
 			{profileSummaryLabel(profile)}
 		</h1>
 		<p class="max-w-2xl text-ink-muted leading-relaxed">
-			Sources are <strong>incremental</strong> — upload a PDF, add a LinkedIn URL, and paste notes.
-			Each import merges into one profile instead of replacing it.
+			Sources are <strong>incremental</strong> — upload a PDF, add a LinkedIn URL, and paste notes. Each
+			import merges into one profile instead of replacing it.
 		</p>
 		{#if returnTo === '/app/applications/new'}
 			<p class="status-note" data-tone="ok" role="status">
@@ -244,8 +239,7 @@
 				<textarea
 					class="field-input min-h-40 py-3"
 					bind:value={pasteText}
-					placeholder="Paste the full profile text here…"
-				></textarea>
+					placeholder="Paste the full profile text here…"></textarea>
 			</label>
 			<button
 				type="button"
@@ -332,8 +326,7 @@
 									.split('\n')
 									.map((s) => s.trim())
 									.filter(Boolean);
-							}}
-						></textarea>
+							}}></textarea>
 					</div>
 				{/each}
 			</div>

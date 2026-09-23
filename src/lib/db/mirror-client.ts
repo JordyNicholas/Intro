@@ -48,11 +48,7 @@ export function mirrorSync(partial: {
 	});
 }
 
-export type HydrateField =
-	| 'profile'
-	| 'applications'
-	| 'connection'
-	| 'prefs';
+export type HydrateField = 'profile' | 'applications' | 'connection' | 'prefs';
 
 export type HydrateResult = {
 	hydrated: boolean;
@@ -107,11 +103,7 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 					return true;
 				}
 			})();
-		if (
-			appsEmpty &&
-			Array.isArray(data.applications) &&
-			data.applications.length > 0
-		) {
+		if (appsEmpty && Array.isArray(data.applications) && data.applications.length > 0) {
 			localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(data.applications));
 			fields.push('applications');
 		}
@@ -129,10 +121,7 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 		const prefs = data.prefs;
 		if (prefs && typeof prefs === 'object') {
 			let prefsTouched = false;
-			if (
-				!localStorage.getItem(PREFERRED_TEMPLATE_STORAGE_KEY) &&
-				prefs.preferredCvTemplateId
-			) {
+			if (!localStorage.getItem(PREFERRED_TEMPLATE_STORAGE_KEY) && prefs.preferredCvTemplateId) {
 				localStorage.setItem(PREFERRED_TEMPLATE_STORAGE_KEY, prefs.preferredCvTemplateId);
 				prefsTouched = true;
 			}
@@ -151,10 +140,7 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 				prefsTouched = true;
 			}
 			if (!localStorage.getItem(UPLOADED_TEMPLATE_STORAGE_KEY) && prefs.uploadedTemplate) {
-				localStorage.setItem(
-					UPLOADED_TEMPLATE_STORAGE_KEY,
-					JSON.stringify(prefs.uploadedTemplate)
-				);
+				localStorage.setItem(UPLOADED_TEMPLATE_STORAGE_KEY, JSON.stringify(prefs.uploadedTemplate));
 				prefsTouched = true;
 			}
 			if (prefsTouched) fields.push('prefs');

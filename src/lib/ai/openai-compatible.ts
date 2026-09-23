@@ -26,10 +26,7 @@ function toChatMessages(messages: LlmMessage[]): { role: string; content: string
  * Asks for JSON via `response_format: json_object` and embeds the schema in the prompt.
  */
 export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): LlmProvider {
-	const base = (options.baseUrl?.replace(/\/$/, '') || DEFAULT_BASE[options.id]).replace(
-		/\/$/,
-		''
-	);
+	const base = (options.baseUrl?.replace(/\/$/, '') || DEFAULT_BASE[options.id]).replace(/\/$/, '');
 	const label = options.id === 'openrouter' ? 'OpenRouter' : 'OpenAI';
 
 	return {
@@ -41,10 +38,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 				JSON.stringify(input.schema)
 			].join('\n');
 
-			const messages = [
-				...toChatMessages(input.messages),
-				{ role: 'user', content: schemaHint }
-			];
+			const messages = [...toChatMessages(input.messages), { role: 'user', content: schemaHint }];
 
 			const headers: Record<string, string> = {
 				'Content-Type': 'application/json',
@@ -98,9 +92,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 	};
 }
 
-export function createOpenAiProvider(
-	options: Omit<OpenAiCompatibleOptions, 'id'>
-): LlmProvider {
+export function createOpenAiProvider(options: Omit<OpenAiCompatibleOptions, 'id'>): LlmProvider {
 	return createOpenAiCompatibleProvider({ ...options, id: 'openai' });
 }
 

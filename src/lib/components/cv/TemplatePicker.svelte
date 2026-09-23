@@ -27,11 +27,7 @@
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
 		{#if selected}
 			<div class="shrink-0 space-y-1">
-				<TemplatePreview
-					template={selected}
-					size="md"
-					onOpenSample={() => (sampleOpen = true)}
-				/>
+				<TemplatePreview template={selected} size="md" onOpenSample={() => (sampleOpen = true)} />
 				<p class="text-xs text-ink-muted">Click preview for a John Doe sample.</p>
 			</div>
 		{/if}

@@ -1,16 +1,8 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
-import {
-	getLetterTemplate,
-	letterClose,
-	letterSalutation
-} from '$lib/domain/letter-template';
-import {
-	buildLetterDeterministic,
-	type LetterBuildInput,
-	type BuiltLetter
-} from './build';
+import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
+import { buildLetterDeterministic, type LetterBuildInput, type BuiltLetter } from './build';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany } from '$lib/job/brief-company';
@@ -121,9 +113,15 @@ export async function tailorLetter(
 			[input.profile.identity.phone, input.profile.identity.email].filter(Boolean).join(' · ')
 		].filter(Boolean) as string[];
 
-		const plainText = [...header, '', hello, '', ...safe.flatMap((p) => [p, '']), signoff, name].join(
-			'\n'
-		);
+		const plainText = [
+			...header,
+			'',
+			hello,
+			'',
+			...safe.flatMap((p) => [p, '']),
+			signoff,
+			name
+		].join('\n');
 		const escape = (s: string) =>
 			s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 		const html = [

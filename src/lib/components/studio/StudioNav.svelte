@@ -51,7 +51,9 @@
 		color: var(--ink-muted);
 		border-bottom: 2px solid transparent;
 		margin-bottom: -1px;
-		transition: color 0.15s ease, border-color 0.15s ease;
+		transition:
+			color 0.15s ease,
+			border-color 0.15s ease;
 	}
 
 	.studio-nav__link:hover {

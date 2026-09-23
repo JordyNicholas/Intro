@@ -36,9 +36,7 @@ describe('mergeProfiles', () => {
 			profileLooksReady(
 				emptyProfile({
 					identity: { fullName: 'Ada' },
-					experience: [
-						{ id: '1', company: 'X', title: 'Y', bullets: [] }
-					]
+					experience: [{ id: '1', company: 'X', title: 'Y', bullets: [] }]
 				})
 			)
 		).toBe(true);

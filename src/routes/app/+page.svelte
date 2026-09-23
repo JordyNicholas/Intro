@@ -52,7 +52,9 @@
 					{hasDraft ? 'Continue draft' : 'New application'}
 				</a>
 				{#if hasDraft}
-					<a href="/app/applications/new" class="btn-secondary no-underline">Resume unfinished target</a>
+					<a href="/app/applications/new" class="btn-secondary no-underline"
+						>Resume unfinished target</a
+					>
 				{/if}
 			</div>
 		</div>

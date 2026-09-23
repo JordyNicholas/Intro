@@ -4,12 +4,12 @@ Local PDFs and exports are **structure references** for Intro’s curated templa
 
 ## Files in this folder
 
-| File | Maps to template id | Source |
-| --- | --- | --- |
-| `Harvard-College-CS-Resume-Example.pdf` | `harvard-college` | Harvard College MCS / OCS career materials |
-| `Stanford-Resume-and-Cover-Letter-Examples.pdf` | `stanford-career` | Stanford Career Education (BEAM / CDC) |
-| `Europass-CV-Instructions-EN.pdf` | `europass` | EU Europass CV instructions |
-| `BR-Curriculo-Estrategico.md` (+ `*-Modelo.txt`) | `br-estrategico` | Modelo de Currículo Estratégico (BR Google Doc) |
+| File                                             | Maps to template id | Source                                          |
+| ------------------------------------------------ | ------------------- | ----------------------------------------------- |
+| `Harvard-College-CS-Resume-Example.pdf`          | `harvard-college`   | Harvard College MCS / OCS career materials      |
+| `Stanford-Resume-and-Cover-Letter-Examples.pdf`  | `stanford-career`   | Stanford Career Education (BEAM / CDC)          |
+| `Europass-CV-Instructions-EN.pdf`                | `europass`          | EU Europass CV instructions                     |
+| `BR-Curriculo-Estrategico.md` (+ `*-Modelo.txt`) | `br-estrategico`    | Modelo de Currículo Estratégico (BR Google Doc) |
 
 **Oxford Traditional** (`oxford-traditional`) has **no local PDF**: Careers Service downloads returned HTTP 403 from this environment. Cite the public guidance instead: [careers.ox.ac.uk/cvs](https://www.careers.ox.ac.uk/cvs).
 
@@ -23,14 +23,14 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 
 ## Template → structure (summary)
 
-| Template id | Section order (high level) |
-| --- | --- |
-| `harvard-college` | Education → Experience → Leadership (optional) → Skills |
-| `stanford-career` | Objective (optional) → Education → Experience → Skills |
+| Template id          | Section order (high level)                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `harvard-college`    | Education → Experience → Leadership (optional) → Skills                                    |
+| `stanford-career`    | Objective (optional) → Education → Experience → Skills                                     |
 | `oxford-traditional` | Education → Experience → Positions of responsibility → Skills / languages (airier spacing) |
-| `europass` | Work experience → Education and training → Languages → Personal skills |
-| `br-estrategico` | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized) |
-| `blank` | User-defined order |
+| `europass`           | Work experience → Education and training → Languages → Personal skills                     |
+| `br-estrategico`     | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized)          |
+| `blank`              | User-defined order                                                                         |
 
 ## Cover letter models
 

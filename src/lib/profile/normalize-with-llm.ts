@@ -10,7 +10,10 @@ function grounded(text: string | undefined, corpus: string): string | undefined 
 	const hay = corpus.toLowerCase();
 	if (hay.includes(t.toLowerCase())) return t;
 	// Allow slight reordering: every token of length ≥4 must appear in the source.
-	const tokens = t.toLowerCase().split(/[^a-z0-9+#.]+/i).filter((w) => w.length >= 4);
+	const tokens = t
+		.toLowerCase()
+		.split(/[^a-z0-9+#.]+/i)
+		.filter((w) => w.length >= 4);
 	if (tokens.length === 0) return undefined;
 	if (tokens.every((w) => hay.includes(w))) return t;
 	return undefined;
@@ -97,10 +100,7 @@ export async function normalizeProfileWithLlm(
 							typeof row.company === 'string' ? row.company : undefined,
 							corpus
 						);
-						const title = grounded(
-							typeof row.title === 'string' ? row.title : undefined,
-							corpus
-						);
+						const title = grounded(typeof row.title === 'string' ? row.title : undefined, corpus);
 						if (!company && !title) return null;
 						const bullets = asStringArray(row.bullets, corpus);
 						return {
@@ -170,7 +170,9 @@ export async function normalizeProfileWithLlm(
 	}
 }
 
-export function providerFromConnection(connection: AiConnection | null | undefined): LlmProvider | null {
+export function providerFromConnection(
+	connection: AiConnection | null | undefined
+): LlmProvider | null {
 	if (!connection || connection.status !== 'ready') return null;
 	return resolveProvider(connection);
 }

@@ -50,8 +50,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const lang: LetterLang = body.lang === 'pt' ? 'pt' : 'en';
 	const facts = approvedFacts(application);
 	const connection = body.connection ?? null;
-	const provider =
-		connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 
 	const letter = await tailorLetter(
 		{

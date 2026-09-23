@@ -22,7 +22,10 @@ function stripSecret(connection: AiConnection | null | undefined): AiConnection 
 	return rest;
 }
 
-function mergePrefs(prevRaw: string | null | undefined, next: SyncPrefs | null | undefined): string | null {
+function mergePrefs(
+	prevRaw: string | null | undefined,
+	next: SyncPrefs | null | undefined
+): string | null {
 	if (next === undefined) return prevRaw ?? null;
 	if (next === null) return null;
 	let prev: SyncPrefs = {};
@@ -52,7 +55,11 @@ export async function upsertSyncedState(
 	await ensureSchema();
 
 	const now = new Date().toISOString();
-	const existing = await db.select().from(syncedState).where(eq(syncedState.id, payload.deviceId)).limit(1);
+	const existing = await db
+		.select()
+		.from(syncedState)
+		.where(eq(syncedState.id, payload.deviceId))
+		.limit(1);
 	const prev = existing[0];
 
 	const row = {
@@ -121,9 +128,7 @@ export async function loadSyncedState(deviceId: string): Promise<
 	return {
 		ok: true,
 		profile: row.profileJson ? (JSON.parse(row.profileJson) as Profile) : null,
-		applications: row.applicationsJson
-			? (JSON.parse(row.applicationsJson) as Application[])
-			: null,
+		applications: row.applicationsJson ? (JSON.parse(row.applicationsJson) as Application[]) : null,
 		connectionPublic: row.connectionPublicJson
 			? (JSON.parse(row.connectionPublicJson) as AiConnection)
 			: null,

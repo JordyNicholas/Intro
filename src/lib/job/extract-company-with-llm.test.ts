@@ -3,8 +3,7 @@ import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyFact } from '$lib/domain/application';
 import { extractCompanyWithLlm } from './extract-company-with-llm';
 
-const pageText =
-	'Acme builds developer tools. Founded in 2012. Mission: make shipping safer.';
+const pageText = 'Acme builds developer tools. Founded in 2012. Mission: make shipping safer.';
 
 function heuristicFacts(): CompanyFact[] {
 	return [

@@ -16,8 +16,7 @@ export function readDesktopCapabilities(
 		'__TAURI_INTERNALS__' in globalThisLike ||
 		'__TAURI__' in globalThisLike ||
 		Boolean(globalThisLike.__INTRO_DESKTOP__);
-	const envFlag =
-		typeof process !== 'undefined' && process.env?.INTRO_DESKTOP === '1';
+	const envFlag = typeof process !== 'undefined' && process.env?.INTRO_DESKTOP === '1';
 	const isDesktop = Boolean(tauri || envFlag);
 	return {
 		isDesktop,

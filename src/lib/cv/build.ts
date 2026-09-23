@@ -75,18 +75,13 @@ export function renderSkillsHtml(skills: string[], categorized: boolean): string
 	return `<p>${escapeHtml(skills.join(' · '))}</p>`;
 }
 
-function experienceBlock(
-	exp: Profile['experience'][number],
-	layout: CvTemplate['layout']
-): string {
+function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate['layout']): string {
 	const company = clean(exp.company);
 	const title = clean(exp.title);
 	const when = [clean(exp.start), clean(exp.end)].filter(Boolean).join(' – ');
 	const loc = clean(exp.location);
 	const bullets = exp.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
-	const list = bullets
-		? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${bullets}</ul>`
-		: '';
+	const list = bullets ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${bullets}</ul>` : '';
 
 	if (layout === 'br-strategic') {
 		const parts = [
@@ -233,16 +228,16 @@ function experiencePlain(exp: Profile['experience'][number], layout: CvTemplate[
 	if (layout === 'br-strategic') {
 		return [company, loc, title, when, bullets].filter(Boolean).join('\n');
 	}
-	return [[title, company].filter(Boolean).join(' · '), [when, loc].filter(Boolean).join(' · '), bullets]
+	return [
+		[title, company].filter(Boolean).join(' · '),
+		[when, loc].filter(Boolean).join(' · '),
+		bullets
+	]
 		.filter(Boolean)
 		.join('\n');
 }
 
-function sectionPlain(
-	id: CvSectionId,
-	profile: Profile,
-	template: CvTemplate
-): string {
+function sectionPlain(id: CvSectionId, profile: Profile, template: CvTemplate): string {
 	const layout = template.layout ?? 'us-classic';
 	switch (id) {
 		case 'summary':
@@ -279,12 +274,11 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
 	const profile = emphasizeProfileForJob(input.profile, job);
-	const sectionOrder =
-		input.sectionOrder?.length
-			? input.sectionOrder
-			: template.sections.length
-				? template.sections
-				: ALL_SECTIONS;
+	const sectionOrder = input.sectionOrder?.length
+		? input.sectionOrder
+		: template.sections.length
+			? template.sections
+			: ALL_SECTIONS;
 	const labels = resolveLabels(template, lang);
 	const id = profile.identity;
 	const br = (template.layout ?? 'us-classic') === 'br-strategic';
@@ -312,7 +306,10 @@ function bodyPlainToHtml(body: string): string {
 	if (!blocks.length) return '';
 	return blocks
 		.map((block) => {
-			const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+			const lines = block
+				.split('\n')
+				.map((l) => l.trim())
+				.filter(Boolean);
 			const bulletLines = lines.filter((l) => /^[-•*]\s+/.test(l));
 			if (bulletLines.length === lines.length && lines.length > 0) {
 				const items = lines
@@ -336,9 +333,7 @@ export function assembleCvHtmlFromTailored(input: {
 }): string {
 	const labels = input.labels ?? resolveLabels(input.template, input.lang);
 	const parts: string[] = [];
-	parts.push(
-		`<p style="margin:0 0 0.8em">${input.headerLines.map(escapeHtml).join('<br>')}</p>`
-	);
+	parts.push(`<p style="margin:0 0 0.8em">${input.headerLines.map(escapeHtml).join('<br>')}</p>`);
 	for (const section of input.sections) {
 		const body = section.body.trim();
 		if (!body) continue;
@@ -358,12 +353,11 @@ export function buildCvHtml(input: BuildCvInput): string {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
 	const profile = emphasizeProfileForJob(input.profile, job);
-	const order =
-		input.sectionOrder?.length
-			? input.sectionOrder
-			: template.sections.length
-				? template.sections
-				: ALL_SECTIONS;
+	const order = input.sectionOrder?.length
+		? input.sectionOrder
+		: template.sections.length
+			? template.sections
+			: ALL_SECTIONS;
 
 	const labels = resolveLabels(template, lang);
 

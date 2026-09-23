@@ -9,7 +9,13 @@
 		type AiKind,
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
-	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
+	import {
+		saveConnection,
+		loadConnection,
+		connectionLabel,
+		hasConfiguredConnection,
+		connectionMissingApiKey
+	} from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
@@ -36,9 +42,7 @@
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
 	const missingKey = $derived(connectionMissingApiKey(existing));
-	const showExistingGate = $derived(
-		hasConfiguredConnection(existing) && !changing && !missingKey
-	);
+	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing && !missingKey);
 	const otherSuggestions = $derived(suggestedModelsFor(provider || null));
 
 	function aiSetupInProgress(): boolean {
@@ -177,8 +181,8 @@
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI settings</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Already connected</h1>
 			<p class="text-ink-muted leading-relaxed">
-				Your AI connection is saved in this browser for the session. You can return to the studio
-				or change the connection.
+				Your AI connection is saved in this browser for the session. You can return to the studio or
+				change the connection.
 			</p>
 		</div>
 		<div class="status-note" data-tone="ok" role="status">
@@ -192,257 +196,250 @@
 			</button>
 		</div>
 	{:else}
-	<div class="space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI setup · {stepLabel}</p>
-		<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
-		<p class="text-ink-muted leading-relaxed">
-			Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
-			continue in manual mode (deterministic generate only).
-		</p>
-		{#if missingKey && existing}
-			<div class="status-note" data-tone="fail" role="status">
-				<span class="status-note__label">Session key needed</span>
-				<span>
-					{existing.provider} is still configured, but the API key is only kept for this browser
-					tab session. Paste the key again to resume LLM generate.
-				</span>
+		<div class="space-y-2">
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+				AI setup · {stepLabel}
+			</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
+			<p class="text-ink-muted leading-relaxed">
+				Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
+				continue in manual mode (deterministic generate only).
+			</p>
+			{#if missingKey && existing}
+				<div class="status-note" data-tone="fail" role="status">
+					<span class="status-note__label">Session key needed</span>
+					<span>
+						{existing.provider} is still configured, but the API key is only kept for this browser tab
+						session. Paste the key again to resume LLM generate.
+					</span>
+				</div>
+			{/if}
+		</div>
+
+		<!-- progress -->
+		<ol class="wizard-steps" aria-label="Setup steps">
+			{#each steps as s, i}
+				<li
+					class="wizard-steps__item"
+					data-active={i === stepIndex}
+					data-done={i < stepIndex}
+					title={s}
+				>
+					<span class="wizard-steps__num">{i + 1}. {s}</span>
+					<span class="wizard-steps__bar" aria-hidden="true"></span>
+				</li>
+			{/each}
+		</ol>
+
+		{#if step === 'kind'}
+			<div class="grid gap-3" role="list">
+				{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option}
+					<button
+						type="button"
+						class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
+						onclick={() => selectKind(option.id)}
+					>
+						<span class="block font-display text-lg font-semibold text-ink">{option.title}</span>
+						<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
+					</button>
+				{/each}
+			</div>
+		{:else if step === 'provider'}
+			<div class="grid gap-3">
+				{#each providers as p}
+					<button
+						type="button"
+						class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent"
+						onclick={() => selectProvider(p.id)}
+					>
+						<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
+						{#if p.desktopOnly}
+							<span class="mt-1 block text-sm text-ink-muted">Desktop shell required to test.</span>
+						{/if}
+					</button>
+				{/each}
+				<button type="button" class="btn-secondary self-start" onclick={back}>Back</button>
+			</div>
+		{:else if step === 'connect'}
+			<div class="space-y-4">
+				{#if kind === 'api'}
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">API key</span>
+						<input class="field-input" type="password" autocomplete="off" bind:value={apiKey} />
+					</label>
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">Base URL (optional)</span>
+						<input
+							class="field-input"
+							type="url"
+							placeholder="Provider default"
+							bind:value={baseUrl}
+						/>
+					</label>
+				{:else if kind === 'local'}
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">Endpoint</span>
+						<input class="field-input" type="url" bind:value={endpoint} />
+					</label>
+				{:else if kind === 'cli'}
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium text-ink">Binary path (optional)</span>
+						<input
+							class="field-input"
+							type="text"
+							placeholder="Auto-detect on PATH"
+							bind:value={binaryPath}
+						/>
+					</label>
+					<label class="flex items-start gap-3 text-sm text-ink">
+						<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
+						<span>Allow prompts to leave this machine when the CLI requires it.</span>
+					</label>
+				{/if}
+				<div class="flex flex-wrap gap-3">
+					<button type="button" class="btn-secondary" onclick={back}>Back</button>
+					<button type="button" class="btn-primary" onclick={goNextFromConnect}>Continue</button>
+				</div>
+			</div>
+		{:else if step === 'model'}
+			<div class="space-y-4">
+				<label class="block space-y-1.5">
+					<span class="text-sm font-medium text-ink">Model</span>
+					<input class="field-input" type="text" bind:value={model} placeholder="model id" />
+				</label>
+				{#if provider === 'gemini'}
+					<div class="space-y-2">
+						<p class="text-sm text-ink-muted">
+							Default matches Google AI Studio’s sample:
+							<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
+							<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
+						</p>
+						<ul class="grid gap-2" role="list">
+							{#each GEMINI_SUGGESTED_MODELS as suggestion}
+								<li>
+									<button
+										type="button"
+										class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+										suggestion.id
+											? 'border-accent'
+											: ''}"
+										onclick={() => (model = suggestion.id)}
+									>
+										<span class="block font-medium text-ink">{suggestion.label}</span>
+										<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+											>{suggestion.id}</span
+										>
+										<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else if otherSuggestions.length}
+					<div class="space-y-2">
+						<p class="text-sm text-ink-muted">
+							{#if provider === 'ollama'}
+								Model must already be pulled on your Ollama daemon (<code class="text-ink"
+									>ollama pull …</code
+								>).
+							{:else}
+								Pick a suggested id or paste any model your key can access.
+							{/if}
+						</p>
+						<ul class="grid gap-2" role="list">
+							{#each otherSuggestions as suggestion}
+								<li>
+									<button
+										type="button"
+										class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+										suggestion.id
+											? 'border-accent'
+											: ''}"
+										onclick={() => (model = suggestion.id)}
+									>
+										<span class="block font-medium text-ink">{suggestion.label}</span>
+										<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+											>{suggestion.id}</span
+										>
+										<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+				<div class="flex flex-wrap gap-3">
+					<button type="button" class="btn-secondary" onclick={back}>Back</button>
+					<button type="button" class="btn-primary" onclick={goNextFromModel}>Continue</button>
+				</div>
+			</div>
+		{:else if step === 'test'}
+			<div class="space-y-4">
+				<p class="text-sm text-ink-muted">
+					We send a tiny JSON ping through your provider. Confirm stays locked until the test
+					passes.
+				</p>
+				{#if testResult}
+					<div
+						class="status-note"
+						data-tone={testResult.ok ? 'ok' : 'fail'}
+						role={testResult.ok ? 'status' : 'alert'}
+					>
+						{#if testResult.ok}
+							<span class="status-note__label">Connected</span>
+							<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span>
+						{:else}
+							<span class="status-note__label">Couldn’t connect</span>
+							<span>{testResult.message}</span>
+							{#if testResult.code}
+								<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
+							{/if}
+						{/if}
+					</div>
+				{/if}
+				<div class="flex flex-wrap gap-3">
+					<button type="button" class="btn-secondary" onclick={back}>Back</button>
+					<button type="button" class="btn-secondary" onclick={runTest} disabled={testing}>
+						{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
+					</button>
+					<button
+						type="button"
+						class="btn-primary"
+						disabled={!testResult?.ok}
+						onclick={() => (stepIndex = steps.indexOf('confirm'))}
+					>
+						Continue
+					</button>
+				</div>
+			</div>
+		{:else if step === 'confirm'}
+			<div class="space-y-4">
+				{#if kind === 'manual'}
+					<p class="text-ink-muted">
+						Manual mode saved. You can import and edit; generate uses a deterministic template (no
+						LLM) until you add a connection. Revisit Studio → AI anytime.
+					</p>
+				{:else}
+					<p class="text-ink-muted">
+						Save <strong>{provider}</strong>
+						{#if model}
+							· <strong>{model}</strong>
+						{/if}
+						and open the studio.
+					</p>
+				{/if}
+				<div class="flex flex-wrap gap-3">
+					<button type="button" class="btn-secondary" onclick={back}>Back</button>
+					<button
+						type="button"
+						class="btn-primary"
+						disabled={kind !== 'manual' && !testResult?.ok}
+						onclick={enterStudio}
+					>
+						Enter studio
+					</button>
+				</div>
 			</div>
 		{/if}
-	</div>
-
-	<!-- progress -->
-	<ol class="wizard-steps" aria-label="Setup steps">
-		{#each steps as s, i}
-			<li
-				class="wizard-steps__item"
-				data-active={i === stepIndex}
-				data-done={i < stepIndex}
-				title={s}
-			>
-				<span class="wizard-steps__num">{i + 1}. {s}</span>
-				<span class="wizard-steps__bar" aria-hidden="true"></span>
-			</li>
-		{/each}
-	</ol>
-
-	{#if step === 'kind'}
-		<div class="grid gap-3" role="list">
-			{#each [
-				{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' },
-				{ id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' },
-				{
-					id: 'cli' as const,
-					title: 'CLI',
-					body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).'
-				},
-				{
-					id: 'manual' as const,
-					title: 'Manual only',
-					body: 'Skip the LLM for now. Import, edit, and use deterministic generate.'
-				}
-			] as option}
-				<button
-					type="button"
-					class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
-					onclick={() => selectKind(option.id)}
-				>
-					<span class="block font-display text-lg font-semibold text-ink">{option.title}</span>
-					<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
-				</button>
-			{/each}
-		</div>
-	{:else if step === 'provider'}
-		<div class="grid gap-3">
-			{#each providers as p}
-				<button
-					type="button"
-					class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent"
-					onclick={() => selectProvider(p.id)}
-				>
-					<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
-					{#if p.desktopOnly}
-						<span class="mt-1 block text-sm text-ink-muted">Desktop shell required to test.</span>
-					{/if}
-				</button>
-			{/each}
-			<button type="button" class="btn-secondary self-start" onclick={back}>Back</button>
-		</div>
-	{:else if step === 'connect'}
-		<div class="space-y-4">
-			{#if kind === 'api'}
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium text-ink">API key</span>
-					<input class="field-input" type="password" autocomplete="off" bind:value={apiKey} />
-				</label>
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium text-ink">Base URL (optional)</span>
-					<input
-						class="field-input"
-						type="url"
-						placeholder="Provider default"
-						bind:value={baseUrl}
-					/>
-				</label>
-			{:else if kind === 'local'}
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium text-ink">Endpoint</span>
-					<input class="field-input" type="url" bind:value={endpoint} />
-				</label>
-			{:else if kind === 'cli'}
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium text-ink">Binary path (optional)</span>
-					<input
-						class="field-input"
-						type="text"
-						placeholder="Auto-detect on PATH"
-						bind:value={binaryPath}
-					/>
-				</label>
-				<label class="flex items-start gap-3 text-sm text-ink">
-					<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
-					<span>Allow prompts to leave this machine when the CLI requires it.</span>
-				</label>
-			{/if}
-			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={back}>Back</button>
-				<button type="button" class="btn-primary" onclick={goNextFromConnect}>Continue</button>
-			</div>
-		</div>
-	{:else if step === 'model'}
-		<div class="space-y-4">
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium text-ink">Model</span>
-				<input class="field-input" type="text" bind:value={model} placeholder="model id" />
-			</label>
-			{#if provider === 'gemini'}
-				<div class="space-y-2">
-					<p class="text-sm text-ink-muted">
-						Default matches Google AI Studio’s sample:
-						<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
-						<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
-					</p>
-					<ul class="grid gap-2" role="list">
-						{#each GEMINI_SUGGESTED_MODELS as suggestion}
-							<li>
-								<button
-									type="button"
-									class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
-									suggestion.id
-										? 'border-accent'
-										: ''}"
-									onclick={() => (model = suggestion.id)}
-								>
-									<span class="block font-medium text-ink">{suggestion.label}</span>
-									<span class="mt-0.5 block font-mono text-xs text-ink-muted">{suggestion.id}</span>
-									<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{:else if otherSuggestions.length}
-				<div class="space-y-2">
-					<p class="text-sm text-ink-muted">
-						{#if provider === 'ollama'}
-							Model must already be pulled on your Ollama daemon
-							(<code class="text-ink">ollama pull …</code>).
-						{:else}
-							Pick a suggested id or paste any model your key can access.
-						{/if}
-					</p>
-					<ul class="grid gap-2" role="list">
-						{#each otherSuggestions as suggestion}
-							<li>
-								<button
-									type="button"
-									class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
-									suggestion.id
-										? 'border-accent'
-										: ''}"
-									onclick={() => (model = suggestion.id)}
-								>
-									<span class="block font-medium text-ink">{suggestion.label}</span>
-									<span class="mt-0.5 block font-mono text-xs text-ink-muted">{suggestion.id}</span>
-									<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
-			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={back}>Back</button>
-				<button type="button" class="btn-primary" onclick={goNextFromModel}>Continue</button>
-			</div>
-		</div>
-	{:else if step === 'test'}
-		<div class="space-y-4">
-			<p class="text-sm text-ink-muted">
-				We send a tiny JSON ping through your provider. Confirm stays locked until the test passes.
-			</p>
-			{#if testResult}
-				<div
-					class="status-note"
-					data-tone={testResult.ok ? 'ok' : 'fail'}
-					role={testResult.ok ? 'status' : 'alert'}
-				>
-					{#if testResult.ok}
-						<span class="status-note__label">Connected</span>
-						<span
-							>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span
-						>
-					{:else}
-						<span class="status-note__label">Couldn’t connect</span>
-						<span>{testResult.message}</span>
-						{#if testResult.code}
-							<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
-						{/if}
-					{/if}
-				</div>
-			{/if}
-			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={back}>Back</button>
-				<button type="button" class="btn-secondary" onclick={runTest} disabled={testing}>
-					{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
-				</button>
-				<button
-					type="button"
-					class="btn-primary"
-					disabled={!testResult?.ok}
-					onclick={() => (stepIndex = steps.indexOf('confirm'))}
-				>
-					Continue
-				</button>
-			</div>
-		</div>
-	{:else if step === 'confirm'}
-		<div class="space-y-4">
-			{#if kind === 'manual'}
-				<p class="text-ink-muted">
-					Manual mode saved. You can import and edit; generate uses a deterministic
-					template (no LLM) until you add a connection. Revisit Studio → AI anytime.
-				</p>
-			{:else}
-				<p class="text-ink-muted">
-					Save <strong>{provider}</strong>
-					{#if model}
-						· <strong>{model}</strong>
-					{/if}
-					and open the studio.
-				</p>
-			{/if}
-			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={back}>Back</button>
-				<button
-					type="button"
-					class="btn-primary"
-					disabled={kind !== 'manual' && !testResult?.ok}
-					onclick={enterStudio}
-				>
-					Enter studio
-				</button>
-			</div>
-		</div>
-	{/if}
 	{/if}
 </div>
