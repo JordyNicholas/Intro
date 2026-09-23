@@ -212,13 +212,13 @@
 
 	async function exportLetterDocx() {
 		if (!app?.letterHtml) return;
-		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
 	}
 
 	async function exportLetterPdf() {
 		if (!app?.letterHtml) return;
-		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterPdf({ html: app.letterHtml, filename: `${safe}.pdf` });
 	}
 
@@ -229,13 +229,13 @@
 
 	async function exportCvDocx() {
 		if (!app?.cvHtml) return;
-		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
 	}
 
 	async function exportCvPdf() {
 		if (!app?.cvHtml) return;
-		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvPdf({ html: app.cvHtml, filename: `${safe}_cv.pdf` });
 	}
 

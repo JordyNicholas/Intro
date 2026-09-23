@@ -87,7 +87,7 @@ export function extractJobFromText(
 	const titleLine = lines.find((l) => TITLE_HINTS.test(l));
 	if (titleLine) jobTitle = titleLine.match(TITLE_HINTS)?.[1]?.trim();
 
-	const companyLine = lines.find((l) => /^(company|employer)\s*[:\-]/i.test(l));
+	const companyLine = lines.find((l) => /^(company|employer)\s*[:-]/i.test(l));
 	if (companyLine) {
 		companyName = companyLine
 			.split(/[:\-–—]/)
