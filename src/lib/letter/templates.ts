@@ -8,12 +8,7 @@ import {
 } from '$lib/domain/letter-template';
 import { mirrorSync } from '$lib/db/mirror-client';
 
-export {
-	DEFAULT_LETTER_TEMPLATE_ID,
-	getLetterTemplate,
-	listLetterTemplates,
-	type LetterTemplate
-};
+export { DEFAULT_LETTER_TEMPLATE_ID, getLetterTemplate, listLetterTemplates, type LetterTemplate };
 
 export function loadPreferredLetterTemplateId(): string {
 	if (!browser) return DEFAULT_LETTER_TEMPLATE_ID;

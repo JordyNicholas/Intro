@@ -1,9 +1,4 @@
-import {
-	cryptoRandomId,
-	emptyProfile,
-	type Profile,
-	type RawSource
-} from '$lib/domain/profile';
+import { cryptoRandomId, emptyProfile, type Profile, type RawSource } from '$lib/domain/profile';
 
 const SECTION_HEADERS =
 	/^(experience|work experience|employment|professional experience|education|skills|technical skills|languages|projects|summary|profile|about|certifications|links|contact)\s*:?\s*$/i;
@@ -69,7 +64,11 @@ function parseExperienceBlocks(lines: string[]) {
 		}
 
 		if (range) {
-			const before = line.slice(0, range.index).trim().replace(/[|·•]\s*$/, '').trim();
+			const before = line
+				.slice(0, range.index)
+				.trim()
+				.replace(/[|·•]\s*$/, '')
+				.trim();
 			if (before) {
 				if (current) items.push(current);
 				const { title, company } = splitTitleCompany(before);
@@ -198,9 +197,11 @@ export function structureProfileFromText(text: string, options: StructureOptions
 	}
 
 	const experience = parseExperienceBlocks(
-		experienceLines.length ? experienceLines : lines.filter((l) => DATE_RANGE_RE.test(l)).length
-			? lines
-			: []
+		experienceLines.length
+			? experienceLines
+			: lines.filter((l) => DATE_RANGE_RE.test(l)).length
+				? lines
+				: []
 	);
 	const education = parseEducationBlocks(educationLines);
 	const skills = splitCsvSkills(skillLines);

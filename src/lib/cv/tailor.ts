@@ -42,10 +42,9 @@ export async function tailorCv(
 		keywords: []
 	};
 
-	const facts =
-		input.companyFacts?.length
-			? input.companyFacts
-			: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
+	const facts = input.companyFacts?.length
+		? input.companyFacts
+		: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
 
 	const companyBriefing =
 		input.companyBriefing ??

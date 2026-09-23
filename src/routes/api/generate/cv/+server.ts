@@ -57,8 +57,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			: getCuratedTemplate(templateId);
 	const lang = body.lang ?? template.defaultLang ?? 'en';
 	const connection = body.connection ?? null;
-	const provider =
-		connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 
 	const result = await tailorCv(
 		{

@@ -54,7 +54,9 @@ export function loadWizardDraft(): WizardDraft | null {
 	}
 }
 
-export function saveWizardDraft(draft: Omit<WizardDraft, 'updatedAt'> & { updatedAt?: string }): void {
+export function saveWizardDraft(
+	draft: Omit<WizardDraft, 'updatedAt'> & { updatedAt?: string }
+): void {
 	if (!browser) return;
 	const payload: WizardDraft = {
 		...draft,

@@ -245,7 +245,11 @@
 
 	function remove() {
 		if (!app) return;
-		if (!confirmInterrupt('Deleting this application removes its drafts and exports from this browser.')) {
+		if (
+			!confirmInterrupt(
+				'Deleting this application removes its drafts and exports from this browser.'
+			)
+		) {
 			return;
 		}
 		deleteApplication(app.id);
@@ -325,11 +329,13 @@
 					<div class="space-y-1">
 						<h2 class="font-display text-xl font-semibold">Company facts</h2>
 						<p class="text-sm text-ink-muted">
-							Approve only claims you trust. Generation uses <strong>approved</strong> facts plus
-							your profile — reject anything that looks like page chrome or guesswork.
+							Approve only claims you trust. Generation uses <strong>approved</strong> facts plus your
+							profile — reject anything that looks like page chrome or guesswork.
 						</p>
 					</div>
-					<button type="button" class="btn-outline" onclick={approveAll}>Approve all proposed</button>
+					<button type="button" class="btn-outline" onclick={approveAll}
+						>Approve all proposed</button
+					>
 				</div>
 				{#if !app.companyFacts.length}
 					<p class="text-sm text-ink-muted">
@@ -418,8 +424,11 @@
 					{#if app.cvHtml}
 						<LetterEditor html={app.cvHtml} onChange={onCvChange} />
 						<div class="flex flex-wrap gap-3">
-							<button type="button" class="btn-secondary" onclick={exportCvDocx}>Download DOCX</button>
-							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Download PDF</button>
+							<button type="button" class="btn-secondary" onclick={exportCvDocx}
+								>Download DOCX</button
+							>
+							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Download PDF</button
+							>
 							<button type="button" class="btn-outline" onclick={printCv}>Print</button>
 						</div>
 					{/if}

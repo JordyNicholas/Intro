@@ -17,13 +17,7 @@ function grounded(text: string | undefined, corpus: string): string | undefined 
 	return undefined;
 }
 
-const SOURCE_TYPES = new Set([
-	'job_post',
-	'company_site',
-	'about_page',
-	'user_notes',
-	'linkedin'
-]);
+const SOURCE_TYPES = new Set(['job_post', 'company_site', 'about_page', 'user_notes', 'linkedin']);
 
 /**
  * Optional LLM refine of company facts. Grounded against site/notes corpus.
@@ -88,10 +82,7 @@ export async function extractCompanyWithLlm(
 
 		// Prefer LLM facts when grounded; keep heuristic extras not duplicated.
 		const seen = new Set(llmFacts.map((f) => f.claim.toLowerCase()));
-		const merged = [
-			...llmFacts,
-			...heuristic.filter((f) => !seen.has(f.claim.toLowerCase()))
-		];
+		const merged = [...llmFacts, ...heuristic.filter((f) => !seen.has(f.claim.toLowerCase()))];
 		return { facts: merged, via: 'llm' };
 	} catch {
 		return { facts: heuristic, via: 'deterministic' };

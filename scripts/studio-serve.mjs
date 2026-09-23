@@ -11,7 +11,8 @@ process.env.INTRO_DESKTOP ??= '1';
 process.env.INTRO_DATABASE_URL ??= 'file:./data/intro.db';
 
 const root = resolve(import.meta.dir, '..');
-const hasBuild = existsSync(resolve(root, 'build')) || existsSync(resolve(root, '.svelte-kit/output'));
+const hasBuild =
+	existsSync(resolve(root, 'build')) || existsSync(resolve(root, '.svelte-kit/output'));
 
 const args = hasBuild
 	? ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4317']

@@ -20,21 +20,21 @@
 
 ## Recruiter rules (from the model)
 
-| Section | Do | Don't |
-| --- | --- | --- |
-| Resumo | Pitch: anos + foco + conquista | “Sou esforçado e busco oportunidade…” |
-| Experiência | Resultado com métrica | Lista de tarefas do dia a dia |
-| Educação | Keywords de disciplina se júnior | Texto longo se sênior |
-| Habilidades | Categorias alinhadas à vaga | Lista bagunçada / idiomas básicos |
+| Section     | Do                               | Don't                                 |
+| ----------- | -------------------------------- | ------------------------------------- |
+| Resumo      | Pitch: anos + foco + conquista   | “Sou esforçado e busco oportunidade…” |
+| Experiência | Resultado com métrica            | Lista de tarefas do dia a dia         |
+| Educação    | Keywords de disciplina se júnior | Texto longo se sênior                 |
+| Habilidades | Categorias alinhadas à vaga      | Lista bagunçada / idiomas básicos     |
 
 ## Intro mapping
 
-| Model element | Profile / builder |
-| --- | --- |
-| Nome / título / contatos | `identity.fullName`, `headline`, email/phone/location |
-| Resumo estratégico | `summary` |
-| Experiência (empresa → local → cargo) | `experience[]` with `layout: br-strategic` |
-| Educação (instituição → curso) | `education[]` |
-| Habilidades por categoria | `skills[]` as `"Categoria: a, b"` lines |
+| Model element                         | Profile / builder                                     |
+| ------------------------------------- | ----------------------------------------------------- |
+| Nome / título / contatos              | `identity.fullName`, `headline`, email/phone/location |
+| Resumo estratégico                    | `summary`                                             |
+| Experiência (empresa → local → cargo) | `experience[]` with `layout: br-strategic`            |
+| Educação (instituição → curso)        | `education[]`                                         |
+| Habilidades por categoria             | `skills[]` as `"Categoria: a, b"` lines               |
 
 Product definition: `src/lib/domain/template.ts` (`br-estrategico`, including `guidance[]` for tailor). Builder: `src/lib/cv/build.ts`.

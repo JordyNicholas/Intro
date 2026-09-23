@@ -4,13 +4,13 @@ Intro’s letter models mirror CV templates but stay lighter: **slot order + len
 
 ## Models ↔ references
 
-| Id | Name | Primary reference | Local / URL |
-| --- | --- | --- | --- |
-| `harvard-mcs` | Harvard MCS | Harvard FAS MCS cover-letter tips (opening → middle proof → closing; ≤1 page; no flowery language) | [MCS resume & letter tips](https://careerservices.fas.harvard.edu/resources/create-a-strong-resume/) (cover letter section). Companion to CV `harvard-college`. |
-| `stanford-career` | Stanford Career | Stanford CDC “COVER LETTERS”: opening / second (qualifications & fit) / third (plan of action) | [`Stanford-Resume-and-Cover-Letter-Examples.pdf`](./Stanford-Resume-and-Cover-Letter-Examples.pdf) pp. ~46–48. Companion to CV `stanford-career`. |
-| `oxford-traditional` | Oxford Traditional | Oxford University Careers Service cover letters (intro → why them → why you → conclusion; Yours faithfully if unnamed) | [careers.ox.ac.uk/cover-letters](https://www.careers.ox.ac.uk/cover-letters). Companion to CV `oxford-traditional`. |
-| `br-formal` | Carta Formal (BR) | BR ~4-part carta (abertura → conexão/match → proposta de valor → CTA) + Currículo Estratégico tone | [prepara.cv — carta](https://www.prepara.cv/blog/carta-de-apresentacao); [`BR-Curriculo-Estrategico.md`](./BR-Curriculo-Estrategico.md). |
-| `stanford-email` | Stanford Email | Stanford CDC “Cover Letters Online” (~half length; how found / what you offer / keywords) | Same Stanford PDF, “COVER LETTERS ONLINE” tip block. |
+| Id                   | Name               | Primary reference                                                                                                      | Local / URL                                                                                                                                                     |
+| -------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harvard-mcs`        | Harvard MCS        | Harvard FAS MCS cover-letter tips (opening → middle proof → closing; ≤1 page; no flowery language)                     | [MCS resume & letter tips](https://careerservices.fas.harvard.edu/resources/create-a-strong-resume/) (cover letter section). Companion to CV `harvard-college`. |
+| `stanford-career`    | Stanford Career    | Stanford CDC “COVER LETTERS”: opening / second (qualifications & fit) / third (plan of action)                         | [`Stanford-Resume-and-Cover-Letter-Examples.pdf`](./Stanford-Resume-and-Cover-Letter-Examples.pdf) pp. ~46–48. Companion to CV `stanford-career`.               |
+| `oxford-traditional` | Oxford Traditional | Oxford University Careers Service cover letters (intro → why them → why you → conclusion; Yours faithfully if unnamed) | [careers.ox.ac.uk/cover-letters](https://www.careers.ox.ac.uk/cover-letters). Companion to CV `oxford-traditional`.                                             |
+| `br-formal`          | Carta Formal (BR)  | BR ~4-part carta (abertura → conexão/match → proposta de valor → CTA) + Currículo Estratégico tone                     | [prepara.cv — carta](https://www.prepara.cv/blog/carta-de-apresentacao); [`BR-Curriculo-Estrategico.md`](./BR-Curriculo-Estrategico.md).                        |
+| `stanford-email`     | Stanford Email     | Stanford CDC “Cover Letters Online” (~half length; how found / what you offer / keywords)                              | Same Stanford PDF, “COVER LETTERS ONLINE” tip block.                                                                                                            |
 
 **Legacy ids** (still resolve): `us-classic` → `harvard-mcs`, `concise` → `stanford-email`.
 

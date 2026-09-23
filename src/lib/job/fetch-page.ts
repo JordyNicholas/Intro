@@ -15,7 +15,9 @@ function stripHtml(html: string): string {
 export async function fetchPageText(
 	url: string,
 	timeoutMs = 12_000
-): Promise<{ ok: true; text: string; finalUrl: string } | { ok: false; code: string; message: string }> {
+): Promise<
+	{ ok: true; text: string; finalUrl: string } | { ok: false; code: string; message: string }
+> {
 	if (!/^https?:\/\//i.test(url)) {
 		return { ok: false, code: 'invalid_url', message: 'Provide an http(s) URL.' };
 	}
@@ -64,9 +66,7 @@ export async function fetchPageText(
 /** Discover likely about/careers links from homepage HTML (simple heuristic). */
 export function discoverAboutLinks(html: string, baseUrl: string): string[] {
 	const hrefs = [...html.matchAll(/href=["']([^"']+)["']/gi)].map((m) => m[1]);
-	const abouty = hrefs.filter((h) =>
-		/about|company|who-we-are|careers|jobs|mission/i.test(h)
-	);
+	const abouty = hrefs.filter((h) => /about|company|who-we-are|careers|jobs|mission/i.test(h));
 	const resolved: string[] = [];
 	for (const href of abouty) {
 		try {

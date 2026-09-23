@@ -38,8 +38,16 @@ body {
 	background-color: var(--canvas);
 	background-attachment: fixed;
 	background-image:
-		radial-gradient(ellipse 90% 60% at 10% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%),
-		radial-gradient(ellipse 70% 50% at 100% 0%, color-mix(in srgb, var(--ink) 6%, transparent), transparent 50%);
+		radial-gradient(
+			ellipse 90% 60% at 10% -10%,
+			color-mix(in srgb, var(--accent) 14%, transparent),
+			transparent 55%
+		),
+		radial-gradient(
+			ellipse 70% 50% at 100% 0%,
+			color-mix(in srgb, var(--ink) 6%, transparent),
+			transparent 50%
+		);
 	line-height: 1.55;
 	letter-spacing: 0.005em;
 	-webkit-font-smoothing: antialiased;

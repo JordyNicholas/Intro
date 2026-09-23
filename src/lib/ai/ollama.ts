@@ -32,10 +32,7 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 				JSON.stringify(input.schema)
 			].join('\n');
 
-			const messages = [
-				...toChatMessages(input.messages),
-				{ role: 'user', content: schemaHint }
-			];
+			const messages = [...toChatMessages(input.messages), { role: 'user', content: schemaHint }];
 
 			return withTimeout(timeoutMs, async (signal) => {
 				let response: Response;
@@ -122,24 +119,19 @@ export async function listOllamaModels(
 		} catch (error) {
 			if (error instanceof Error && error.name === 'AbortError') throw error;
 			throw Object.assign(
-				new Error(
-					`Ollama not reachable at ${base}. Start the daemon or fix the endpoint.`
-				),
+				new Error(`Ollama not reachable at ${base}. Start the daemon or fix the endpoint.`),
 				{ code: 'unreachable' }
 			);
 		}
 		if (!response.ok) {
-			throw Object.assign(
-				new Error(`Ollama /api/tags failed (${response.status}).`),
-				{ code: 'unreachable' }
-			);
+			throw Object.assign(new Error(`Ollama /api/tags failed (${response.status}).`), {
+				code: 'unreachable'
+			});
 		}
 		const payload = (await response.json()) as {
 			models?: { name?: string; model?: string }[];
 		};
-		const names = (payload.models ?? [])
-			.map((m) => m.name ?? m.model ?? '')
-			.filter(Boolean);
+		const names = (payload.models ?? []).map((m) => m.name ?? m.model ?? '').filter(Boolean);
 		return { names };
 	});
 }

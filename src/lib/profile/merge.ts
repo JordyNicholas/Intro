@@ -16,7 +16,8 @@ function mergeExperience(base: ExperienceItem[], incoming: ExperienceItem[]): Ex
 	for (const item of incoming) {
 		const key = `${(item.company ?? '').toLowerCase()}|${(item.title ?? '').toLowerCase()}`;
 		const exists = out.some(
-			(e) => `${(e.company ?? '').toLowerCase()}|${(e.title ?? '').toLowerCase()}` === key && key !== '|'
+			(e) =>
+				`${(e.company ?? '').toLowerCase()}|${(e.title ?? '').toLowerCase()}` === key && key !== '|'
 		);
 		if (!exists) out.push(item);
 	}
@@ -65,12 +66,15 @@ export function mergeProfiles(base: Profile | null, incoming: Profile): Profile 
 		summary: pickText(base.summary, incoming.summary),
 		experience: mergeExperience(base.experience, incoming.experience),
 		leadership: mergeExperience(base.leadership ?? [], incoming.leadership ?? []),
-		education: [...base.education, ...incoming.education.filter((ed) => {
-			const key = `${(ed.school ?? '').toLowerCase()}|${(ed.degree ?? '').toLowerCase()}`;
-			return !base.education.some(
-				(b) => `${(b.school ?? '').toLowerCase()}|${(b.degree ?? '').toLowerCase()}` === key
-			);
-		})],
+		education: [
+			...base.education,
+			...incoming.education.filter((ed) => {
+				const key = `${(ed.school ?? '').toLowerCase()}|${(ed.degree ?? '').toLowerCase()}`;
+				return !base.education.some(
+					(b) => `${(b.school ?? '').toLowerCase()}|${(b.degree ?? '').toLowerCase()}` === key
+				);
+			})
+		],
 		skills: mergeUnique(base.skills, incoming.skills),
 		languages: mergeUnique(base.languages, incoming.languages),
 		links: mergeUnique(base.links, incoming.links),

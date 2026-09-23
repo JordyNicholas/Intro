@@ -67,10 +67,7 @@ export function htmlToLetterLines(html: string): PdfLine[] {
 	return htmlToPdfLines(html, { letterTitle: true });
 }
 
-export function htmlToPdfLines(
-	html: string,
-	options: { letterTitle?: boolean } = {}
-): PdfLine[] {
+export function htmlToPdfLines(html: string, options: { letterTitle?: boolean } = {}): PdfLine[] {
 	const parts = decodeEntities(stripTagsKeepMarkers(html));
 	const lines = parts
 		.split(/\n+/)

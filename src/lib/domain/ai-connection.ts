@@ -20,8 +20,7 @@ export type AiConnection = {
 };
 
 export type ConnectionTestResult =
-	| { ok: true; latencyMs: number; model: string }
-	| { ok: false; code: string; message: string };
+	{ ok: true; latencyMs: number; model: string } | { ok: false; code: string; message: string };
 
 export type LlmMessage = {
 	role: 'system' | 'user' | 'assistant';

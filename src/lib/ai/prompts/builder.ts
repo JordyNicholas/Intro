@@ -48,9 +48,7 @@ export function listPromptSteps(): PromptStep[] {
 export function buildPrompt<TContext>(step: PromptStep, input: TContext): BuiltPrompt {
 	const mod = getPromptModule(step) as PromptModule<TContext>;
 	const context = mod.buildContext(input);
-	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(
-		Boolean
-	);
+	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(Boolean);
 
 	const messages: LlmMessage[] = [
 		{ role: 'system', content: systemParts.join('\n\n') },
