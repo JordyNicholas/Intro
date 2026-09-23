@@ -50,4 +50,15 @@ describe('testConnection', () => {
 		expect(result.ok).toBe(true);
 		if (result.ok) expect(result.model).toBe('fixture');
 	});
+
+	it('requires api key for openai', async () => {
+		const result = await testConnection({
+			kind: 'api',
+			provider: 'openai',
+			model: 'gpt-4.1-mini',
+			status: 'needs_setup'
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.code).toBe('unauthorized');
+	});
 });

@@ -148,11 +148,11 @@ Core studio AI steps (ingest assist, company extract, tailor CV/letter) all call
 
 ## v1 adapter priority
 
-1. `noop` (tests / fixtures)
-2. Gemini API (BYOK)
-3. OpenAI / OpenRouter (BYOK)
-4. Ollama (local)
-5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists
+1. `noop` (tests / fixtures) — **wired**
+2. Gemini API (BYOK) — **wired**
+3. OpenAI / OpenRouter (BYOK) — **wired**
+4. Ollama (local) — **wired**
+5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists — **open**
 
 Expand the registry without changing the wizard shell.
 

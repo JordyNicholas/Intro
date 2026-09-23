@@ -11,6 +11,7 @@
 	} from '$lib/domain/ai-connection';
 	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection } from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
+	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
@@ -35,6 +36,7 @@
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
 	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing);
+	const otherSuggestions = $derived(suggestedModelsFor(provider || null));
 
 	function aiSetupInProgress(): boolean {
 		if (showExistingGate) return false;
@@ -300,6 +302,35 @@
 					</p>
 					<ul class="grid gap-2" role="list">
 						{#each GEMINI_SUGGESTED_MODELS as suggestion}
+							<li>
+								<button
+									type="button"
+									class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+									suggestion.id
+										? 'border-accent'
+										: ''}"
+									onclick={() => (model = suggestion.id)}
+								>
+									<span class="block font-medium text-ink">{suggestion.label}</span>
+									<span class="mt-0.5 block font-mono text-xs text-ink-muted">{suggestion.id}</span>
+									<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{:else if otherSuggestions.length}
+				<div class="space-y-2">
+					<p class="text-sm text-ink-muted">
+						{#if provider === 'ollama'}
+							Model must already be pulled on your Ollama daemon
+							(<code class="text-ink">ollama pull …</code>).
+						{:else}
+							Pick a suggested id or paste any model your key can access.
+						{/if}
+					</p>
+					<ul class="grid gap-2" role="list">
+						{#each otherSuggestions as suggestion}
 							<li>
 								<button
 									type="button"

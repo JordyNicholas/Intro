@@ -73,3 +73,10 @@ export const DEFAULT_MODELS: Record<string, string> = {
 export const DEFAULT_ENDPOINTS: Record<string, string> = {
 	ollama: 'http://127.0.0.1:11434'
 };
+
+/** Default API base URLs (wizard “Base URL” left blank → these). */
+export const DEFAULT_API_BASE_URLS: Record<string, string> = {
+	openai: 'https://api.openai.com/v1',
+	openrouter: 'https://openrouter.ai/api/v1',
+	gemini: 'https://generativelanguage.googleapis.com/v1beta'
+};
