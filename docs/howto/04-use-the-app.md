@@ -33,14 +33,17 @@ Studio → **Applications** → new.
 2. Optionally research the **company** (site / notes); approve proposed facts.
 3. Choose **application language** (EN or PT) — one language for briefing, CV, and letter. Suggested from BR models until you pick.
 4. Choose outputs: CV, letter, or both; pick models.
-5. On the application page: review facts (shared top), then generate — **CV and letter sit side by side** on wide screens (stacked on mobile).
-6. Edit in place and export **DOCX**, **PDF**, or print from each column.
+5. On the application page (shared top → columns):
+   - Review **facts** (job fields for context; approve narrative claims).
+   - **Generate** CV and/or letter — models and generate buttons sit in parallel columns on wide screens (stacked on mobile).
+   - **Edit & export** stays visible for each output. Empty columns show a dashed panel with **Generate … now**; after a draft exists, edit in place and export **DOCX**, **PDF**, or print from that column.
+6. Regenerate (or change model / language when a draft exists) asks once before replacing work — see [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).
 
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
-Company facts start as **proposed**; generation uses **approved** facts (or an explicit approve-all).
+Company facts start as **proposed**; generation uses **approved** facts (or an explicit approve-all when narrative claims are still proposed).
 
-See also [generate-quality backlog](../backlog/generate-quality.md) for document-design work still in progress.
+Generate-quality Phases 1–4: [generate-quality backlog](../backlog/generate-quality.md).
 
 ---
 

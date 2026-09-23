@@ -35,7 +35,7 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 | GQ-C4 | Profile→experience sanity (orphan wraps, junk bullets) | **Done** |
 | GQ-C5 | Golden fixtures from real bad outputs (anonymized) | **Done** |
 
-### Phase 3 — Document design _(derive from models)_ _(this PR)_
+### Phase 3 — Document design _(derive from models)_ _(done — #48)_
 
 Document look must come from the **chosen CV / letter model** where the model already defines visual or structural parameters — not a one-size generic sheet.
 
@@ -49,13 +49,13 @@ Document look must come from the **chosen CV / letter model** where the model al
 
 **Rule for Phase 3:** If a model already expresses a design knob, builders and exporters must read it. Do not invent a parallel design system that ignores templates.
 
-### Phase 4 — Application desk UX (finish)
+### Phase 4 — Application desk UX _(this PR)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
-| GQ-U1 | Shared top = job + **one language** + facts; columns = CV \| letter | partly done in #45 |
-| GQ-U2 | Per-column empty states / regenerate interrupts | polish |
-| GQ-U3 | Docs screenshots / HOWTO for two-column desk | docs |
+| GQ-U1 | Shared top = job + **one language** + facts; columns = CV \| letter | **Done** — hero language chips; facts → generate → edit; dual columns on `lg+` |
+| GQ-U2 | Per-column empty states / regenerate interrupts | **Done** — dashed empty panels + Generate now; confirm on regenerate, model change, language change |
+| GQ-U3 | HOWTO + UX conventions for two-column desk | **Done** — no screenshot asset required |
 
 ---
 
@@ -80,9 +80,9 @@ These stay **out of the generate-quality phases** but are tracked so they are no
 
 ## Suggested PR order
 
-1. **Phase 1** (this track) — `Application.lang` end-to-end  
-2. **Phase 2** — content truth + fixtures  
-3. **Phase 3** — model-derived document craft  
-4. **Phase 4** leftovers — desk polish  
+1. **Phase 1** — `Application.lang` end-to-end — **done (#46)**  
+2. **Phase 2** — content truth + fixtures — **done (#47)**  
+3. **Phase 3** — model-derived document craft — **done (#48)**  
+4. **Phase 4** leftovers — desk polish — **this PR**  
 
-Update status in this file when a phase ships.
+Update status in this file when a phase ships. Generate-quality Phases 1–4 close this track; remaining work lives in Out of scope / ROADMAP.

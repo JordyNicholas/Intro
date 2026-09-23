@@ -29,6 +29,9 @@ Any action that **abandons in-progress work** asks once via `confirmInterrupt(re
 | Clear / replace profile while editing   | “Clearing the profile removes imported facts.” |
 | Load John Doe sample over a profile     | “Loading the sample replaces your current…”    |
 | Overwrite generated CV / letter         | “Regenerate replaces the current draft.”       |
+| Change CV / letter model with a draft   | “Changing the model keeps the current draft…”  |
+| Change application language with drafts | “Changing language clears the company briefing…” |
+| Delete application                      | “Deleting this application removes its drafts…” |
 | Leave AI setup mid-wizard (optional)    | “AI setup is not finished.”                    |
 
 Do **not** confirm:
@@ -69,6 +72,19 @@ New applications redirect to Profile first when no usable profile exists (`?retu
 ## Template sample preview
 
 Clicking a CV miniature opens a John Doe sample built with `buildCvHtml` for that model.
+
+---
+
+## Application desk (two-column)
+
+Application detail (`/app/applications/[id]`) is one desk, not a dashboard:
+
+1. **Shared top** — job label, outputs, fact counts, and **one** EN/PT language control (whole pipeline).
+2. **1 · Facts** — metadata chips + narrative approve/reject; Approve all only when narrative is proposed.
+3. **2 · Generate** — CV \| letter columns (`lg:grid-cols-2` when both outputs); model pickers + generate/regenerate per column.
+4. **3 · Edit & export** — same column layout; always visible. Missing drafts show a dashed empty state with **Generate … now** (same interrupt rules as regenerate). Export buttons appear only after that column has HTML.
+
+Language and facts stay above the columns so neither CV nor letter owns process settings.
 
 ---
 
