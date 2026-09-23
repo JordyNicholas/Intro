@@ -14,4 +14,5 @@ The **product app** is SvelteKit at the repo root. The former Next.js letter des
 | UX conventions (confirm, drafts)  | [`reference/ux-conventions.md`](./reference/ux-conventions.md)     |
 | See the locked stack              | [`design/STACK.md`](./design/STACK.md)                           |
 | See architecture & domain model   | [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md)       |
+| Read ADRs (Tauri, Drizzle)        | [`decisions/`](./decisions/)                                     |
 | CV / letter model references      | [`models/README.md`](./models/README.md)                         |

@@ -1,7 +1,7 @@
 # Development roadmap — Intro
 
 **Status:** Living snapshot of product completion  
-**Companions:** [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`design/STACK.md`](./design/STACK.md) · [`reference/ai-integration.md`](./reference/ai-integration.md)
+**Companions:** [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`design/STACK.md`](./design/STACK.md) · [`reference/ai-integration.md`](./reference/ai-integration.md) · [`decisions/`](./decisions/)
 
 This map answers: what already ships on `main`, what is partial, and what remains to close the v1 development cycle. Prefer this file over chat history when planning the next PR.
 
@@ -18,19 +18,17 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 ## Build-order status
 
-From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
-
 | # | Milestone | Status | Notes |
 | - | --------- | ------ | ----- |
 | 1 | Docs lock | **Done** | Design + reference docs; keep in sync with code |
 | 2 | SvelteKit + Bun + branding + landing | **Done** | Ink-on-vellum, Newsreader, `/` |
-| 3 | AI wizard + `LlmProvider` (noop + Gemini) | **Done** | OpenAI / OpenRouter / Ollama also wired; CLI still desktop-gated |
-| 4 | Profile ingest + store | **Done** | PDF/DOCX, paste, **and** URL (best-effort); heuristic structure (LLM prompts ready, unused) |
-| 5 | Job ingest + company ladder + fact approval | **Done** | Deterministic extract; LLM extract prompts ready |
+| 3 | AI wizard + `LlmProvider` | **Done** | noop, Gemini, OpenAI, OpenRouter, Ollama; CLI when desktop |
+| 4 | Profile ingest + store | **Done** | PDF/DOCX, paste, URL; optional LLM assist |
+| 5 | Job ingest + company ladder + fact approval | **Done** | Deterministic + optional LLM assist |
 | 6 | Letter generate + TipTap + export | **Done** | DOCX + pdf-lib PDF; print preview |
-| 7 | CV templates (3–5 + blank) + CV generate | **Done** | 5 curated + blank builder |
-| 8 | Desktop shell + CLI adapters | **Open** | Ollama done in-browser; CLI + Tauri still open |
-| 9 | Uploaded template → schema | **Done** | DOCX/PDF → section-order map; `kind: 'uploaded'` |
+| 7 | CV templates (3–5 + blank) + CV generate | **Done** | 5 curated + blank + uploaded |
+| 8 | Desktop shell + CLI adapters | **Done** | Tauri ADR + scaffold; CLI gated by `INTRO_DESKTOP`; Drizzle sync opt-in |
+| 9 | Uploaded template → schema | **Done** | DOCX/PDF → section-order map |
 
 ---
 
@@ -39,93 +37,37 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | Area | What works | Where |
 | ---- | ---------- | ----- |
 | Landing + studio chrome | Brand-first landing; nav; connection chip | `src/routes/+page.svelte`, `StudioNav` |
-| AI setup | Wizard (API / Local / CLI / Manual); Gemini test + persist | `/setup/ai`, `POST /api/ai/test` |
-| Profile | File / URL / paste ingest, merge, manual editor | `/app/profile`, `api/profile/*` |
-| Templates | 5 CV models + blank + uploaded-from-file | `/app/templates`, `domain/template.ts`, `infer-template-schema.ts` |
-| Applications | Job URL→paste, company research, fact approve/reject | `/app/applications/new`, `[id]` |
-| Generate | CV + letter; LLM when provider ready, else deterministic | `api/generate/*`, `cv/tailor.ts`, `letter/tailor.ts` |
-| Edit | Shared TipTap editor for CV + letter HTML | `LetterEditor.svelte` |
-| Export | DOCX + PDF download; print preview | `cv/export.ts`, `letter/export.ts`, `export/pdf.ts` |
-| Prompts | Factory + guardrails; tailor + briefing + connection_test wired | `src/lib/ai/prompts/` |
-| Persistence (dev) | Browser `localStorage` / `sessionStorage` | `*-store.ts` modules |
-| API secrets | Session vault (`sessionStorage`); no durable plaintext key | `secret-vault.ts`, `connection-store.ts` |
-| Tests | Vitest unit coverage for domain / prompts / tailor paths | `src/lib/**/*.test.ts` |
+| AI setup | Wizard (API / Local / CLI / Manual); multi-provider test | `/setup/ai`, `POST /api/ai/test` |
+| Profile | File / URL / paste + optional AI assist | `/app/profile`, `api/profile/*` |
+| Templates | 5 CV + blank + uploaded-from-file | `/app/templates`, `infer-template-schema.ts` |
+| Applications | Job + company research (+ assist) + generate | `/app/applications/*` |
+| Export | DOCX + PDF + Print | `export/pdf.ts` |
+| Secrets | Session vault | `secret-vault.ts` |
+| Durable sync | Opt-in Drizzle/libSQL mirror | `INTRO_DATABASE_URL`, `/api/sync` |
+| Desktop | Capability flags + CLI complete API + Tauri notes | `src/lib/desktop/`, `src-tauri/` |
+| E2E | Playwright smoke | `e2e/smoke.spec.ts` |
 
 ---
 
-## Partial (works, but not the locked end-state)
+## Partial (polish / later)
 
-| Item | Today | Target |
-| ---- | ----- | ------ |
-| Non-Gemini providers | OpenAI / OpenRouter / Ollama wired | CLI still desktop-gated |
-| CLI kind | Blocked with `external_blocked` in browser | Desktop shell + CLI adapter |
-| Secrets | API key in `sessionStorage`; metadata in `localStorage` | OS keychain on desktop |
-| Persistence | `localStorage` (profile/apps) + session secret | Drizzle + libSQL (desktop file) / optional Turso |
-| PDF export | `pdf-lib` text PDF from HTML lines | Richer layout / typography polish later |
-| Draft model | `Application.cvHtml` / `letterHtml` strings | Optional richer `DocumentDraft` if TipTap needs structured sections |
-| Ingest / extract LLM assist | Opt-in assist on profile + job ingest (grounded) | extract_company assist still open |
-| Hexagonal ports | Folder modules at the edge | Named port interfaces only if a second adapter lands |
-| AI reconfigure route | Studio **AI** → `/setup/ai` | Keep single wizard URL (no separate `/app/settings/ai` unless UX needs it) |
-| Manual mode | Studio + **deterministic** generate | Documented; LLM path stays off until a ready connection |
+| Item | Today | Later |
+| ---- | ----- | ----- |
+| Tauri packaging | Scaffold + ADR; `desktop:dev` uses env flags | Full `tauri build` / signed installers |
+| OS keychain | Session vault | Desktop keychain via Tauri plugin |
+| PDF typography | pdf-lib text adapter | Richer layout |
+| Sync pull-on-empty | Dual-write mirror | Hydrate localStorage from `/api/sync` GET |
 
 ---
 
-## Remaining work to complete the v1 cycle
+## Remaining after v1 closeout
 
-Ordered for dependency, not calendar effort. Each row is a sensible PR-sized slice.
+Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
 
-### A — Close the AI surface (browser)
-
-1. ~~**OpenAI adapter**~~ — **done**
-2. ~~**OpenRouter adapter**~~ — **done**
-3. ~~**Ollama adapter**~~ — **done**
-4. ~~**Secret handling**~~ — **done** (session vault; desktop keychain still open with §8)
-5. ~~**Optional LLM ingest/extract**~~ — **done** (assist toggle; heuristic first; grounded LLM refine)
-
-### B — Desktop shell + CLI (build order §8)
-
-6. **Desktop wrapper** — Tauri (or locked equivalent) around the SvelteKit UI.
-7. **Capability gating** — enable CLI kind only in desktop; keep browser messaging.
-8. **One CLI adapter** — Gemini CLI **or** Cursor CLI (see `ai-connection.md` priority).
-9. **Local SQLite path** — Drizzle + libSQL file for profile / applications / connection metadata (keys still vaulted).
-
-### C — Templates & export (build order §9 + polish)
-
-10. ~~**Uploaded template → schema**~~ — **done** (heuristic heading map; user edits before save).
-11. ~~**PDF export adapter**~~ — **done** (`pdf-lib`; print remains as preview).
-12. ~~**Export UX**~~ — **done** (DOCX / PDF / Print on application detail).
-
-### D — Quality & release hardening
-
-13. **Playwright E2E** — setup wizard + generate smoke (stack “later”).
-14. **ADR for stack deltas** — when Drizzle / Tauri land, add `docs/decisions/` + update `STACK.md` in the same PR.
-15. **Manual copy / CTA audit** — ensure Manual-only messaging matches deterministic generate (no “generate disabled” when buttons work).
-16. **Grounding / allowlist regression suite** — expand tests around invent-vs-omit for tailor + briefing.
-
-### Out of v1 (non-goals stay)
-
-- Multi-tenant SaaS model billing
-- Pixel-perfect clone of arbitrary CV PDFs
-- Deep LinkedIn scrape as primary profile source
-- Editable PDF round-trip
-- Fully automatic send without user review
-
----
-
-## Suggested next PRs
-
-| Priority | PR theme | Unblocks |
-| -------- | -------- | -------- |
-| P2 | Desktop shell + CLI | Build order §8 |
-| P3 | Drizzle persistence | Survive browser clears; desktop file |
-| P3 | Playwright smoke | Release confidence |
+Follow-ups if desired: signed Tauri releases, OS keychain, richer PDF, sync pull-on-empty.
 
 ---
 
 ## How to keep this file honest
 
-When a milestone ships:
-
-1. Move the row from **Remaining** / **Partial** to **Shipped**.
-2. Update the build-order table status.
-3. Touch companion docs (`STACK.md`, `ai-integration.md`, `SOLUTION_DESIGN.md`) in the **same** PR.
+When a milestone ships, update status here and companion docs in the **same** PR.

@@ -1,6 +1,9 @@
 import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import { factsFromCompanySiteText, factsFromUserNotes } from '$lib/job/extract';
+import { extractCompanyWithLlm } from '$lib/job/extract-company-with-llm';
 import { discoverAboutLinks, fetchPageText } from '$lib/job/fetch-page';
+import { providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 /**
  * Company facts ladder:
@@ -8,11 +11,18 @@ import { discoverAboutLinks, fetchPageText } from '$lib/job/fetch-page';
  * 2. company website (this endpoint)
  * 3. about/careers subpages
  * 4. user notes
+ * Optional assist: grounded extract_company after heuristic.
  */
 export const POST: RequestHandler = async ({ request }) => {
-	let body: { website?: string; notes?: string };
+	let body: {
+		website?: string;
+		notes?: string;
+		assist?: boolean;
+		connection?: AiConnection | null;
+		jobCompanyName?: string;
+	};
 	try {
-		body = (await request.json()) as { website?: string; notes?: string };
+		body = (await request.json()) as typeof body;
 	} catch {
 		return Response.json(
 			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
@@ -24,14 +34,14 @@ export const POST: RequestHandler = async ({ request }) => {
 	const notes = body.notes?.trim();
 	const facts = [];
 	const warnings: string[] = [];
+	let pageCorpus = '';
 
 	if (website) {
 		const home = await fetchPageText(website);
 		if (home.ok) {
+			pageCorpus += `\n${home.text}`;
 			facts.push(...factsFromCompanySiteText(home.text, home.finalUrl, 'company_site'));
 
-			// Try a couple of about/careers pages from the raw HTML refetch is heavy —
-			// re-fetch homepage HTML via a second call for link discovery.
 			try {
 				const htmlRes = await fetch(home.finalUrl, {
 					headers: { 'user-agent': 'IntroJobIngest/0.1' }
@@ -42,6 +52,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					for (const link of links.slice(0, 2)) {
 						const page = await fetchPageText(link);
 						if (page.ok) {
+							pageCorpus += `\n${page.text}`;
 							facts.push(...factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));
 						}
 					}
@@ -69,6 +80,31 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const provider = body.assist ? providerFromConnection(body.connection) : null;
+	if (provider) {
+		const { facts: refined, via } = await extractCompanyWithLlm(facts, {
+			provider,
+			website,
+			notes,
+			pageText: pageCorpus || undefined,
+			jobCompanyName: body.jobCompanyName
+		});
+		if (!refined.length) {
+			return Response.json(
+				{
+					ok: false,
+					code: 'no_facts',
+					message:
+						warnings[0] ??
+						'No company facts extracted. Add notes or skip and tailor from the job post only.',
+					warnings
+				},
+				{ status: 422 }
+			);
+		}
+		return Response.json({ ok: true, facts: refined, warnings, via });
+	}
+
 	if (!facts.length) {
 		return Response.json(
 			{
@@ -83,5 +119,5 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	return Response.json({ ok: true, facts, warnings });
+	return Response.json({ ok: true, facts, warnings, via: 'deterministic' });
 };

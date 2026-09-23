@@ -5,6 +5,7 @@ import {
 	ApplicationSchema,
 	type Application
 } from '$lib/domain/application';
+import { mirrorSync } from '$lib/db/mirror-client';
 
 function readAll(): Application[] {
 	if (!browser) return [];
@@ -30,6 +31,7 @@ function readAll(): Application[] {
 function writeAll(apps: Application[]) {
 	if (!browser) return;
 	localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(apps));
+	mirrorSync({ applications: apps });
 }
 
 export function listApplications(): Application[] {

@@ -239,7 +239,7 @@ Status summary — detail and next PRs in [`../ROADMAP.md`](../ROADMAP.md).
 5. Job ingest + company ladder + fact approval — **done**
 6. Letter generate + TipTap edit + export — **done** (DOCX + pdf-lib PDF; print preview)
 7. CV templates (3–5 + blank) + CV generate — **done**
-8. Desktop shell + CLI adapters — **open** (Ollama done without desktop)
+8. Desktop shell + CLI adapters — **done** (Tauri ADR/scaffold; CLI when `INTRO_DESKTOP=1`; Drizzle sync opt-in)
 9. Uploaded template → schema — **done**
 
 ---

@@ -26,12 +26,13 @@
 		if (!browser) return;
 		profile = loadProfile();
 		const connection = loadConnection();
-		canAssist = Boolean(
+		const nextCanAssist = Boolean(
 			connection &&
 				connection.status === 'ready' &&
 				!connectionMissingApiKey(connection)
 		);
-		if (!canAssist) assist = false;
+		canAssist = nextCanAssist;
+		if (!nextCanAssist) assist = false;
 	});
 
 	function applyIncoming(incoming: Profile, message: string) {

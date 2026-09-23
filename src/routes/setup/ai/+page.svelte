@@ -137,7 +137,7 @@
 		stepIndex = steps.indexOf('test');
 	}
 
-	function confirm() {
+	function enterStudio() {
 		const existing = loadConnection();
 		if (existing?.status === 'ready') {
 			const reason =
@@ -148,12 +148,12 @@
 		}
 		if (kind === 'manual') {
 			saveConnection(buildConnection('manual'));
-			goto('/app');
+			void goto('/app');
 			return;
 		}
 		if (!testResult?.ok) return;
 		saveConnection(buildConnection('ready'));
-		goto('/app');
+		void goto('/app');
 	}
 
 	function back() {
@@ -437,7 +437,7 @@
 					type="button"
 					class="btn-primary"
 					disabled={kind !== 'manual' && !testResult?.ok}
-					onclick={confirm}
+					onclick={enterStudio}
 				>
 					Enter studio
 				</button>

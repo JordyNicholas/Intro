@@ -205,7 +205,10 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					website: companyWebsite.trim() || undefined,
-					notes: companyNotes.trim() || undefined
+					notes: companyNotes.trim() || undefined,
+					assist,
+					connection: assist ? loadConnection() : null,
+					jobCompanyName: job?.companyName
 				})
 			});
 			const data = await res.json();

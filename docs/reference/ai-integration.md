@@ -15,7 +15,7 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 | API    | OpenAI       | Wired (Chat Completions + `json_object`)    |
 | API    | OpenRouter   | Wired (OpenAI-compatible + attribution headers) |
 | Local  | Ollama       | Wired (`/api/tags` probe + `/api/chat` JSON)|
-| CLI    | *            | Desktop shell required; not wired in browser|
+| CLI    | *            | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked` |
 | Manual | —            | Works; deterministic generate (no LLM)      |
 | Test   | `noop`       | Fixtures / unit tests only                  |
 
@@ -125,7 +125,7 @@ Choose **Manual only** when you have no key yet or want to import/edit without a
 
 ## Scenario: CLI
 
-Wizard steps exist so the funnel stays stable. Connection tests return `external_blocked` until the desktop shell ships. Prefer API or Local until then.
+Set `INTRO_DESKTOP=1` (or run inside the Tauri shell). Connection test uses the CLI adapter via `/api/ai/cli-complete`. Without desktop flags, tests return `external_blocked`.
 
 ---
 
