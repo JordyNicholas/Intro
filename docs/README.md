@@ -14,7 +14,12 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 
 | Doc                                                          | Role                                                |
 | ------------------------------------------------------------ | --------------------------------------------------- |
-| [HOWTO.md](./HOWTO.md)                                       | Walkthrough: AI setup → profile → generate → export |
+| [HOWTO.md](./HOWTO.md)                                       | Index → setup / run / AI / CLI / use                |
+| [howto/01-initial-setup.md](./howto/01-initial-setup.md)     | Bun, clone, install                                 |
+| [howto/02-run-the-app.md](./howto/02-run-the-app.md)         | Dev server + desktop                                |
+| [howto/03-configure-ai.md](./howto/03-configure-ai.md)       | AI wizard overview                                  |
+| [howto/cli-providers.md](./howto/cli-providers.md)           | Shared CLI integration + Cursor models              |
+| [howto/04-use-the-app.md](./howto/04-use-the-app.md)         | Profile → generate → export                         |
 | [reference/branding.md](./reference/branding.md)             | Name, positioning, visual tokens                    |
 | [reference/ux-conventions.md](./reference/ux-conventions.md) | Confirm-before-interrupt, wizard drafts             |
 
@@ -47,7 +52,8 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 README.md          Project overview (open source)
 CONTRIBUTING.md    Contributor guide
 LICENSE            MIT
-docs/HOWTO.md      User how-to
+docs/HOWTO.md      User how-to index
+docs/howto/        Setup · run · AI · CLI · use
 docs/design/       Architecture
 docs/reference/    Product & AI reference
 docs/decisions/    ADRs

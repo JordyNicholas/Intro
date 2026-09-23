@@ -15,7 +15,7 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 | API    | OpenAI     | Wired (Chat Completions + `json_object`)                        |
 | API    | OpenRouter | Wired (OpenAI-compatible + attribution headers)                 |
 | Local  | Ollama     | Wired (`/api/tags` probe + `/api/chat` JSON)                    |
-| CLI    | *          | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked` |
+| CLI    | Cursor / Gemini / Claude Code | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked`. Cursor can list models via `GET /api/ai/cli-models`. |
 | Manual | —          | Works; deterministic generate (no LLM)                          |
 | Test   | `noop`     | Fixtures / unit tests only                                      |
 
@@ -123,9 +123,19 @@ Choose **Manual only** when you have no key yet or want to import/edit without a
 
 ---
 
-## Scenario: CLI
+## Scenario: CLI providers
 
-Set `INTRO_DESKTOP=1` (or run inside the Tauri shell). Connection test uses the CLI adapter via `/api/ai/cli-complete`. Without desktop flags, tests return `external_blocked`.
+Shared install, desktop flag, allow-external, and per-vendor notes (Cursor live models, Gemini CLI, Claude Code):
+
+→ **[docs/howto/cli-providers.md](../howto/cli-providers.md)**
+
+Quick path for Cursor:
+
+1. Install Cursor CLI and run `agent login` (or set `CURSOR_API_KEY`).
+2. Start Intro with desktop: `bun run tauri:dev` or `bun run desktop:dev`.
+3. Wizard: **CLI → Cursor CLI** (allow-external on) → Model → **Refresh list** (or pick a suggested id) → **Test**.
+
+Without desktop flags, tests return `external_blocked`. Connection test uses `/api/ai/cli-complete` with provider-specific argv (`src/lib/ai/cli-invoke.ts`).
 
 ---
 
@@ -153,5 +163,6 @@ Confirm stays disabled until the test passes (except Manual only).
 - Registry: `src/lib/ai/registry.ts` — add providers here without changing the wizard shell.
 - Secrets: never log `apiKey`. Durable store holds only `secretRef`; keys live in `sessionStorage` (`secret-vault.ts`). Gemini uses `X-goog-api-key`; OpenAI-family uses `Authorization: Bearer`.
 - When a default model id goes stale, update `DEFAULT_MODELS`, suggested-model lists, and this guide in the same change.
+- CLI: `src/lib/ai/cli-invoke.ts` (argv + Cursor list parse) · `cli-spawn.ts` · `POST /api/ai/cli-complete` · `GET /api/ai/cli-models`.
 
-Official catalogs: [Gemini models](https://ai.google.dev/gemini-api/docs/models) · [OpenAI models](https://platform.openai.com/docs/models) · [OpenRouter models](https://openrouter.ai/models) · [Ollama library](https://ollama.com/library).
+Official catalogs: [Gemini models](https://ai.google.dev/gemini-api/docs/models) · [OpenAI models](https://platform.openai.com/docs/models) · [OpenRouter models](https://openrouter.ai/models) · [Ollama library](https://ollama.com/library) · Cursor CLI: `agent --list-models`.

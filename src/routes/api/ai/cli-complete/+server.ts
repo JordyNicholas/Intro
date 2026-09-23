@@ -1,10 +1,10 @@
 import type { RequestHandler } from './$types';
-import { spawn } from 'node:child_process';
+import { invokeCliComplete } from '$lib/ai/cli-spawn';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 
 /**
  * Desktop-only CLI completion. Requires INTRO_DESKTOP=1 (or Tauri-set env).
- * Spawns a local binary with the prompt on stdin / -p style args.
+ * Spawns a local binary with provider-specific headless args.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	const caps = readDesktopCapabilities();
@@ -20,6 +20,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	let body: {
+		provider?: string;
 		binaryPath?: string;
 		model?: string;
 		prompt?: string;
@@ -34,7 +35,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const binary = body.binaryPath?.trim() || 'gemini';
+	const provider = body.provider?.trim() || 'gemini-cli';
 	const prompt = body.prompt?.trim();
 	if (!prompt) {
 		return Response.json(
@@ -43,11 +44,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const timeoutMs = body.timeoutMs ?? 60_000;
-	const args = body.model ? ['-m', body.model, '-p', prompt] : ['-p', prompt];
-
 	try {
-		const text = await runCli(binary, args, timeoutMs);
+		const text = await invokeCliComplete({
+			provider,
+			binaryPath: body.binaryPath,
+			model: body.model,
+			prompt,
+			timeoutMs: body.timeoutMs ?? 60_000
+		});
 		return Response.json({ ok: true, text });
 	} catch (error) {
 		const code =
@@ -58,45 +62,3 @@ export const POST: RequestHandler = async ({ request }) => {
 		return Response.json({ ok: false, code, message }, { status: 422 });
 	}
 };
-
-function runCli(binary: string, args: string[], timeoutMs: number): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const child = spawn(binary, args, {
-			stdio: ['ignore', 'pipe', 'pipe'],
-			env: process.env
-		});
-		let stdout = '';
-		let stderr = '';
-		const timer = setTimeout(() => {
-			child.kill('SIGKILL');
-			reject(Object.assign(new Error(`CLI timed out after ${timeoutMs}ms.`), { code: 'timeout' }));
-		}, timeoutMs);
-
-		child.stdout.on('data', (chunk: Buffer) => {
-			stdout += chunk.toString('utf8');
-		});
-		child.stderr.on('data', (chunk: Buffer) => {
-			stderr += chunk.toString('utf8');
-		});
-		child.on('error', (err) => {
-			clearTimeout(timer);
-			reject(
-				Object.assign(new Error(`CLI not reachable (${binary}): ${err.message}`), {
-					code: 'unreachable'
-				})
-			);
-		});
-		child.on('close', (code) => {
-			clearTimeout(timer);
-			if (code !== 0) {
-				reject(
-					Object.assign(new Error(stderr.slice(0, 300) || `CLI exited with code ${code}`), {
-						code: 'unreachable'
-					})
-				);
-				return;
-			}
-			resolve(stdout);
-		});
-	});
-}

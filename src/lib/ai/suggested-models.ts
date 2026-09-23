@@ -1,5 +1,54 @@
 /** Suggested model ids for the AI setup wizard (non-Gemini). */
 
+export const CURSOR_CLI_SUGGESTED_MODELS = [
+	{
+		id: 'auto',
+		label: 'Auto',
+		note: 'Default — Cursor picks a model for the task'
+	},
+	{
+		id: 'composer-2.5',
+		label: 'Composer 2.5',
+		note: 'Cursor coding model; strong for structured JSON'
+	},
+	{
+		id: 'gpt-5.6-medium',
+		label: 'GPT-5.6 Medium',
+		note: 'OpenAI via Cursor; check agent --list-models for variants'
+	},
+	{
+		id: 'claude-opus-5.5-medium',
+		label: 'Claude Opus 5.5',
+		note: 'Anthropic via Cursor when enabled on your plan'
+	}
+] as const;
+
+export const GEMINI_CLI_SUGGESTED_MODELS = [
+	{
+		id: 'gemini-2.5-flash',
+		label: 'Gemini 2.5 Flash',
+		note: 'Typical Gemini CLI default for fast JSON'
+	},
+	{
+		id: 'gemini-2.5-pro',
+		label: 'Gemini 2.5 Pro',
+		note: 'Higher quality when the CLI session allows it'
+	}
+] as const;
+
+export const CLAUDE_CODE_SUGGESTED_MODELS = [
+	{
+		id: 'sonnet',
+		label: 'Sonnet',
+		note: 'Claude Code alias — check claude --help for current ids'
+	},
+	{
+		id: 'opus',
+		label: 'Opus',
+		note: 'Higher quality Claude Code alias'
+	}
+] as const;
+
 export const OPENAI_SUGGESTED_MODELS = [
 	{
 		id: 'gpt-4.1-mini',
@@ -64,6 +113,12 @@ export function suggestedModelsFor(provider: string | null): SuggestedModel[] {
 			return [...OPENROUTER_SUGGESTED_MODELS];
 		case 'ollama':
 			return [...OLLAMA_SUGGESTED_MODELS];
+		case 'cursor-cli':
+			return [...CURSOR_CLI_SUGGESTED_MODELS];
+		case 'gemini-cli':
+			return [...GEMINI_CLI_SUGGESTED_MODELS];
+		case 'claude-code':
+			return [...CLAUDE_CODE_SUGGESTED_MODELS];
 		default:
 			return [];
 	}

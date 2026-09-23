@@ -1,0 +1,60 @@
+# Run the app
+
+Start Intro after [initial setup](./01-initial-setup.md).
+
+---
+
+## Browser / local server
+
+```bash
+bun run dev
+```
+
+Open [http://127.0.0.1:4317](http://127.0.0.1:4317).
+
+```text
+Landing → Configure AI → Profile → Templates → Application → Generate → Edit → Export
+```
+
+Useful checks:
+
+```bash
+bun run check
+bun run test
+bun run lint
+```
+
+---
+
+## Desktop shell (CLI + keychain)
+
+CLI providers (Cursor, Gemini CLI, Claude Code) need the desktop capability flag. Prefer the Tauri shell:
+
+```bash
+bun run tauri:dev
+```
+
+Or mark a server process as desktop without the full shell:
+
+```bash
+bun run desktop:dev
+# equivalent: INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev
+```
+
+Packaged installers: [desktop packaging](../reference/desktop-packaging.md). Releases: [release checklist](../reference/release-checklist.md).
+
+---
+
+## Fast demo path
+
+1. **Configure AI** → Manual only (no key needed).
+2. **Profile** → Load John Doe sample (or import a PDF).
+3. **Templates** → choose a model.
+4. **New application** → paste a job → Generate → Edit → Export.
+
+---
+
+## Next
+
+- [Configure AI](./03-configure-ai.md)
+- [Use the app](./04-use-the-app.md)
