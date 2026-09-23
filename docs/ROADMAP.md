@@ -59,11 +59,11 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 ---
 
-## Remaining after v1 closeout
+## Remaining / follow-ups
 
-Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
+Out of scope for v1: SaaS billing, pixel-perfect CV clones, deep LinkedIn scrape, editable PDF round-trip, auto-send.
 
-Follow-up if desired: enable signing secrets in CI.
+Optional follow-ups: CI signing secrets (maintainer-owned), more CV models, contributor UX polish.
 
 ---
 
