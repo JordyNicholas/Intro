@@ -52,11 +52,6 @@
 				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">
 					{hasDraft ? 'Continue draft' : 'New application'}
 				</a>
-				{#if hasDraft}
-					<a href={resolve('/app/applications/new')} class="btn-secondary no-underline"
-						>Resume unfinished target</a
-					>
-				{/if}
 			</div>
 		</div>
 

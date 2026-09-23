@@ -23,6 +23,15 @@
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
 
+	const STEP_LABELS: Record<(typeof steps)[number], string> = {
+		kind: 'Kind',
+		provider: 'Provider',
+		connect: 'Connect',
+		model: 'Model',
+		test: 'Test',
+		confirm: 'Confirm'
+	};
+
 	let stepIndex = $state(0);
 	let kind = $state<AiKind | null>(null);
 	let provider = $state('');
@@ -223,9 +232,9 @@
 					class="wizard-steps__item"
 					data-active={i === stepIndex}
 					data-done={i < stepIndex}
-					title={s}
+					title={STEP_LABELS[s]}
 				>
-					<span class="wizard-steps__num">{i + 1}. {s}</span>
+					<span class="wizard-steps__num">{i + 1}. {STEP_LABELS[s]}</span>
 					<span class="wizard-steps__bar" aria-hidden="true"></span>
 				</li>
 			{/each}
@@ -314,16 +323,17 @@
 							<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
 							<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
 						</p>
-						<ul class="grid gap-2" role="list">
+						<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
 							{#each GEMINI_SUGGESTED_MODELS as suggestion (suggestion.id)}
 								<li>
 									<button
 										type="button"
-										class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+										class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
 										suggestion.id
-											? 'border-accent'
-											: ''}"
+											? 'border-b-accent'
+											: 'border-b-transparent hover:border-b-accent/50'}"
 										onclick={() => (model = suggestion.id)}
+										aria-pressed={model === suggestion.id}
 									>
 										<span class="block font-medium text-ink">{suggestion.label}</span>
 										<span class="mt-0.5 block font-mono text-xs text-ink-muted"
@@ -346,16 +356,17 @@
 								Pick a suggested id or paste any model your key can access.
 							{/if}
 						</p>
-						<ul class="grid gap-2" role="list">
+						<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
 							{#each otherSuggestions as suggestion (suggestion.id)}
 								<li>
 									<button
 										type="button"
-										class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+										class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
 										suggestion.id
-											? 'border-accent'
-											: ''}"
+											? 'border-b-accent'
+											: 'border-b-transparent hover:border-b-accent/50'}"
 										onclick={() => (model = suggestion.id)}
+										aria-pressed={model === suggestion.id}
 									>
 										<span class="block font-medium text-ink">{suggestion.label}</span>
 										<span class="mt-0.5 block font-mono text-xs text-ink-muted"

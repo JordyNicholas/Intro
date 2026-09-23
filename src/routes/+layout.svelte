@@ -65,16 +65,18 @@
 					<BrandLockup size="sm" />
 				</a>
 				<div class="flex min-w-0 items-center gap-3">
-					<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
-						{connectionLabel(connection)}
-					</p>
 					{#if connected}
 						<a
 							href={resolve('/setup/ai')}
 							class="shrink-0 text-sm text-accent underline-offset-4 hover:underline"
+							title={connectionLabel(connection)}
 						>
 							{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}
 						</a>
+					{:else}
+						<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
+							{connectionLabel(connection)}
+						</p>
 					{/if}
 				</div>
 			</div>
