@@ -1,6 +1,8 @@
 use keyring::Entry;
+use std::fs;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
+use std::process::Command as StdCommand;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::ShellExt;
@@ -10,6 +12,7 @@ const DEFAULT_ACCOUNT: &str = "api-key";
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
 const BUN_SIDECAR: &str = "binaries/intro-bun";
+const BUN_VERSION: &str = "1.2.23";
 
 #[tauri::command]
 fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
@@ -88,7 +91,113 @@ fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
 	}
 }
 
-fn apply_studio_env<'a>(
+fn bun_platform_asset() -> Result<(&'static str, &'static str), String> {
+	let arch = std::env::consts::ARCH;
+	let os = std::env::consts::OS;
+	match (os, arch) {
+		("linux", "x86_64") => Ok(("linux-x64", "bun")),
+		("linux", "aarch64") => Ok(("linux-aarch64", "bun")),
+		("macos", "x86_64") => Ok(("darwin-x64", "bun")),
+		("macos", "aarch64") => Ok(("darwin-aarch64", "bun")),
+		("windows", "x86_64") => Ok(("windows-x64", "bun.exe")),
+		_ => Err(format!("Unsupported platform for lazy Bun download: {os}/{arch}"))
+	}
+}
+
+fn cached_bun_path(app: &AppHandle) -> Result<PathBuf, String> {
+	let (_, bin_name) = bun_platform_asset()?;
+	let dir = app
+		.path()
+		.app_data_dir()
+		.map_err(|e| format!("app_data_dir: {e}"))?
+		.join("runtime")
+		.join("bun");
+	Ok(dir.join(bin_name))
+}
+
+fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
+	let dest = cached_bun_path(app)?;
+	if dest.is_file() {
+		return Ok(dest);
+	}
+
+	let (platform, bin_name) = bun_platform_asset()?;
+	let parent = dest
+		.parent()
+		.ok_or_else(|| "Invalid cache path".to_string())?;
+	fs::create_dir_all(parent).map_err(|e| format!("mkdir cache: {e}"))?;
+
+	let url = format!(
+		"https://github.com/oven-sh/bun/releases/download/bun-v{BUN_VERSION}/bun-{platform}.zip"
+	);
+	let zip_path = parent.join("bun-download.zip");
+	let extract_dir = parent.join("extract");
+
+	// Prefer curl (available on macOS/Linux and modern Windows).
+	let curl_status = StdCommand::new("curl")
+		.args(["-fsSL", "-o"])
+		.arg(&zip_path)
+		.arg(&url)
+		.status()
+		.map_err(|e| format!("curl not available for Bun download: {e}"))?;
+	if !curl_status.success() {
+		return Err(format!("curl failed to download {url}"));
+	}
+
+	let _ = fs::remove_dir_all(&extract_dir);
+	fs::create_dir_all(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
+
+	let unzip_status = StdCommand::new("unzip")
+		.args(["-o", "-q"])
+		.arg(&zip_path)
+		.arg("-d")
+		.arg(&extract_dir)
+		.status();
+
+	let unzip_ok = match unzip_status {
+		Ok(status) if status.success() => true,
+		_ => {
+			// Windows / some Linux images: try `tar -xf` on zip (bsdtar).
+			StdCommand::new("tar")
+				.args(["-xf"])
+				.arg(&zip_path)
+				.arg("-C")
+				.arg(&extract_dir)
+				.status()
+				.map(|s| s.success())
+				.unwrap_or(false)
+		}
+	};
+	if !unzip_ok {
+		return Err("Failed to extract Bun zip (need unzip or tar)".into());
+	}
+
+	let candidates = [
+		extract_dir.join(format!("bun-{platform}")).join(bin_name),
+		extract_dir.join(bin_name)
+	];
+	let source = candidates
+		.iter()
+		.find(|p| p.is_file())
+		.ok_or_else(|| "Bun binary missing from archive".to_string())?;
+
+	fs::copy(source, &dest).map_err(|e| format!("copy bun: {e}"))?;
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		let mut perms = fs::metadata(&dest)
+			.map_err(|e| format!("stat bun: {e}"))?
+			.permissions();
+		perms.set_mode(0o755);
+		fs::set_permissions(&dest, perms).map_err(|e| format!("chmod bun: {e}"))?;
+	}
+
+	let _ = fs::remove_file(&zip_path);
+	let _ = fs::remove_dir_all(&extract_dir);
+	Ok(dest)
+}
+
+fn apply_studio_env_shell(
 	mut cmd: tauri_plugin_shell::process::Command
 ) -> tauri_plugin_shell::process::Command {
 	cmd = cmd
@@ -100,9 +209,23 @@ fn apply_studio_env<'a>(
 	cmd
 }
 
+fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path) -> Result<(), String> {
+	StdCommand::new(bun_bin)
+		.arg("index.js")
+		.current_dir(studio_dir)
+		.env("HOST", STUDIO_HOST)
+		.env("PORT", STUDIO_PORT.to_string())
+		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
+		.env("INTRO_DESKTOP", "1")
+		.env("INTRO_DATABASE_URL", "file:./data/intro.db")
+		.spawn()
+		.map(|_| ())
+		.map_err(|e| format!("Failed to spawn {}: {e}", bun_bin.display()))
+}
+
 fn spawn_with_runner(app: &AppHandle, runner: &str, studio_dir: &Path) -> Result<(), String> {
 	let cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
-	apply_studio_env(cmd)
+	apply_studio_env_shell(cmd)
 		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn {runner}: {e}"))
@@ -115,18 +238,29 @@ fn spawn_with_sidecar(app: &AppHandle, studio_dir: &Path) -> Result<(), String> 
 		.map_err(|e| format!("Sidecar {BUN_SIDECAR} unavailable: {e}"))?
 		.args(["index.js"])
 		.current_dir(studio_dir);
-	apply_studio_env(cmd)
+	apply_studio_env_shell(cmd)
 		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn vendored Bun sidecar: {e}"))
 }
 
 fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, String> {
-	// 1) Vendored Bun sidecar (no PATH dependency)
+	// 1) Bundled sidecar (optional offline installers)
 	if spawn_with_sidecar(app, studio_dir).is_ok() {
 		return Ok("started-packaged-sidecar".into());
 	}
-	// 2) System Bun / Node fallbacks
+	// 2) App-data cache (lazy download)
+	if let Ok(cached) = cached_bun_path(app) {
+		if cached.is_file() && spawn_std_bun(&cached, studio_dir).is_ok() {
+			return Ok("started-packaged-cached".into());
+		}
+	}
+	if let Ok(cached) = download_bun_to_cache(app) {
+		if spawn_std_bun(&cached, studio_dir).is_ok() {
+			return Ok("started-packaged-downloaded".into());
+		}
+	}
+	// 3) System Bun / Node
 	if spawn_with_runner(app, "bun", studio_dir).is_ok() {
 		return Ok("started-packaged-bun".into());
 	}
@@ -134,7 +268,7 @@ fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, S
 		.map(|_| "started-packaged-node".into())
 		.map_err(|e| {
 			format!(
-				"Packaged studio at {} could not start (sidecar, bun, and node all failed). {e}",
+				"Packaged studio at {} could not start (sidecar/cache/bun/node failed). {e}",
 				studio_dir.display()
 			)
 		})
@@ -162,7 +296,7 @@ fn wait_until_ready() -> bool {
 	false
 }
 
-/// Probe :4317; if down, prefer packaged studio + vendored Bun, else repo `studio:serve`.
+/// Probe :4317; if down, prefer packaged studio + Bun (sidecar → cache → PATH).
 #[tauri::command]
 async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	if studio_reachable() {
@@ -176,13 +310,20 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	} else {
 		return Err(
 			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
-(set INTRO_REPO_ROOT). Run `bun run tauri:build` (vendors Bun) or `bun run desktop:dev`."
+(set INTRO_REPO_ROOT). Run `bun run tauri:build` or `bun run desktop:dev`."
 				.into()
 		);
 	};
 
+	// Downloads can take longer than a cold spawn — wait a bit more when needed.
 	if wait_until_ready() {
 		return Ok(status);
+	}
+	for _ in 0..40 {
+		std::thread::sleep(Duration::from_millis(500));
+		if studio_reachable() {
+			return Ok(status);
+		}
 	}
 
 	Err(format!(
