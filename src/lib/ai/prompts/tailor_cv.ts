@@ -6,6 +6,8 @@ export type TailorCvContext = {
 	templateId: string;
 	templateName: string;
 	sectionOrder: CvSectionId[];
+	/** Editorial writing rules from the chosen CV model. */
+	templateGuidance?: string[];
 	/** Explicit relationship: who is applying, to what, at which company */
 	candidateName?: string;
 	candidateHeadline?: string;
@@ -29,6 +31,7 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 	instructions: [
 		'STEP: Tailor a CV for this specific application.',
 		'You are relating three inputs: the candidate profile (draft + allowlist), the job, and the company briefing.',
+		'Follow templateGuidance as editorial rules for this CV model (tone, density of bullets, section emphasis) — still never invent facts.',
 		'Emphasize experience and skills that overlap the job keywords and briefing themes — reorder and tighten; do not invent.',
 		'Use formal professional wording. Keep the template section order.',
 		'Do not add empty sections. Do not invent metrics or employers.',
@@ -60,6 +63,7 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		templateId: input.templateId,
 		templateName: input.templateName,
 		sectionOrder: input.sectionOrder,
+		templateGuidance: input.templateGuidance ?? [],
 		relationship: {
 			candidateName: input.candidateName,
 			candidateHeadline: input.candidateHeadline,

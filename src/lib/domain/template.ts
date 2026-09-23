@@ -33,6 +33,11 @@ export const TemplateSchema = v.object({
 	/** Experience / skills rendering variant */
 	layout: v.optional(v.picklist(['us-classic', 'uk-education', 'europass', 'br-strategic'])),
 	defaultLang: v.optional(v.picklist(['en', 'pt'])),
+	/**
+	 * Editorial writing rules for this model — fed to tailor_cv (not visual chrome).
+	 * Structure/order still comes from `sections` + draft shaping.
+	 */
+	guidance: v.optional(v.array(v.string())),
 	source: v.optional(TemplateSourceSchema),
 	/** Optional EN label overrides (PT falls back to built-in defaults). */
 	sectionLabelsEn: v.optional(
@@ -87,6 +92,12 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		headingStyle: 'ruled',
 		layout: 'us-classic',
 		defaultLang: 'en',
+		guidance: [
+			'Target a tight one-page feel: short bullets, no fluff paragraphs.',
+			'Lead with education; keep experience and leadership as concise accomplishment bullets.',
+			'Prefer strong action verbs; omit soft self-praise and objective statements.',
+			'Skills as a compact list — only skills present in the allowlist/draft.'
+		],
 		sectionLabelsEn: {
 			leadership: 'Leadership & Involvement'
 		},
@@ -110,6 +121,12 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		headingStyle: 'plain',
 		layout: 'us-classic',
 		defaultLang: 'en',
+		guidance: [
+			'If a summary/Objective section is present, keep it to 1–2 lines targeting this role — not a biography.',
+			'Education before experience; clear role titles and employers from the draft only.',
+			'Bullets should show outcomes where facts allow; do not invent metrics.',
+			'Skills section: relevant technical and tools from the allowlist, not a dump of every word.'
+		],
 		sectionLabelsEn: {
 			summary: 'Objective'
 		},
@@ -132,6 +149,12 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		headingStyle: 'ruled',
 		layout: 'uk-education',
 		defaultLang: 'en',
+		guidance: [
+			'UK traditional CV tone: formal, measured, slightly more whitespace in wording (fewer packed bullets).',
+			'Education-led; treat Positions of Responsibility as distinct from paid experience.',
+			'Skills and Interests may include genuine interests from the draft — still no invention.',
+			'Prefer “curriculum vitae” formality over US resume marketing language.'
+		],
 		sectionLabelsEn: {
 			leadership: 'Positions of Responsibility',
 			skills: 'Skills and Interests'
@@ -154,6 +177,12 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		headingStyle: 'accent',
 		layout: 'europass',
 		defaultLang: 'en',
+		guidance: [
+			'Work experience first, then education and training — clear chronological facts only.',
+			'Languages are prominent: keep CEFR/levels if present in the draft; do not invent levels.',
+			'Personal skills: group related competences when the draft allows; avoid vague soft-skill padding.',
+			'Additional Information only for links/certifications already in the draft.'
+		],
 		sectionLabelsEn: {
 			experience: 'Work Experience',
 			education: 'Education and Training',
@@ -180,6 +209,13 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		headingStyle: 'ruled',
 		layout: 'br-strategic',
 		defaultLang: 'pt',
+		guidance: [
+			'Resumo: pitch curto (anos de experiência + foco/stack + maior conquista) — never “sou esforçado / busco oportunidade”.',
+			'Experiência bullets: prefer Impacto = Ação + Tecnologia/Contexto + Métrica when those facts exist; do not invent metrics.',
+			'Preserve empresa → local → cargo ordering in experience bodies when present in the draft.',
+			'Habilidades: keep or tighten categorized lines (Linguagens, Frameworks, etc.); align emphasis to the job keywords.',
+			'Educação: short; discipline keywords OK if junior and present in the draft — no long narrative if senior.'
+		],
 		sectionLabelsPt: {
 			summary: 'Resumo',
 			experience: 'Experiência',
@@ -212,7 +248,11 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		density: 'balanced',
 		headingStyle: 'plain',
 		layout: 'us-classic',
-		defaultLang: 'en'
+		defaultLang: 'en',
+		guidance: [
+			'Respect the user’s section order exactly.',
+			'Keep formal professional wording; tighten for the job without inventing facts.'
+		]
 	}
 ];
 

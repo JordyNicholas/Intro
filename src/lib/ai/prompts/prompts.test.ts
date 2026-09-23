@@ -80,6 +80,7 @@ describe('prompt factory', () => {
 			templateId: 'harvard-college',
 			templateName: 'Harvard College',
 			sectionOrder: ['education', 'experience'] as const,
+			templateGuidance: ['Target a tight one-page feel: short bullets, no fluff paragraphs.'],
 			candidateName: 'Jane Doe',
 			jobTitle: 'Engineer',
 			companyName: 'Acme',
@@ -91,16 +92,19 @@ describe('prompt factory', () => {
 			]
 		});
 		expect(built.step).toBe('tailor_cv');
+		expect(built.messages[0]?.content).toMatch(/templateGuidance/i);
 		const user = JSON.parse(built.messages[1]!.content) as {
 			templateId: string;
 			draftSections: unknown[];
 			relationship: { candidateName: string };
 			companyBriefing: null;
+			templateGuidance: string[];
 		};
 		expect(user.templateId).toBe('harvard-college');
 		expect(user.draftSections).toHaveLength(2);
 		expect(user.relationship.candidateName).toBe('Jane Doe');
 		expect(user.companyBriefing).toBeNull();
+		expect(user.templateGuidance[0]).toMatch(/one-page/i);
 	});
 
 	it('skips core guardrails for connection_test', () => {

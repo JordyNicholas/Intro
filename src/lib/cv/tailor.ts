@@ -84,6 +84,7 @@ export async function tailorCv(
 			templateId: template.id,
 			templateName: template.name,
 			sectionOrder: draft.sectionOrder,
+			templateGuidance: template.guidance,
 			candidateName: input.profile.identity.fullName,
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: job.jobTitle,

@@ -1,6 +1,6 @@
 # CV / resume models (reference)
 
-Local PDFs and exports are **structure references** for Intro’s curated templates. We map **section order, density, heading style, and layout variants** — not sample person content.
+Local PDFs and exports are **structure references** for Intro’s curated templates. We map **section order, density, heading style, layout variants, and editorial `guidance`** — not sample person content.
 
 ## Files in this folder
 
@@ -32,4 +32,4 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 | `br-estrategico` | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized) |
 | `blank` | User-defined order |
 
-See `src/lib/domain/template.ts` for `source` metadata (`name`, `org`, `url`, `notes`, optional `referenceFile`).
+See `src/lib/domain/template.ts` for `source` metadata (`name`, `org`, `url`, `notes`, optional `referenceFile`) and per-template `guidance` strings fed to `tailor_cv`.

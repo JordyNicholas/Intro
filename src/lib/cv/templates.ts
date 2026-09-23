@@ -37,7 +37,11 @@ export function saveCustomBlank(sections: CvSectionId[]): CvTemplate {
 		density: 'balanced',
 		headingStyle: 'plain',
 		layout: 'us-classic',
-		defaultLang: 'en'
+		defaultLang: 'en',
+		guidance: [
+			'Respect the user’s section order exactly.',
+			'Keep formal professional wording; tighten for the job without inventing facts.'
+		]
 	};
 	if (browser) {
 		localStorage.setItem(CUSTOM_TEMPLATE_STORAGE_KEY, JSON.stringify(blank));

@@ -81,6 +81,8 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 
 Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks.
 
+**CV model guidance:** each curated template carries `guidance[]` (editorial rules). `tailorCv` passes them as `templateGuidance` so the LLM follows the chosen model’s writing style — not only section order. Visual chrome (`density`, `headingStyle`) stays in HTML assembly.
+
 **Domain:** `CompanyBriefing` on `Application` (`summary`, `themes`, optional `toneNotes`, `via`). Cleared when company facts change; rebuilt on next generate.
 
 ---
