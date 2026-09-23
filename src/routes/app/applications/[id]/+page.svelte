@@ -49,7 +49,9 @@
 		if (!app) return;
 		persist({
 			...app,
-			companyFacts: app.companyFacts.map((f) => (f.id === id ? { ...f, status } : f))
+			companyFacts: app.companyFacts.map((f) => (f.id === id ? { ...f, status } : f)),
+			// Facts changed — rebuild briefing on next generate
+			companyBriefing: undefined
 		});
 	}
 
@@ -60,6 +62,7 @@
 			companyFacts: app.companyFacts.map((f) =>
 				f.status === 'rejected' ? f : { ...f, status: 'approved' }
 			),
+			companyBriefing: undefined,
 			status: app.letterHtml || app.cvHtml ? 'generated' : 'ready_to_generate'
 		});
 		notice = 'Approved facts saved.';
@@ -107,6 +110,7 @@
 				letterHtml: data.html,
 				letterLang: data.lang,
 				letterVia: data.via,
+				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
 			notice =
@@ -138,12 +142,14 @@
 		error = null;
 		notice = null;
 		try {
+			const connection = loadConnection();
 			const res = await fetch('/api/generate/cv', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					application: app,
 					profile,
+					connection,
 					templateId: app.templateId,
 					lang: cvLang
 				})
@@ -158,9 +164,13 @@
 				cvHtml: data.html,
 				cvLang: data.lang,
 				templateId: data.templateId,
+				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
-			notice = `CV built from profile using ${getTemplate(data.templateId).name} (deterministic).`;
+			notice =
+				data.via === 'llm'
+					? `CV tailored with your AI connection using ${getTemplate(data.templateId).name}.`
+					: `CV built from profile using ${getTemplate(data.templateId).name} (deterministic fallback).`;
 		} catch {
 			error = 'Could not reach CV generate endpoint.';
 		} finally {
@@ -232,8 +242,23 @@
 					{#if app.letterVia}
 						· Letter via {app.letterVia}
 					{/if}
+					{#if app.companyBriefing}
+						· Briefing {app.companyBriefing.via ?? 'saved'}
+					{/if}
 				</p>
 			</div>
+
+			{#if app.companyBriefing?.summary}
+				<section class="space-y-2 rounded-md border border-rule/70 px-4 py-3">
+					<h2 class="font-display text-lg font-semibold">Company briefing</h2>
+					<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
+					{#if app.companyBriefing.themes.length}
+						<p class="text-xs text-ink-muted">
+							Themes: {app.companyBriefing.themes.join(' · ')}
+						</p>
+					{/if}
+				</section>
+			{/if}
 
 			{#if notice}
 				<p class="text-sm text-accent" role="status">{notice}</p>

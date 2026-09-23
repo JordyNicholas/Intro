@@ -146,30 +146,25 @@ Facts land as `proposed`; generation uses **approved** only (or explicit “appr
 ## Prompt library + builder
 
 ```text
-src/modules/ai/prompts/
-  guardrails.ts          # always composed
-  ingest_pdf.ts
-  ingest_linkedin_url.ts
-  ingest_paste.ts
+src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
+  types.ts · guardrails.ts · builder.ts
+  ingest_pdf.ts · ingest_linkedin_url.ts · ingest_paste.ts
   normalize_profile.ts
-  extract_job.ts
-  extract_company.ts
-  tailor_cv.ts
-  tailor_letter.ts
-  builder.ts             # buildPrompt({ step, context })
+  extract_job.ts · extract_company.ts
+  brief_company.ts           # intermediate CompanyBriefing
+  tailor_cv.ts · tailor_letter.ts
+  connection_test.ts
 ```
 
-**Builder** composes: guardrails + step instructions + only relevant context slices + JSON schema reminder.
+**Builder:** `buildPrompt(step, input)` → `{ messages, schema }` for `LlmProvider.completeJson`.
 
-**Guardrails (always):**
+**Product story:** profile + job + approved facts → `brief_company` → tailored CV/letter. Enrich by relating overlap; never invent.
 
-- Use only allowlisted Profile + approved CompanyFacts for factual claims
-- Never invent employers, dates, titles, metrics
-- Emit `needs_user_input` / omit rather than guess
-- Match language requested (EN/PT)
-- Respect `outputs` (do not generate unrequested docs)
+**Guardrails (factual steps):** `PRODUCT_PREFACE` + anti-hallucination + formal tone; use only allowlisted Profile + approved CompanyFacts (+ briefing); omit rather than guess; match EN/PT.
 
-**Post-validators (code, mandatory):** strip/flag non-allowlisted claims; letter path may patch fields consumed by a deterministic renderer when present.
+**Wired today:** `brief_company` (inside tailor), `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
+
+**Post-validators (code, mandatory):** allowlist grounding checks in `briefCompany` / `tailorCv` / `tailorLetter`; deterministic fallback on failure.
 
 ---
 

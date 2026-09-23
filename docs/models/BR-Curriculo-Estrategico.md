@@ -37,4 +37,4 @@
 | Educação (instituição → curso) | `education[]` |
 | Habilidades por categoria | `skills[]` as `"Categoria: a, b"` lines |
 
-Product definition: `src/lib/domain/template.ts` (`br-estrategico`). Builder: `src/lib/cv/build.ts`.
+Product definition: `src/lib/domain/template.ts` (`br-estrategico`, including `guidance[]` for tailor). Builder: `src/lib/cv/build.ts`.

@@ -1,5 +1,6 @@
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
+import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
 
 export type LetterLang = 'en' | 'pt';
 
@@ -192,27 +193,11 @@ export function escapeHtml(s: string): string {
 		.replace(/"/g, '&quot;');
 }
 
-/** Allowlist strings the LLM may reuse (no new claims). */
+/** Prefer allowlistFromProfileJobFacts for new call sites. */
 export function allowlistFromContext(input: LetterBuildInput): string[] {
-	const { profile, job, approvedFacts } = input;
-	const items: string[] = [];
-	const id = profile.identity;
-	for (const v of [id.fullName, id.headline, id.location, id.email, profile.summary]) {
-		if (v) items.push(v);
-	}
-	for (const e of profile.experience) {
-		for (const v of [e.title, e.company, e.start, e.end, ...e.bullets]) {
-			if (v) items.push(v);
-		}
-	}
-	for (const e of profile.education) {
-		for (const v of [e.school, e.degree, ...e.details]) {
-			if (v) items.push(v);
-		}
-	}
-	items.push(...profile.skills, ...profile.languages);
-	if (job.companyName) items.push(job.companyName);
-	if (job.jobTitle) items.push(job.jobTitle);
-	for (const f of approvedFacts) items.push(f.claim);
-	return items.map(clean).filter(Boolean);
+	return allowlistFromProfileJobFacts({
+		profile: input.profile,
+		job: input.job,
+		approvedFacts: input.approvedFacts
+	});
 }

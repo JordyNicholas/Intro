@@ -25,6 +25,15 @@ export const CompanyFactSchema = v.object({
 	status: v.picklist(['proposed', 'approved', 'rejected'])
 });
 
+/** Intermediate narrative for tailor steps — synthesized from facts, never invented freely. */
+export const CompanyBriefingSchema = v.object({
+	summary: v.string(),
+	themes: v.array(v.string()),
+	toneNotes: v.optional(v.string()),
+	via: v.optional(v.picklist(['deterministic', 'llm'])),
+	updatedAt: v.optional(v.string())
+});
+
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
 
 export const ApplicationSchema = v.object({
@@ -38,6 +47,7 @@ export const ApplicationSchema = v.object({
 	companyWebsite: v.optional(v.string()),
 	companyNotes: v.optional(v.string()),
 	companyFacts: v.array(CompanyFactSchema),
+	companyBriefing: v.optional(CompanyBriefingSchema),
 	outputs: v.array(ApplicationOutputSchema),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
 	cvHtml: v.optional(v.string()),
@@ -49,6 +59,7 @@ export const ApplicationSchema = v.object({
 
 export type JobTarget = v.InferOutput<typeof JobTargetSchema>;
 export type CompanyFact = v.InferOutput<typeof CompanyFactSchema>;
+export type CompanyBriefing = v.InferOutput<typeof CompanyBriefingSchema>;
 export type ApplicationOutput = v.InferOutput<typeof ApplicationOutputSchema>;
 export type Application = v.InferOutput<typeof ApplicationSchema>;
 

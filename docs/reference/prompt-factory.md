@@ -1,0 +1,105 @@
+# Prompt factory — Intro
+
+**Status:** Living  
+**Companions:** [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`ai-connection.md`](./ai-connection.md) · [`ai-integration.md`](./ai-integration.md)
+
+Intro’s product core is **LLM generation grounded in user data**. Prompts are not buried in adapters — each pipeline step owns a module; a factory composes them.
+
+**Product goal (every factual step):** map profile + job + approved company facts → relate overlap → tailor a dedicated CV and/or cover letter. Enrich by relating and rephrasing; never invent employers, metrics, or culture claims.
+
+---
+
+## Layout
+
+```text
+src/lib/ai/prompts/
+  types.ts                 # PromptStep, PromptModule, BuiltPrompt
+  guardrails.ts            # PRODUCT_PREFACE + CORE_GUARDRAILS
+  builder.ts               # registry + buildPrompt(step, input)
+  connection_test.ts
+  ingest_pdf.ts
+  ingest_linkedin_url.ts
+  ingest_paste.ts
+  normalize_profile.ts
+  extract_job.ts
+  extract_company.ts
+  brief_company.ts         # intermediate company briefing
+  tailor_cv.ts             # wired → generate CV
+  tailor_letter.ts         # wired → generate letter
+  index.ts
+```
+
+(Design doc historically said `src/modules/ai/prompts/`; implementation lives under `$lib/ai/prompts` to match the SvelteKit app.)
+
+---
+
+## Contract
+
+```ts
+type PromptModule<TContext> = {
+  step: PromptStep;
+  useGuardrails: boolean;
+  instructions: string;
+  schema: JsonSchema;
+  buildContext: (input: TContext) => unknown; // slices user data for the LLM
+};
+
+function buildPrompt(step: PromptStep, input: unknown): BuiltPrompt;
+// → { step, messages, schema } for LlmProvider.completeJson
+```
+
+**Factory flow:** look up module → `buildContext(userData)` → system = `PRODUCT_PREFACE` + anti-hallucination / tone rules (when enabled) + step instructions → user = JSON context → return messages + schema.
+
+---
+
+## Pipeline (complementary steps)
+
+```text
+ingest / normalize profile
+        ↓
+extract_job + extract_company  →  proposed facts (user approves)
+        ↓
+brief_company  →  CompanyBriefing (summary + themes)
+        ↓
+tailor_cv  /  tailor_letter  (relationship + briefing + allowlist)
+```
+
+Each step feeds the next. Tailor steps consume the briefing; they do not invent a company story.
+
+---
+
+## Steps & wiring today
+
+| Step | Module | Runtime |
+| ---- | ------ | ------- |
+| `connection_test` | yes | AI setup test (no product preface) |
+| `ingest_*` / `normalize_profile` | yes (prompts ready) | Heuristic parsers still primary; LLM path can adopt later |
+| `extract_job` / `extract_company` | yes (prompts ready) | Deterministic extract today; prompts ready for LLM assist |
+| `brief_company` | yes | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
+| `tailor_cv` | yes | `/api/generate/cv` via `tailorCv` |
+| `tailor_letter` | yes | `/api/generate/letter` via `tailorLetter` |
+
+Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks.
+
+**CV model guidance:** each curated template carries `guidance[]` (editorial rules). `tailorCv` passes them as `templateGuidance` so the LLM follows the chosen model’s writing style — not only section order. Visual chrome (`density`, `headingStyle`) stays in HTML assembly.
+
+**Domain:** `CompanyBriefing` on `Application` (`summary`, `themes`, optional `toneNotes`, `via`). Cleared when company facts change; rebuilt on next generate.
+
+---
+
+## Guardrails (factual steps)
+
+- **PRODUCT_PREFACE** — Intro’s goal and complementary pipeline
+- **ANTI-HALLUCINATION** — only allowlist + provided JSON fields
+- **TONE** — formal professional language; no slang/hype/emoji
+- Prefer omit / `needs_user_input` over guessing
+- When `companyBriefing` is present, do not contradict it with new claims
+
+---
+
+## Adding a step
+
+1. Create `src/lib/ai/prompts/<step>.ts` exporting a `PromptModule`.
+2. Register it in `builder.ts` `REGISTRY`.
+3. Call `buildPrompt('<step>', context)` from the use case.
+4. Keep validators in code — prompts alone are not anti-hallucination.

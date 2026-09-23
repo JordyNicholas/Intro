@@ -1,55 +1,79 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import {
-	allowlistFromContext,
 	buildLetterDeterministic,
 	type LetterBuildInput,
 	type BuiltLetter
 } from './build';
+import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import { buildPrompt } from '$lib/ai/prompts';
+import { briefCompany } from '$lib/job/brief-company';
 
-const GUARDRAILS = [
-	'You rewrite cover-letter paragraphs for clarity and fit to the job.',
-	'Use ONLY facts present in the allowlist and draft paragraphs.',
-	'Never invent employers, dates, titles, metrics, credentials, or awards.',
-	'If something is unknown, omit it — do not guess.',
-	'Keep the same language as the draft (en or pt).',
-	'Return JSON only: { "paragraphs": string[] } with 4-7 short paragraphs (body only, no salutation/sign-off).'
-].join(' ');
+export type TailorLetterInput = LetterBuildInput & {
+	companyBriefing?: CompanyBriefing | null;
+	companyFacts?: CompanyFact[];
+	userNotes?: string;
+};
 
 /**
- * Optional LLM polish. On failure or weak connection, returns deterministic letter.
+ * Prefer LLM-tailored letter when a provider is ready; fall back to deterministic.
+ * Ensures a company briefing exists (builds one if missing) before tailor.
  */
 export async function tailorLetter(
-	input: LetterBuildInput,
+	input: TailorLetterInput,
 	provider: LlmProvider | null
-): Promise<BuiltLetter & { via: 'deterministic' | 'llm' }> {
+): Promise<BuiltLetter & { via: 'deterministic' | 'llm'; companyBriefing?: CompanyBriefing }> {
 	const base = buildLetterDeterministic(input);
+
+	const facts = input.companyFacts?.length
+		? input.companyFacts
+		: input.approvedFacts.map((f) => ({ ...f, status: 'approved' as const }));
+
+	const companyBriefing =
+		input.companyBriefing ??
+		(await briefCompany(
+			{
+				facts,
+				job: input.job,
+				profile: input.profile,
+				userNotes: input.userNotes,
+				lang: input.lang
+			},
+			provider
+		));
+
 	if (!provider) {
-		return { ...base, via: 'deterministic' };
+		return { ...base, via: 'deterministic', companyBriefing };
 	}
 
-	const allowlist = allowlistFromContext(input);
+	const allowlist = allowlistFromProfileJobFacts({
+		profile: input.profile,
+		job: input.job,
+		approvedFacts: input.approvedFacts
+	});
+	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
+	allowlist.push(...companyBriefing.themes);
+
 	try {
-		const result = await provider.completeJson<{ paragraphs?: string[] }>({
-			messages: [
-				{ role: 'system', content: GUARDRAILS },
-				{
-					role: 'user',
-					content: JSON.stringify({
-						lang: input.lang,
-						jobTitle: input.job.jobTitle,
-						companyName: input.job.companyName,
-						allowlist,
-						draftParagraphs: base.paragraphs
-					})
-				}
-			],
-			schema: {
-				type: 'object',
-				properties: {
-					paragraphs: { type: 'array', items: { type: 'string' } }
-				},
-				required: ['paragraphs']
+		const { messages, schema } = buildPrompt('tailor_letter', {
+			lang: input.lang,
+			candidateName: input.profile.identity.fullName,
+			candidateHeadline: input.profile.identity.headline,
+			jobTitle: input.job.jobTitle,
+			companyName: input.job.companyName,
+			jobKeywords: input.job.keywords,
+			companyBriefing: {
+				summary: companyBriefing.summary,
+				themes: companyBriefing.themes,
+				toneNotes: companyBriefing.toneNotes
 			},
+			allowlist,
+			draftParagraphs: base.paragraphs
+		});
+
+		const result = await provider.completeJson<{ paragraphs?: string[] }>({
+			messages,
+			schema,
 			timeoutMs: 45_000
 		});
 
@@ -59,13 +83,12 @@ export async function tailorLetter(
 			.slice(0, 8);
 
 		if (paragraphs.length < 3) {
-			return { ...base, via: 'deterministic' };
+			return { ...base, via: 'deterministic', companyBriefing };
 		}
 
-		// Light validation: reject paragraphs that introduce long novel tokens not near allowlist
-		const safe = paragraphs.filter((p) => paragraphLooksGrounded(p, allowlist));
+		const safe = paragraphs.filter((p) => textLooksGrounded(p, allowlist));
 		if (safe.length < 3) {
-			return { ...base, via: 'deterministic' };
+			return { ...base, via: 'deterministic', companyBriefing };
 		}
 
 		const name = input.profile.identity.fullName?.trim() || 'Candidate';
@@ -89,18 +112,8 @@ export async function tailorLetter(
 			`<p>${escape(signoff)}<br>${escape(name)}</p>`
 		].join('');
 
-		return { html, plainText, paragraphs: safe, via: 'llm' };
+		return { html, plainText, paragraphs: safe, via: 'llm', companyBriefing };
 	} catch {
-		return { ...base, via: 'deterministic' };
+		return { ...base, via: 'deterministic', companyBriefing };
 	}
-}
-
-function paragraphLooksGrounded(paragraph: string, allowlist: string[]): boolean {
-	if (!allowlist.length) return true;
-	const lower = paragraph.toLowerCase();
-	// Must overlap at least one allowlist fragment of length >= 4, OR be short connective tissue
-	const hits = allowlist.filter((a) => a.length >= 4 && lower.includes(a.toLowerCase()));
-	if (hits.length > 0) return true;
-	// Allow short bridge sentences without proper nouns-ish content
-	return paragraph.length < 120 && !/\d{4}/.test(paragraph);
 }

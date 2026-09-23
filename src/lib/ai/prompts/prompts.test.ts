@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { buildPrompt, listPromptSteps, CORE_GUARDRAILS, PRODUCT_PREFACE } from './index';
+
+describe('prompt factory', () => {
+	it('registers every pipeline step', () => {
+		expect(listPromptSteps().sort()).toEqual(
+			[
+				'brief_company',
+				'connection_test',
+				'extract_company',
+				'extract_job',
+				'ingest_linkedin_url',
+				'ingest_paste',
+				'ingest_pdf',
+				'normalize_profile',
+				'tailor_cv',
+				'tailor_letter'
+			].sort()
+		);
+	});
+
+	it('includes PRODUCT_PREFACE in factual guardrails', () => {
+		expect(CORE_GUARDRAILS).toContain(PRODUCT_PREFACE);
+		expect(PRODUCT_PREFACE).toMatch(/Intro/i);
+		expect(PRODUCT_PREFACE).toMatch(/do not invent/i);
+	});
+
+	it('composes guardrails + tailor_letter context from user data', () => {
+		const built = buildPrompt('tailor_letter', {
+			lang: 'en' as const,
+			jobTitle: 'Engineer',
+			companyName: 'Acme',
+			allowlist: ['Acme', 'TypeScript'],
+			draftParagraphs: ['I build reliable systems at Acme.'],
+			companyBriefing: {
+				summary: 'Acme builds data platforms for mid-market SaaS.',
+				themes: ['platforms', 'SaaS']
+			}
+		});
+		expect(built.step).toBe('tailor_letter');
+		expect(built.messages[0]?.role).toBe('system');
+		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
+		expect(built.messages[0]?.content).toMatch(/ANTI-HALLUCINATION/i);
+		expect(built.messages[0]?.content).toMatch(/cover letter/i);
+		const user = JSON.parse(built.messages[1]!.content) as {
+			relationship: { companyName: string };
+			companyBriefing: { summary: string };
+			allowlist: string[];
+		};
+		expect(user.relationship.companyName).toBe('Acme');
+		expect(user.companyBriefing.summary).toMatch(/Acme/);
+		expect(user.allowlist).toContain('TypeScript');
+		expect(built.schema.required).toContain('paragraphs');
+	});
+
+	it('composes brief_company with fact claims and pipeline hint', () => {
+		const built = buildPrompt('brief_company', {
+			lang: 'en' as const,
+			companyName: 'Acme',
+			jobTitle: 'Engineer',
+			factClaims: ['Acme builds reliable data platforms for mid-market SaaS.'],
+			allowlist: ['Acme', 'data platforms']
+		});
+		expect(built.step).toBe('brief_company');
+		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
+		expect(built.messages[0]?.content).toMatch(/company briefing/i);
+		const user = JSON.parse(built.messages[1]!.content) as {
+			factClaims: string[];
+			pipeline: string;
+		};
+		expect(user.factClaims[0]).toMatch(/Acme/);
+		expect(user.pipeline).toMatch(/company briefing/i);
+		expect(built.schema.required).toContain('summary');
+		expect(built.schema.required).toContain('themes');
+	});
+
+	it('composes tailor_cv with template + draft sections + relationship', () => {
+		const built = buildPrompt('tailor_cv', {
+			lang: 'en' as const,
+			templateId: 'harvard-college',
+			templateName: 'Harvard College',
+			sectionOrder: ['education', 'experience'] as const,
+			templateGuidance: ['Target a tight one-page feel: short bullets, no fluff paragraphs.'],
+			candidateName: 'Jane Doe',
+			jobTitle: 'Engineer',
+			companyName: 'Acme',
+			allowlist: ['Acme'],
+			headerLines: ['Jane Doe'],
+			draftSections: [
+				{ id: 'education' as const, heading: 'Education', body: 'Example University' },
+				{ id: 'experience' as const, heading: 'Experience', body: '- Shipped APIs at Acme' }
+			]
+		});
+		expect(built.step).toBe('tailor_cv');
+		expect(built.messages[0]?.content).toMatch(/templateGuidance/i);
+		const user = JSON.parse(built.messages[1]!.content) as {
+			templateId: string;
+			draftSections: unknown[];
+			relationship: { candidateName: string };
+			companyBriefing: null;
+			templateGuidance: string[];
+		};
+		expect(user.templateId).toBe('harvard-college');
+		expect(user.draftSections).toHaveLength(2);
+		expect(user.relationship.candidateName).toBe('Jane Doe');
+		expect(user.companyBriefing).toBeNull();
+		expect(user.templateGuidance[0]).toMatch(/one-page/i);
+	});
+
+	it('skips core guardrails for connection_test', () => {
+		const built = buildPrompt('connection_test', {});
+		expect(built.messages[0]?.content).not.toContain('Never invent employers');
+		expect(built.messages[0]?.content).not.toContain(PRODUCT_PREFACE.slice(0, 30));
+		expect(built.messages[0]?.content).toMatch(/JSON only/i);
+	});
+
+	it('builds ingest_pdf with truncated extracted text', () => {
+		const built = buildPrompt('ingest_pdf', {
+			fileName: 'cv.pdf',
+			extractedText: 'Ada Lovelace\nMathematician',
+			lang: 'en' as const
+		});
+		expect(built.step).toBe('ingest_pdf');
+		const user = JSON.parse(built.messages[1]!.content) as { source: string; fileName: string };
+		expect(user.source).toBe('pdf');
+		expect(user.fileName).toBe('cv.pdf');
+	});
+});

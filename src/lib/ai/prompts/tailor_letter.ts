@@ -1,0 +1,52 @@
+import type { PromptModule } from './types';
+
+export type TailorLetterContext = {
+	lang: 'en' | 'pt';
+	candidateName?: string;
+	candidateHeadline?: string;
+	jobTitle?: string;
+	companyName?: string;
+	jobKeywords?: string[];
+	companyBriefing?: {
+		summary: string;
+		themes: string[];
+		toneNotes?: string;
+	};
+	allowlist: string[];
+	draftParagraphs: string[];
+};
+
+export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
+	step: 'tailor_letter',
+	useGuardrails: true,
+	instructions: [
+		'STEP: Tailor a cover letter for this specific application.',
+		'Relate the candidate (draft + allowlist), the job, and the company briefing into a coherent formal letter body.',
+		'When companyBriefing is present, use it for a grounded “why this company” angle — never invent culture or metrics beyond it.',
+		'Use formal professional wording. Prefer concrete overlap (skills, domain, themes) over generic enthusiasm.',
+		'Keep salutation and sign-off out of the paragraphs array — body only.',
+		'Return JSON: { "paragraphs": string[] } with 4–7 short paragraphs.'
+	].join(' '),
+	schema: {
+		type: 'object',
+		properties: {
+			paragraphs: { type: 'array', items: { type: 'string' } }
+		},
+		required: ['paragraphs'],
+		additionalProperties: false
+	},
+	buildContext: (input) => ({
+		pipeline: 'profile + job + companyBriefing → tailored cover letter',
+		lang: input.lang,
+		relationship: {
+			candidateName: input.candidateName,
+			candidateHeadline: input.candidateHeadline,
+			jobTitle: input.jobTitle,
+			companyName: input.companyName,
+			jobKeywords: input.jobKeywords ?? []
+		},
+		companyBriefing: input.companyBriefing ?? null,
+		allowlist: input.allowlist,
+		draftParagraphs: input.draftParagraphs
+	})
+};

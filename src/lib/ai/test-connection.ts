@@ -1,12 +1,6 @@
 import type { AiConnection, ConnectionTestResult } from '$lib/domain/ai-connection';
 import { resolveProvider } from './registry';
-
-const PING_SCHEMA = {
-	type: 'object',
-	properties: { ok: { type: 'boolean' } },
-	required: ['ok'],
-	additionalProperties: false
-} as const;
+import { buildPrompt } from './prompts';
 
 export async function testConnection(connection: AiConnection): Promise<ConnectionTestResult> {
 	if (connection.kind === 'manual') {
@@ -61,18 +55,10 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 
 	const started = Date.now();
 	try {
+		const ping = buildPrompt('connection_test', {});
 		const result = await provider.completeJson<{ ok?: boolean }>({
-			messages: [
-				{
-					role: 'system',
-					content: 'Reply with JSON only.'
-				},
-				{
-					role: 'user',
-					content: 'Return {"ok":true} exactly.'
-				}
-			],
-			schema: { ...PING_SCHEMA },
+			messages: ping.messages,
+			schema: ping.schema,
 			timeoutMs: 30_000
 		});
 

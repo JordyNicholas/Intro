@@ -1,13 +1,17 @@
 import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { buildCvHtml } from '$lib/cv/build';
+import { approvedFacts } from '$lib/domain/application';
 import { getTemplate } from '$lib/domain/template';
+import { resolveProvider } from '$lib/ai/registry';
+import { tailorCv } from '$lib/cv/tailor';
 
 export const POST: RequestHandler = async ({ request }) => {
 	let body: {
 		application?: Application;
 		profile?: Profile;
+		connection?: AiConnection | null;
 		templateId?: string;
 		lang?: 'en' | 'pt';
 	};
@@ -46,18 +50,30 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const template = getTemplate(body.templateId ?? application.templateId);
 	const lang = body.lang ?? template.defaultLang ?? 'en';
-	const html = buildCvHtml({
-		profile,
-		template,
-		job: application.job,
-		lang
-	});
+	const connection = body.connection ?? null;
+	const provider =
+		connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+
+	const result = await tailorCv(
+		{
+			profile,
+			template,
+			job: application.job,
+			lang,
+			approvedFacts: approvedFacts(application),
+			companyFacts: application.companyFacts,
+			companyBriefing: application.companyBriefing,
+			userNotes: application.companyNotes
+		},
+		provider
+	);
 
 	return Response.json({
 		ok: true,
-		html,
-		templateId: template.id,
-		lang,
-		via: 'deterministic'
+		html: result.html,
+		templateId: result.templateId,
+		lang: result.lang,
+		via: result.via,
+		companyBriefing: result.companyBriefing
 	});
 };
