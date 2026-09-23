@@ -231,10 +231,12 @@
 				const incoming = data.facts as CompanyFact[];
 				facts = [...facts, ...incoming];
 				const via = String(data.via ?? '');
-				if (via === 'llm') {
+				if (via.includes('llm')) {
 					warning = `Company research used AI assist (${incoming.length} new proposed fact${incoming.length === 1 ? '' : 's'}).`;
 				} else if (incoming.length) {
-					warning = `Company research added ${incoming.length} proposed fact${incoming.length === 1 ? '' : 's'} (deterministic).`;
+					warning = assist
+						? `Company research fell back to deterministic extract (${incoming.length} fact${incoming.length === 1 ? '' : 's'}).`
+						: `Company research added ${incoming.length} proposed fact${incoming.length === 1 ? '' : 's'}.`;
 				}
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
