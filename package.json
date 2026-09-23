@@ -16,6 +16,7 @@
 		"test": "npm run test:unit -- --run",
 		"test:e2e": "playwright test",
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
+		"studio:serve": "bun ./scripts/studio-serve.mjs",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"tauri:build": "tauri build"

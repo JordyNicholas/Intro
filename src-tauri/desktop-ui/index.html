@@ -66,21 +66,20 @@
 		<main>
 			<h1>Intro</h1>
 			<p>
-				This desktop shell opens the local studio once
-				<code>http://127.0.0.1:4317</code> is reachable.
+				This desktop shell starts or attaches to the local studio on
+				<code>http://127.0.0.1:4317</code>.
 			</p>
 			<p>
-				Start it with <code>bun run desktop:dev</code> or
-				<code>bun run tauri:dev</code> from the repo.
+				Needs <code>bun</code> on <code>PATH</code> and an Intro checkout
+				(<code>INTRO_REPO_ROOT</code> if the shell cannot find it).
 			</p>
-			<div class="status" id="status" role="status">Looking for the studio…</div>
-			<button type="button" id="retry" disabled>Open studio</button>
+			<div class="status" id="status" role="status">Starting studio…</div>
+			<button type="button" id="retry">Retry</button>
 		</main>
 		<script>
 			const STUDIO = 'http://127.0.0.1:4317/';
 			const statusEl = document.getElementById('status');
 			const retryBtn = document.getElementById('retry');
-			let attempts = 0;
 
 			async function studioUp() {
 				try {
@@ -91,34 +90,47 @@
 				}
 			}
 
-			async function tick() {
-				attempts += 1;
-				const up = await studioUp();
-				if (up) {
-					statusEl.textContent = 'Studio found — opening…';
-					retryBtn.disabled = false;
+			async function ensureStudio() {
+				const invoke = window.__TAURI_INTERNALS__?.invoke || window.__TAURI__?.invoke;
+				if (typeof invoke !== 'function') return null;
+				try {
+					return await invoke('ensure_studio');
+				} catch (err) {
+					return String(err?.message || err || 'ensure_studio failed');
+				}
+			}
+
+			async function openStudio() {
+				statusEl.textContent = 'Checking studio…';
+				retryBtn.disabled = true;
+				const ensureResult = await ensureStudio();
+				if (ensureResult === 'ready' || ensureResult === 'started') {
+					statusEl.textContent =
+						ensureResult === 'started' ? 'Studio started — opening…' : 'Studio ready — opening…';
+				} else if (ensureResult) {
+					statusEl.textContent = ensureResult;
+				}
+				if (await studioUp()) {
 					location.replace(STUDIO);
-					return true;
+					return;
 				}
 				statusEl.textContent =
-					attempts === 1
-						? 'Waiting for studio on port 4317…'
-						: `Still waiting (try ${attempts}). Keep desktop:dev running.`;
+					typeof ensureResult === 'string' && ensureResult.length > 20
+						? ensureResult
+						: 'Studio not reachable yet. Run bun run desktop:dev or set INTRO_REPO_ROOT.';
 				retryBtn.disabled = false;
-				return false;
 			}
 
 			retryBtn.addEventListener('click', () => {
-				statusEl.textContent = 'Checking again…';
-				void tick();
+				void openStudio();
 			});
 
-			void (async () => {
-				if (await tick()) return;
-				const id = setInterval(async () => {
-					if (await tick()) clearInterval(id);
-				}, 1500);
-			})();
+			void openStudio();
+			setInterval(() => {
+				void studioUp().then((up) => {
+					if (up) location.replace(STUDIO);
+				});
+			}, 2000);
 		</script>
 	</body>
 </html>
