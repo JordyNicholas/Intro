@@ -4,8 +4,8 @@ Wraps the SvelteKit UI. Browser remains the primary day-to-day loop (`bun run de
 
 ## Prerequisites
 
-- Rust toolchain (`rustc`, `cargo`)
-- Linux: WebKitGTK (`libwebkit2gtk-4.1-dev` and friends) for `tauri build`
+- Rust toolchain (`rustc` / `cargo`, recent stable)
+- Linux: WebKitGTK (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, …) for `tauri build`
 - Bun
 
 ## Commands
@@ -17,9 +17,11 @@ bun run tauri:dev
 # Env-flag desktop without compiling Rust (CLI + durable secret cache)
 bun run desktop:dev
 
-# Package installers (unsigned). Requires a prior or in-command `bun run build`.
+# Package installers (unsigned)
 bun run tauri:build
 ```
+
+Packaged apps open `desktop-ui/` first, which polls `http://127.0.0.1:4317` and navigates when the studio is up. See [`docs/reference/desktop-packaging.md`](../docs/reference/desktop-packaging.md) for signing later.
 
 ## Capabilities
 
@@ -29,5 +31,4 @@ bun run tauri:build
 
 ## Notes
 
-- `frontendDist` points at SvelteKit client assets (`.svelte-kit/output/client`). Full SSR API routes still need the Bun/Vite server in `tauri:dev` / `desktop:dev`. Packaged builds are a thin shell over client assets — prefer `tauri:dev` for the complete studio path until a sidecar server ships.
-- Code signing / notarization is intentionally out of scope here.
+- Code signing / notarization is intentionally out of scope in-repo (configure via CI secrets when needed).

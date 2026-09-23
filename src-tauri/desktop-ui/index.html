@@ -10,6 +10,7 @@
 				--ink: #2d3741;
 				--muted: #5c6570;
 				--accent: #3d5a4c;
+				--rule: #d4cdc0;
 			}
 			html,
 			body {
@@ -17,7 +18,7 @@
 				min-height: 100%;
 				background: radial-gradient(1200px 600px at 20% 0%, #ebe4d6 0%, var(--canvas) 55%);
 				color: var(--ink);
-				font-family: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+				font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
 			}
 			main {
 				max-width: 28rem;
@@ -34,35 +35,90 @@
 				color: var(--muted);
 				line-height: 1.55;
 			}
-			a {
-				color: var(--accent);
-			}
 			code {
-				font-family: ui-monospace, monospace;
+				font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 				font-size: 0.9em;
+				background: rgba(45, 55, 65, 0.06);
+				padding: 0.1em 0.35em;
+			}
+			.status {
+				margin-top: 1.5rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--rule);
+				font-size: 0.95rem;
+			}
+			button {
+				margin-top: 1rem;
+				font: inherit;
+				color: var(--canvas);
+				background: var(--accent);
+				border: 0;
+				padding: 0.55rem 1rem;
+				cursor: pointer;
+			}
+			button:disabled {
+				opacity: 0.55;
+				cursor: default;
 			}
 		</style>
-		<script>
-			// Prefer the local SvelteKit server when it is already up (tauri:dev / desktop:dev).
-			fetch('http://127.0.0.1:4317/', { mode: 'no-cors' })
-				.then(() => {
-					location.replace('http://127.0.0.1:4317/');
-				})
-				.catch(() => {
-					document.getElementById('hint').hidden = false;
-				});
-		</script>
 	</head>
 	<body>
 		<main>
 			<h1>Intro</h1>
 			<p>
-				Desktop shell is ready. Start the studio server, then this window will open the app
-				automatically.
+				This desktop shell opens the local studio once
+				<code>http://127.0.0.1:4317</code> is reachable.
 			</p>
-			<p id="hint" hidden>
-				In a terminal: <code>bun run desktop:dev</code> or <code>bun run tauri:dev</code>
+			<p>
+				Start it with <code>bun run desktop:dev</code> or
+				<code>bun run tauri:dev</code> from the repo.
 			</p>
+			<div class="status" id="status" role="status">Looking for the studio…</div>
+			<button type="button" id="retry" disabled>Open studio</button>
 		</main>
+		<script>
+			const STUDIO = 'http://127.0.0.1:4317/';
+			const statusEl = document.getElementById('status');
+			const retryBtn = document.getElementById('retry');
+			let attempts = 0;
+
+			async function studioUp() {
+				try {
+					await fetch(STUDIO, { mode: 'no-cors', cache: 'no-store' });
+					return true;
+				} catch {
+					return false;
+				}
+			}
+
+			async function tick() {
+				attempts += 1;
+				const up = await studioUp();
+				if (up) {
+					statusEl.textContent = 'Studio found — opening…';
+					retryBtn.disabled = false;
+					location.replace(STUDIO);
+					return true;
+				}
+				statusEl.textContent =
+					attempts === 1
+						? 'Waiting for studio on port 4317…'
+						: `Still waiting (try ${attempts}). Keep desktop:dev running.`;
+				retryBtn.disabled = false;
+				return false;
+			}
+
+			retryBtn.addEventListener('click', () => {
+				statusEl.textContent = 'Checking again…';
+				void tick();
+			});
+
+			void (async () => {
+				if (await tick()) return;
+				const id = setInterval(async () => {
+					if (await tick()) clearInterval(id);
+				}, 1500);
+			})();
+		</script>
 	</body>
 </html>

@@ -45,6 +45,21 @@ pub fn run() {
 				let _ = window.eval(
 					"window.__INTRO_DESKTOP__ = true; window.__TAURI__ = window.__TAURI__ || {};"
 				);
+				// Packaged bootstrap already polls :4317; nudge once after a short delay.
+				let window_clone = window.clone();
+				std::thread::spawn(move || {
+					std::thread::sleep(std::time::Duration::from_millis(800));
+					let _ = window_clone.eval(
+						r#"
+						(async () => {
+						  try {
+						    await fetch('http://127.0.0.1:4317/', { mode: 'no-cors', cache: 'no-store' });
+						    location.replace('http://127.0.0.1:4317/');
+						  } catch (_) {}
+						})();
+						"#
+					);
+				});
 			}
 			let _ = (DEFAULT_SERVICE, DEFAULT_ACCOUNT);
 			Ok(())
