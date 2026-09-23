@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildCvHtml, emphasizeProfileForJob, renderSkillsHtml } from './build';
+import {
+	assembleCvHtmlFromTailored,
+	buildCvHtml,
+	emphasizeProfileForJob,
+	renderSkillsHtml
+} from './build';
 import { getTemplate, CURATED_TEMPLATES } from '$lib/domain/template';
 import type { Profile } from '$lib/domain/profile';
 import type { JobTarget } from '$lib/domain/application';
@@ -196,5 +201,24 @@ describe('renderSkillsHtml', () => {
 	it('formats category lines', () => {
 		const html = renderSkillsHtml(['Linguagens: PHP, JS'], true);
 		expect(html).toContain('<strong>Linguagens:</strong>');
+	});
+});
+
+describe('assembleCvHtmlFromTailored', () => {
+	it('rejoins soft-wrapped bullets into one list item', () => {
+		const html = assembleCvHtmlFromTailored({
+			template: getTemplate('harvard-college'),
+			lang: 'en',
+			headerLines: ['Jordan Example'],
+			sections: [
+				{
+					id: 'experience',
+					body: 'Engineer · Acme\n- Built a secure export with AWS\nLambda and S3.\n- Other win.'
+				}
+			]
+		});
+		expect(html).toContain('<li>Built a secure export with AWS Lambda and S3.</li>');
+		expect(html).toContain('<li>Other win.</li>');
+		expect(html).not.toMatch(/<li>Lambda/);
 	});
 });

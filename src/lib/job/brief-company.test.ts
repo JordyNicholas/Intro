@@ -24,6 +24,7 @@ describe('buildCompanyBriefingDeterministic', () => {
 		});
 		expect(briefing.summary).toMatch(/Acme Cloud/i);
 		expect(briefing.summary).toMatch(/Platform Engineer/i);
+		expect(briefing.summary).not.toMatch(/Company:\s*Acme/i);
 		expect(briefing.themes.length).toBeGreaterThan(0);
 		expect(briefing.via).toBe('deterministic');
 	});

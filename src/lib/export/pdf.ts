@@ -158,15 +158,20 @@ export async function buildPdfDocument(options: {
 	for (const line of options.lines) {
 		const size = line.title ? preset.title : line.heading ? preset.heading : preset.body;
 		const usedFont = pickFont(line, fonts);
-		const wrapped = wrapLine(line.text, usedFont, size, maxWidth);
+		const bulletMatch = line.text.match(/^([•\-\*])\s+(.*)$/);
+		const hang = bulletMatch ? 12 : 0;
+		const content = bulletMatch ? `${bulletMatch[1]} ${bulletMatch[2]}` : line.text;
+		const wrapped = wrapLine(content, usedFont, size, maxWidth - hang);
 		const ruleExtra = line.heading && !line.title ? 10 : 0;
 		const gapAfter = line.title || line.heading ? preset.afterHeading : preset.afterBody;
 		const blockHeight = wrapped.length * size * preset.lineHeight + ruleExtra + gapAfter;
 		ensureSpace(blockHeight);
 
-		for (const segment of wrapped) {
+		for (let i = 0; i < wrapped.length; i++) {
+			const segment = wrapped[i]!;
+			const x = MARGIN + (i === 0 ? 0 : hang);
 			page.drawText(segment, {
-				x: MARGIN,
+				x,
 				y: y - size,
 				size,
 				font: usedFont,

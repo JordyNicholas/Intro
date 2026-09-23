@@ -41,6 +41,8 @@
 	let busyCv = $state(false);
 	let lang = $state<'en' | 'pt'>('en');
 	let cvLang = $state<'en' | 'pt'>('en');
+	/** When both outputs exist, keep CV + letter language in sync by default. */
+	let langLocked = $state(true);
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	/** Lazy TipTap editor — loaded only when a draft exists (P1). */
@@ -51,6 +53,10 @@
 	const persistDraft = debounce((next: Application) => {
 		saveApplication(next);
 	}, 400);
+
+	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
+	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
+	const dualOutputs = $derived(showCv && showLetter);
 
 	$effect(() => {
 		if (!browser) return;
@@ -65,8 +71,26 @@
 		app = nextApp;
 		templates = nextTemplates;
 		letterTemplates = nextLetterTemplates;
-		if (nextApp?.letterLang) lang = nextApp.letterLang;
-		if (nextApp?.cvLang) cvLang = nextApp.cvLang;
+		if (nextApp) {
+			const cvDefault = getTemplate(nextApp.templateId).defaultLang ?? 'en';
+			const letterDefault =
+				getLetterTemplate(nextApp.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID).defaultLang ??
+				'en';
+			cvLang = nextApp.cvLang ?? cvDefault;
+			lang = nextApp.letterLang ?? letterDefault;
+			// Lock when both outputs share a language (or user never set either).
+			if (nextApp.outputs.includes('cv') && nextApp.outputs.includes('letter')) {
+				langLocked = !nextApp.cvLang || !nextApp.letterLang || nextApp.cvLang === nextApp.letterLang;
+				if (langLocked && !nextApp.cvLang && !nextApp.letterLang) {
+					// Prefer PT when either model defaults to PT (BR templates).
+					const shared = cvDefault === 'pt' || letterDefault === 'pt' ? 'pt' : 'en';
+					cvLang = shared;
+					lang = shared;
+				} else if (langLocked) {
+					lang = cvLang;
+				}
+			}
+		}
 		const connection = loadConnection();
 		reviseEnabled = Boolean(connection && connection.status === 'ready');
 		ready = true;
@@ -121,13 +145,61 @@
 
 	function setTemplate(id: string) {
 		if (!app) return;
-		persist({ ...app, templateId: id });
+		const tpl = getTemplate(id);
+		const nextLang = tpl.defaultLang ?? cvLang;
+		cvLang = nextLang;
+		if (langLocked && showLetter) lang = nextLang;
+		persist({
+			...app,
+			templateId: id,
+			cvLang: nextLang,
+			letterLang: langLocked && showLetter ? nextLang : app.letterLang
+		});
 	}
 
 	function setLetterTemplate(id: string) {
 		if (!app) return;
-		persist({ ...app, letterTemplateId: id });
+		const tpl = getLetterTemplate(id);
+		const nextLang = tpl.defaultLang ?? lang;
+		lang = nextLang;
+		if (langLocked && showCv) cvLang = nextLang;
+		persist({
+			...app,
+			letterTemplateId: id,
+			letterLang: nextLang,
+			cvLang: langLocked && showCv ? nextLang : app.cvLang
+		});
 		savePreferredLetterTemplateId(id);
+	}
+
+	function setCvLang(next: 'en' | 'pt') {
+		if (!app) return;
+		cvLang = next;
+		if (langLocked && showLetter) lang = next;
+		persist({
+			...app,
+			cvLang: next,
+			letterLang: langLocked && showLetter ? next : app.letterLang
+		});
+	}
+
+	function setLetterLang(next: 'en' | 'pt') {
+		if (!app) return;
+		lang = next;
+		if (langLocked && showCv) cvLang = next;
+		persist({
+			...app,
+			letterLang: next,
+			cvLang: langLocked && showCv ? next : app.cvLang
+		});
+	}
+
+	function toggleLangLock() {
+		langLocked = !langLocked;
+		if (langLocked && app && showCv && showLetter) {
+			lang = cvLang;
+			persist({ ...app, letterLang: cvLang, cvLang });
+		}
 	}
 
 	async function generateLetter() {
@@ -166,11 +238,14 @@
 				...app,
 				letterHtml: data.html,
 				letterLang: data.lang,
+				cvLang: langLocked && showCv ? data.lang : app.cvLang,
 				letterVia: data.via,
 				letterTemplateId: data.letterTemplateId ?? app.letterTemplateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
+			lang = data.lang;
+			if (langLocked && showCv) cvLang = data.lang;
 			notice = tailorFallbackNotice(
 				'Letter',
 				getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
@@ -225,10 +300,13 @@
 				...app,
 				cvHtml: data.html,
 				cvLang: data.lang,
+				letterLang: langLocked && showLetter ? data.lang : app.letterLang,
 				templateId: data.templateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
+			cvLang = data.lang;
+			if (langLocked && showLetter) lang = data.lang;
 			notice = tailorFallbackNotice(
 				'CV',
 				getTemplate(data.templateId).name,
@@ -396,7 +474,7 @@
 </svelte:head>
 
 {#if ready}
-	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+	<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 		{#if !app}
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
@@ -412,7 +490,7 @@
 					· {approvedFacts(app).length} approved facts
 				</p>
 				<p class="text-xs text-ink-muted" aria-hidden="true">
-					1 Facts → 2 Generate → 3 Edit → 4 Export
+					1 Facts → 2 Generate → 3 Edit & export
 				</p>
 			</div>
 
@@ -517,144 +595,171 @@
 			</section>
 
 			<section class="space-y-6 border-t border-rule/70 pt-8">
-				<div class="space-y-1">
-					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
-					<h2 class="font-display text-xl font-semibold">Build drafts</h2>
-					<p class="text-sm text-ink-muted">
-						Pick models, then generate. Edit and export come next.
-					</p>
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					<div class="space-y-1">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
+						<h2 class="font-display text-xl font-semibold">Build drafts</h2>
+						<p class="text-sm text-ink-muted">
+							Pick models, then generate. Edit and export sit beside each other when both outputs are on.
+						</p>
+					</div>
+					{#if dualOutputs}
+						<button
+							type="button"
+							class={langLocked ? 'chip-btn-active' : 'chip-btn'}
+							onclick={toggleLangLock}
+							title={langLocked
+								? 'CV and letter share one language'
+								: 'CV and letter languages are independent'}
+						>
+							{langLocked ? 'Language linked' : 'Language independent'}
+						</button>
+					{/if}
 				</div>
 
-				{#if app.outputs.includes('cv')}
-					<div class="space-y-3">
-						<div class="flex flex-wrap items-center justify-between gap-3">
-							<h3 class="font-display text-lg font-semibold">CV</h3>
-							<div class="flex flex-wrap gap-2">
-								<button
-									type="button"
-									class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-									onclick={() => (cvLang = 'en')}
-								>
-									EN
-								</button>
-								<button
-									type="button"
-									class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-									onclick={() => (cvLang = 'pt')}
-								>
-									PT
-								</button>
+				<div
+					class={dualOutputs
+						? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start'
+						: 'space-y-6'}
+				>
+					{#if showCv}
+						<div class="space-y-3 min-w-0">
+							<div class="flex flex-wrap items-center justify-between gap-3">
+								<h3 class="font-display text-lg font-semibold">CV</h3>
+								<div class="flex flex-wrap gap-2">
+									<button
+										type="button"
+										class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+										onclick={() => setCvLang('en')}
+									>
+										EN
+									</button>
+									<button
+										type="button"
+										class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+										onclick={() => setCvLang('pt')}
+									>
+										PT
+									</button>
+								</div>
 							</div>
+							<TemplatePicker
+								{templates}
+								selectedId={app.templateId ?? 'harvard-college'}
+								onSelect={setTemplate}
+								browseHref="/app/templates"
+								browseLabel="Browse templates"
+							/>
+							<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
+								{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
+							</button>
 						</div>
-						<TemplatePicker
-							{templates}
-							selectedId={app.templateId ?? 'harvard-college'}
-							onSelect={setTemplate}
-							browseHref="/app/templates"
-							browseLabel="Browse templates"
-						/>
-						<button type="button" class="btn-primary" disabled={busyCv} onclick={generateCv}>
-							{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
-						</button>
-					</div>
-				{/if}
+					{/if}
 
-				{#if app.outputs.includes('letter')}
-					<div class="space-y-3 {app.outputs.includes('cv') ? 'border-t border-rule/50 pt-6' : ''}">
-						<div class="flex flex-wrap items-center justify-between gap-3">
-							<h3 class="font-display text-lg font-semibold">Cover letter</h3>
-							<div class="flex flex-wrap gap-2">
-								<button
-									type="button"
-									class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-									onclick={() => (lang = 'en')}
-								>
-									EN
-								</button>
-								<button
-									type="button"
-									class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-									onclick={() => (lang = 'pt')}
-								>
-									PT
-								</button>
+					{#if showLetter}
+						<div class="space-y-3 min-w-0 {showCv && !dualOutputs ? 'border-t border-rule/50 pt-6' : ''}">
+							<div class="flex flex-wrap items-center justify-between gap-3">
+								<h3 class="font-display text-lg font-semibold">Cover letter</h3>
+								<div class="flex flex-wrap gap-2">
+									<button
+										type="button"
+										class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+										onclick={() => setLetterLang('en')}
+									>
+										EN
+									</button>
+									<button
+										type="button"
+										class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+										onclick={() => setLetterLang('pt')}
+									>
+										PT
+									</button>
+								</div>
 							</div>
+							<LetterTemplatePicker
+								templates={letterTemplates}
+								selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
+								onSelect={setLetterTemplate}
+							/>
+							<button type="button" class="btn-primary" disabled={busy} onclick={generateLetter}>
+								{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}
+							</button>
 						</div>
-						<LetterTemplatePicker
-							templates={letterTemplates}
-							selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
-							onSelect={setLetterTemplate}
-						/>
-						<button type="button" class="btn-primary" disabled={busy} onclick={generateLetter}>
-							{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}
-						</button>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			</section>
 
 			{#if app.cvHtml || app.letterHtml}
-				<section class="space-y-6 border-t border-rule/70 pt-8">
-					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit</p>
-						<h2 class="font-display text-xl font-semibold">Refine in place</h2>
-						<p class="text-sm text-ink-muted">
-							Edits save in this browser. Select text to rewrite in place when AI is connected.
-							Regenerate replaces the draft if you confirm.
-						</p>
-					</div>
-					{#if app.cvHtml}
-						<div class="space-y-2">
-							<h3 class="font-display text-lg font-semibold">CV draft</h3>
-							{#if LetterEditor}
-								<LetterEditor
-									html={app.cvHtml}
-									onChange={onCvChange}
-									{reviseEnabled}
-									onReviseSelection={reviseCvSelection}
-								/>
-							{:else}
-								<p class="text-sm text-ink-muted">Loading editor…</p>
-							{/if}
-						</div>
-					{/if}
-					{#if app.letterHtml}
-						<div class="space-y-2">
-							<h3 class="font-display text-lg font-semibold">Letter draft</h3>
-							{#if LetterEditor}
-								<LetterEditor
-									html={app.letterHtml}
-									onChange={onLetterChange}
-									{reviseEnabled}
-									onReviseSelection={reviseLetterSelection}
-								/>
-							{:else}
-								<p class="text-sm text-ink-muted">Loading editor…</p>
-							{/if}
-						</div>
-					{/if}
-				</section>
-
 				<section class="space-y-4 border-t border-rule/70 pt-8">
 					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">4 · Export</p>
-						<h2 class="font-display text-xl font-semibold">Download or print</h2>
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">3 · Edit & export</p>
+						<h2 class="font-display text-xl font-semibold">Refine and download</h2>
+						<p class="text-sm text-ink-muted">
+							Edits save in this browser. Select text to rewrite when AI is connected. Regenerate replaces
+							a draft if you confirm.
+						</p>
 					</div>
-					{#if app.cvHtml}
-						<div class="flex flex-wrap items-center gap-3">
-							<span class="text-sm text-ink-muted">CV</span>
-							<button type="button" class="btn-outline" onclick={exportCvDocx}>DOCX</button>
-							<button type="button" class="btn-outline" onclick={exportCvPdf}>PDF</button>
-							<button type="button" class="btn-outline" onclick={printCv}>Print</button>
-						</div>
-					{/if}
-					{#if app.letterHtml}
-						<div class="flex flex-wrap items-center gap-3">
-							<span class="text-sm text-ink-muted">Letter</span>
-							<button type="button" class="btn-outline" onclick={exportLetterDocx}>DOCX</button>
-							<button type="button" class="btn-outline" onclick={exportLetterPdf}>PDF</button>
-							<button type="button" class="btn-outline" onclick={printLetter}>Print</button>
-						</div>
-					{/if}
+
+					<div
+						class={app.cvHtml && app.letterHtml
+							? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start'
+							: 'space-y-6'}
+					>
+						{#if app.cvHtml}
+							<div class="min-w-0 space-y-3">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<h3 class="font-display text-lg font-semibold">CV draft</h3>
+									<div class="flex flex-wrap gap-2">
+										<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
+											>DOCX</button
+										>
+										<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}>PDF</button>
+										<button type="button" class="btn-outline text-xs" onclick={printCv}>Print</button>
+									</div>
+								</div>
+								{#if LetterEditor}
+									<LetterEditor
+										html={app.cvHtml}
+										onChange={onCvChange}
+										{reviseEnabled}
+										onReviseSelection={reviseCvSelection}
+									/>
+								{:else}
+									<p class="text-sm text-ink-muted">Loading editor…</p>
+								{/if}
+							</div>
+						{/if}
+
+						{#if app.letterHtml}
+							<div class="min-w-0 space-y-3">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+									<div class="flex flex-wrap gap-2">
+										<button type="button" class="btn-outline text-xs" onclick={exportLetterDocx}
+											>DOCX</button
+										>
+										<button type="button" class="btn-outline text-xs" onclick={exportLetterPdf}
+											>PDF</button
+										>
+										<button type="button" class="btn-outline text-xs" onclick={printLetter}
+											>Print</button
+										>
+									</div>
+								</div>
+								{#if LetterEditor}
+									<LetterEditor
+										html={app.letterHtml}
+										onChange={onLetterChange}
+										{reviseEnabled}
+										onReviseSelection={reviseLetterSelection}
+									/>
+								{:else}
+									<p class="text-sm text-ink-muted">Loading editor…</p>
+								{/if}
+							</div>
+						{/if}
+					</div>
 				</section>
 			{/if}
 

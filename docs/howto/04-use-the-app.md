@@ -32,8 +32,10 @@ Studio → **Applications** → new.
 1. Paste or fetch a **job** description.
 2. Optionally research the **company** (site / notes); approve proposed facts.
 3. Choose outputs: CV, letter, or both; set language where offered.
-4. Generate, then edit in the TipTap editors.
-5. Export **DOCX**, **PDF**, or print.
+4. On the application page: review facts (shared top), then generate — **CV and letter sit side by side** on wide screens (stacked on mobile).
+5. Edit in place and export **DOCX**, **PDF**, or print from each column.
+
+**Language:** EN/PT chips default from the selected CV/letter model (e.g. BR templates → PT). When both outputs are on, **Language linked** keeps them in sync; switch to independent if you need a mixed pack.
 
 Company facts start as **proposed**; generation uses **approved** facts (or an explicit approve-all).
 
