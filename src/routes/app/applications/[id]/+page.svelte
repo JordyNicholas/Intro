@@ -268,7 +268,7 @@
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
 		{:else}
-			<div class="space-y-2">
+			<div class="motion-rise space-y-2">
 				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
 				<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
 				<p class="text-sm text-ink-muted leading-relaxed">

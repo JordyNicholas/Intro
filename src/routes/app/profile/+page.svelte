@@ -182,7 +182,7 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
-	<div class="space-y-2">
+	<div class="motion-rise space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Profile</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight">
 			{profileSummaryLabel(profile)}

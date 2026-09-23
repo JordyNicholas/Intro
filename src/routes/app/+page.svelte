@@ -40,13 +40,13 @@
 
 {#if ready && connection}
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
-		<div class="space-y-3">
+		<div class="motion-rise space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Studio</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
 				Your applications
 			</h1>
 			<p class="max-w-xl text-ink-muted leading-relaxed">
-				AI: {connectionLabel(connection)}. Profile: {profileSummaryLabel(profile)}.
+				Connection: {connectionLabel(connection)}. Profile: {profileSummaryLabel(profile)}.
 			</p>
 			<div class="flex flex-wrap gap-3 pt-1">
 				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">
@@ -55,7 +55,7 @@
 			</div>
 		</div>
 
-		<section class="space-y-4 border-t border-rule/70 pt-8">
+		<section class="motion-rise motion-rise-delay-1 space-y-4 border-t border-rule/70 pt-8">
 			<h2 class="font-display text-xl font-semibold">Recent</h2>
 			{#if !applications.length}
 				<p class="text-sm text-ink-muted">
