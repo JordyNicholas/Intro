@@ -41,6 +41,8 @@ bun run desktop:dev
 # equivalent: INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev
 ```
 
+`desktop:dev` also enables optional durable sync at `./data/intro.db`. Intro creates the `data/` folder on first open if it is missing.
+
 Packaged installers: [desktop packaging](../reference/desktop-packaging.md). Releases: [release checklist](../reference/release-checklist.md).
 
 ---

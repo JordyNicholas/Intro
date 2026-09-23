@@ -1,10 +1,12 @@
 import { createClient, type Client } from '@libsql/client';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
+import { ensureLibsqlFileParentDir } from './file-url';
 import * as schema from './schema';
 
 export type IntroDb = LibSQLDatabase<typeof schema>;
 
 let cached: { client: Client; db: IntroDb } | null = null;
+let openError: Error | null = null;
 
 /**
  * Optional durable DB. Enabled when INTRO_DATABASE_URL is set
@@ -14,17 +16,30 @@ export function isDbEnabled(): boolean {
 	return Boolean(process.env.INTRO_DATABASE_URL?.trim());
 }
 
+/** Last client open failure (cleared on success). Useful for `/api/sync` error messages. */
+export function getDbOpenError(): Error | null {
+	return openError;
+}
+
 export function getDbClient(): Client | null {
 	const url = process.env.INTRO_DATABASE_URL?.trim();
 	if (!url) return null;
 	if (cached) return cached.client;
-	const client = createClient({
-		url,
-		authToken: process.env.INTRO_DATABASE_AUTH_TOKEN
-	});
-	const db = drizzle(client, { schema });
-	cached = { client, db };
-	return client;
+	if (openError) return null;
+	try {
+		ensureLibsqlFileParentDir(url);
+		const client = createClient({
+			url,
+			authToken: process.env.INTRO_DATABASE_AUTH_TOKEN
+		});
+		const db = drizzle(client, { schema });
+		cached = { client, db };
+		openError = null;
+		return client;
+	} catch (error) {
+		openError = error instanceof Error ? error : new Error(String(error));
+		return null;
+	}
 }
 
 export function getDb(): IntroDb | null {

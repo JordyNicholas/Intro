@@ -2,9 +2,21 @@ import { eq } from 'drizzle-orm';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { ensureSchema, getDb, isDbEnabled } from './client';
+import { ensureSchema, getDb, getDbOpenError, isDbEnabled } from './client';
 import { syncedState } from './schema';
 import type { SyncPrefs } from './sync-prefs';
+
+function dbUnavailable(): { ok: false; code: string; message: string } {
+	const openErr = getDbOpenError();
+	if (openErr) {
+		return {
+			ok: false,
+			code: 'db_open_failed',
+			message: openErr.message
+		};
+	}
+	return { ok: false, code: 'db_disabled', message: 'INTRO_DATABASE_URL is not configured.' };
+}
 
 export type { SyncPrefs } from './sync-prefs';
 
@@ -49,9 +61,7 @@ export async function upsertSyncedState(
 	payload: SyncPayload
 ): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
 	const db = getDb();
-	if (!db) {
-		return { ok: false, code: 'db_disabled', message: 'INTRO_DATABASE_URL is not configured.' };
-	}
+	if (!db) return dbUnavailable();
 	await ensureSchema();
 
 	const now = new Date().toISOString();
@@ -109,9 +119,7 @@ export async function loadSyncedState(deviceId: string): Promise<
 	| { ok: false; code: string; message: string }
 > {
 	const db = getDb();
-	if (!db) {
-		return { ok: false, code: 'db_disabled', message: 'INTRO_DATABASE_URL is not configured.' };
-	}
+	if (!db) return dbUnavailable();
 	await ensureSchema();
 	const rows = await db.select().from(syncedState).where(eq(syncedState.id, deviceId)).limit(1);
 	const row = rows[0];
