@@ -237,9 +237,7 @@
 				<p class="status-note" data-tone="ok" role="status">
 					<span class="status-note__label">Draft saved</span>
 					Your job-target progress is waiting.
-					<a class="text-accent" href={resolve('/app/applications/new')}
-						>Return to application</a
-					>
+					<a class="text-accent" href={resolve('/app/applications/new')}>Return to application</a>
 				</p>
 			{/if}
 		</div>

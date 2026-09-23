@@ -7,7 +7,7 @@ import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-templa
 
 vi.mock('$app/environment', () => ({ browser: true }));
 
-	const { hydrateFromMirrorIfEmpty } = await import('./mirror-client');
+const { hydrateFromMirrorIfEmpty } = await import('./mirror-client');
 
 const memory: Record<string, string> = {};
 

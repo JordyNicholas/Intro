@@ -317,11 +317,8 @@
 						<span class="text-ink-muted">Source:</span>
 						{app.job.source}{#if app.job.url}
 							·
-							<a
-								class="text-accent"
-								href={app.job.url}
-								target="_blank"
-								rel="external noreferrer">{app.job.url}</a
+							<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
+								>{app.job.url}</a
 							>
 						{/if}
 					</p>
