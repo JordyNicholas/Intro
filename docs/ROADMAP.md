@@ -30,7 +30,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | 6 | Letter generate + TipTap + export | **Done** | DOCX + pdf-lib PDF; print preview |
 | 7 | CV templates (3–5 + blank) + CV generate | **Done** | 5 curated + blank builder |
 | 8 | Desktop shell + CLI adapters | **Open** | Ollama done in-browser; CLI + Tauri still open |
-| 9 | Uploaded template → schema | **Open** | `kind: 'uploaded'` in schema only |
+| 9 | Uploaded template → schema | **Done** | DOCX/PDF → section-order map; `kind: 'uploaded'` |
 
 ---
 
@@ -41,7 +41,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | Landing + studio chrome | Brand-first landing; nav; connection chip | `src/routes/+page.svelte`, `StudioNav` |
 | AI setup | Wizard (API / Local / CLI / Manual); Gemini test + persist | `/setup/ai`, `POST /api/ai/test` |
 | Profile | File / URL / paste ingest, merge, manual editor | `/app/profile`, `api/profile/*` |
-| Templates | 5 CV models + blank; 5 letter models | `/app/templates`, `domain/template.ts`, `letter-template.ts` |
+| Templates | 5 CV models + blank + uploaded-from-file | `/app/templates`, `domain/template.ts`, `infer-template-schema.ts` |
 | Applications | Job URL→paste, company research, fact approve/reject | `/app/applications/new`, `[id]` |
 | Generate | CV + letter; LLM when provider ready, else deterministic | `api/generate/*`, `cv/tailor.ts`, `letter/tailor.ts` |
 | Edit | Shared TipTap editor for CV + letter HTML | `LetterEditor.svelte` |
@@ -91,7 +91,7 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 
 ### C — Templates & export (build order §9 + polish)
 
-10. **Uploaded template → schema** — DOCX/PDF upload → section-order map (inspiration, not pixel clone).
+10. ~~**Uploaded template → schema**~~ — **done** (heuristic heading map; user edits before save).
 11. ~~**PDF export adapter**~~ — **done** (`pdf-lib`; print remains as preview).
 12. ~~**Export UX**~~ — **done** (DOCX / PDF / Print on application detail).
 
@@ -117,7 +117,6 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 | Priority | PR theme | Unblocks |
 | -------- | -------- | -------- |
 | P2 | Desktop shell + CLI | Build order §8 |
-| P2 | Uploaded template → schema | Build order §9 |
 | P3 | Drizzle persistence | Survive browser clears; desktop file |
 | P3 | Playwright smoke | Release confidence |
 

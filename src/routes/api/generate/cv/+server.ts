@@ -2,8 +2,9 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
+import type { CvTemplate } from '$lib/domain/template';
 import { approvedFacts } from '$lib/domain/application';
-import { getTemplate } from '$lib/domain/template';
+import { getTemplate as getCuratedTemplate } from '$lib/domain/template';
 import { resolveProvider } from '$lib/ai/registry';
 import { tailorCv } from '$lib/cv/tailor';
 
@@ -13,6 +14,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		profile?: Profile;
 		connection?: AiConnection | null;
 		templateId?: string;
+		template?: CvTemplate;
 		lang?: 'en' | 'pt';
 	};
 	try {
@@ -48,7 +50,11 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const template = getTemplate(body.templateId ?? application.templateId);
+	const templateId = body.templateId ?? application.templateId;
+	const template =
+		body.template && (!templateId || body.template.id === templateId)
+			? body.template
+			: getCuratedTemplate(templateId);
 	const lang = body.lang ?? template.defaultLang ?? 'en';
 	const connection = body.connection ?? null;
 	const provider =

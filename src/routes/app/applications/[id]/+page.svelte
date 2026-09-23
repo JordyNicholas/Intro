@@ -168,6 +168,7 @@
 					profile,
 					connection,
 					templateId: app.templateId,
+					template: getTemplate(app.templateId),
 					lang: cvLang
 				})
 			});

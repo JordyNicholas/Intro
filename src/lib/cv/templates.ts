@@ -5,14 +5,10 @@ import {
 	CURATED_TEMPLATES,
 	CUSTOM_TEMPLATE_STORAGE_KEY,
 	PREFERRED_TEMPLATE_STORAGE_KEY,
-	getTemplate
+	getTemplate as getCuratedTemplate
 } from '$lib/domain/template';
 
-export function listTemplates(): CvTemplate[] {
-	const custom = loadCustomBlank();
-	if (!custom) return CURATED_TEMPLATES;
-	return CURATED_TEMPLATES.map((t) => (t.id === 'blank' ? custom : t));
-}
+export const UPLOADED_TEMPLATE_STORAGE_KEY = 'intro-uploaded-template-v1';
 
 export function loadCustomBlank(): CvTemplate | null {
 	if (!browser) return null;
@@ -25,6 +21,50 @@ export function loadCustomBlank(): CvTemplate | null {
 	} catch {
 		return null;
 	}
+}
+
+export function loadUploadedTemplate(): CvTemplate | null {
+	if (!browser) return null;
+	try {
+		const raw = localStorage.getItem(UPLOADED_TEMPLATE_STORAGE_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw) as CvTemplate;
+		if (parsed.id !== 'uploaded' || parsed.kind !== 'uploaded') return null;
+		return parsed;
+	} catch {
+		return null;
+	}
+}
+
+export function listTemplates(): CvTemplate[] {
+	const custom = loadCustomBlank();
+	const uploaded = loadUploadedTemplate();
+	let list = CURATED_TEMPLATES.map((t) => (t.id === 'blank' && custom ? custom : t));
+	if (uploaded) {
+		list = [...list.filter((t) => t.id !== 'uploaded'), uploaded];
+	}
+	return list;
+}
+
+/** Resolve curated, blank custom, or uploaded templates (browser or server-passed). */
+export function resolveTemplate(
+	id: string | undefined | null,
+	extras?: { blank?: CvTemplate | null; uploaded?: CvTemplate | null }
+): CvTemplate {
+	if (id === 'uploaded') {
+		const uploaded = extras?.uploaded ?? (browser ? loadUploadedTemplate() : null);
+		if (uploaded) return uploaded;
+	}
+	if (id === 'blank') {
+		const blank = extras?.blank ?? (browser ? loadCustomBlank() : null);
+		if (blank) return blank;
+	}
+	return getCuratedTemplate(id);
+}
+
+/** Alias — prefer resolveTemplate when custom/uploaded may apply. */
+export function getTemplate(id: string | undefined | null): CvTemplate {
+	return resolveTemplate(id);
 }
 
 export function saveCustomBlank(sections: CvSectionId[]): CvTemplate {
@@ -49,6 +89,23 @@ export function saveCustomBlank(sections: CvSectionId[]): CvTemplate {
 	return blank;
 }
 
+export function saveUploadedTemplate(template: CvTemplate): CvTemplate {
+	const toSave: CvTemplate = {
+		...template,
+		id: 'uploaded',
+		kind: 'uploaded'
+	};
+	if (browser) {
+		localStorage.setItem(UPLOADED_TEMPLATE_STORAGE_KEY, JSON.stringify(toSave));
+	}
+	return toSave;
+}
+
+export function clearUploadedTemplate(): void {
+	if (!browser) return;
+	localStorage.removeItem(UPLOADED_TEMPLATE_STORAGE_KEY);
+}
+
 export function loadPreferredTemplateId(): string {
 	if (!browser) return 'harvard-college';
 	try {
@@ -63,4 +120,4 @@ export function savePreferredTemplateId(id: string): void {
 	localStorage.setItem(PREFERRED_TEMPLATE_STORAGE_KEY, id);
 }
 
-export { getTemplate, CURATED_TEMPLATES, ALL_SECTIONS };
+export { CURATED_TEMPLATES, ALL_SECTIONS };
