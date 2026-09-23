@@ -24,12 +24,12 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | - | --------- | ------ | ----- |
 | 1 | Docs lock | **Done** | Design + reference docs; keep in sync with code |
 | 2 | SvelteKit + Bun + branding + landing | **Done** | Ink-on-vellum, Newsreader, `/` |
-| 3 | AI wizard + `LlmProvider` (noop + Gemini) | **Done** | Other providers: wizard UI only |
+| 3 | AI wizard + `LlmProvider` (noop + Gemini) | **Done** | OpenAI / OpenRouter / Ollama also wired; CLI still desktop-gated |
 | 4 | Profile ingest + store | **Done** | PDF/DOCX, paste, **and** URL (best-effort); heuristic structure (LLM prompts ready, unused) |
 | 5 | Job ingest + company ladder + fact approval | **Done** | Deterministic extract; LLM extract prompts ready |
 | 6 | Letter generate + TipTap + export | **Done** | DOCX wired; PDF = browser print |
 | 7 | CV templates (3–5 + blank) + CV generate | **Done** | 5 curated + blank builder |
-| 8 | Desktop shell + CLI / Ollama adapters | **Open** | Blocks CLI kind; Ollama/OpenAI/OpenRouter adapters |
+| 8 | Desktop shell + CLI adapters | **Open** | Ollama done in-browser; CLI + Tauri still open |
 | 9 | Uploaded template → schema | **Open** | `kind: 'uploaded'` in schema only |
 
 ---
@@ -43,7 +43,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | Profile | File / URL / paste ingest, merge, manual editor | `/app/profile`, `api/profile/*` |
 | Templates | 5 CV models + blank; 5 letter models | `/app/templates`, `domain/template.ts`, `letter-template.ts` |
 | Applications | Job URL→paste, company research, fact approve/reject | `/app/applications/new`, `[id]` |
-| Generate | CV + letter; LLM when Gemini ready, else deterministic | `api/generate/*`, `cv/tailor.ts`, `letter/tailor.ts` |
+| Generate | CV + letter; LLM when provider ready, else deterministic | `api/generate/*`, `cv/tailor.ts`, `letter/tailor.ts` |
 | Edit | Shared TipTap editor for CV + letter HTML | `LetterEditor.svelte` |
 | Export | DOCX download; print-to-PDF | `cv/export.ts`, `letter/export.ts` |
 | Prompts | Factory + guardrails; tailor + briefing + connection_test wired | `src/lib/ai/prompts/` |
@@ -56,7 +56,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 
 | Item | Today | Target |
 | ---- | ----- | ------ |
-| Non-Gemini providers | Wizard lists OpenAI / OpenRouter / Ollama; test returns “not wired” | Full `LlmProvider` adapters + connection test |
+| Non-Gemini providers | OpenAI / OpenRouter / Ollama wired | CLI still desktop-gated |
 | CLI kind | Blocked with `external_blocked` in browser | Desktop shell + CLI adapter |
 | Secrets | `apiKey` in `localStorage` (plaintext) | Vault / OS keychain via `secretRef` |
 | Persistence | `localStorage` | Drizzle + libSQL (desktop file) / optional Turso |
@@ -75,9 +75,9 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 
 ### A — Close the AI surface (browser)
 
-1. **OpenAI adapter** — `completeJson` + connection test; registry entry.
-2. **OpenRouter adapter** — same pattern; reuse OpenAI-compatible client if possible.
-3. **Ollama adapter** — local endpoint + `/api/tags` reachability + JSON generate.
+1. ~~**OpenAI adapter**~~ — **done**
+2. ~~**OpenRouter adapter**~~ — **done**
+3. ~~**Ollama adapter**~~ — **done**
 4. **Secret handling** — stop persisting raw keys in plain `localStorage`; session vault or encrypted store; align with `secretRef` in `AiConnection`.
 5. **Optional LLM ingest/extract** — wire `ingest_*` / `normalize_profile` / `extract_*` behind feature flags or “assist” toggle; keep heuristic fallback.
 
@@ -115,8 +115,6 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 
 | Priority | PR theme | Unblocks |
 | -------- | -------- | -------- |
-| P0 | OpenAI + OpenRouter adapters | Real BYOK beyond Gemini |
-| P0 | Ollama adapter | Local kind in browser/dev |
 | P1 | Secret vault / no plaintext keys | Trust bar before desktop |
 | P1 | PDF export adapter | Matches “export DOCX \| PDF” promise |
 | P2 | Desktop shell + CLI | Build order §8 |

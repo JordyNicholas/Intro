@@ -1,5 +1,6 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import { geminiModelNotFoundMessage, normalizeGeminiModelId } from './gemini-model';
+import { extractJson, withTimeout } from './json-response';
 
 type GeminiOptions = {
 	apiKey: string;
@@ -7,18 +8,6 @@ type GeminiOptions = {
 	baseUrl?: string;
 	timeoutMs?: number;
 };
-
-function extractJson(text: string): unknown {
-	const trimmed = text.trim();
-	const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
-	const candidate = fenced?.[1]?.trim() ?? trimmed;
-	const start = candidate.indexOf('{');
-	const end = candidate.lastIndexOf('}');
-	if (start === -1 || end === -1 || end < start) {
-		throw new Error('Model response did not contain JSON.');
-	}
-	return JSON.parse(candidate.slice(start, end + 1));
-}
 
 export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 	const base = (options.baseUrl?.replace(/\/$/, '') ||
@@ -49,17 +38,15 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 
 			// Match Google AI Studio’s sample: path + X-goog-api-key (not ?key=).
 			const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-			try {
+			return withTimeout(timeoutMs, async (signal) => {
 				const response = await fetch(url, {
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',
 						'X-goog-api-key': options.apiKey
 					},
-					signal: controller.signal,
+					signal,
 					body: JSON.stringify({
 						contents: [{ role: 'user', parts: [{ text: prompt }] }],
 						generationConfig: {
@@ -98,16 +85,7 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 					});
 				}
 				return extractJson(text) as T;
-			} catch (error) {
-				if (error instanceof Error && error.name === 'AbortError') {
-					throw Object.assign(new Error(`Timed out after ${timeoutMs}ms.`), {
-						code: 'timeout'
-					});
-				}
-				throw error;
-			} finally {
-				clearTimeout(timer);
-			}
+			});
 		}
 	};
 }

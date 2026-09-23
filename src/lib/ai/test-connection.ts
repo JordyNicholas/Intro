@@ -1,4 +1,6 @@
 import type { AiConnection, ConnectionTestResult } from '$lib/domain/ai-connection';
+import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
+import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
 
@@ -16,32 +18,40 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		};
 	}
 
-	if (connection.kind === 'local') {
-		return {
-			ok: false,
-			code: 'unreachable',
-			message: 'Ollama adapter lands next — use Gemini API or Manual only for this build.'
-		};
-	}
-
-	if (
-		connection.kind === 'api' &&
-		connection.provider !== 'gemini' &&
-		connection.provider !== 'noop'
-	) {
-		return {
-			ok: false,
-			code: 'unreachable',
-			message: `${connection.provider} adapter is not wired yet. Use Gemini, or Manual only.`
-		};
-	}
-
-	if (connection.provider === 'gemini' && !connection.apiKey?.trim()) {
+	if (connection.kind === 'api' && !connection.apiKey?.trim() && connection.provider !== 'noop') {
 		return { ok: false, code: 'unauthorized', message: 'API key is required.' };
 	}
 
 	if (!connection.model?.trim()) {
 		return { ok: false, code: 'model_not_found', message: 'Model id is required.' };
+	}
+
+	if (connection.kind === 'local' && connection.provider === 'ollama') {
+		const endpoint = connection.endpoint?.trim() || DEFAULT_ENDPOINTS.ollama;
+		try {
+			const { names } = await listOllamaModels(endpoint);
+			if (names.length === 0) {
+				return {
+					ok: false,
+					code: 'model_not_found',
+					message: `Ollama is reachable at ${endpoint}, but no models are installed. Run ollama pull ${connection.model}.`
+				};
+			}
+			if (!ollamaModelAvailable(names, connection.model)) {
+				return {
+					ok: false,
+					code: 'model_not_found',
+					message: `Model "${connection.model}" is not on this Ollama daemon. Available: ${names.slice(0, 8).join(', ')}${names.length > 8 ? '…' : ''}.`
+				};
+			}
+		} catch (error) {
+			const code =
+				error && typeof error === 'object' && 'code' in error
+					? String((error as { code: string }).code)
+					: 'unreachable';
+			const message = error instanceof Error ? error.message : 'Ollama not reachable.';
+			return { ok: false, code, message };
+		}
 	}
 
 	const provider = resolveProvider(connection);
@@ -59,7 +69,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		const result = await provider.completeJson<{ ok?: boolean }>({
 			messages: ping.messages,
 			schema: ping.schema,
-			timeoutMs: 30_000
+			timeoutMs: connection.kind === 'local' ? 60_000 : 30_000
 		});
 
 		if (result?.ok !== true) {
