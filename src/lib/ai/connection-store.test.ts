@@ -10,6 +10,7 @@ const ready: AiConnection = {
 	kind: 'api',
 	provider: 'gemini',
 	model: 'gemini-flash-latest',
+	apiKey: 'sk-test',
 	status: 'ready'
 };
 
@@ -42,5 +43,14 @@ describe('connection session helpers', () => {
 	it('labels connected providers', () => {
 		expect(connectionLabel(ready)).toBe('Connected · gemini · gemini-flash-latest');
 		expect(connectionLabel(manual)).toBe('Manual only');
+		expect(
+			connectionLabel({
+				kind: 'api',
+				provider: 'openai',
+				model: 'gpt-4.1-mini',
+				status: 'ready',
+				secretRef: 'session'
+			})
+		).toBe('Connected · openai · gpt-4.1-mini · re-enter key');
 	});
 });

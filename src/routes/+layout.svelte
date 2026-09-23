@@ -8,6 +8,7 @@
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
 	import {
 		connectionLabel,
+		connectionMissingApiKey,
 		hasConfiguredConnection,
 		loadConnection,
 		studioHomeHref
@@ -56,7 +57,7 @@
 							href="/setup/ai"
 							class="shrink-0 text-sm text-accent underline-offset-4 hover:underline"
 						>
-							Change connection
+							{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}
 						</a>
 					{/if}
 				</div>
