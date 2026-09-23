@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { Application, CompanyFact } from '$lib/domain/application';
 	import { approvedFacts } from '$lib/domain/application';
@@ -37,7 +38,7 @@
 	$effect(() => {
 		if (!browser) return;
 		if (!loadConnection()) {
-			goto('/setup/ai');
+			goto(resolve('/setup/ai'));
 			return;
 		}
 		const id = page.params.id;
@@ -211,13 +212,13 @@
 
 	async function exportLetterDocx() {
 		if (!app?.letterHtml) return;
-		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
 	}
 
 	async function exportLetterPdf() {
 		if (!app?.letterHtml) return;
-		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterPdf({ html: app.letterHtml, filename: `${safe}.pdf` });
 	}
 
@@ -228,13 +229,13 @@
 
 	async function exportCvDocx() {
 		if (!app?.cvHtml) return;
-		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
 	}
 
 	async function exportCvPdf() {
 		if (!app?.cvHtml) return;
-		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvPdf({ html: app.cvHtml, filename: `${safe}_cv.pdf` });
 	}
 
@@ -253,7 +254,7 @@
 			return;
 		}
 		deleteApplication(app.id);
-		goto('/app');
+		goto(resolve('/app'));
 	}
 </script>
 
@@ -265,7 +266,7 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 		{#if !app}
 			<p class="text-ink-muted">{notice}</p>
-			<a href="/app" class="btn-secondary self-start no-underline">Back to studio</a>
+			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
 		{:else}
 			<div class="space-y-2">
 				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
@@ -316,7 +317,7 @@
 						<span class="text-ink-muted">Source:</span>
 						{app.job.source}{#if app.job.url}
 							·
-							<a class="text-accent" href={app.job.url} target="_blank" rel="noreferrer"
+							<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
 								>{app.job.url}</a
 							>
 						{/if}
@@ -343,7 +344,7 @@
 					</p>
 				{:else}
 					<ul class="divide-y divide-rule/70 border-y border-rule/70">
-						{#each app.companyFacts as fact}
+						{#each app.companyFacts as fact (fact.id)}
 							<li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
 								<div class="min-w-0 space-y-2">
 									<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
@@ -483,7 +484,7 @@
 			{/if}
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<a href="/app" class="btn-outline no-underline">Back to studio</a>
+				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
 				<button type="button" class="btn-outline text-danger" onclick={remove}>Delete</button>
 			</div>
 		{/if}

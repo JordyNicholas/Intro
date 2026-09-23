@@ -29,7 +29,6 @@
 </script>
 
 {#if open}
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		class="sample-cv-dialog"
 		role="dialog"
@@ -52,6 +51,7 @@
 				<button type="button" class="btn-outline" onclick={onClose}>Close</button>
 			</div>
 			<div class="sample-cv-dialog__paper">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 				{@html html}
 			</div>
 		</div>

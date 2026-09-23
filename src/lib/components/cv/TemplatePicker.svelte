@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePreview from './TemplatePreview.svelte';
 	import SampleCvDialog from './SampleCvDialog.svelte';
@@ -43,7 +44,7 @@
 				</p>
 			{/if}
 			<div class="flex flex-wrap gap-2 pt-1" role="listbox" aria-label="CV templates">
-				{#each templates as tpl}
+				{#each templates as tpl (tpl.id)}
 					<button
 						type="button"
 						role="option"
@@ -57,7 +58,13 @@
 			</div>
 			{#if browseHref}
 				<p class="text-xs text-ink-muted">
-					<a href={browseHref} class="text-accent">{browseLabel}</a> for sources and blank builder.
+					<a
+						href={resolve(
+							browseHref as '/app/templates' | '/app/templates?return=/app/applications/new'
+						)}
+						class="text-accent">{browseLabel}</a
+					>
+					for sources and blank builder.
 				</p>
 			{/if}
 		</div>

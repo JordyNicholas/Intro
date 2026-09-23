@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { resolve } from '$app/paths';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import {
 		connectionLabel,
@@ -26,15 +27,21 @@
 	<header class="mx-auto flex w-full max-w-5xl items-center justify-end px-4 py-5 sm:px-6">
 		<nav aria-label="Primary" class="flex flex-wrap items-center gap-4">
 			{#if configured}
-				<a href="/app" class="text-sm font-medium text-accent underline-offset-4 hover:underline">
+				<a
+					href={resolve('/app')}
+					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
+				>
 					Open studio
 				</a>
-				<a href="/setup/ai" class="text-sm text-ink-muted underline-offset-4 hover:underline">
+				<a
+					href={resolve('/setup/ai')}
+					class="text-sm text-ink-muted underline-offset-4 hover:underline"
+				>
 					AI settings
 				</a>
 			{:else}
 				<a
-					href="/setup/ai"
+					href={resolve('/setup/ai')}
 					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 				>
 					Configure AI
@@ -68,10 +75,10 @@
 
 			<div class="motion-rise motion-rise-delay-2 flex flex-wrap items-center gap-3">
 				{#if configured}
-					<a href="/app" class="btn-primary no-underline">Open studio</a>
-					<a href="/setup/ai" class="btn-secondary no-underline">Change AI settings</a>
+					<a href={resolve('/app')} class="btn-primary no-underline">Open studio</a>
+					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">Change AI settings</a>
 				{:else}
-					<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
+					<a href={resolve('/setup/ai')} class="btn-primary no-underline">Configure AI</a>
 					<a href="#how" class="btn-secondary no-underline">See how it works</a>
 				{/if}
 			</div>
@@ -91,7 +98,7 @@
 			</div>
 
 			<ol class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-				{#each [{ title: 'Import profile', body: 'PDF or DOCX first, then LinkedIn URL or paste — all become a structured profile you can edit.' }, { title: 'Pick a model', body: 'Choose a curated template, start from blank, or upload a model as structure inspiration.' }, { title: 'Target the job', body: 'Paste a job URL (or the description). Approve company facts before they enter the draft.' }, { title: 'Edit & export', body: 'Generate CV, letter, or both. Edit in-app, then download DOCX or PDF.' }] as step, i}
+				{#each [{ title: 'Import profile', body: 'PDF or DOCX first, then LinkedIn URL or paste — all become a structured profile you can edit.' }, { title: 'Pick a model', body: 'Choose a curated template, start from blank, or upload a model as structure inspiration.' }, { title: 'Target the job', body: 'Paste a job URL (or the description). Approve company facts before they enter the draft.' }, { title: 'Edit & export', body: 'Generate CV, letter, or both. Edit in-app, then download DOCX or PDF.' }] as step, i (step.title)}
 					<li class="flex flex-col gap-2">
 						<span class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{String(i + 1).padStart(2, '0')}
@@ -104,9 +111,9 @@
 
 			<div>
 				{#if configured}
-					<a href="/app" class="btn-primary no-underline">Open studio</a>
+					<a href={resolve('/app')} class="btn-primary no-underline">Open studio</a>
 				{:else}
-					<a href="/setup/ai" class="btn-primary no-underline">Configure AI</a>
+					<a href={resolve('/setup/ai')} class="btn-primary no-underline">Configure AI</a>
 				{/if}
 			</div>
 		</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { Profile } from '$lib/domain/profile';
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
@@ -309,7 +310,7 @@
 
 			<div class="space-y-2">
 				<h2 class="font-display text-xl font-semibold">Experience ({profile.experience.length})</h2>
-				{#each profile.experience as job, i}
+				{#each profile.experience as job, i (job.id)}
 					<div class="space-y-2 border-t border-rule/50 pt-3">
 						<input class="field-input" placeholder="Title" bind:value={job.title} />
 						<input class="field-input" placeholder="Company" bind:value={job.company} />
@@ -348,13 +349,15 @@
 			<div class="flex flex-wrap gap-3 pt-2">
 				<button type="button" class="btn-primary" onclick={persistEdits}>Save profile</button>
 				{#if returnTo === '/app/applications/new'}
-					<a href="/app/applications/new" class="btn-primary no-underline">Continue to job</a>
+					<a href={resolve('/app/applications/new')} class="btn-primary no-underline"
+						>Continue to job</a
+					>
 				{/if}
 				<button type="button" class="btn-outline" onclick={resetProfile}>Clear</button>
-				<a href="/app" class="btn-outline no-underline">Back to studio</a>
+				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
 			</div>
 		</section>
 	{:else}
-		<a href="/app" class="btn-outline self-start no-underline">Back to studio</a>
+		<a href={resolve('/app')} class="btn-outline self-start no-underline">Back to studio</a>
 	{/if}
 </div>

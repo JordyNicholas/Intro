@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
 	const links = [
@@ -23,10 +24,10 @@
 
 <nav class="studio-nav" aria-label="Studio">
 	<ul class="flex flex-wrap items-center gap-x-5 gap-y-2">
-		{#each links as link}
+		{#each links as link (link.href)}
 			<li>
 				<a
-					href={link.href}
+					href={resolve(link.href)}
 					class="studio-nav__link no-underline {link.match(page.url.pathname)
 						? 'studio-nav__link--active'
 						: ''}"

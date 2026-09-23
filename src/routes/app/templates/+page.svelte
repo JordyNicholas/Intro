@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { loadConnection } from '$lib/ai/connection-store';
@@ -66,7 +67,7 @@
 	onMount(() => {
 		if (!browser) return;
 		if (!loadConnection()) {
-			goto('/setup/ai');
+			goto(resolve('/setup/ai'));
 			return;
 		}
 		refreshTemplates();
@@ -236,7 +237,7 @@
 				<p class="status-note" data-tone="ok" role="status">
 					<span class="status-note__label">Draft saved</span>
 					Your job-target progress is waiting.
-					<a class="text-accent" href="/app/applications/new">Return to application</a>
+					<a class="text-accent" href={resolve('/app/applications/new')}>Return to application</a>
 				</p>
 			{/if}
 		</div>
@@ -255,7 +256,7 @@
 		{/if}
 
 		<ul class="space-y-10">
-			{#each templates.filter((t) => t.kind === 'curated') as tpl}
+			{#each templates.filter((t) => t.kind === 'curated') as tpl (tpl.id)}
 				<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
 					<div class="shrink-0 space-y-1">
 						<TemplatePreview template={tpl} size="md" onOpenSample={() => (sampleTemplate = tpl)} />
@@ -282,8 +283,11 @@
 						{#if tpl.source}
 							<p class="text-xs text-ink-muted leading-relaxed">
 								Source: {tpl.source.name} — {tpl.source.org}.
-								<a class="text-accent" href={tpl.source.url} target="_blank" rel="noreferrer"
-									>{tpl.source.url}</a
+								<a
+									class="text-accent"
+									href={tpl.source.url}
+									target="_blank"
+									rel="external noreferrer">{tpl.source.url}</a
 								>
 							</p>
 							<p class="text-xs text-ink-muted italic">{tpl.source.notes}</p>
@@ -323,7 +327,7 @@
 					</div>
 
 					<div class="flex flex-wrap gap-2" role="group" aria-label="Blank CV sections">
-						{#each ALL_SECTIONS as sid}
+						{#each ALL_SECTIONS as sid (sid)}
 							<button
 								type="button"
 								class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
@@ -337,7 +341,7 @@
 
 					{#if blankOrder.length}
 						<ol class="space-y-2">
-							{#each blankOrder as sid, i}
+							{#each blankOrder as sid, i (sid)}
 								<li
 									class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
 								>
@@ -415,7 +419,7 @@
 						</label>
 
 						<div class="flex flex-wrap gap-2" role="group" aria-label="Uploaded CV sections">
-							{#each ALL_SECTIONS as sid}
+							{#each ALL_SECTIONS as sid (sid)}
 								<button
 									type="button"
 									class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
@@ -429,7 +433,7 @@
 
 						{#if uploadOrder.length}
 							<ol class="space-y-2">
-								{#each uploadOrder as sid, i}
+								{#each uploadOrder as sid, i (sid)}
 									<li
 										class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
 									>
@@ -466,9 +470,11 @@
 
 		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-8">
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
-				<a href="/app/applications/new" class="btn-primary no-underline">Return to application</a>
+				<a href={resolve('/app/applications/new')} class="btn-primary no-underline"
+					>Return to application</a
+				>
 			{/if}
-			<a href="/app" class="btn-outline no-underline">Back to studio</a>
+			<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
 		</div>
 	</div>
 {/if}

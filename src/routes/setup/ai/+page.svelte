@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		DEFAULT_ENDPOINTS,
@@ -21,7 +22,6 @@
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
-	type Step = (typeof steps)[number];
 
 	let stepIndex = $state(0);
 	let kind = $state<AiKind | null>(null);
@@ -152,12 +152,12 @@
 		}
 		if (kind === 'manual') {
 			saveConnection(buildConnection('manual'));
-			void goto('/app');
+			void goto(resolve('/app'));
 			return;
 		}
 		if (!testResult?.ok) return;
 		saveConnection(buildConnection('ready'));
-		void goto('/app');
+		void goto(resolve('/app'));
 	}
 
 	function back() {
@@ -190,7 +190,7 @@
 			{connectionLabel(existing)}
 		</div>
 		<div class="flex flex-wrap gap-3">
-			<a href="/app" class="btn-primary no-underline">Continue to studio</a>
+			<a href={resolve('/app')} class="btn-primary no-underline">Continue to studio</a>
 			<button type="button" class="btn-outline" onclick={() => (changing = true)}>
 				Change connection
 			</button>
@@ -218,7 +218,7 @@
 
 		<!-- progress -->
 		<ol class="wizard-steps" aria-label="Setup steps">
-			{#each steps as s, i}
+			{#each steps as s, i (s)}
 				<li
 					class="wizard-steps__item"
 					data-active={i === stepIndex}
@@ -233,7 +233,7 @@
 
 		{#if step === 'kind'}
 			<div class="grid gap-3" role="list">
-				{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option}
+				{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
 					<button
 						type="button"
 						class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
@@ -246,7 +246,7 @@
 			</div>
 		{:else if step === 'provider'}
 			<div class="grid gap-3">
-				{#each providers as p}
+				{#each providers as p (p.id)}
 					<button
 						type="button"
 						class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent"
@@ -315,7 +315,7 @@
 							<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
 						</p>
 						<ul class="grid gap-2" role="list">
-							{#each GEMINI_SUGGESTED_MODELS as suggestion}
+							{#each GEMINI_SUGGESTED_MODELS as suggestion (suggestion.id)}
 								<li>
 									<button
 										type="button"
@@ -347,7 +347,7 @@
 							{/if}
 						</p>
 						<ul class="grid gap-2" role="list">
-							{#each otherSuggestions as suggestion}
+							{#each otherSuggestions as suggestion (suggestion.id)}
 								<li>
 									<button
 										type="button"
