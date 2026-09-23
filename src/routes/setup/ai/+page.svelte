@@ -768,6 +768,14 @@
 									{#if testResult.code}
 										<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
 									{/if}
+									{#if testResult.detail}
+										<div class="mt-3 space-y-1">
+											<span class="block text-sm font-medium text-ink">Provider response</span>
+											<pre
+												class="max-h-48 overflow-auto whitespace-pre-wrap break-words border border-rule/70 bg-vellum/40 px-3 py-2 font-mono text-xs text-ink"
+											>{testResult.detail}</pre>
+										</div>
+									{/if}
 								{/if}
 							</div>
 						{/if}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createNoopProvider } from './noop';
-import { testConnection } from './test-connection';
+import {
+	coercePingPayload,
+	formatTestDetail,
+	isConnectionPingOk,
+	testConnection
+} from './test-connection';
 import type { AiConnection } from '$lib/domain/ai-connection';
 
 describe('noop provider', () => {
@@ -14,6 +19,29 @@ describe('noop provider', () => {
 			}
 		});
 		expect(result.ok).toBe(true);
+	});
+});
+
+describe('connection ping helpers', () => {
+	it('accepts common ok shapes', () => {
+		expect(isConnectionPingOk({ ok: true })).toBe(true);
+		expect(isConnectionPingOk({ ok: 'true' })).toBe(true);
+		expect(isConnectionPingOk({ ok: false })).toBe(false);
+		expect(isConnectionPingOk({ type: 'result', result: '{"ok":true}' })).toBe(false);
+	});
+
+	it('coerces Cursor envelopes into the inner payload', () => {
+		expect(
+			coercePingPayload({
+				type: 'result',
+				is_error: false,
+				result: '{"ok":true}'
+			})
+		).toEqual({ ok: true });
+	});
+
+	it('formats detail for the wizard', () => {
+		expect(formatTestDetail({ ok: false, reason: 'nope' })).toContain('"ok": false');
 	});
 });
 

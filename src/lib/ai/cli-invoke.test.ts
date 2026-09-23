@@ -74,6 +74,7 @@ gpt-5.6-medium - GPT-5.6
 		expect(unwrapCliStdout('cursor-cli', stdout)).toBe('{"ok":true}');
 		expect(unwrapCliStdout('gemini-cli', stdout).startsWith('{')).toBe(true);
 		expect(unwrapCliStdout('cursor-cli', 'plain text ok')).toBe('plain text ok');
+		expect(unwrapCliStdout('cursor-cli', `noise\n${stdout}\n`)).toBe('{"ok":true}');
 	});
 
 	it('surfaces Cursor envelope errors', () => {
