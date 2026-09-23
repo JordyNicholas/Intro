@@ -4,6 +4,59 @@ import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
+import { extractJson } from './json-response';
+
+const DETAIL_MAX = 1_200;
+
+/** Format a provider payload for the wizard failure panel. */
+export function formatTestDetail(value: unknown, max = DETAIL_MAX): string {
+	const text =
+		typeof value === 'string'
+			? value
+			: (() => {
+					try {
+						return JSON.stringify(value, null, 2);
+					} catch {
+						return String(value);
+					}
+				})();
+	const trimmed = text.trim();
+	if (trimmed.length <= max) return trimmed;
+	return `${trimmed.slice(0, max)}…`;
+}
+
+/** Accept common ping shapes (`true`, `"true"`, `1`) after JSON parse. */
+export function isConnectionPingOk(value: unknown): boolean {
+	if (!value || typeof value !== 'object') return false;
+	const record = value as Record<string, unknown>;
+	// Cursor print envelope accidentally parsed as the ping body
+	if ('result' in record && (record.type === 'result' || typeof record.is_error === 'boolean')) {
+		return false;
+	}
+	const ok = record.ok;
+	return ok === true || ok === 'true' || ok === 1;
+}
+
+/**
+ * If completeJson returned a Cursor print envelope, peel `.result` and re-parse.
+ */
+export function coercePingPayload(value: unknown): unknown {
+	if (!value || typeof value !== 'object') return value;
+	const record = value as Record<string, unknown>;
+	const looksLikeEnvelope =
+		'result' in record && (record.type === 'result' || typeof record.is_error === 'boolean');
+	if (!looksLikeEnvelope) return value;
+	const inner = record.result;
+	if (typeof inner === 'string') {
+		try {
+			return extractJson(inner);
+		} catch {
+			return { __raw: inner };
+		}
+	}
+	if (inner && typeof inner === 'object') return inner;
+	return value;
+}
 
 export async function testConnection(connection: AiConnection): Promise<ConnectionTestResult> {
 	if (connection.kind === 'manual') {
@@ -70,17 +123,19 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 	const started = Date.now();
 	try {
 		const ping = buildPrompt('connection_test', {});
-		const result = await provider.completeJson<{ ok?: boolean }>({
+		const rawResult = await provider.completeJson<unknown>({
 			messages: ping.messages,
 			schema: ping.schema,
 			timeoutMs: connection.kind === 'local' || connection.kind === 'cli' ? 60_000 : 30_000
 		});
+		const result = coercePingPayload(rawResult);
 
-		if (result?.ok !== true) {
+		if (!isConnectionPingOk(result)) {
 			return {
 				ok: false,
 				code: 'invalid_json',
-				message: 'Model responded, but the ping payload was not {"ok":true}.'
+				message: 'Model responded, but the ping payload was not {"ok":true}.',
+				detail: formatTestDetail(result)
 			};
 		}
 
@@ -94,15 +149,16 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 			error && typeof error === 'object' && 'code' in error
 				? String((error as { code: string }).code)
 				: 'unreachable';
-		let message = error instanceof Error ? error.message : 'Connection test failed.';
+		const message = error instanceof Error ? error.message : 'Connection test failed.';
 		const raw =
 			error && typeof error === 'object' && 'rawText' in error
 				? String((error as { rawText?: string }).rawText ?? '')
 				: '';
-		if (raw.trim()) {
-			const snippet = raw.trim().replace(/\s+/g, ' ').slice(0, 180);
-			message = `${message} Provider said: ${snippet}${raw.trim().length > 180 ? '…' : ''}`;
-		}
-		return { ok: false, code, message };
+		return {
+			ok: false,
+			code,
+			message,
+			detail: raw.trim() ? formatTestDetail(raw) : undefined
+		};
 	}
 }

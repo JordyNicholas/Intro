@@ -57,14 +57,25 @@ export function buildCliArgs(
  */
 export function unwrapCliStdout(provider: string, stdout: string): string {
 	const cleaned = stripAnsi(stdout).trim();
-	if (provider !== 'cursor-cli' || !cleaned.startsWith('{')) return cleaned;
+	if (provider !== 'cursor-cli') return cleaned;
+
+	const start = cleaned.indexOf('{');
+	const end = cleaned.lastIndexOf('}');
+	if (start === -1 || end < start) return cleaned;
+	const slice = cleaned.slice(start, end + 1);
+
 	try {
-		const envelope = JSON.parse(cleaned) as {
+		const envelope = JSON.parse(slice) as {
 			type?: string;
 			is_error?: boolean;
 			result?: unknown;
 		};
-		if (envelope && typeof envelope === 'object' && 'result' in envelope) {
+		const looksLikeEnvelope =
+			envelope &&
+			typeof envelope === 'object' &&
+			'result' in envelope &&
+			(envelope.type === 'result' || typeof envelope.is_error === 'boolean');
+		if (looksLikeEnvelope) {
 			if (envelope.is_error) {
 				const msg =
 					typeof envelope.result === 'string' && envelope.result.trim()
