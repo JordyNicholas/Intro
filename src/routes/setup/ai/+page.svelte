@@ -173,7 +173,7 @@
 		</div>
 		<div class="flex flex-wrap gap-3">
 			<a href="/app" class="btn-primary no-underline">Continue to studio</a>
-			<button type="button" class="btn-secondary" onclick={() => (changing = true)}>
+			<button type="button" class="btn-outline" onclick={() => (changing = true)}>
 				Change connection
 			</button>
 		</div>
@@ -188,12 +188,17 @@
 	</div>
 
 	<!-- progress -->
-	<ol class="flex flex-wrap gap-2" aria-label="Setup steps">
+	<ol class="wizard-steps" aria-label="Setup steps">
 		{#each steps as s, i}
 			<li
-				class="h-1.5 w-8 rounded-full {i <= stepIndex ? 'bg-accent' : 'bg-rule'}"
+				class="wizard-steps__item"
+				data-active={i === stepIndex}
+				data-done={i < stepIndex}
 				title={s}
-			></li>
+			>
+				<span class="wizard-steps__num">{i + 1}. {s}</span>
+				<span class="wizard-steps__bar" aria-hidden="true"></span>
+			</li>
 		{/each}
 	</ol>
 

@@ -5,9 +5,11 @@
 		template: CvTemplate;
 		/** Compact chip preview vs larger browse card */
 		size?: 'sm' | 'md';
+		/** When set, the miniature is a button that opens the sample */
+		onOpenSample?: () => void;
 	};
 
-	let { template, size = 'sm' }: Props = $props();
+	let { template, size = 'sm', onOpenSample }: Props = $props();
 
 	const sectionLabels: Record<string, string> = {
 		summary: 'Summary',
@@ -32,11 +34,7 @@
 	);
 </script>
 
-<div
-	class="template-preview template-preview--{size}"
-	data-heading={template.headingStyle}
-	aria-hidden="true"
->
+{#snippet preview()}
 	<div class="template-preview__page {densityClass}">
 		<div class="template-preview__name"></div>
 		<div class="template-preview__meta"></div>
@@ -56,15 +54,48 @@
 			<p class="template-preview__empty">Blank</p>
 		{/if}
 	</div>
-</div>
+{/snippet}
+
+{#if onOpenSample}
+	<button
+		type="button"
+		class="template-preview template-preview--{size} template-preview--interactive"
+		data-heading={template.headingStyle}
+		aria-label={`Preview sample CV for ${template.name}`}
+		onclick={onOpenSample}
+	>
+		{@render preview()}
+	</button>
+{:else}
+	<div
+		class="template-preview template-preview--{size}"
+		data-heading={template.headingStyle}
+		aria-hidden="true"
+	>
+		{@render preview()}
+	</div>
+{/if}
 
 <style>
 	.template-preview {
-		pointer-events: none;
 		overflow: hidden;
 		border: 1px solid var(--rule);
 		background: var(--surface);
 		box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+		padding: 0;
+		text-align: left;
+		color: inherit;
+		font: inherit;
+	}
+
+	.template-preview--interactive {
+		cursor: pointer;
+		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	}
+
+	.template-preview--interactive:hover {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 	}
 
 	.template-preview--sm {
@@ -87,6 +118,7 @@
 			color-mix(in srgb, var(--surface) 92%, white),
 			var(--surface)
 		);
+		pointer-events: none;
 	}
 
 	.template-preview__name {

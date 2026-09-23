@@ -16,11 +16,18 @@
 		type WizardDraft
 	} from '$lib/job/wizard-draft';
 	import { loadProfile } from '$lib/profile/store';
+	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { listTemplates, loadPreferredTemplateId, savePreferredTemplateId } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
 	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
+
+	const STEP_META = [
+		{ id: 'job' as const, label: 'Job' },
+		{ id: 'company' as const, label: 'Company' },
+		{ id: 'outputs' as const, label: 'Outputs' }
+	];
 
 	let step = $state<'job' | 'company' | 'outputs'>('job');
 	let jobUrl = $state('');
@@ -71,6 +78,10 @@
 	onMount(() => {
 		if (!loadConnection()) {
 			goto('/setup/ai');
+			return;
+		}
+		if (!profileLooksReady(loadProfile())) {
+			goto('/app/profile?return=/app/applications/new');
 			return;
 		}
 		templates = listTemplates();
@@ -234,13 +245,16 @@
 		</p>
 	</div>
 
-	<ol class="flex flex-wrap gap-2" aria-label="Steps">
-		{#each ['job', 'company', 'outputs'] as s, i}
+	<ol class="wizard-steps" aria-label="Steps">
+		{#each STEP_META as s, i}
 			<li
-				class="h-1.5 w-10 rounded-full {['job', 'company', 'outputs'].indexOf(step) >= i
-					? 'bg-accent'
-					: 'bg-rule'}"
-			></li>
+				class="wizard-steps__item"
+				data-active={step === s.id}
+				data-done={STEP_META.findIndex((x) => x.id === step) > i}
+			>
+				<span class="wizard-steps__num">{i + 1}. {s.label}</span>
+				<span class="wizard-steps__bar" aria-hidden="true"></span>
+			</li>
 		{/each}
 	</ol>
 
@@ -280,7 +294,7 @@
 				>
 					{busy ? 'Fetching…' : 'Continue'}
 				</button>
-				<button type="button" class="btn-secondary" onclick={cancelWizard}>Cancel</button>
+				<button type="button" class="btn-outline" onclick={cancelWizard}>Cancel</button>
 			</div>
 		</div>
 	{:else if step === 'company'}
@@ -333,11 +347,7 @@
 				] as opt}
 					<button
 						type="button"
-						class="min-h-11 border px-4 text-sm font-medium transition-colors {outputs.includes(
-							opt.id
-						)
-							? 'border-accent bg-accent text-canvas'
-							: 'border-rule bg-transparent hover:border-accent'}"
+						class={outputs.includes(opt.id) ? 'chip-btn-active min-h-11 px-4' : 'chip-btn min-h-11 px-4'}
 						onclick={() => toggleOutput(opt.id)}
 					>
 						{opt.label}

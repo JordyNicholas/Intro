@@ -259,38 +259,54 @@
 				</div>
 			</section>
 
-			<section class="space-y-3">
-				<div class="flex flex-wrap items-center justify-between gap-3">
-					<h2 class="font-display text-xl font-semibold">Company facts</h2>
-					<button type="button" class="btn-secondary" onclick={approveAll}>Approve all proposed</button
-					>
+			<section class="space-y-4">
+				<div class="flex flex-wrap items-end justify-between gap-3 border-b border-rule/70 pb-3">
+					<div class="space-y-1">
+						<h2 class="font-display text-xl font-semibold">Company facts</h2>
+						<p class="text-sm text-ink-muted">
+							Approve only claims you trust. Generation uses <strong>approved</strong> facts plus
+							your profile — reject anything that looks like page chrome or guesswork.
+						</p>
+					</div>
+					<button type="button" class="btn-outline" onclick={approveAll}>Approve all proposed</button>
 				</div>
-				<p class="text-sm text-ink-muted">
-					Generation uses <strong>approved</strong> facts only (plus your profile).
-				</p>
 				{#if !app.companyFacts.length}
-					<p class="text-sm text-ink-muted">No facts yet — letter will rely on profile + job title/company.</p>
+					<p class="text-sm text-ink-muted">
+						No facts yet — letter will rely on profile + job title/company.
+					</p>
 				{:else}
-					<ul class="space-y-3">
+					<ul class="divide-y divide-rule/70 border-y border-rule/70">
 						{#each app.companyFacts as fact}
-							<li class="rounded-md border border-rule px-4 py-3 space-y-2">
-								<p class="text-sm text-ink">{fact.claim}</p>
-								<p class="text-xs text-ink-muted">{fact.sourceType} · {fact.status}</p>
-								<div class="flex flex-wrap gap-3">
+							<li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+								<div class="min-w-0 space-y-2">
+									<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
+									<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
+										{fact.sourceType.replace(/_/g, ' ')}
+										·
+										<span
+											class={fact.status === 'approved'
+												? 'text-accent'
+												: fact.status === 'rejected'
+													? 'text-danger'
+													: ''}
+										>
+											{fact.status}
+										</span>
+									</p>
+								</div>
+								<div class="flex shrink-0 flex-wrap gap-2">
 									<button
 										type="button"
-										class="min-h-9 px-1 text-sm {fact.status === 'approved'
-											? 'border-0 border-b-2 border-accent text-accent'
-											: 'btn-secondary'}"
+										class={fact.status === 'approved' ? 'chip-btn-active' : 'chip-btn'}
 										onclick={() => setFactStatus(fact.id, 'approved')}
 									>
 										Approve
 									</button>
 									<button
 										type="button"
-										class="min-h-9 px-1 text-sm {fact.status === 'rejected'
-											? 'border-0 border-b-2 border-danger text-danger'
-											: 'btn-secondary'}"
+										class={fact.status === 'rejected'
+											? 'chip-btn border-danger text-danger'
+											: 'chip-btn'}
 										onclick={() => setFactStatus(fact.id, 'rejected')}
 									>
 										Reject
@@ -309,18 +325,14 @@
 						<div class="flex flex-wrap gap-2">
 							<button
 								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {cvLang === 'en'
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
+								class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
 								onclick={() => (cvLang = 'en')}
 							>
 								EN
 							</button>
 							<button
 								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {cvLang === 'pt'
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
+								class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
 								onclick={() => (cvLang = 'pt')}
 							>
 								PT
@@ -359,18 +371,14 @@
 						<div class="flex flex-wrap gap-2">
 							<button
 								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {lang === 'en'
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
+								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
 								onclick={() => (lang = 'en')}
 							>
 								EN
 							</button>
 							<button
 								type="button"
-								class="min-h-9 rounded-md px-3 text-sm {lang === 'pt'
-									? 'bg-accent text-canvas'
-									: 'border border-rule'}"
+								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
 								onclick={() => (lang = 'pt')}
 							>
 								PT
@@ -397,8 +405,8 @@
 			{/if}
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<a href="/app" class="btn-secondary no-underline">Back to studio</a>
-				<button type="button" class="btn-secondary text-danger" onclick={remove}>Delete</button>
+				<a href="/app" class="btn-outline no-underline">Back to studio</a>
+				<button type="button" class="btn-outline text-danger" onclick={remove}>Delete</button>
 			</div>
 		{/if}
 	</div>

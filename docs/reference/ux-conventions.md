@@ -48,6 +48,28 @@ New application progress is stored in `sessionStorage` under `intro-application-
 
 ---
 
+## Pointer & controls
+
+- All actionable controls use `cursor: pointer` (global CSS + Uno shortcuts).
+- Prefer `btn-primary`, `btn-outline`, and `chip-btn` / `chip-btn-active` over ad-hoc borders.
+- Native file inputs are hidden behind a styled `.file-btn` label.
+
+---
+
+## Profile sources are incremental
+
+PDF/DOCX, URL, and paste are complementary — each import **merges** into the existing profile (`mergeProfiles`) rather than replacing it.
+
+New applications redirect to Profile first when no usable profile exists (`?return=/app/applications/new`).
+
+---
+
+## Template sample preview
+
+Clicking a CV miniature opens a John Doe sample built with `buildCvHtml` for that model.
+
+---
+
 ## AI connection persistence
 
 AI connection is stored in `localStorage` (`intro-ai-connection-v1`) and survives the browser session until cleared.

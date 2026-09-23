@@ -8,6 +8,7 @@
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
 	import {
 		connectionLabel,
+		hasConfiguredConnection,
 		loadConnection,
 		studioHomeHref
 	} from '$lib/ai/connection-store';
@@ -27,6 +28,7 @@
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
 	const brandHref = $derived(studioHomeHref(connection));
+	const connected = $derived(hasConfiguredConnection(connection));
 </script>
 
 <svelte:head>
@@ -38,16 +40,26 @@
 	/>
 </svelte:head>
 
-<div class="paper-grain min-h-dvh flex flex-col">
+<div class="paper-grain flex min-h-dvh flex-col bg-canvas">
 	{#if !isMarketing}
-		<header class="border-b border-rule/70 bg-surface/80 backdrop-blur z-10">
+		<header class="sticky top-0 z-10 border-b border-rule/70 bg-surface/90 backdrop-blur">
 			<div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
 				<a href={brandHref} class="no-underline" aria-label="Intro studio home">
 					<BrandLockup size="sm" />
 				</a>
-				<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
-					{connectionLabel(connection)}
-				</p>
+				<div class="flex min-w-0 items-center gap-3">
+					<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
+						{connectionLabel(connection)}
+					</p>
+					{#if connected}
+						<a
+							href="/setup/ai"
+							class="shrink-0 text-sm text-accent underline-offset-4 hover:underline"
+						>
+							Change connection
+						</a>
+					{/if}
+				</div>
 			</div>
 			{#if showStudioChrome}
 				<div class="mx-auto max-w-5xl px-4 sm:px-6">
@@ -57,7 +69,7 @@
 		</header>
 	{/if}
 
-	<main class="flex flex-1 flex-col">
+	<main class="flex flex-1 flex-col bg-transparent">
 		{@render children()}
 	</main>
 </div>
