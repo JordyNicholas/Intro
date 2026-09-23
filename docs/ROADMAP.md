@@ -63,7 +63,7 @@ From [`SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) § Build order:
 | Persistence | `localStorage` (profile/apps) + session secret | Drizzle + libSQL (desktop file) / optional Turso |
 | PDF export | `pdf-lib` text PDF from HTML lines | Richer layout / typography polish later |
 | Draft model | `Application.cvHtml` / `letterHtml` strings | Optional richer `DocumentDraft` if TipTap needs structured sections |
-| Ingest / extract LLM assist | Prompt modules exist; heuristics run | Optional LLM normalize / extract behind same ports |
+| Ingest / extract LLM assist | Opt-in assist on profile + job ingest (grounded) | extract_company assist still open |
 | Hexagonal ports | Folder modules at the edge | Named port interfaces only if a second adapter lands |
 | AI reconfigure route | Studio **AI** → `/setup/ai` | Keep single wizard URL (no separate `/app/settings/ai` unless UX needs it) |
 | Manual mode | Studio + **deterministic** generate | Documented; LLM path stays off until a ready connection |
@@ -80,7 +80,7 @@ Ordered for dependency, not calendar effort. Each row is a sensible PR-sized sli
 2. ~~**OpenRouter adapter**~~ — **done**
 3. ~~**Ollama adapter**~~ — **done**
 4. ~~**Secret handling**~~ — **done** (session vault; desktop keychain still open with §8)
-5. **Optional LLM ingest/extract** — wire `ingest_*` / `normalize_profile` / `extract_*` behind feature flags or “assist” toggle; keep heuristic fallback.
+5. ~~**Optional LLM ingest/extract**~~ — **done** (assist toggle; heuristic first; grounded LLM refine)
 
 ### B — Desktop shell + CLI (build order §8)
 

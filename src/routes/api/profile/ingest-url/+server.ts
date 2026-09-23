@@ -1,14 +1,24 @@
 import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
+import {
+	normalizeProfileWithLlm,
+	providerFromConnection
+} from '$lib/profile/normalize-with-llm';
 
 /**
  * Best-effort URL fetch. LinkedIn and many boards block bots —
  * we always return a clear fallback message when fetch fails.
  */
 export const POST: RequestHandler = async ({ request }) => {
-	let body: { url?: string };
+	let body: {
+		url?: string;
+		assist?: boolean;
+		connection?: AiConnection | null;
+		lang?: 'en' | 'pt';
+	};
 	try {
-		body = (await request.json()) as { url?: string };
+		body = (await request.json()) as typeof body;
 	} catch {
 		return Response.json(
 			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
@@ -64,11 +74,26 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
-		const profile = structureProfileFromText(text, {
+		const heuristic = structureProfileFromText(text, {
 			source: { kind: 'url', label: url }
 		});
 
-		return Response.json({ ok: true, profile, warning: 'url_best_effort' });
+		const provider = body.assist ? providerFromConnection(body.connection) : null;
+		if (provider) {
+			const { profile, via } = await normalizeProfileWithLlm(heuristic, {
+				sourceText: text,
+				provider,
+				lang: body.lang
+			});
+			return Response.json({ ok: true, profile, warning: 'url_best_effort', via });
+		}
+
+		return Response.json({
+			ok: true,
+			profile: heuristic,
+			warning: 'url_best_effort',
+			via: 'deterministic'
+		});
 	} catch {
 		return Response.json(
 			{

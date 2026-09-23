@@ -17,7 +17,7 @@
 	} from '$lib/job/wizard-draft';
 	import { loadProfile } from '$lib/profile/store';
 	import { profileLooksReady } from '$lib/profile/merge';
-	import { loadConnection } from '$lib/ai/connection-store';
+	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
 	import { listTemplates, loadPreferredTemplateId, savePreferredTemplateId } from '$lib/cv/templates';
 	import {
 		DEFAULT_LETTER_TEMPLATE_ID,
@@ -48,6 +48,8 @@
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	let templateId = $state('harvard-college');
+	let assist = $state(false);
+	let canAssist = $state(false);
 	let letterTemplateId = $state(DEFAULT_LETTER_TEMPLATE_ID);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
@@ -88,10 +90,12 @@
 	}
 
 	onMount(() => {
-		if (!loadConnection()) {
+		const connection = loadConnection();
+		if (!connection) {
 			goto('/setup/ai');
 			return;
 		}
+		canAssist = connection.status === 'ready' && !connectionMissingApiKey(connection);
 		if (!profileLooksReady(loadProfile())) {
 			goto('/app/profile?return=/app/applications/new');
 			return;
@@ -164,7 +168,9 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					url: jobUrl.trim() || undefined,
-					text: jobPaste.trim() || undefined
+					text: jobPaste.trim() || undefined,
+					assist,
+					connection: assist ? loadConnection() : null
 				})
 			});
 			const data = await res.json();
@@ -175,7 +181,7 @@
 			job = data.job as JobTarget;
 			facts = data.facts as CompanyFact[];
 			if (data.warning) warning = String(data.warning);
-			if (data.via === 'paste_fallback') {
+			if (String(data.via ?? '').includes('paste_fallback')) {
 				warning = data.warning ?? 'URL failed — used pasted description.';
 			}
 			step = 'company';
@@ -306,6 +312,19 @@
 					placeholder="Paste the full posting if the URL fails or as the primary source…"
 					bind:value={jobPaste}
 				></textarea>
+			</label>
+			<label class="flex items-start gap-3 text-sm text-ink">
+				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
+				<span>
+					Use AI to refine job extract
+					<span class="block text-ink-muted">
+						{#if canAssist}
+							Still starts from deterministic parse; LLM only keeps grounded claims.
+						{:else}
+							Needs a ready AI connection (not Manual).
+						{/if}
+					</span>
+				</span>
 			</label>
 			<div class="flex flex-wrap gap-3">
 				<button

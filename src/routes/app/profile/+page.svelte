@@ -5,6 +5,10 @@
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import {
+		connectionMissingApiKey,
+		loadConnection
+	} from '$lib/ai/connection-store';
 
 	let profile = $state<Profile | null>(null);
 	let busy = $state(false);
@@ -13,12 +17,21 @@
 	let pasteText = $state('');
 	let url = $state('');
 	let fileName = $state<string | null>(null);
+	let assist = $state(false);
+	let canAssist = $state(false);
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
 
 	$effect(() => {
 		if (!browser) return;
 		profile = loadProfile();
+		const connection = loadConnection();
+		canAssist = Boolean(
+			connection &&
+				connection.status === 'ready' &&
+				!connectionMissingApiKey(connection)
+		);
+		if (!canAssist) assist = false;
 	});
 
 	function applyIncoming(incoming: Profile, message: string) {
@@ -35,17 +48,23 @@
 		try {
 			const body = new FormData();
 			body.set('file', file);
+			if (assist) {
+				body.set('assist', 'true');
+				const connection = loadConnection();
+				if (connection) body.set('connection', JSON.stringify(connection));
+			}
 			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body });
 			const data = await res.json();
 			if (!data.ok) {
 				error = data.message ?? 'Upload failed.';
 				return;
 			}
+			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
 			applyIncoming(
 				data.profile as Profile,
 				profile
-					? `Merged facts from ${file.name} into your profile.`
-					: `Imported from ${file.name}. Add a URL or paste to fill gaps.`
+					? `Merged facts from ${file.name} into your profile.${viaNote}`
+					: `Imported from ${file.name}. Add a URL or paste to fill gaps.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -69,16 +88,23 @@
 			const res = await fetch('/api/profile/ingest-paste', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ text: pasteText })
+				body: JSON.stringify({
+					text: pasteText,
+					assist,
+					connection: assist ? loadConnection() : null
+				})
 			});
 			const data = await res.json();
 			if (!data.ok) {
 				error = data.message ?? 'Paste ingest failed.';
 				return;
 			}
+			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
 			applyIncoming(
 				data.profile as Profile,
-				profile ? 'Merged paste into your profile.' : 'Structured from paste. Review fields below.'
+				profile
+					? `Merged paste into your profile.${viaNote}`
+					: `Structured from paste. Review fields below.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -95,20 +121,25 @@
 			const res = await fetch('/api/profile/ingest-url', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ url })
+				body: JSON.stringify({
+					url,
+					assist,
+					connection: assist ? loadConnection() : null
+				})
 			});
 			const data = await res.json();
 			if (!data.ok) {
 				error = data.message ?? 'URL ingest failed.';
 				return;
 			}
+			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
 			applyIncoming(
 				data.profile as Profile,
 				data.warning === 'url_best_effort'
-					? 'URL import is best-effort — merged where possible. Double-check every field.'
+					? `URL import is best-effort — merged where possible. Double-check every field.${viaNote}`
 					: profile
-						? 'Merged URL import into your profile.'
-						: 'Imported from URL. Review fields below.'
+						? `Merged URL import into your profile.${viaNote}`
+						: `Imported from URL. Review fields below.${viaNote}`
 			);
 		} catch {
 			error = 'Could not reach the ingest endpoint.';
@@ -155,6 +186,19 @@
 				Import or confirm your profile, then continue to target the job.
 			</p>
 		{/if}
+		<label class="flex items-start gap-3 text-sm text-ink">
+			<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
+			<span>
+				Use AI to refine structure after import
+				<span class="block text-ink-muted">
+					{#if canAssist}
+						Heuristic parse first; LLM normalize only keeps facts grounded in the source text.
+					{:else}
+						Connect a ready AI provider in Studio → AI to enable assist.
+					{/if}
+				</span>
+			</span>
+		</label>
 	</div>
 
 	<section class="space-y-6 border-t border-rule/70 pt-6">
