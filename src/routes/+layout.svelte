@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
+	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
 	import {
 		connectionLabel,
 		connectionMissingApiKey,
@@ -67,6 +68,7 @@
 					<BrandLockup size="sm" />
 				</a>
 				<div class="flex min-w-0 items-center gap-2 sm:gap-3">
+					<ThemeToggle />
 					{#if connected}
 						<a
 							href={resolve('/setup/ai')}

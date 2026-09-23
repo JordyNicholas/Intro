@@ -55,7 +55,7 @@
 {#if onOpenSample}
 	<button
 		type="button"
-		class="template-preview template-preview--{size} template-preview--interactive"
+		class="template-preview paper-sheet template-preview--{size} template-preview--interactive"
 		data-heading={template.headingStyle}
 		aria-label={`Preview sample CV for ${template.name}`}
 		onclick={onOpenSample}
@@ -64,7 +64,7 @@
 	</button>
 {:else}
 	<div
-		class="template-preview template-preview--{size}"
+		class="template-preview paper-sheet template-preview--{size}"
 		data-heading={template.headingStyle}
 		aria-hidden="true"
 	>

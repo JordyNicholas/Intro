@@ -9,6 +9,8 @@
 	--accent-soft: #c5d7e4;
 	--rule: #cfc6b6;
 	--danger: #8b2e2e;
+	/* Text on filled accent / primary controls */
+	--on-accent: #f3efe6;
 	/* Soft washes via color-mix — Uno opacity modifiers break on CSS vars */
 	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
@@ -17,6 +19,46 @@
 	--font-display: var(--font-serif);
 	/* Kept for rare monospace-like UI labels if needed; body is serif */
 	--font-sans: var(--font-serif);
+	color-scheme: light;
+}
+
+/* Night desk — same metaphor, lamp-lit slate; no purple SaaS chrome */
+:root[data-theme='dark'] {
+	--canvas: #12161c;
+	--canvas-muted: #1a2028;
+	--surface: #1c232c;
+	--ink: #e8e4dc;
+	--ink-muted: #9aa3b0;
+	--accent: #7eb0cc;
+	--accent-soft: #2a4558;
+	--rule: #3a424e;
+	--danger: #d07070;
+	--on-accent: #12161c;
+	--danger-wash: color-mix(in srgb, var(--danger) 14%, var(--surface));
+	--ok-wash: color-mix(in srgb, var(--accent) 14%, var(--surface));
+	color-scheme: dark;
+}
+
+/*
+ * Document surfaces stay light paper in both themes —
+ * WYSIWYG for export (CV/letter miniature, TipTap draft).
+ */
+.paper-sheet {
+	--canvas: #f3efe6;
+	--canvas-muted: #e8e2d6;
+	--surface: #faf7f1;
+	--ink: #1a2330;
+	--ink-muted: #5a6574;
+	--accent: #1e4d6b;
+	--accent-soft: #c5d7e4;
+	--rule: #cfc6b6;
+	--danger: #8b2e2e;
+	--on-accent: #f3efe6;
+	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
+	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	color: var(--ink);
+	background-color: var(--surface);
+	color-scheme: light;
 }
 
 *,
@@ -86,12 +128,13 @@ a {
 	font-family: var(--font-serif);
 	font-size: 0.95rem;
 	letter-spacing: 0.02em;
-	color: var(--canvas);
+	color: var(--on-accent);
 	transition: background-color 0.15s ease;
 }
 
 .file-btn:hover {
 	background: var(--ink);
+	color: var(--on-accent);
 }
 
 .file-btn input[type='file'] {
@@ -206,6 +249,11 @@ a {
 	inset: 0;
 	opacity: 0.035;
 	background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] .paper-grain::before {
+	opacity: 0.055;
+	mix-blend-mode: soft-light;
 }
 
 @media (prefers-reduced-motion: reduce) {

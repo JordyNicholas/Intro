@@ -54,20 +54,21 @@ Channel default: demos and open-source distribution; EN first with PT support in
 
 Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
 
-| Element                | Rule                                                                                                              |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Metaphor**           | Document desk — ink, paper, first line of a letter                                                                |
-| **Canvas**             | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché               |
-| **Ink (primary text)** | Deep slate / near-black (`--ink`)                                                                                 |
-| **Accent**             | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent                             |
-| **Secondary**          | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids                                 |
-| **Type — brand**       | Expressive display serif for the wordmark and landing hero (e.g. Newsreader)                                      |
-| **Type — UI**          | Same serif family for body, controls, and buttons — one letter-desk voice. Avoid Inter / Roboto / Arial.          |
-| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon.      |
-| **Atmosphere**         | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used                  |
-| **Motion**             | 2–3 intentional one-shots on landing (rise / mark draw); respect `prefers-reduced-motion`                         |
-| **Controls**           | Editorial: primary = solid ink/accent rectangle (sharp corners); secondary = underline rule, not bordered pill    |
-| **Errors**             | Quiet status notes (left hairline + short label). Never solid filled danger bars; no invisible text on `--danger` |
+| Element                | Rule                                                                                                                                                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Metaphor**           | Document desk — ink, paper, first line of a letter                                                                                                                                                                          |
+| **Canvas**             | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché                                                                                                                         |
+| **Ink (primary text)** | Deep slate / near-black (`--ink`)                                                                                                                                                                                           |
+| **Accent**             | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent                                                                                                                                       |
+| **Dark mode**          | Same desk metaphor at night: slate canvas (`data-theme="dark"`), lighter steel accent, warm paper ink. Preference: System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. |
+| **Secondary**          | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids                                                                                                                                           |
+| **Type — brand**       | Expressive display serif for the wordmark and landing hero (e.g. Newsreader)                                                                                                                                                |
+| **Type — UI**          | Same serif family for body, controls, and buttons — one letter-desk voice. Avoid Inter / Roboto / Arial.                                                                                                                    |
+| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon.                                                                                                                |
+| **Atmosphere**         | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used                                                                                                                            |
+| **Motion**             | 2–3 intentional one-shots on landing (rise / mark draw); respect `prefers-reduced-motion`                                                                                                                                   |
+| **Controls**           | Editorial: primary = solid ink/accent rectangle (sharp corners); secondary = underline rule, not bordered pill                                                                                                              |
+| **Errors**             | Quiet status notes (left hairline + short label). Never solid filled danger bars; no invisible text on `--danger`                                                                                                           |
 
 ### Hard rules
 
@@ -86,10 +87,13 @@ Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
 --ink-muted:     secondary text
 --accent:        steel / ink blue
 --accent-soft:   washed accent for focus rings
+--on-accent:     text on filled accent controls
 --rule:          hairline border
 --danger:        ink for failure labels
 --danger-wash:   soft mix for status notes (not solid bars)
 ```
+
+Dark (`html[data-theme="dark"]`): slate night desk + lighter accent; `--on-accent` flips for contrast. `.paper-sheet` re-applies light paper tokens for CV/letter surfaces.
 
 **Direction:** minimalist ink-on-vellum over ornate decoration. Atmosphere from paper + type + hairlines — not illustration chrome.
 
