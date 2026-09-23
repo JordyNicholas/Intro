@@ -5,6 +5,7 @@ import {
 	CLI_BINARY_FALLBACKS,
 	defaultBinaryFor,
 	parseCursorModelList,
+	unwrapCliStdout,
 	type CliListedModel
 } from './cli-invoke';
 import { buildSpawnTarget, enrichCliEnv } from './cli-resolve';
@@ -113,7 +114,7 @@ export async function invokeCliComplete(input: {
 	for (const binary of candidates) {
 		try {
 			const result = await runCliProcess(binary, args, timeoutMs);
-			return result.stdout;
+			return unwrapCliStdout(input.provider, result.stdout);
 		} catch (error) {
 			errors.push(error);
 		}

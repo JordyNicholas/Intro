@@ -5,12 +5,16 @@ export type ConnectionTestContext = Record<string, never>;
 export const connectionTestPrompt: PromptModule<ConnectionTestContext> = {
 	step: 'connection_test',
 	useGuardrails: false,
-	instructions: 'Reply with JSON only. Return {"ok":true} exactly.',
+	instructions:
+		'You are a connection probe. Reply with the JSON object {"ok":true} and nothing else — no markdown fences, no commentary, no extra keys.',
 	schema: {
 		type: 'object',
 		properties: { ok: { type: 'boolean' } },
 		required: ['ok'],
 		additionalProperties: false
 	},
-	buildContext: () => ({ ping: true })
+	buildContext: () => ({
+		task: 'connection_test',
+		required_response: { ok: true }
+	})
 };
