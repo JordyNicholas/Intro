@@ -1,8 +1,5 @@
 import { browser } from '$app/environment';
-import {
-	STORAGE_KEY,
-	type AiConnection
-} from '$lib/domain/ai-connection';
+import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
 
 export function loadConnection(): AiConnection | null {
 	if (!browser) return null;
@@ -23,6 +20,17 @@ export function saveConnection(connection: AiConnection): void {
 export function clearConnection(): void {
 	if (!browser) return;
 	localStorage.removeItem(STORAGE_KEY);
+}
+
+/** Ready or manual — user already completed AI setup for this browser. */
+export function hasConfiguredConnection(connection: AiConnection | null): boolean {
+	if (!connection) return false;
+	return connection.status === 'ready' || connection.status === 'manual';
+}
+
+/** Brand / home target: stay in studio when a session connection exists. */
+export function studioHomeHref(connection: AiConnection | null): string {
+	return hasConfiguredConnection(connection) ? '/app' : '/';
 }
 
 export function connectionLabel(connection: AiConnection | null): string {

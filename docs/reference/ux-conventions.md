@@ -48,6 +48,16 @@ New application progress is stored in `sessionStorage` under `intro-application-
 
 ---
 
+## AI connection persistence
+
+AI connection is stored in `localStorage` (`intro-ai-connection-v1`) and survives the browser session until cleared.
+
+- **Brand lockup** in studio chrome goes to `/app` when a connection is already configured — not the marketing landing.
+- **Landing** shows **Open studio** when connected; Configure AI is only the primary CTA for first-time setup.
+- **AI settings** (`/setup/ai`) shows the current connection with Continue / Change — it does not wipe the key when you open the page.
+
+---
+
 ## Template previews
 
 Selecting a CV model shows a miniature paper preview (`TemplatePreview`) of section order and heading style — structure only, never copyrighted sample content.

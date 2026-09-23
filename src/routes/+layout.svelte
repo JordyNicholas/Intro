@@ -6,7 +6,11 @@
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
-	import { connectionLabel, loadConnection } from '$lib/ai/connection-store';
+	import {
+		connectionLabel,
+		loadConnection,
+		studioHomeHref
+	} from '$lib/ai/connection-store';
 	import type { AiConnection } from '$lib/domain/ai-connection';
 
 	let { children } = $props();
@@ -22,6 +26,7 @@
 	const showStudioChrome = $derived(
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
+	const brandHref = $derived(studioHomeHref(connection));
 </script>
 
 <svelte:head>
@@ -37,7 +42,7 @@
 	{#if !isMarketing}
 		<header class="border-b border-rule/70 bg-surface/80 backdrop-blur z-10">
 			<div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-				<a href="/" class="no-underline">
+				<a href={brandHref} class="no-underline" aria-label="Intro studio home">
 					<BrandLockup size="sm" />
 				</a>
 				<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
