@@ -1,9 +1,5 @@
 /** Why generate fell back to the deterministic builder. */
-export type TailorFallbackReason =
-	| 'no_provider'
-	| 'incomplete'
-	| 'ungrounded'
-	| 'error';
+export type TailorFallbackReason = 'no_provider' | 'incomplete' | 'ungrounded' | 'error';
 
 export function tailorFallbackNotice(
 	kind: 'CV' | 'Letter',

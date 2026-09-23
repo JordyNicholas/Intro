@@ -23,10 +23,7 @@
 	} from '$lib/letter/templates';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
-	import {
-		tailorFallbackNotice,
-		type TailorFallbackReason
-	} from '$lib/ai/fallback-reason';
+	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -312,8 +309,8 @@
 					<h2 class="font-display text-xl font-semibold">Company facts</h2>
 					<p class="text-sm text-ink-muted">
 						Review each claim before generate. <strong>Proposed</strong> means not yet trusted —
-						approve only what you can stand behind. Generation uses <strong>approved</strong> facts
-						plus your profile.
+						approve only what you can stand behind. Generation uses <strong>approved</strong> facts plus
+						your profile.
 					</p>
 				</div>
 				{#if app.job.url || app.job.source}
