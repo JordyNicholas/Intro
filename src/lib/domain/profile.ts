@@ -46,6 +46,8 @@ export const ProfileSchema = v.object({
 	skills: v.array(v.string()),
 	languages: v.array(v.string()),
 	links: v.array(v.string()),
+	/** Optional cert / course titles from CV sections. */
+	certifications: v.optional(v.array(v.string())),
 	rawSources: v.array(RawSourceSchema),
 	needsUserInput: v.array(v.string())
 });
@@ -71,6 +73,7 @@ export function emptyProfile(partial?: Partial<Profile>): Profile {
 		skills: partial?.skills ?? [],
 		languages: partial?.languages ?? [],
 		links: partial?.links ?? [],
+		certifications: partial?.certifications ?? [],
 		rawSources: partial?.rawSources ?? [],
 		needsUserInput: partial?.needsUserInput ?? []
 	};
