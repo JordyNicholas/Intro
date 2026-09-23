@@ -48,9 +48,10 @@ export const POST: RequestHandler = async ({ request }) => {
 				});
 				if (htmlRes.ok) {
 					const html = await htmlRes.text();
-					const links = discoverAboutLinks(html, home.finalUrl);
-					for (const link of links.slice(0, 2)) {
-						const page = await fetchPageText(link);
+					// Cap + parallelize — about pages used to run serially at 12s each.
+					const links = discoverAboutLinks(html, home.finalUrl).slice(0, 2);
+					const pages = await Promise.all(links.map((link) => fetchPageText(link, 8_000)));
+					for (const page of pages) {
 						if (page.ok) {
 							pageCorpus += `\n${page.text}`;
 							facts.push(...factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));

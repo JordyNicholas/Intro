@@ -4,7 +4,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::Command as StdCommand;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_shell::ShellExt;
 
 const DEFAULT_SERVICE: &str = "intro.ai";
@@ -133,6 +133,11 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	let zip_path = parent.join("bun-download.zip");
 	let extract_dir = parent.join("extract");
 
+	let _ = app.emit(
+		"studio-progress",
+		format!("Downloading Bun {BUN_VERSION} runtime…")
+	);
+
 	// Prefer curl (available on macOS/Linux and modern Windows).
 	let curl_status = StdCommand::new("curl")
 		.args(["-fsSL", "-o"])
@@ -143,6 +148,8 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	if !curl_status.success() {
 		return Err(format!("curl failed to download {url}"));
 	}
+
+	let _ = app.emit("studio-progress", "Extracting Bun runtime…");
 
 	let _ = fs::remove_dir_all(&extract_dir);
 	fs::create_dir_all(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
@@ -194,6 +201,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 
 	let _ = fs::remove_file(&zip_path);
 	let _ = fs::remove_dir_all(&extract_dir);
+	let _ = app.emit("studio-progress", "Bun ready — starting studio…");
 	Ok(dest)
 }
 

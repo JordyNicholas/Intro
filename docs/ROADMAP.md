@@ -59,14 +59,41 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 ---
 
+## Product polish phases (post-v1 spine)
+
+Strategy locks: browser LinkedIn walkthrough first; generate→edit MVP; assist opt-in; desktop-first / mobile later; no chat UI; Manual first-class.
+
+| Phase | Name              | Status             | Items                                                                                              |
+| ----- | ----------------- | ------------------ | -------------------------------------------------------------------------------------------------- |
+| 1     | Demo-ready studio | **Done** (#29)     | U1–U6 wizard/profile/spine/templates/motion                                                        |
+| 2     | Assist honesty    | **Done** (#30)     | A2–A4, A6 grounding / via / fallback / repair                                                      |
+| 3     | Snappy craft      | **Done** (this PR) | P1 lazy TipTap+export · P2 debounce persist · P4 parallel about fetches · P3 Bun download progress |
+| 4     | Revise-in-place   | Planned            | **A1** — select paragraph/section → one grounded rewrite (no chat)                                 |
+
+---
+
+## Deferred — after Phases 1–4
+
+Work deliberately held until the phase sequence above is finished:
+
+| ID / track          | Item                                                                                                                                                                                                                                     | Notes                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **A5**              | Ollama live model list from `/api/tags`                                                                                                                                                                                                  | Wizard still uses suggested free-text models |
+| **P5**              | CI bundle budget + deeper generate/export e2e                                                                                                                                                                                            | Beyond current smoke                         |
+| **U7**              | Mobile chrome (rail / island nav, 44px targets)                                                                                                                                                                                          | Desktop-first until then                     |
+| **Release**         | Signed installers + maintainer CI secrets                                                                                                                                                                                                | Cut a `v*` tag when secrets exist            |
+| **Skipped for v1+** | Multi-agent, RAG / deep LinkedIn scrape, career-coach chat, TipTap streaming as prerequisite, embeddings, replacing TipTap/pdf-lib, Drizzle-as-primary / CRDT, SaaS billing, pixel-perfect CV clones, editable PDF round-trip, auto-send |
+
+Optional anytime: more CV/letter models, contributor UX polish.
+
+---
+
 ## Remaining / follow-ups
 
-Out of scope for v1: SaaS billing, pixel-perfect CV clones, deep LinkedIn scrape, editable PDF round-trip, auto-send.
-
-Optional follow-ups: CI signing secrets (maintainer-owned), more CV models, contributor UX polish.
+See **Deferred — after Phases 1–4** above. Prefer that table over chat history when picking the next backlog item after Phase 4.
 
 ---
 
 ## How to keep this file honest
 
-When a milestone ships, update status here and companion docs in the **same** PR.
+When a milestone or polish phase ships, update status here and companion docs in the **same** PR.
