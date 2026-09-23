@@ -61,7 +61,7 @@ Intro builds a prompt that asks for **JSON only** matching a small schema, then 
 | Gemini CLI  | `gemini [-m id] -p "<prompt>"`                          |
 | Claude Code | `claude -p [--model id] "<prompt>"`                     |
 
-Adapters: `src/lib/ai/cli-invoke.ts`, `cli-spawn.ts`, `cli-provider.ts`. Endpoint: `POST /api/ai/cli-complete`.
+Adapters: `src/lib/ai/cli-invoke.ts`, `cli-spawn.ts`, `cli-provider.ts`. Wizard **Test** / generate call `invokeCliComplete` in-process; `POST /api/ai/cli-complete` remains for direct HTTP use.
 
 ---
 
