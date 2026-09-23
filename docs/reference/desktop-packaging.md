@@ -1,6 +1,6 @@
 # Desktop packaging — Intro
 
-**Status:** Vendored Bun sidecar + packaged studio server  
+**Status:** Packaged studio + lazy Bun (optional embed)  
 **Companion:** [`../decisions/001-desktop-tauri.md`](../decisions/001-desktop-tauri.md) · [`../../src-tauri/README.md`](../../src-tauri/README.md)
 
 ## Dev vs package
@@ -13,23 +13,27 @@
 | Stage studio | `bun run package:studio-resources` | → `src-tauri/resources/studio/` |
 | Fetch Bun sidecar | `bun run fetch:bun-sidecar` | → `src-tauri/binaries/intro-bun-<triple>` (~100MB, gitignored) |
 | Tauri + Vite | `bun run tauri:dev` | Shell + `devUrl` `:4317` |
-| Packaged app | `bun run tauri:build` | Builds studio + fetches Bun + bundles both |
+| Packaged app (default) | `bun run tauri:build` | Studio only; Bun downloads to app data on first run |
+| Offline installer | `bun run tauri:build:embedded` | Studio + vendored Bun `externalBin` |
 
 ### `ensure_studio` order
 
-1. Vendored **Bun sidecar** (`binaries/intro-bun`) + packaged `resources/studio`
-2. System `bun` / `node` + packaged studio
-3. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
+1. Optional **Bun sidecar** (`binaries/intro-bun`) when the build used `tauri:build:embedded`
+2. Cached Bun under app data (`…/runtime/bun`), downloading from GitHub releases if missing
+3. System `bun` / `node` + packaged studio
+4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Packaged installers no longer require Bun/Node on PATH when the sidecar fetch succeeded at build time.
+Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build.
 
 ## Unsigned installers
 
 ```bash
-bun run tauri:build
+bun run tauri:build            # slim (lazy Bun)
+bun run tauri:build:embedded   # offline (vendored Bun)
 ```
 
-`beforeBuildCommand` runs `build:desktop`, `package:studio-resources`, and `fetch:bun-sidecar`.
+Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources` only.
+`tauri:build:embedded` fetches the sidecar and merges `src-tauri/tauri.embedded.json`.
 
 ## Signing (secrets in GitHub only)
 

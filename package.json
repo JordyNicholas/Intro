@@ -22,7 +22,8 @@
 		"fetch:bun-sidecar": "bun ./scripts/fetch-bun-sidecar.mjs",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
-		"tauri:build": "tauri build"
+		"tauri:build": "tauri build",
+		"tauri:build:embedded": "bun run fetch:bun-sidecar && tauri build --config src-tauri/tauri.embedded.json"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

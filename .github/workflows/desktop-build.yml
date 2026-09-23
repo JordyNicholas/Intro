@@ -38,7 +38,8 @@ jobs:
         run: bun run tauri:build
         env:
           INTRO_DESKTOP: '1'
-          # beforeBuildCommand fetches Bun sidecar + packs studio
+          # Default build packages studio; Bun is lazy-downloaded on first run.
+          # Use `bun run tauri:build:embedded` for offline installers with vendored Bun.
 
       - name: Upload bundle artifacts
         uses: actions/upload-artifact@v4
