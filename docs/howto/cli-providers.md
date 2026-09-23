@@ -33,7 +33,15 @@ Without that flag, `/api/ai/cli-complete` and `/api/ai/cli-models` refuse the re
 
 After install, **fully quit and reopen** Cursor / VS Code / your terminal app so `PATH` reloads (same gotcha as Bun on Windows).
 
-Optional: in the wizard **Connect** step, set **Binary path** to an absolute path if auto-detect fails.
+Then **restart** `bun run desktop:dev` from that fresh terminal so Intro inherits the same PATH.
+
+**Windows:** if the wizard still shows `spawn … ENOENT` while `agent --list-models` works in PowerShell, Intro’s server process cannot see the binary. On **Connect**, set **Binary path** to the full path:
+
+```powershell
+(Get-Command agent).Source
+```
+
+Paste that value (often ends in `agent.cmd`), then **Refresh list** again.
 
 ### 3. Authenticate the CLI outside Intro
 
@@ -144,7 +152,7 @@ Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Ru
 | `code`             | Typical cause                                      | What to do                                      |
 | ------------------ | -------------------------------------------------- | ----------------------------------------------- |
 | `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external               |
-| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, `agent login`, retest in a terminal   |
+| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal   |
 | `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                       |
 | `invalid_json`     | CLI returned prose instead of JSON                 | Retest; try another model; check CLI version    |
 | `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id      |

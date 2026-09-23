@@ -7,11 +7,13 @@ import {
 	parseCursorModelList,
 	type CliListedModel
 } from './cli-invoke';
+import { buildSpawnTarget, enrichCliEnv } from './cli-resolve';
 
 export type RunCliResult = { binary: string; stdout: string; stderr: string };
 
 /**
  * Spawn a CLI binary with args. Rejects with `{ code }` on timeout / missing binary / non-zero exit.
+ * On Windows, resolves PATH (including common Cursor install dirs) and runs `.cmd` shims via cmd.exe.
  */
 export function runCliProcess(
 	binary: string,
@@ -20,12 +22,17 @@ export function runCliProcess(
 	env: NodeJS.ProcessEnv = process.env
 ): Promise<RunCliResult> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(binary, args, {
+		const enriched = enrichCliEnv(env);
+		const target = buildSpawnTarget(binary, args, enriched);
+		const child = spawn(target.command, target.args, {
 			stdio: ['ignore', 'pipe', 'pipe'],
+			shell: target.shell,
+			windowsHide: true,
+			windowsVerbatimArguments: target.windowsVerbatimArguments,
 			env: {
-				...env,
+				...enriched,
 				// Avoid ANSI-colored --list-models / print output breaking parsers.
-				NO_COLOR: env.NO_COLOR ?? '1',
+				NO_COLOR: enriched.NO_COLOR ?? '1',
 				FORCE_COLOR: '0'
 			}
 		});
@@ -73,6 +80,22 @@ function candidateBinaries(provider: string, binaryPath?: string): string[] {
 	return [primary, ...fallbacks.filter((b) => b !== primary)];
 }
 
+function aggregateCliErrors(candidates: string[], errors: unknown[]): Error {
+	const parts = candidates.map((name, i) => {
+		const err = errors[i];
+		const msg = err instanceof Error ? err.message : String(err ?? 'failed');
+		return `${name}: ${msg}`;
+	});
+	return Object.assign(
+		new Error(
+			`CLI not found on PATH for the Intro server (tried ${candidates.join(', ')}). ` +
+				`In a terminal that can run the CLI, copy the full path into the wizard Binary path field ` +
+				`(PowerShell: (Get-Command agent).Source). Details: ${parts.join(' | ')}`
+		),
+		{ code: 'unreachable' }
+	);
+}
+
 /**
  * Resolve binary (PATH / optional path / fallbacks) and run a completion prompt.
  */
@@ -86,18 +109,16 @@ export async function invokeCliComplete(input: {
 	const timeoutMs = input.timeoutMs ?? 60_000;
 	const args = buildCliArgs(input.provider, input.model, input.prompt);
 	const candidates = candidateBinaries(input.provider, input.binaryPath);
-	let lastError: unknown;
+	const errors: unknown[] = [];
 	for (const binary of candidates) {
 		try {
 			const result = await runCliProcess(binary, args, timeoutMs);
 			return result.stdout;
 		} catch (error) {
-			lastError = error;
+			errors.push(error);
 		}
 	}
-	throw lastError instanceof Error
-		? lastError
-		: Object.assign(new Error('CLI invoke failed.'), { code: 'unreachable' });
+	throw aggregateCliErrors(candidates, errors);
 }
 
 /**
@@ -117,17 +138,15 @@ export async function listCliModels(input: {
 	}
 	const timeoutMs = input.timeoutMs ?? 20_000;
 	const candidates = candidateBinaries(input.provider, input.binaryPath);
-	let lastError: unknown;
+	const errors: unknown[] = [];
 	for (const binary of candidates) {
 		try {
 			const result = await runCliProcess(binary, listArgs, timeoutMs);
 			const models = parseCursorModelList(result.stdout);
 			return { binary: result.binary, models };
 		} catch (error) {
-			lastError = error;
+			errors.push(error);
 		}
 	}
-	throw lastError instanceof Error
-		? lastError
-		: Object.assign(new Error('Could not list CLI models.'), { code: 'unreachable' });
+	throw aggregateCliErrors(candidates, errors);
 }
