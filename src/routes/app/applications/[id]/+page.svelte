@@ -8,9 +8,6 @@
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
-	import LetterEditor from '$lib/components/LetterEditor.svelte';
-	import { downloadLetterDocx, downloadLetterPdf, printLetterHtml } from '$lib/letter/export';
-	import { downloadCvDocxWithHeadings, downloadCvPdf, printCvHtml } from '$lib/cv/export';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
@@ -23,7 +20,10 @@
 	} from '$lib/letter/templates';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { debounce } from '$lib/ux/debounce';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
+	import type { Component } from 'svelte';
+	import { onDestroy } from 'svelte';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -35,6 +35,15 @@
 	let cvLang = $state<'en' | 'pt'>('en');
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
+	/** Lazy TipTap editor — loaded only when a draft exists (P1). */
+	let LetterEditor = $state<Component<{ html: string; onChange?: (html: string) => void }> | null>(
+		null
+	);
+	let editorLoading = $state(false);
+
+	const persistDraft = debounce((next: Application) => {
+		saveApplication(next);
+	}, 400);
 
 	$effect(() => {
 		if (!browser) return;
@@ -55,7 +64,25 @@
 		if (!nextApp) notice = 'Application not found.';
 	});
 
+	$effect(() => {
+		if (!browser || !app || LetterEditor || editorLoading) return;
+		if (!app.cvHtml && !app.letterHtml) return;
+		editorLoading = true;
+		void import('$lib/components/LetterEditor.svelte')
+			.then((mod) => {
+				LetterEditor = mod.default;
+			})
+			.finally(() => {
+				editorLoading = false;
+			});
+	});
+
+	onDestroy(() => {
+		persistDraft.flush();
+	});
+
 	function persist(next: Application) {
+		persistDraft.cancel();
 		app = next;
 		saveApplication(next);
 	}
@@ -209,45 +236,55 @@
 
 	function onLetterChange(html: string) {
 		if (!app) return;
-		persist({ ...app, letterHtml: html });
+		const next = { ...app, letterHtml: html };
+		app = next;
+		persistDraft(next);
 	}
 
 	function onCvChange(html: string) {
 		if (!app) return;
-		persist({ ...app, cvHtml: html });
+		const next = { ...app, cvHtml: html };
+		app = next;
+		persistDraft(next);
 	}
 
 	async function exportLetterDocx() {
 		if (!app?.letterHtml) return;
+		const { downloadLetterDocx } = await import('$lib/letter/export');
 		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
 	}
 
 	async function exportLetterPdf() {
 		if (!app?.letterHtml) return;
+		const { downloadLetterPdf } = await import('$lib/letter/export');
 		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
 		await downloadLetterPdf({ html: app.letterHtml, filename: `${safe}.pdf` });
 	}
 
-	function printLetter() {
+	async function printLetter() {
 		if (!app?.letterHtml) return;
+		const { printLetterHtml } = await import('$lib/letter/export');
 		printLetterHtml(app.letterHtml, app.label || 'Cover letter');
 	}
 
 	async function exportCvDocx() {
 		if (!app?.cvHtml) return;
+		const { downloadCvDocxWithHeadings } = await import('$lib/cv/export');
 		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
 	}
 
 	async function exportCvPdf() {
 		if (!app?.cvHtml) return;
+		const { downloadCvPdf } = await import('$lib/cv/export');
 		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
 		await downloadCvPdf({ html: app.cvHtml, filename: `${safe}_cv.pdf` });
 	}
 
-	function printCv() {
+	async function printCv() {
 		if (!app?.cvHtml) return;
+		const { printCvHtml } = await import('$lib/cv/export');
 		printCvHtml(app.cvHtml, app.label || 'CV');
 	}
 
@@ -260,6 +297,7 @@
 		) {
 			return;
 		}
+		persistDraft.cancel();
 		deleteApplication(app.id);
 		goto(resolve('/app'));
 	}
@@ -478,13 +516,21 @@
 					{#if app.cvHtml}
 						<div class="space-y-2">
 							<h3 class="font-display text-lg font-semibold">CV draft</h3>
-							<LetterEditor html={app.cvHtml} onChange={onCvChange} />
+							{#if LetterEditor}
+								<LetterEditor html={app.cvHtml} onChange={onCvChange} />
+							{:else}
+								<p class="text-sm text-ink-muted">Loading editor…</p>
+							{/if}
 						</div>
 					{/if}
 					{#if app.letterHtml}
 						<div class="space-y-2">
 							<h3 class="font-display text-lg font-semibold">Letter draft</h3>
-							<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
+							{#if LetterEditor}
+								<LetterEditor html={app.letterHtml} onChange={onLetterChange} />
+							{:else}
+								<p class="text-sm text-ink-muted">Loading editor…</p>
+							{/if}
 						</div>
 					{/if}
 				</section>

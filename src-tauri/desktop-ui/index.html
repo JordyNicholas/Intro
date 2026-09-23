@@ -103,10 +103,27 @@
 			async function openStudio() {
 				statusEl.textContent = 'Checking studio…';
 				retryBtn.disabled = true;
+
+				const listen = window.__TAURI__?.event?.listen || window.__TAURI_INTERNALS__?.listen;
+				if (typeof listen === 'function') {
+					try {
+						await listen('studio-progress', (event) => {
+							const msg = event?.payload;
+							if (typeof msg === 'string' && msg.trim()) {
+								statusEl.textContent = msg;
+							}
+						});
+					} catch {
+						/* progress is optional */
+					}
+				}
+
 				const ensureResult = await ensureStudio();
 				if (ensureResult === 'ready' || ensureResult === 'started') {
 					statusEl.textContent =
 						ensureResult === 'started' ? 'Studio started — opening…' : 'Studio ready — opening…';
+				} else if (typeof ensureResult === 'string' && ensureResult.startsWith('started')) {
+					statusEl.textContent = 'Studio started — opening…';
 				} else if (ensureResult) {
 					statusEl.textContent = ensureResult;
 				}

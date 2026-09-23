@@ -19,7 +19,7 @@
 ### `ensure_studio` order
 
 1. Optional **Bun sidecar** (`binaries/intro-bun`) when the build used `tauri:build:embedded`
-2. Cached Bun under app data (`…/runtime/bun`), downloading from GitHub releases if missing
+2. Cached Bun under app data (`…/runtime/bun`), downloading from GitHub releases if missing — emits `studio-progress` events (download / extract) for the desktop splash UI
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
