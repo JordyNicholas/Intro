@@ -23,8 +23,10 @@
 	} from '$lib/letter/templates';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
-	import { tailorFallbackNotice } from '$lib/ai/fallback-reason';
-	import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
+	import {
+		tailorFallbackNotice,
+		type TailorFallbackReason
+	} from '$lib/ai/fallback-reason';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
