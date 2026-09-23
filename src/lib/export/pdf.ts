@@ -1,15 +1,43 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { saveAs } from 'file-saver';
-import { htmlToCvLines, htmlToLines } from './html-lines';
+import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
 
 const PAGE_WIDTH = 595.28; // A4
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 54; // ~19mm
-const BODY_SIZE = 11;
-const HEADING_SIZE = 12;
-const LINE_HEIGHT = 1.45;
+const INK = rgb(0.1, 0.14, 0.19);
+const RULE = rgb(0.72, 0.7, 0.66);
 
-function wrapLine(text: string, font: { widthOfTextAtSize: (t: string, s: number) => number }, size: number, maxWidth: number): string[] {
+export type PdfPreset = 'letter' | 'cv';
+
+const PRESETS: Record<
+	PdfPreset,
+	{ body: number; heading: number; title: number; lineHeight: number; afterHeading: number; afterBody: number }
+> = {
+	letter: {
+		body: 11,
+		heading: 12,
+		title: 16,
+		lineHeight: 1.5,
+		afterHeading: 10,
+		afterBody: 6
+	},
+	cv: {
+		body: 10.5,
+		heading: 11.5,
+		title: 15,
+		lineHeight: 1.4,
+		afterHeading: 8,
+		afterBody: 4
+	}
+};
+
+function wrapLine(
+	text: string,
+	font: { widthOfTextAtSize: (t: string, s: number) => number },
+	size: number,
+	maxWidth: number
+): string[] {
 	const words = text.split(/\s+/).filter(Boolean);
 	if (words.length === 0) return [''];
 	const lines: string[] = [];
@@ -28,14 +56,30 @@ function wrapLine(text: string, font: { widthOfTextAtSize: (t: string, s: number
 	return lines;
 }
 
+function pickFont(
+	line: PdfLine,
+	fonts: { regular: PDFFont; bold: PDFFont; italic: PDFFont; boldItalic: PDFFont }
+): PDFFont {
+	if (line.bold && line.italic) return fonts.boldItalic;
+	if (line.bold || line.heading || line.title) return fonts.bold;
+	if (line.italic) return fonts.italic;
+	return fonts.regular;
+}
+
 export async function buildPdfBytes(options: {
-	lines: { text: string; heading?: boolean }[];
+	lines: PdfLine[];
+	preset?: PdfPreset;
 }): Promise<Uint8Array> {
+	const preset = PRESETS[options.preset ?? 'letter'];
 	const doc = await PDFDocument.create();
-	const font = await doc.embedFont(StandardFonts.TimesRoman);
-	const fontBold = await doc.embedFont(StandardFonts.TimesRomanBold);
+	const fonts = {
+		regular: await doc.embedFont(StandardFonts.TimesRoman),
+		bold: await doc.embedFont(StandardFonts.TimesRomanBold),
+		italic: await doc.embedFont(StandardFonts.TimesRomanItalic),
+		boldItalic: await doc.embedFont(StandardFonts.TimesRomanBoldItalic)
+	};
 	const maxWidth = PAGE_WIDTH - MARGIN * 2;
-	let page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+	let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 	let y = PAGE_HEIGHT - MARGIN;
 
 	const ensureSpace = (needed: number) => {
@@ -46,10 +90,12 @@ export async function buildPdfBytes(options: {
 	};
 
 	for (const line of options.lines) {
-		const size = line.heading ? HEADING_SIZE : BODY_SIZE;
-		const usedFont = line.heading ? fontBold : font;
+		const size = line.title ? preset.title : line.heading ? preset.heading : preset.body;
+		const usedFont = pickFont(line, fonts);
 		const wrapped = wrapLine(line.text, usedFont, size, maxWidth);
-		const blockHeight = wrapped.length * size * LINE_HEIGHT + (line.heading ? 6 : 4);
+		const ruleExtra = line.heading && !line.title ? 10 : 0;
+		const gapAfter = line.title || line.heading ? preset.afterHeading : preset.afterBody;
+		const blockHeight = wrapped.length * size * preset.lineHeight + ruleExtra + gapAfter;
 		ensureSpace(blockHeight);
 
 		for (const segment of wrapped) {
@@ -58,11 +104,23 @@ export async function buildPdfBytes(options: {
 				y: y - size,
 				size,
 				font: usedFont,
-				color: rgb(0.1, 0.14, 0.19)
+				color: INK
 			});
-			y -= size * LINE_HEIGHT;
+			y -= size * preset.lineHeight;
 		}
-		y -= line.heading ? 6 : 4;
+
+		if (line.heading && !line.title) {
+			y -= 3;
+			page.drawLine({
+				start: { x: MARGIN, y },
+				end: { x: MARGIN + Math.min(maxWidth, 160), y },
+				thickness: 0.6,
+				color: RULE
+			});
+			y -= 5;
+		}
+
+		y -= gapAfter;
 	}
 
 	return doc.save();
@@ -78,8 +136,8 @@ export async function downloadLetterPdf(options: {
 	html: string;
 	filename: string;
 }): Promise<void> {
-	const lines = htmlToLines(options.html).map((text) => ({ text }));
-	const bytes = await buildPdfBytes({ lines });
+	const lines = htmlToLetterLines(options.html);
+	const bytes = await buildPdfBytes({ lines, preset: 'letter' });
 	const filename = options.filename.endsWith('.pdf')
 		? options.filename
 		: `${options.filename}.pdf`;
@@ -91,7 +149,7 @@ export async function downloadCvPdf(options: {
 	filename: string;
 }): Promise<void> {
 	const lines = htmlToCvLines(options.html);
-	const bytes = await buildPdfBytes({ lines });
+	const bytes = await buildPdfBytes({ lines, preset: 'cv' });
 	const filename = options.filename.endsWith('.pdf')
 		? options.filename
 		: `${options.filename}.pdf`;

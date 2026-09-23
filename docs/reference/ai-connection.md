@@ -40,7 +40,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 
 - Same progress indicator and success/fail screens for every kind.
 - Secrets never in query strings or client logs.
-- Desktop: prefer OS keychain / encrypted local vault for API keys. **Browser today:** API keys in `sessionStorage` only; public metadata in `localStorage` (`secretRef: "session"`).
+- Desktop: prefer OS keychain / encrypted local vault for API keys (`secretRef: "keychain"` via Tauri `keychain_*` commands + durable desktop cache). **Browser:** API keys in `sessionStorage` only; public metadata in `localStorage` (`secretRef: "session"`).
 - Failures are actionable (“Ollama not reachable”, “CLI not on PATH”, “401 invalid key”).
 - Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup` (append `· re-enter key` when the session secret is missing).
 - Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.

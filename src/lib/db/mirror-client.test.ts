@@ -1,0 +1,97 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { STORAGE_KEY } from '$lib/domain/ai-connection';
+import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
+import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+
+vi.mock('$app/environment', () => ({ browser: true }));
+
+const { getOrCreateDeviceId, hydrateFromMirrorIfEmpty } = await import('./mirror-client');
+
+const memory: Record<string, string> = {};
+
+describe('hydrateFromMirrorIfEmpty', () => {
+	beforeEach(() => {
+		for (const k of Object.keys(memory)) delete memory[k];
+		vi.stubGlobal('localStorage', {
+			getItem: (k: string) => memory[k] ?? null,
+			setItem: (k: string, v: string) => {
+				memory[k] = v;
+			},
+			removeItem: (k: string) => {
+				delete memory[k];
+			}
+		});
+		vi.stubGlobal('fetch', vi.fn());
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it('fills empty local buckets from GET /api/sync', async () => {
+		memory['intro-device-id-v1'] = 'dev-1';
+		const fetchMock = vi.mocked(fetch);
+		fetchMock.mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					ok: true,
+					profile: { identity: { fullName: 'Ada' }, updatedAt: '2026-01-01' },
+					applications: [{ id: 'a1', label: 'Role' }],
+					connectionPublic: {
+						kind: 'manual',
+						provider: 'manual',
+						status: 'manual',
+						apiKey: 'should-strip'
+					}
+				}),
+				{ status: 200 }
+			)
+		);
+
+		const result = await hydrateFromMirrorIfEmpty();
+		expect(result.hydrated).toBe(true);
+		expect(result.fields).toEqual(['profile', 'applications', 'connection']);
+		expect(JSON.parse(memory[PROFILE_STORAGE_KEY]!).identity.fullName).toBe('Ada');
+		expect(JSON.parse(memory[APPLICATIONS_STORAGE_KEY]!)).toHaveLength(1);
+		const conn = JSON.parse(memory[STORAGE_KEY]!);
+		expect(conn.kind).toBe('manual');
+		expect(conn.apiKey).toBeUndefined();
+	});
+
+	it('does not overwrite present local profile', async () => {
+		memory['intro-device-id-v1'] = 'dev-1';
+		memory[PROFILE_STORAGE_KEY] = JSON.stringify({ identity: { fullName: 'Local' } });
+		vi.mocked(fetch).mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					ok: true,
+					profile: { identity: { fullName: 'Remote' } },
+					applications: null,
+					connectionPublic: null
+				}),
+				{ status: 200 }
+			)
+		);
+
+		const result = await hydrateFromMirrorIfEmpty();
+		expect(result.fields).not.toContain('profile');
+		expect(JSON.parse(memory[PROFILE_STORAGE_KEY]!).identity.fullName).toBe('Local');
+	});
+
+	it('no-ops when sync is disabled (503)', async () => {
+		memory['intro-device-id-v1'] = 'dev-1';
+		vi.mocked(fetch).mockResolvedValue(
+			new Response(JSON.stringify({ ok: false, code: 'db_disabled' }), { status: 503 })
+		);
+		const result = await hydrateFromMirrorIfEmpty();
+		expect(result).toEqual({ hydrated: false, fields: [] });
+	});
+
+	it('creates a stable device id', () => {
+		const a = getOrCreateDeviceId();
+		const b = getOrCreateDeviceId();
+		expect(a).toBeTruthy();
+		expect(a).toBe(b);
+	});
+});

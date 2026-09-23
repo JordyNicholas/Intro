@@ -1,14 +1,33 @@
-# Intro desktop (Tauri)
+# Intro desktop (Tauri 2)
 
-Minimal Tauri 2 scaffold. Requires a Rust toolchain to build.
+Wraps the SvelteKit UI. Browser remains the primary day-to-day loop (`bun run dev`).
+
+## Prerequisites
+
+- Rust toolchain (`rustc`, `cargo`)
+- Linux: WebKitGTK (`libwebkit2gtk-4.1-dev` and friends) for `tauri build`
+- Bun
+
+## Commands
 
 ```bash
-# From repo root, with Rust + Tauri CLI installed:
-export INTRO_DESKTOP=1
-export INTRO_DATABASE_URL=file:./data/intro.db
-bun run dev   # or tauri dev once wired
+# Dev shell (starts Vite on :4317, unlocks CLI + keychain commands)
+bun run tauri:dev
+
+# Env-flag desktop without compiling Rust (CLI + durable secret cache)
+bun run desktop:dev
+
+# Package installers (unsigned). Requires a prior or in-command `bun run build`.
+bun run tauri:build
 ```
 
-Capability flag: set `INTRO_DESKTOP=1` so CLI adapters and `/api/ai/cli-complete` unlock.
+## Capabilities
 
-Full `tauri.conf.json` / Cargo project can be generated with `bunx create-tauri-app` and pointed at `http://127.0.0.1:4317` for dev.
+- Sets `window.__INTRO_DESKTOP__` so `readDesktopCapabilities()` enables CLI
+- OS keychain commands: `keychain_get` / `keychain_set` / `keychain_delete` (via the `keyring` crate)
+- API keys use `secretRef: "keychain"` in the desktop runtime; browser keeps `sessionStorage`
+
+## Notes
+
+- `frontendDist` points at SvelteKit client assets (`.svelte-kit/output/client`). Full SSR API routes still need the Bun/Vite server in `tauri:dev` / `desktop:dev`. Packaged builds are a thin shell over client assets — prefer `tauri:dev` for the complete studio path until a sidecar server ships.
+- Code signing / notarization is intentionally out of scope here.

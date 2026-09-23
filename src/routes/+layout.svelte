@@ -3,6 +3,7 @@
 	import 'virtual:uno.css';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
@@ -13,6 +14,8 @@
 		loadConnection,
 		studioHomeHref
 	} from '$lib/ai/connection-store';
+	import { warmSecretVault } from '$lib/ai/secret-vault';
+	import { hydrateFromMirrorIfEmpty } from '$lib/db/mirror-client';
 	import type { AiConnection } from '$lib/domain/ai-connection';
 
 	let { children } = $props();
@@ -22,6 +25,14 @@
 	$effect(() => {
 		void page.url.pathname;
 		connection = loadConnection();
+	});
+
+	onMount(() => {
+		void (async () => {
+			await warmSecretVault();
+			await hydrateFromMirrorIfEmpty();
+			connection = loadConnection();
+		})();
 	});
 
 	const isMarketing = $derived(page.url.pathname === '/');

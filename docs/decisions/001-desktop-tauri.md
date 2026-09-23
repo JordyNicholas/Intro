@@ -1,7 +1,8 @@
 # Desktop shell — Tauri
 
 **Status:** Accepted  
-**Date:** 2026-09-23
+**Date:** 2026-09-23  
+**Updated:** 2026-09-23
 
 ## Context
 
@@ -11,14 +12,16 @@ Intro is desktop-first for CLI providers and local SQLite. Browser builds alread
 
 Use **Tauri 2** as the desktop shell wrapping the SvelteKit UI.
 
-- Capability detection: `__TAURI_INTERNALS__` / `INTRO_DESKTOP=1`
+- Capability detection: `__TAURI_INTERNALS__` / `__INTRO_DESKTOP__` / `INTRO_DESKTOP=1`
 - CLI kind enabled only when `cliAllowed`
 - Default durable DB path for desktop: `file:./data/intro.db` via `INTRO_DATABASE_URL`
+- OS keychain via Tauri commands (`keychain_get` / `keychain_set` / `keychain_delete`) using the `keyring` crate; `secretRef: "keychain"`
 
-Scaffold lives under `src-tauri/` (minimal). Full packaging and OS keychain remain follow-ups.
+Scaffold under `src-tauri/` is buildable (`bun run tauri:dev` / `tauri:build`). Code signing remains optional.
 
 ## Consequences
 
 - Browser stays the primary dev loop (`bun run dev`)
-- `bun run desktop:dev` documents the Tauri path once Rust toolchain is present
+- `bun run desktop:dev` sets env flags without Rust; `bun run tauri:dev` runs the real shell
 - CLI connection tests stop returning `external_blocked` when desktop env is set
+- Packaged webview ships a bootstrap UI; full studio path uses the local Bun server (`:4317`)

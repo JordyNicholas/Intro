@@ -27,7 +27,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | 5 | Job ingest + company ladder + fact approval | **Done** | Deterministic + optional LLM assist |
 | 6 | Letter generate + TipTap + export | **Done** | DOCX + pdf-lib PDF; print preview |
 | 7 | CV templates (3–5 + blank) + CV generate | **Done** | 5 curated + blank + uploaded |
-| 8 | Desktop shell + CLI adapters | **Done** | Tauri ADR + scaffold; CLI gated by `INTRO_DESKTOP`; Drizzle sync opt-in |
+| 8 | Desktop shell + CLI adapters | **Done** | Tauri 2 scaffold (`tauri:dev` / `tauri:build`); CLI gated by `INTRO_DESKTOP`; keychain commands; Drizzle sync + pull-on-empty |
 | 9 | Uploaded template → schema | **Done** | DOCX/PDF → section-order map |
 
 ---
@@ -41,10 +41,10 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | Profile | File / URL / paste + optional AI assist | `/app/profile`, `api/profile/*` |
 | Templates | 5 CV + blank + uploaded-from-file | `/app/templates`, `infer-template-schema.ts` |
 | Applications | Job + company research (+ assist) + generate | `/app/applications/*` |
-| Export | DOCX + PDF + Print | `export/pdf.ts` |
-| Secrets | Session vault | `secret-vault.ts` |
-| Durable sync | Opt-in Drizzle/libSQL mirror | `INTRO_DATABASE_URL`, `/api/sync` |
-| Desktop | Capability flags + CLI complete API + Tauri notes | `src/lib/desktop/`, `src-tauri/` |
+| Export | DOCX + PDF + Print | `export/pdf.ts` (letter/CV presets, headings, emphasis) |
+| Secrets | Session vault (browser) · keychain adapter (desktop) | `secret-vault.ts` |
+| Durable sync | Opt-in Drizzle/libSQL mirror + pull-on-empty | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
+| Desktop | Tauri 2 scaffold + CLI + OS keychain commands | `src-tauri/`, `bun run tauri:dev` |
 | E2E | Playwright smoke | `e2e/smoke.spec.ts` |
 
 ---
@@ -53,10 +53,9 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 | Item | Today | Later |
 | ---- | ----- | ----- |
-| Tauri packaging | Scaffold + ADR; `desktop:dev` uses env flags | Full `tauri build` / signed installers |
-| OS keychain | Session vault | Desktop keychain via Tauri plugin |
-| PDF typography | pdf-lib text adapter | Richer layout |
-| Sync pull-on-empty | Dual-write mirror | Hydrate localStorage from `/api/sync` GET |
+| Signed installers | `bun run tauri:build` produces unsigned bundles | Notarize / codesign per platform |
+| PDF custom fonts | Times presets + rules / title / emphasis | Embedded Newsreader subset |
+| Sync templates | Profile, applications, connection public | Preferred template ids |
 
 ---
 
@@ -64,7 +63,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
 
-Follow-ups if desired: signed Tauri releases, OS keychain, richer PDF, sync pull-on-empty.
+Follow-ups if desired: signed Tauri releases, embedded PDF fonts, sync template preferences.
 
 ---
 
