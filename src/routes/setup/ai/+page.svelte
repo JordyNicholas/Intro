@@ -9,8 +9,9 @@
 		type AiKind,
 		type ConnectionTestResult
 	} from '$lib/domain/ai-connection';
-	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection } from '$lib/ai/connection-store';
+	import { saveConnection, loadConnection, connectionLabel, hasConfiguredConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
+	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
@@ -34,7 +35,11 @@
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
-	const showExistingGate = $derived(hasConfiguredConnection(existing) && !changing);
+	const missingKey = $derived(connectionMissingApiKey(existing));
+	const showExistingGate = $derived(
+		hasConfiguredConnection(existing) && !changing && !missingKey
+	);
+	const otherSuggestions = $derived(suggestedModelsFor(provider || null));
 
 	function aiSetupInProgress(): boolean {
 		if (showExistingGate) return false;
@@ -44,6 +49,15 @@
 
 	onMount(() => {
 		existing = loadConnection();
+		if (connectionMissingApiKey(existing) && existing) {
+			changing = true;
+			kind = existing.kind;
+			provider = existing.provider;
+			model = existing.model ?? '';
+			baseUrl = existing.baseUrl ?? '';
+			endpoint = existing.endpoint ?? DEFAULT_ENDPOINTS.ollama;
+			stepIndex = steps.indexOf('connect');
+		}
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (aiSetupInProgress() && !testResult?.ok && kind !== 'manual') {
 				event.preventDefault();
@@ -185,6 +199,15 @@
 			Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
 			continue in manual mode (deterministic generate only).
 		</p>
+		{#if missingKey && existing}
+			<div class="status-note" data-tone="fail" role="status">
+				<span class="status-note__label">Session key needed</span>
+				<span>
+					{existing.provider} is still configured, but the API key is only kept for this browser
+					tab session. Paste the key again to resume LLM generate.
+				</span>
+			</div>
+		{/if}
 	</div>
 
 	<!-- progress -->
@@ -300,6 +323,35 @@
 					</p>
 					<ul class="grid gap-2" role="list">
 						{#each GEMINI_SUGGESTED_MODELS as suggestion}
+							<li>
+								<button
+									type="button"
+									class="w-full rounded-md border border-rule bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent {model ===
+									suggestion.id
+										? 'border-accent'
+										: ''}"
+									onclick={() => (model = suggestion.id)}
+								>
+									<span class="block font-medium text-ink">{suggestion.label}</span>
+									<span class="mt-0.5 block font-mono text-xs text-ink-muted">{suggestion.id}</span>
+									<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{:else if otherSuggestions.length}
+				<div class="space-y-2">
+					<p class="text-sm text-ink-muted">
+						{#if provider === 'ollama'}
+							Model must already be pulled on your Ollama daemon
+							(<code class="text-ink">ollama pull …</code>).
+						{:else}
+							Pick a suggested id or paste any model your key can access.
+						{/if}
+					</p>
+					<ul class="grid gap-2" role="list">
+						{#each otherSuggestions as suggestion}
 							<li>
 								<button
 									type="button"

@@ -40,9 +40,9 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 
 - Same progress indicator and success/fail screens for every kind.
 - Secrets never in query strings or client logs.
-- Desktop: prefer OS keychain / encrypted local vault for API keys (today: browser `localStorage` — see roadmap).
+- Desktop: prefer OS keychain / encrypted local vault for API keys. **Browser today:** API keys in `sessionStorage` only; public metadata in `localStorage` (`secretRef: "session"`).
 - Failures are actionable (“Ollama not reachable”, “CLI not on PATH”, “401 invalid key”).
-- Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup`.
+- Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup` (append `· re-enter key` when the session secret is missing).
 - Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.
 
 ---
@@ -122,16 +122,18 @@ type AiConnection = {
 	endpoint?: string;
 	binaryPath?: string;
 	allowExternal?: boolean;
-	/** Secret material — prefer vault ref; browser v1 may hold `apiKey` in localStorage until vault ships */
+	/** Secret material — browser: sessionStorage via secretRef "session"; never durable localStorage */
 	secretRef?: string;
-	apiKey?: string; // transient / browser-only until vault
+	apiKey?: string; // in-memory / session only after hydrate
 	testedAt?: string; // ISO
 	status: 'ready' | 'needs_setup' | 'manual';
 };
 ```
 
 Runtime resolution: `resolveProvider(connection) → LlmProvider | null`  
-(`null` / manual → tailor use cases use **deterministic** fallback; they do not throw `AiNotConfiguredError` in the current app).
+(`null` / manual / missing session key → tailor use cases use **deterministic** fallback).
+
+Persistence: `saveConnection` writes public fields to `localStorage` and the API key to `sessionStorage` (`src/lib/ai/secret-vault.ts`).
 
 ---
 
@@ -148,11 +150,11 @@ Core studio AI steps (ingest assist, company extract, tailor CV/letter) all call
 
 ## v1 adapter priority
 
-1. `noop` (tests / fixtures)
-2. Gemini API (BYOK)
-3. OpenAI / OpenRouter (BYOK)
-4. Ollama (local)
-5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists
+1. `noop` (tests / fixtures) — **wired**
+2. Gemini API (BYOK) — **wired**
+3. OpenAI / OpenRouter (BYOK) — **wired**
+4. Ollama (local) — **wired**
+5. One CLI (Gemini CLI **or** Cursor CLI) once desktop runtime exists — **open**
 
 Expand the registry without changing the wizard shell.
 

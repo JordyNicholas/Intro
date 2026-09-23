@@ -72,11 +72,13 @@ Clicking a CV miniature opens a John Doe sample built with `buildCvHtml` for tha
 
 ## AI connection persistence
 
-AI connection is stored in `localStorage` (`intro-ai-connection-v1`) and survives the browser session until cleared.
+Public connection metadata is stored in `localStorage` (`intro-ai-connection-v1`). **API keys** live only in `sessionStorage` (`intro-ai-secret-v1`) for the tab session — never in durable localStorage.
 
+- Closing the tab clears the key; metadata remains. Studio chip shows **re-enter key**; `/setup/ai` opens on the connect step.
+- Legacy blobs that still embed `apiKey` in localStorage are migrated on load (key moved to session, stripped from durable store).
 - **Brand lockup** in studio chrome goes to `/app` when a connection is already configured — not the marketing landing.
 - **Landing** shows **Open studio** when connected; Configure AI is only the primary CTA for first-time setup.
-- **AI settings** (`/setup/ai`) shows the current connection with Continue / Change — it does not wipe the key when you open the page.
+- **AI settings** (`/setup/ai`) shows the current connection with Continue / Change when the session key is present.
 
 ---
 

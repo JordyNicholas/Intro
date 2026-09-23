@@ -234,12 +234,12 @@ Status summary — detail and next PRs in [`../ROADMAP.md`](../ROADMAP.md).
 
 1. Docs lock — **done**
 2. SvelteKit + Bun scaffold + branding tokens + landing — **done**
-3. AI wizard + `LlmProvider` (noop + Gemini) — **done** (other providers wizard-only)
+3. AI wizard + `LlmProvider` (noop + Gemini + OpenAI + OpenRouter + Ollama) — **done** (CLI desktop-gated)
 4. Profile ingest (PDF/DOCX → paste + URL best-effort) + store — **done**
 5. Job ingest + company ladder + fact approval — **done**
 6. Letter generate + TipTap edit + export — **done** (DOCX + pdf-lib PDF; print preview)
 7. CV templates (3–5 + blank) + CV generate — **done**
-8. Desktop shell + CLI/Ollama adapters — **open**
+8. Desktop shell + CLI adapters — **open** (Ollama done without desktop)
 9. Uploaded template → schema — **open**
 
 ---

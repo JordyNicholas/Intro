@@ -1,7 +1,7 @@
 # AI integration scenarios — Intro
 
 **Status:** Living guide (update when defaults or providers change)  
-**Companions:** [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md)
+**Companions:** [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../ROADMAP.md)
 
 Product UX for choosing a connection lives in `ai-connection.md`. This page is the **operator / developer** guide: how BYOK works today, which models to pick, and how to debug failures such as `model_not_found`.
 
@@ -12,11 +12,11 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 | Kind   | Provider     | Status                                      |
 | ------ | ------------ | ------------------------------------------- |
 | API    | Gemini       | Wired (`completeJson` + connection test)    |
-| API    | OpenAI       | Wizard only — adapter not wired yet         |
-| API    | OpenRouter   | Wizard only — adapter not wired yet         |
-| Local  | Ollama       | Wizard only — adapter not wired yet         |
+| API    | OpenAI       | Wired (Chat Completions + `json_object`)    |
+| API    | OpenRouter   | Wired (OpenAI-compatible + attribution headers) |
+| Local  | Ollama       | Wired (`/api/tags` probe + `/api/chat` JSON)|
 | CLI    | *            | Desktop shell required; not wired in browser|
-| Manual | —            | Works; deterministic generate (no LLM)  |
+| Manual | —            | Works; deterministic generate (no LLM)      |
 | Test   | `noop`       | Fixtures / unit tests only                  |
 
 Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolveProvider` → adapter (`src/lib/ai/`).
@@ -80,15 +80,52 @@ Default base URL (leave blank in the wizard unless you have a proxy):
 
 ---
 
-## Scenario: Manual only
+## Scenario: OpenAI (BYOK)
 
-Choose **Manual only** when you have no key yet or want to import/edit without an LLM. Studio opens; generate still builds a deterministic CV/letter from profile + job + approved facts. Add Gemini (or another wired provider) later via `/setup/ai` for tailored LLM output.
+1. Create a key in [OpenAI platform](https://platform.openai.com/api-keys).
+2. Intro: **API → OpenAI → paste key**.
+3. Model default: `gpt-4.1-mini` (wizard suggestions available).
+4. Run **Test**.
+
+Default base URL: `https://api.openai.com/v1` (override only for proxies / Azure-compatible gateways that speak Chat Completions).
+
+Adapter: `src/lib/ai/openai-compatible.ts` — `POST /chat/completions` with `response_format: { type: "json_object" }` and Bearer auth.
 
 ---
 
-## Scenario: OpenAI / OpenRouter / Ollama / CLI
+## Scenario: OpenRouter (BYOK)
 
-Wizard steps exist so the funnel stays stable, but connection tests currently return an actionable “not wired yet” (or desktop-gated) error. Prefer Gemini or Manual until those adapters ship. See adapter priority in `ai-connection.md`.
+1. Create a key at [OpenRouter](https://openrouter.ai/keys).
+2. Intro: **API → OpenRouter → paste key**.
+3. Model default: `openai/gpt-4.1-mini` (provider-prefixed ids).
+4. Run **Test**.
+
+Default base URL: `https://openrouter.ai/api/v1`. Intro sends `HTTP-Referer` / `X-Title` for OpenRouter attribution.
+
+---
+
+## Scenario: Ollama (local)
+
+1. Install and run [Ollama](https://ollama.com); pull a model (`ollama pull llama3.2`).
+2. Intro: **Local → Ollama → endpoint** (default `http://127.0.0.1:11434`).
+3. Pick a model that appears on the daemon.
+4. Run **Test** — Intro probes `/api/tags`, then a JSON chat ping via `/api/chat`.
+
+Browser note: the connection test and generate calls run on the **SvelteKit server**, so Ollama must be reachable from the app host (fine for local `bun run dev`). Cross-origin browser→Ollama is not required for the current path.
+
+Adapter: `src/lib/ai/ollama.ts`.
+
+---
+
+## Scenario: Manual only
+
+Choose **Manual only** when you have no key yet or want to import/edit without an LLM. Studio opens; generate still builds a deterministic CV/letter from profile + job + approved facts. Add a wired provider later via `/setup/ai` for tailored LLM output.
+
+---
+
+## Scenario: CLI
+
+Wizard steps exist so the funnel stays stable. Connection tests return `external_blocked` until the desktop shell ships. Prefer API or Local until then.
 
 ---
 
@@ -96,10 +133,10 @@ Wizard steps exist so the funnel stays stable, but connection tests currently re
 
 | `code`             | Typical cause                                      | What to do                                      |
 | ------------------ | -------------------------------------------------- | ----------------------------------------------- |
-| `model_not_found`  | Retired or misspelled model id                     | Switch to a current Flash id above              |
-| `unauthorized`     | Missing/invalid API key, or key restricted         | Regenerate key in AI Studio; retry              |
-| `unreachable`      | Network, bad base URL, or provider outage          | Check URL/proxy; retry                          |
-| `timeout`          | Slow network or overloaded free tier               | Retry; try Flash-Lite                           |
+| `model_not_found`  | Retired, misspelled, or not pulled (Ollama)        | Fix model id; for Ollama run `ollama pull …`    |
+| `unauthorized`     | Missing/invalid API key, or key restricted         | Regenerate key; retry                           |
+| `unreachable`      | Network, bad base URL, daemon down, or outage      | Check URL/endpoint; start Ollama; retry         |
+| `timeout`          | Slow network or overloaded free tier               | Retry; try a smaller/faster model               |
 | `invalid_json`     | Model replied but not `{"ok":true}`                | Retest; try another model                       |
 | `external_blocked` | CLI kind in browser                                | Use API/Local, or wait for desktop shell        |
 
@@ -110,9 +147,11 @@ Confirm stays disabled until the test passes (except Manual only).
 ## Developer notes
 
 - Port: `LlmProvider.completeJson` in `src/lib/domain/ai-connection.ts`.
-- Gemini adapter: `src/lib/ai/gemini.ts` (model helpers in `gemini-model.ts`).
+- Gemini: `src/lib/ai/gemini.ts` (model helpers in `gemini-model.ts`).
+- OpenAI / OpenRouter: `src/lib/ai/openai-compatible.ts`.
+- Ollama: `src/lib/ai/ollama.ts`.
 - Registry: `src/lib/ai/registry.ts` — add providers here without changing the wizard shell.
-- Secrets: never log `apiKey`; Gemini uses the `X-goog-api-key` header (same as AI Studio).
-- When Google retires a default model, update `DEFAULT_MODELS.gemini`, `GEMINI_SUGGESTED_MODELS`, and this table in the same change.
+- Secrets: never log `apiKey`. Durable store holds only `secretRef`; keys live in `sessionStorage` (`secret-vault.ts`). Gemini uses `X-goog-api-key`; OpenAI-family uses `Authorization: Bearer`.
+- When a default model id goes stale, update `DEFAULT_MODELS`, suggested-model lists, and this guide in the same change.
 
-Official model catalog: [Gemini API models](https://ai.google.dev/gemini-api/docs/models).
+Official catalogs: [Gemini models](https://ai.google.dev/gemini-api/docs/models) · [OpenAI models](https://platform.openai.com/docs/models) · [OpenRouter models](https://openrouter.ai/models) · [Ollama library](https://ollama.com/library).

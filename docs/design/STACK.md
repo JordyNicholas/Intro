@@ -20,7 +20,7 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../
 | **Validation**        | **Valibot**                                         | Not Zod                                                                                        |
 | **DB**                | **Drizzle** + **libSQL / Turso** (**planned**)      | Today: browser `localStorage`; desktop file / Turso when persistence ships                     |
 | **Editor**            | **TipTap**                                          | Shared editor for CV + letter HTML                                                             |
-| **AI port**           | `LlmProvider.completeJson`                          | **Wired:** noop, gemini. **Planned:** openai, openrouter, ollama, cli-*                        |
+| **AI port**           | `LlmProvider.completeJson`                          | **Wired:** noop, gemini, openai, openrouter, ollama. **Planned:** cli-* |
 | **Default AI (dev)**  | Gemini BYOK + noop tests                            | No Anthropic requirement                                                                       |
 | **Docs in**           | PDF/DOCX parsers at the edge                        | **`unpdf`** (PDF) + **`mammoth`** (DOCX); URL fetch best-effort                                |
 | **Docs out**          | DOCX + PDF adapters                                 | DOCX + **pdf-lib** PDF download; print remains as preview fallback; no PDF editing |
