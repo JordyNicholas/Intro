@@ -11,6 +11,7 @@ export type PromptStep =
 	| 'brief_company'
 	| 'tailor_cv'
 	| 'tailor_letter'
+	| 'revise_in_place'
 	| 'connection_test';
 
 export type JsonSchema = Record<string, unknown>;

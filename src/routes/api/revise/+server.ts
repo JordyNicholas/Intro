@@ -1,0 +1,80 @@
+import type { RequestHandler } from './$types';
+import type { AiConnection } from '$lib/domain/ai-connection';
+import type { Application } from '$lib/domain/application';
+import type { Profile } from '$lib/domain/profile';
+import { approvedFacts } from '$lib/domain/application';
+import { resolveProvider } from '$lib/ai/registry';
+import { reviseInPlace } from '$lib/ai/revise';
+
+export const POST: RequestHandler = async ({ request }) => {
+	let body: {
+		application?: Application;
+		profile?: Profile;
+		connection?: AiConnection | null;
+		lang?: 'en' | 'pt';
+		documentKind?: 'letter' | 'cv';
+		selectedText?: string;
+		surroundingText?: string;
+	};
+	try {
+		body = await request.json();
+	} catch {
+		return Response.json(
+			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
+			{ status: 400 }
+		);
+	}
+
+	const application = body.application;
+	const profile = body.profile;
+	const selectedText = body.selectedText?.trim() ?? '';
+	const documentKind = body.documentKind === 'cv' ? 'cv' : 'letter';
+	const lang = body.lang === 'pt' ? 'pt' : 'en';
+
+	if (!application || !profile) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'missing_context',
+				message: 'Profile and application are required to revise a draft.'
+			},
+			{ status: 400 }
+		);
+	}
+	if (selectedText.length < 12) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'selection_too_short',
+				message: 'Select a longer passage to rewrite (at least a sentence).'
+			},
+			{ status: 422 }
+		);
+	}
+
+	const connection = body.connection ?? null;
+	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const started = Date.now();
+
+	const result = await reviseInPlace(
+		{
+			profile,
+			job: application.job,
+			approvedFacts: approvedFacts(application),
+			companyBriefing: application.companyBriefing,
+			lang,
+			documentKind,
+			selectedText,
+			surroundingText: body.surroundingText
+		},
+		provider
+	);
+
+	return Response.json({
+		ok: true,
+		text: result.text,
+		via: result.via,
+		fallbackReason: result.fallbackReason,
+		latencyMs: Date.now() - started
+	});
+};

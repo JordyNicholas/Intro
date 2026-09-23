@@ -10,6 +10,7 @@ describe('prompt factory', () => {
 				'extract_company',
 				'extract_job',
 				'normalize_profile',
+				'revise_in_place',
 				'tailor_cv',
 				'tailor_letter'
 			].sort()
@@ -134,5 +135,26 @@ describe('prompt factory', () => {
 			partialProfile: { identity: { fullName: string } };
 		};
 		expect(user.partialProfile.identity.fullName).toBe('Ada Lovelace');
+	});
+
+	it('composes revise_in_place with selected text and allowlist', () => {
+		const built = buildPrompt('revise_in_place', {
+			lang: 'en' as const,
+			documentKind: 'letter' as const,
+			selectedText: 'I enjoy building reliable systems at Acme.',
+			allowlist: ['Acme', 'TypeScript'],
+			companyName: 'Acme',
+			jobTitle: 'Engineer'
+		});
+		expect(built.step).toBe('revise_in_place');
+		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
+		expect(built.messages[0]?.content).toMatch(/Rewrite ONLY/i);
+		const user = JSON.parse(built.messages[1]!.content) as {
+			selectedText: string;
+			allowlist: string[];
+		};
+		expect(user.selectedText).toMatch(/Acme/);
+		expect(user.allowlist).toContain('TypeScript');
+		expect(built.schema.required).toContain('text');
 	});
 });

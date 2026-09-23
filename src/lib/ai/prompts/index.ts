@@ -18,3 +18,4 @@ export { extractCompanyPrompt, type ExtractCompanyContext } from './extract_comp
 export { briefCompanyPrompt, type BriefCompanyContext } from './brief_company';
 export { tailorCvPrompt, type TailorCvContext } from './tailor_cv';
 export { tailorLetterPrompt, type TailorLetterContext } from './tailor_letter';
+export { reviseInPlacePrompt, type ReviseInPlaceContext } from './revise_in_place';

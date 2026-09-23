@@ -3,14 +3,55 @@
 	import { Editor } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
 
+	export type ReviseSelectionRequest = {
+		selectedText: string;
+		surroundingText: string;
+	};
+
 	type Props = {
 		html: string;
 		onChange?: (html: string) => void;
+		/** When set, show a Rewrite control for selections (Phase 4 A1). */
+		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
+		reviseEnabled?: boolean;
 	};
 
-	let { html, onChange }: Props = $props();
+	let { html, onChange, onReviseSelection, reviseEnabled = false }: Props = $props();
 	let element: HTMLDivElement | undefined = $state();
+	let wrap: HTMLDivElement | undefined = $state();
 	let editor: Editor | null = null;
+	let hasSelection = $state(false);
+	let selectionPreview = $state('');
+	let revising = $state(false);
+	let toolbarStyle = $state('display:none');
+
+	function updateSelectionUi() {
+		if (!editor || !wrap) {
+			hasSelection = false;
+			toolbarStyle = 'display:none';
+			return;
+		}
+		const { from, to, empty } = editor.state.selection;
+		if (empty || !reviseEnabled || !onReviseSelection) {
+			hasSelection = false;
+			toolbarStyle = 'display:none';
+			return;
+		}
+		const text = editor.state.doc.textBetween(from, to, '\n').trim();
+		if (text.length < 12) {
+			hasSelection = false;
+			toolbarStyle = 'display:none';
+			return;
+		}
+		hasSelection = true;
+		selectionPreview = text.length > 80 ? `${text.slice(0, 77)}…` : text;
+
+		const coords = editor.view.coordsAtPos(from);
+		const rect = wrap.getBoundingClientRect();
+		const top = Math.max(8, coords.top - rect.top - 44);
+		const left = Math.min(Math.max(8, coords.left - rect.left), Math.max(8, rect.width - 140));
+		toolbarStyle = `display:flex; top:${top}px; left:${left}px;`;
+	}
 
 	onMount(() => {
 		if (!element) return;
@@ -25,6 +66,20 @@
 			},
 			onUpdate: ({ editor: ed }) => {
 				onChange?.(ed.getHTML());
+			},
+			onSelectionUpdate: () => {
+				updateSelectionUi();
+			},
+			onBlur: () => {
+				// Keep toolbar briefly if rewrite is in flight; otherwise hide on blur.
+				if (!revising) {
+					queueMicrotask(() => {
+						if (!editor?.view.hasFocus()) {
+							hasSelection = false;
+							toolbarStyle = 'display:none';
+						}
+					});
+				}
 			}
 		});
 	});
@@ -38,9 +93,75 @@
 	onDestroy(() => {
 		editor?.destroy();
 	});
+
+	async function rewriteSelection() {
+		if (!editor || !onReviseSelection || revising) return;
+		const { from, to, empty } = editor.state.selection;
+		if (empty) return;
+		const selectedText = editor.state.doc.textBetween(from, to, '\n').trim();
+		if (selectedText.length < 12) return;
+
+		const surroundingText = editor.state.doc.textBetween(
+			Math.max(0, from - 280),
+			Math.min(editor.state.doc.content.size, to + 280),
+			'\n'
+		);
+
+		revising = true;
+		try {
+			const rewritten = await onReviseSelection({ selectedText, surroundingText });
+			if (!rewritten || !editor) return;
+			const { from: a, to: b } = editor.state.selection;
+			editor
+				.chain()
+				.focus()
+				.command(({ tr, dispatch }) => {
+					if (dispatch) {
+						tr.insertText(rewritten, a, b);
+						dispatch(tr);
+					}
+					return true;
+				})
+				.run();
+			onChange?.(editor.getHTML());
+		} finally {
+			revising = false;
+			hasSelection = false;
+			toolbarStyle = 'display:none';
+		}
+	}
 </script>
 
-<div class="rounded-md border border-rule bg-surface px-4 py-3" bind:this={element}></div>
+<div class="letter-editor-wrap relative" bind:this={wrap}>
+	{#if reviseEnabled && onReviseSelection}
+		<div
+			class="revise-toolbar absolute z-10 items-center gap-2 rounded-md border border-rule bg-surface px-2 py-1 shadow-sm"
+			style={toolbarStyle}
+			role="toolbar"
+			aria-label="Rewrite selection"
+		>
+			<button
+				type="button"
+				class="chip-btn-active text-xs"
+				disabled={revising}
+				onclick={rewriteSelection}
+			>
+				{revising ? 'Rewriting…' : 'Rewrite'}
+			</button>
+			{#if hasSelection && selectionPreview}
+				<span class="max-w-40 truncate text-[10px] text-ink-muted" title={selectionPreview}
+					>{selectionPreview}</span
+				>
+			{/if}
+		</div>
+	{/if}
+	<div class="rounded-md border border-rule bg-surface px-4 py-3" bind:this={element}></div>
+	{#if reviseEnabled}
+		<p class="mt-2 text-xs text-ink-muted">
+			Select a sentence or paragraph, then <strong>Rewrite</strong> for a one-shot grounded edit (no chat).
+		</p>
+	{/if}
+</div>
 
 <style>
 	:global(.letter-editor p) {
@@ -49,5 +170,8 @@
 	}
 	:global(.letter-editor:focus) {
 		outline: none;
+	}
+	.revise-toolbar {
+		display: none;
 	}
 </style>
