@@ -18,6 +18,12 @@
 		connectionMissingApiKey
 	} from '$lib/ai/connection-store';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
+	import {
+		CLI_MODEL_PAGE_SIZE,
+		CLI_MODEL_SORT_OPTIONS,
+		prepareCliModelList,
+		type CliModelSort
+	} from '$lib/ai/cli-model-list';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { ollamaModelAvailable } from '$lib/ai/ollama';
@@ -54,6 +60,9 @@
 	let cliModels = $state<{ id: string; label: string }[]>([]);
 	let cliModelsLoading = $state(false);
 	let cliModelsError = $state<string | null>(null);
+	let cliModelQuery = $state('');
+	let cliModelSort = $state<CliModelSort>('cli');
+	let cliModelPage = $state(0);
 
 	const step = $derived(steps[stepIndex]);
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
@@ -76,6 +85,34 @@
 			note: 'From agent --list-models on this machine'
 		}))
 	);
+	const cliModelView = $derived(
+		prepareCliModelList(cliLiveSuggestions, cliModelQuery, cliModelSort, cliModelPage, CLI_MODEL_PAGE_SIZE)
+	);
+	const cliModelRangeLabel = $derived.by(() => {
+		const { total, page, items } = cliModelView;
+		if (total === 0) return '0 models';
+		const start = page * CLI_MODEL_PAGE_SIZE + 1;
+		const end = page * CLI_MODEL_PAGE_SIZE + items.length;
+		return `${start}–${end} of ${total}`;
+	});
+
+	function resetCliModelBrowse() {
+		cliModelQuery = '';
+		cliModelSort = 'cli';
+		cliModelPage = 0;
+	}
+
+	function onCliModelQueryInput(value: string) {
+		cliModelQuery = value;
+		cliModelPage = 0;
+	}
+
+	function onCliModelSortChange(value: string) {
+		cliModelSort = (CLI_MODEL_SORT_OPTIONS.some((o) => o.id === value)
+			? value
+			: 'cli') as CliModelSort;
+		cliModelPage = 0;
+	}
 
 	function aiSetupInProgress(): boolean {
 		if (showExistingGate) return false;
@@ -125,6 +162,7 @@
 		}
 		cliModels = [];
 		cliModelsError = null;
+		resetCliModelBrowse();
 		testResult = null;
 		stepIndex = steps.indexOf('connect');
 	}
@@ -215,6 +253,7 @@
 		if (provider !== 'cursor-cli') return;
 		cliModelsLoading = true;
 		cliModelsError = null;
+		cliModelPage = 0;
 		try {
 			const params = new URLSearchParams({ provider: 'cursor-cli' });
 			if (binaryPath.trim()) params.set('binaryPath', binaryPath.trim());
@@ -556,27 +595,93 @@
 									</p>
 								{/if}
 								{#if cliLiveSuggestions.length}
-									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
-										{#each cliLiveSuggestions as suggestion (suggestion.id)}
-											<li>
+									<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+										<label class="block min-w-0 flex-1 space-y-1.5">
+											<span class="text-sm font-medium text-ink">Search</span>
+											<input
+												class="field-input"
+												type="search"
+												placeholder="Filter by name or id…"
+												value={cliModelQuery}
+												oninput={(e) => onCliModelQueryInput(e.currentTarget.value)}
+											/>
+										</label>
+										<label class="block w-full space-y-1.5 sm:w-48">
+											<span class="text-sm font-medium text-ink">Order</span>
+											<select
+												class="field-input"
+												value={cliModelSort}
+												onchange={(e) => onCliModelSortChange(e.currentTarget.value)}
+											>
+												{#each CLI_MODEL_SORT_OPTIONS as option (option.id)}
+													<option value={option.id}>{option.label}</option>
+												{/each}
+											</select>
+										</label>
+									</div>
+									<div
+										class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted"
+									>
+										<span>{cliModelRangeLabel}</span>
+										{#if cliModelView.pageCount > 1}
+											<div class="flex items-center gap-2">
 												<button
 													type="button"
-													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
-													suggestion.id
-														? 'border-b-accent'
-														: 'border-b-transparent hover:border-b-accent/50'}"
-													onclick={() => (model = suggestion.id)}
-													aria-pressed={model === suggestion.id}
+													class="btn-outline text-xs"
+													disabled={cliModelView.page <= 0}
+													onclick={() => (cliModelPage = Math.max(0, cliModelView.page - 1))}
 												>
-													<span class="block font-medium text-ink">{suggestion.label}</span>
-													<span class="mt-0.5 block font-mono text-xs text-ink-muted"
-														>{suggestion.id}</span
-													>
-													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+													Previous
 												</button>
-											</li>
-										{/each}
-									</ul>
+												<span class="tabular-nums"
+													>{cliModelView.page + 1} / {cliModelView.pageCount}</span
+												>
+												<button
+													type="button"
+													class="btn-outline text-xs"
+													disabled={cliModelView.page >= cliModelView.pageCount - 1}
+													onclick={() =>
+														(cliModelPage = Math.min(
+															cliModelView.pageCount - 1,
+															cliModelView.page + 1
+														))}
+												>
+													Next
+												</button>
+											</div>
+										{/if}
+									</div>
+									{#if cliModelView.items.length}
+										<ul
+											class="max-h-80 divide-y divide-rule/70 overflow-y-auto border-y border-rule/70"
+											role="list"
+										>
+											{#each cliModelView.items as suggestion (suggestion.id)}
+												<li>
+													<button
+														type="button"
+														class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left transition-colors {model ===
+														suggestion.id
+															? 'border-b-accent'
+															: 'border-b-transparent hover:border-b-accent/50'}"
+														onclick={() => (model = suggestion.id)}
+														aria-pressed={model === suggestion.id}
+													>
+														<span class="block font-medium text-ink">{suggestion.label}</span>
+														<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+															>{suggestion.id}</span
+														>
+														<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+													</button>
+												</li>
+											{/each}
+										</ul>
+									{:else}
+										<p class="text-sm text-ink-muted">
+											No models match “{cliModelQuery.trim()}”. Clear the search or paste an id
+											above.
+										</p>
+									{/if}
 								{:else if !cliModelsLoading && !cliModelsError}
 									<p class="text-sm text-ink-muted">
 										No models returned yet. Sign in with
