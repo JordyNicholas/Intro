@@ -23,7 +23,7 @@
 </script>
 
 <nav class="studio-nav" aria-label="Studio">
-	<ul class="flex flex-wrap items-center gap-x-5 gap-y-2">
+	<ul class="studio-nav__list">
 		{#each links as link (link.href)}
 			<li>
 				<a
@@ -43,15 +43,32 @@
 <style>
 	.studio-nav {
 		border-bottom: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+		/* Horizontal scroll on narrow viewports instead of wrap crush */
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: thin;
+	}
+
+	.studio-nav__list {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		min-height: 2.75rem; /* 44px touch row */
 	}
 
 	.studio-nav__link {
-		display: inline-block;
-		padding: 0.65rem 0;
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding: 0.5rem 0.85rem;
 		font-size: 0.95rem;
 		color: var(--ink-muted);
 		border-bottom: 2px solid transparent;
-		margin-bottom: -1px;
+		white-space: nowrap;
 		transition:
 			color 0.15s ease,
 			border-color 0.15s ease;
@@ -64,5 +81,14 @@
 	.studio-nav__link--active {
 		color: var(--ink);
 		border-bottom-color: var(--accent);
+	}
+
+	@media (min-width: 640px) {
+		.studio-nav__list {
+			gap: 0.35rem;
+		}
+		.studio-nav__link {
+			padding-inline: 0.65rem;
+		}
 	}
 </style>

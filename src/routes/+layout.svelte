@@ -56,22 +56,27 @@
 <div class="paper-grain flex min-h-dvh flex-col bg-canvas">
 	{#if !isMarketing}
 		<header class="sticky top-0 z-10 border-b border-rule/70 bg-surface/90 backdrop-blur">
-			<div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+			<div
+				class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
+			>
 				<a
 					href={resolve(brandHref as '/' | '/app')}
-					class="no-underline"
+					class="inline-flex min-h-11 items-center no-underline"
 					aria-label="Intro studio home"
 				>
 					<BrandLockup size="sm" />
 				</a>
-				<div class="flex min-w-0 items-center gap-3">
+				<div class="flex min-w-0 items-center gap-2 sm:gap-3">
 					{#if connected}
 						<a
 							href={resolve('/setup/ai')}
-							class="shrink-0 text-sm text-accent underline-offset-4 hover:underline"
+							class="inline-flex min-h-11 max-w-[9.5rem] items-center truncate text-sm text-accent underline-offset-4 hover:underline sm:max-w-none"
 							title={connectionLabel(connection)}
 						>
-							{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}
+							<span class="sm:hidden">AI</span>
+							<span class="hidden sm:inline"
+								>{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}</span
+							>
 						</a>
 					{:else}
 						<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>

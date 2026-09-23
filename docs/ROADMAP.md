@@ -74,15 +74,15 @@ Strategy locks: browser LinkedIn walkthrough first; generate→edit MVP; assist 
 
 ## Deferred — after Phases 1–4
 
-Work deliberately held until the phase sequence above is finished:
+Work deliberately held until the phase sequence above finished. Status updates as items ship:
 
-| ID / track          | Item                                                                                                                                                                                                                                     | Notes                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **A5**              | Ollama live model list from `/api/tags`                                                                                                                                                                                                  | Wizard still uses suggested free-text models |
-| **P5**              | CI bundle budget + deeper generate/export e2e                                                                                                                                                                                            | Beyond current smoke                         |
-| **U7**              | Mobile chrome (rail / island nav, 44px targets)                                                                                                                                                                                          | Desktop-first until then                     |
-| **Release**         | Signed installers + maintainer CI secrets                                                                                                                                                                                                | Cut a `v*` tag when secrets exist            |
-| **Skipped for v1+** | Multi-agent, RAG / deep LinkedIn scrape, career-coach chat, TipTap streaming as prerequisite, embeddings, replacing TipTap/pdf-lib, Drizzle-as-primary / CRDT, SaaS billing, pixel-perfect CV clones, editable PDF round-trip, auto-send |
+| ID / track          | Item                                                                                                                                                                                                                                     | Status / notes                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **A5**              | Ollama live model list from `/api/tags`                                                                                                                                                                                                  | **Done** — wizard + `GET /api/ai/ollama-models` |
+| **P5**              | CI bundle budget + deeper generate/export e2e                                                                                                                                                                                            | **Done** — source budget guard + e2e            |
+| **U7**              | Mobile chrome (44px targets, compact header, scrollable nav)                                                                                                                                                                             | **Done** — island/left rail still later         |
+| **Release**         | Signed installers + maintainer CI secrets                                                                                                                                                                                                | Open — cut a `v*` tag when secrets exist        |
+| **Skipped for v1+** | Multi-agent, RAG / deep LinkedIn scrape, career-coach chat, TipTap streaming as prerequisite, embeddings, replacing TipTap/pdf-lib, Drizzle-as-primary / CRDT, SaaS billing, pixel-perfect CV clones, editable PDF round-trip, auto-send | Still out of scope                              |
 
 Optional anytime: more CV/letter models, contributor UX polish.
 

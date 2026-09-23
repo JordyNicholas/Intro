@@ -44,6 +44,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 - Failures are actionable (“Ollama not reachable”, “CLI not on PATH”, “401 invalid key”).
 - Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup` (append `· re-enter key` when the session secret is missing).
 - Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.
+- **Ollama model step:** `GET /api/ai/ollama-models?endpoint=…` proxies the daemon’s `/api/tags` so the wizard lists installed models (with suggested pulls as fallback).
 
 ---
 
