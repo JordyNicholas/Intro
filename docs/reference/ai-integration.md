@@ -135,7 +135,7 @@ Quick path for Cursor:
 2. Start Intro with desktop: `bun run tauri:dev` or `bun run desktop:dev`.
 3. Wizard: **CLI → Cursor CLI** (allow-external on) → Model → **Refresh list** (or pick a suggested id) → **Test**.
 
-Without desktop flags, tests return `external_blocked`. Connection test uses `/api/ai/cli-complete` with provider-specific argv (`src/lib/ai/cli-invoke.ts`).
+Without desktop flags, tests return `external_blocked`. Connection test spawns via `invokeCliComplete` (same argv as `POST /api/ai/cli-complete`; `src/lib/ai/cli-invoke.ts`).
 
 ---
 

@@ -1,4 +1,5 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import { invokeCliComplete } from './cli-spawn';
 import { extractJson, withTimeout } from './json-response';
 
 export type CliProviderOptions = {
@@ -7,7 +8,7 @@ export type CliProviderOptions = {
 	model?: string;
 	allowExternal?: boolean;
 	timeoutMs?: number;
-	/** Injected runner — default uses /api/ai/cli-complete on desktop. */
+	/** Injected runner — default spawns via `invokeCliComplete` (same as `/api/ai/cli-complete`). */
 	invoke?: (payload: {
 		binaryPath?: string;
 		model?: string;
@@ -18,6 +19,7 @@ export type CliProviderOptions = {
 
 /**
  * CLI-backed LlmProvider. Only usable when the desktop shell allows process spawn.
+ * Default invoke runs in-process (server /api/ai/test, generate) — not a relative browser fetch.
  */
 export function createCliProvider(options: CliProviderOptions): LlmProvider {
 	return {
@@ -41,25 +43,14 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 
 			const invoke =
 				options.invoke ??
-				(async (payload) => {
-					const res = await fetch('/api/ai/cli-complete', {
-						method: 'POST',
-						headers: { 'content-type': 'application/json' },
-						body: JSON.stringify({ ...payload, provider: options.id })
-					});
-					const data = (await res.json()) as {
-						ok?: boolean;
-						text?: string;
-						code?: string;
-						message?: string;
-					};
-					if (!res.ok || !data.ok || !data.text) {
-						throw Object.assign(new Error(data.message ?? 'CLI invoke failed.'), {
-							code: data.code ?? 'unreachable'
-						});
-					}
-					return data.text;
-				});
+				(async (payload) =>
+					invokeCliComplete({
+						provider: options.id,
+						binaryPath: payload.binaryPath,
+						model: payload.model,
+						prompt: payload.prompt,
+						timeoutMs: payload.timeoutMs
+					}));
 
 			return withTimeout(timeoutMs, async () => {
 				const text = await invoke({
