@@ -24,4 +24,5 @@ Scaffold under `src-tauri/` is buildable (`bun run tauri:dev` / `tauri:build`). 
 - Browser stays the primary dev loop (`bun run dev`)
 - `bun run desktop:dev` sets env flags without Rust; `bun run tauri:dev` runs the real shell
 - CLI connection tests stop returning `external_blocked` when desktop env is set
-- Packaged webview ships a bootstrap UI; full studio path uses the local Bun server (`:4317`)
+- Packaged webview ships a bootstrap UI that calls `ensure_studio` (spawns `bun run studio:serve` when the checkout is found) then opens `:4317`
+- CI builds unsigned Linux bundles; signing remains opt-in via repository secrets

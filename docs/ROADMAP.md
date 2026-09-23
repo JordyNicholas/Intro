@@ -44,7 +44,8 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | Export | DOCX + PDF + Print | `export/pdf.ts` (Newsreader embed, letter/CV presets) |
 | Secrets | Session vault (browser) · keychain adapter (desktop) | `secret-vault.ts` |
 | Durable sync | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
-| Desktop | Tauri 2 scaffold + CLI + OS keychain + studio poll shell | `src-tauri/`, `bun run tauri:dev` |
+| Desktop | Tauri 2 + CLI + keychain + `ensure_studio` sidecar spawn | `src-tauri/`, `studio:serve` |
+| CI | Unit, check, Playwright; unsigned Linux desktop build | `.github/workflows/` |
 | E2E | Playwright smoke | `e2e/smoke.spec.ts` |
 
 ---
@@ -53,8 +54,8 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 | Item | Today | Later |
 | ---- | ----- | ----- |
-| Signed installers | `tauri:build` unsigned + [packaging notes](./reference/desktop-packaging.md) | Notarize / codesign per platform (CI secrets) |
-| Packaged sidecar server | Bootstrap UI polls `:4317` | Bundle Bun/Node sidecar with the app |
+| Signed installers | Unsigned `tauri:build` + CI Linux job; macOS sign job placeholder | Enable signing when CI secrets exist |
+| Embedded runtime | `ensure_studio` spawns `bun run studio:serve` from checkout | Ship Bun/Node binary inside the installer |
 
 ---
 
@@ -62,7 +63,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
 
-Follow-ups if desired: signed Tauri releases, embedded studio sidecar.
+Follow-ups if desired: enable signed releases in CI, embed a Bun/Node runtime in the package.
 
 ---
 

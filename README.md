@@ -35,6 +35,7 @@ Start at **[docs/README.md](docs/README.md)**. Progress: **[docs/ROADMAP.md](doc
 | --- | --- |
 | `bun run dev` | Dev server on port 4317 |
 | `bun run desktop:dev` | Dev with desktop + local SQLite flags |
+| `bun run studio:serve` | Studio process for Tauri `ensure_studio` (preview or dev) |
 | `bun run tauri:dev` | Tauri 2 shell + Vite (CLI + keychain) |
 | `bun run tauri:build` | Package unsigned desktop installers |
 | `bun run build` | Production build |
