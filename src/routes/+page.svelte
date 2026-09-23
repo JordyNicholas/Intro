@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
+	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
 	import {
 		connectionLabel,
 		hasConfiguredConnection,
@@ -25,7 +26,8 @@
 
 <div class="flex min-h-dvh flex-col">
 	<header class="mx-auto flex w-full max-w-5xl items-center justify-end px-4 py-5 sm:px-6">
-		<nav aria-label="Primary" class="flex flex-wrap items-center gap-4">
+		<nav aria-label="Primary" class="flex flex-wrap items-center gap-3 sm:gap-4">
+			<ThemeToggle />
 			{#if configured}
 				<a
 					href={resolve('/app')}

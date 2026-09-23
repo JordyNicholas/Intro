@@ -155,7 +155,10 @@
 			{/if}
 		</div>
 	{/if}
-	<div class="rounded-md border border-rule bg-surface px-4 py-3" bind:this={element}></div>
+	<div
+		class="rounded-md border border-rule bg-surface px-4 py-3 paper-sheet"
+		bind:this={element}
+	></div>
 	{#if reviseEnabled}
 		<p class="mt-2 text-xs text-ink-muted">
 			Select a sentence or paragraph, then <strong>Rewrite</strong> for a one-shot grounded edit (no chat).

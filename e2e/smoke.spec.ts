@@ -21,4 +21,27 @@ test.describe('Intro smoke', () => {
 		await expect(page.getByRole('heading', { name: /Your applications/i })).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Studio' })).toBeVisible();
 	});
+
+	test('theme toggle cycles and persists dark mode', async ({ page }) => {
+		await page.goto('/', { waitUntil: 'networkidle' });
+		const toggle = page.getByRole('button', { name: /Theme:/i });
+		await expect(toggle).toBeVisible();
+
+		// Cycle until Dark (System → Light → Dark)
+		for (let i = 0; i < 3; i++) {
+			const theme = await page.locator('html').getAttribute('data-theme');
+			if (theme === 'dark' && (await toggle.getAttribute('aria-label'))?.includes('Theme: Dark')) {
+				break;
+			}
+			await toggle.click();
+			await page.waitForTimeout(50);
+		}
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		await expect
+			.poll(async () => page.evaluate(() => localStorage.getItem('intro-theme-v1')))
+			.toBe('dark');
+
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	});
 });

@@ -50,7 +50,7 @@
 				</div>
 				<button type="button" class="btn-outline" onclick={onClose}>Close</button>
 			</div>
-			<div class="sample-cv-dialog__paper">
+			<div class="sample-cv-dialog__paper paper-sheet">
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 				{@html html}
 			</div>
@@ -93,7 +93,5 @@
 		margin-top: 1rem;
 		padding: 1.25rem 1.1rem;
 		border: 1px solid var(--rule);
-		background: #fffef9;
-		color: var(--ink);
 	}
 </style>

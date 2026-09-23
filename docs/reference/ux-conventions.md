@@ -12,8 +12,9 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 1. **Ink-on-vellum tokens** from `src/app.css` — no purple AI chrome, no dashboard card walls.
 2. **One composition per viewport** — brand/section title, one support line, primary actions.
 3. **Cards only for interaction** — provider pickers, template choosers. Lists use hairline rules, not boxed grids.
-4. **Studio chrome** — sticky top lockup + connection chip; **desktop (`md+`)** left rail (`StudioNav` vertical); **mobile** horizontal nav under the header (≥44px targets). Connection stays in the header (not duplicated in the rail).
+4. **Studio chrome** — sticky top lockup + connection chip + theme toggle (System / Light / Dark); **desktop (`md+`)** left rail (`StudioNav` vertical); **mobile** horizontal nav under the header (≥44px targets). Connection stays in the header (not duplicated in the rail).
 5. **Controls** — `btn-primary` / `btn-secondary` / `field-input` shortcuts; sharp corners.
+6. **Theme** — tokens on `:root` / `[data-theme="dark"]` in `src/app.css`; preference in `intro-theme-v1`; FOUC script in `src/app.html`. CV/letter paper (`.paper-sheet`) stays light.
 
 ---
 

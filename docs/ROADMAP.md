@@ -36,7 +36,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 | Area                    | What works                                                              | Where                                                         |
 | ----------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Landing + studio chrome | Brand-first landing; nav; connection chip                               | `src/routes/+page.svelte`, `StudioNav`                        |
+| Landing + studio chrome | Brand-first landing; nav; connection chip; theme toggle                 | `src/routes/+page.svelte`, `StudioNav`, `ThemeToggle`         |
 | AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                | `/setup/ai`, `POST /api/ai/test`                              |
 | Profile                 | File / URL / paste + optional AI assist                                 | `/app/profile`, `api/profile/*`                               |
 | Templates               | 6 CV + blank + uploaded-from-file                                       | `/app/templates`, `infer-template-schema.ts`                  |
