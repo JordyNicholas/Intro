@@ -6,7 +6,7 @@
 	"build": {
 		"beforeDevCommand": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
 		"devUrl": "http://127.0.0.1:4317",
-		"beforeBuildCommand": "",
+		"beforeBuildCommand": "bun run build:desktop && bun run package:studio-resources",
 		"frontendDist": "./desktop-ui"
 	},
 	"app": {
@@ -27,6 +27,7 @@
 	"bundle": {
 		"active": true,
 		"targets": "all",
+		"resources": ["resources/studio"],
 		"icon": [
 			"icons/32x32.png",
 			"icons/128x128.png",

@@ -2,7 +2,7 @@ use keyring::Entry;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::ShellExt;
 
 const DEFAULT_SERVICE: &str = "intro.ai";
@@ -78,37 +78,99 @@ fn find_repo_root() -> Option<PathBuf> {
 	None
 }
 
-/// Probe :4317; if down, spawn `bun run studio:serve` from the repo root when found.
-#[tauri::command]
-async fn ensure_studio(app: tauri::AppHandle) -> Result<String, String> {
-	if studio_reachable() {
-		return Ok("ready".into());
+fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
+	let dir = app.path().resource_dir().ok()?.join("studio");
+	if dir.join("index.js").is_file() {
+		Some(dir)
+	} else {
+		None
 	}
+}
 
-	let root = find_repo_root().ok_or_else(|| {
-		"Studio is not running on :4317 and INTRO_REPO_ROOT / repo checkout was not found. \
-Start `bun run desktop:dev` or set INTRO_REPO_ROOT to the Intro checkout."
-			.to_string()
-	})?;
+fn spawn_with_runner(
+	app: &AppHandle,
+	runner: &str,
+	studio_dir: &Path,
+	extra_env: &[(&str, &str)]
+) -> Result<(), String> {
+	let mut cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
+	cmd = cmd
+		.env("HOST", STUDIO_HOST)
+		.env("PORT", STUDIO_PORT.to_string())
+		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
+		.env("INTRO_DESKTOP", "1")
+		.env("INTRO_DATABASE_URL", "file:./data/intro.db");
+	for (k, v) in extra_env {
+		cmd = cmd.env(*k, *v);
+	}
+	cmd.spawn()
+		.map(|_| ())
+		.map_err(|e| format!("Failed to spawn {runner}: {e}"))
+}
 
-	let shell = app.shell();
-	let _child = shell
+fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, String> {
+	// Prefer Bun, then Node — either can run adapter-node output.
+	if spawn_with_runner(app, "bun", studio_dir, &[]).is_ok() {
+		return Ok("started-packaged-bun".into());
+	}
+	spawn_with_runner(app, "node", studio_dir, &[])
+		.map(|_| "started-packaged-node".into())
+		.map_err(|e| {
+			format!(
+				"Packaged studio found at {} but neither bun nor node could start it. {e}",
+				studio_dir.display()
+			)
+		})
+}
+
+fn spawn_repo_studio(app: &AppHandle, root: &Path) -> Result<String, String> {
+	app.shell()
 		.command("bun")
 		.args(["run", "studio:serve"])
-		.current_dir(&root)
+		.current_dir(root)
 		.env("INTRO_DESKTOP", "1")
 		.env("INTRO_DATABASE_URL", "file:./data/intro.db")
 		.spawn()
 		.map_err(|e| format!("Failed to spawn studio sidecar (is bun on PATH?): {e}"))?;
+	Ok("started-repo".into())
+}
 
+fn wait_until_ready() -> bool {
 	for _ in 0..50 {
 		std::thread::sleep(Duration::from_millis(400));
 		if studio_reachable() {
-			return Ok("started".into());
+			return true;
 		}
 	}
+	false
+}
 
-	Err("Spawned studio:serve but :4317 never became reachable.".into())
+/// Probe :4317; if down, prefer packaged adapter-node resources, else repo `studio:serve`.
+#[tauri::command]
+async fn ensure_studio(app: AppHandle) -> Result<String, String> {
+	if studio_reachable() {
+		return Ok("ready".into());
+	}
+
+	let status = if let Some(studio) = packaged_studio_dir(&app) {
+		spawn_packaged_studio(&app, &studio)?
+	} else if let Some(root) = find_repo_root() {
+		spawn_repo_studio(&app, &root)?
+	} else {
+		return Err(
+			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
+(set INTRO_REPO_ROOT). Install Bun or Node, or run `bun run desktop:dev`."
+				.into()
+		);
+	};
+
+	if wait_until_ready() {
+		return Ok(status);
+	}
+
+	Err(format!(
+		"Started studio ({status}) but :4317 never became reachable."
+	))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

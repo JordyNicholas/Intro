@@ -21,7 +21,7 @@
 		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
-		"tauri:build": "bun run build:desktop && bun run package:studio-resources && tauri build"
+		"tauri:build": "tauri build"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

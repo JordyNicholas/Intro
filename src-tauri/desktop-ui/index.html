@@ -70,8 +70,9 @@
 				<code>http://127.0.0.1:4317</code>.
 			</p>
 			<p>
-				Needs <code>bun</code> on <code>PATH</code> and an Intro checkout
-				(<code>INTRO_REPO_ROOT</code> if the shell cannot find it).
+				Packaged builds embed the studio server under resources and start it with
+				<code>bun</code> or <code>node</code>. Dev checkouts can also use
+				<code>INTRO_REPO_ROOT</code> + <code>studio:serve</code>.
 			</p>
 			<div class="status" id="status" role="status">Starting studio…</div>
 			<button type="button" id="retry">Retry</button>
