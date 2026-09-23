@@ -54,6 +54,8 @@ describe('extractCompanyWithLlm', () => {
 		expect(facts.some((f) => f.claim === 'Founded in 2012')).toBe(true);
 		expect(facts.some((f) => f.claim === 'Acme builds developer tools')).toBe(true);
 		expect(facts.every((f) => !f.claim.includes('moon'))).toBe(true);
+		expect(facts.find((f) => f.claim === 'Founded in 2012')?.via).toBe('llm');
+		expect(facts.find((f) => f.claim === 'Acme builds developer tools')?.via).toBe('deterministic');
 	});
 
 	it('falls back to heuristic when provider throws', async () => {

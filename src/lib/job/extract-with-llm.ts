@@ -73,7 +73,8 @@ export async function extractJobWithLlm(
 							claim,
 							sourceType: 'job_post' as const,
 							sourceUrl: job.url,
-							status: 'proposed' as const
+							status: 'proposed' as const,
+							via: 'llm' as const
 						};
 					})
 					.filter(Boolean) as CompanyFact[])

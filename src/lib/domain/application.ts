@@ -16,7 +16,9 @@ export const CompanyFactSchema = v.object({
 	claim: v.string(),
 	sourceType: v.picklist(['job_post', 'company_site', 'about_page', 'user_notes', 'linkedin']),
 	sourceUrl: v.optional(v.string()),
-	status: v.picklist(['proposed', 'approved', 'rejected'])
+	status: v.picklist(['proposed', 'approved', 'rejected']),
+	/** How the claim was produced — optional for older stored apps. */
+	via: v.optional(v.picklist(['deterministic', 'llm']))
 });
 
 /** Intermediate narrative for tailor steps — synthesized from facts, never invented freely. */

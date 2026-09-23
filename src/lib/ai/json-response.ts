@@ -8,14 +8,16 @@ export function extractJson(text: string): unknown {
 	const end = candidate.lastIndexOf('}');
 	if (start === -1 || end === -1 || end < start) {
 		throw Object.assign(new Error('Model response did not contain JSON.'), {
-			code: 'invalid_json'
+			code: 'invalid_json',
+			rawText: trimmed
 		});
 	}
 	try {
 		return JSON.parse(candidate.slice(start, end + 1));
 	} catch {
 		throw Object.assign(new Error('Model response was not valid JSON.'), {
-			code: 'invalid_json'
+			code: 'invalid_json',
+			rawText: trimmed
 		});
 	}
 }

@@ -23,6 +23,7 @@
 	} from '$lib/letter/templates';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -79,7 +80,7 @@
 			companyBriefing: undefined,
 			status: app.letterHtml || app.cvHtml ? 'generated' : 'ready_to_generate'
 		});
-		notice = 'Approved facts saved.';
+		notice = 'Approved proposed facts. Generation uses approved claims only.';
 	}
 
 	function setTemplate(id: string) {
@@ -134,10 +135,13 @@
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
-			notice =
-				data.via === 'llm'
-					? `Letter tailored with ${getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name} (facts allowlisted).`
-					: `Letter built with ${getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name} (deterministic).`;
+			notice = tailorFallbackNotice(
+				'Letter',
+				getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
+				data.via,
+				data.fallbackReason as TailorFallbackReason | undefined,
+				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
+			);
 		} catch {
 			error = 'Could not reach generate endpoint.';
 		} finally {
@@ -189,10 +193,13 @@
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
-			notice =
-				data.via === 'llm'
-					? `CV tailored with your AI connection using ${getTemplate(data.templateId).name}.`
-					: `CV built from profile using ${getTemplate(data.templateId).name} (deterministic fallback).`;
+			notice = tailorFallbackNotice(
+				'CV',
+				getTemplate(data.templateId).name,
+				data.via,
+				data.fallbackReason as TailorFallbackReason | undefined,
+				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
+			);
 		} catch {
 			error = 'Could not reach CV generate endpoint.';
 		} finally {
@@ -301,7 +308,9 @@
 					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
 					<h2 class="font-display text-xl font-semibold">Company facts</h2>
 					<p class="text-sm text-ink-muted">
-						Approve only claims you trust. Generation uses <strong>approved</strong> facts plus your profile.
+						Review each claim before generate. <strong>Proposed</strong> means not yet trusted —
+						approve only what you can stand behind. Generation uses <strong>approved</strong> facts plus
+						your profile.
 					</p>
 				</div>
 				{#if app.job.url || app.job.source}
@@ -331,6 +340,9 @@
 									<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
 									<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
 										{fact.sourceType.replace(/_/g, ' ')}
+										{#if fact.via}
+											· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
+										{/if}
 										·
 										<span
 											class={fact.status === 'approved'

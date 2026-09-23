@@ -59,6 +59,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 
+	const started = Date.now();
 	const result = await tailorCv(
 		{
 			profile,
@@ -79,6 +80,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		templateId: result.templateId,
 		lang: result.lang,
 		via: result.via,
+		fallbackReason: result.fallbackReason,
+		latencyMs: Date.now() - started,
 		companyBriefing: result.companyBriefing
 	});
 };

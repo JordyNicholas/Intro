@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { saveAs } from 'file-saver';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
+import { saveBlob } from './save-blob';
 import newsreaderRegularUrl from './fonts/Newsreader-Regular.ttf?url';
 import newsreaderBoldUrl from './fonts/Newsreader-Bold.ttf?url';
 import newsreaderItalicUrl from './fonts/Newsreader-Italic.ttf?url';
@@ -213,12 +213,12 @@ export async function downloadLetterPdf(options: {
 	const lines = htmlToLetterLines(options.html);
 	const bytes = await buildPdfBytes({ lines, preset: 'letter' });
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
-	saveAs(bytesToBlob(bytes, 'application/pdf'), filename);
+	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
 }
 
 export async function downloadCvPdf(options: { html: string; filename: string }): Promise<void> {
 	const lines = htmlToCvLines(options.html);
 	const bytes = await buildPdfBytes({ lines, preset: 'cv' });
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
-	saveAs(bytesToBlob(bytes, 'application/pdf'), filename);
+	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
 }

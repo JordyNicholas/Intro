@@ -42,6 +42,8 @@ describe('allowlistFromProfileJobFacts', () => {
 		expect(list).toContain('Jane Doe');
 		expect(list).toContain('Acme Cloud');
 		expect(list).toContain('Platform Engineer');
+		expect(list).toContain('platform');
+		expect(list).toContain('cloud');
 		expect(list).toContain('Shipped the billing API');
 		expect(list).toContain('Acme Cloud builds data platforms.');
 		expect(list).not.toContain('Mars colony');
@@ -61,6 +63,15 @@ describe('textLooksGrounded', () => {
 		expect(
 			textLooksGrounded(
 				'Led a confidential Mars colony program in 2019 with classified orbital metrics.',
+				allowlist
+			)
+		).toBe(false);
+	});
+
+	it('rejects long text that only drops one allowlist name', () => {
+		expect(
+			textLooksGrounded(
+				'At Acme Cloud I single-handedly invented cold fusion reactors and quantum teleportation hubs across seventeen galaxies with unprecedented classified yields.',
 				allowlist
 			)
 		).toBe(false);
