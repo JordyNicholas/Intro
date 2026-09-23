@@ -3,7 +3,9 @@ import { tailorFallbackNotice } from './fallback-reason';
 
 describe('tailorFallbackNotice', () => {
 	it('reports LLM success with optional latency', () => {
-		expect(tailorFallbackNotice('CV', 'Harvard', 'llm', undefined, 420)).toContain('420ms');
+		expect(tailorFallbackNotice('CV', 'Harvard', 'llm', undefined, 420)).toBe(
+			'CV tailored with your AI connection using Harvard · 420ms.'
+		);
 		expect(tailorFallbackNotice('Letter', 'MCS', 'llm')).toContain('facts allowlisted');
 	});
 
@@ -14,8 +16,10 @@ describe('tailorFallbackNotice', () => {
 		expect(tailorFallbackNotice('Letter', 'MCS', 'deterministic', 'incomplete')).toContain(
 			'incomplete'
 		);
-		expect(tailorFallbackNotice('CV', 'Harvard', 'deterministic', 'no_provider')).toContain(
-			'no AI connection'
+		expect(
+			tailorFallbackNotice('CV', 'Harvard', 'deterministic', 'no_provider', 12)
+		).toBe(
+			'CV built from profile using Harvard (deterministic — no AI connection · 12ms).'
 		);
 	});
 });

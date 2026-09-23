@@ -1,7 +1,7 @@
 import { Document, Packer, Paragraph, TextRun } from 'docx';
-import { saveAs } from 'file-saver';
 import { htmlToCvLines } from '$lib/export/html-lines';
 import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
+import { saveBlob } from '$lib/export/save-blob';
 import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
 
 /** Reuse letter DOCX adapter for CV HTML. */
@@ -51,5 +51,5 @@ export async function downloadCvDocxWithHeadings(options: {
 	const filename = options.filename.endsWith('.docx')
 		? options.filename
 		: `${options.filename}.docx`;
-	saveAs(blob, filename);
+	await saveBlob(blob, filename);
 }

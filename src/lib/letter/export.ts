@@ -1,7 +1,7 @@
 import { Document, Packer, Paragraph, TextRun } from 'docx';
-import { saveAs } from 'file-saver';
 import { htmlToLines } from '$lib/export/html-lines';
 import { downloadLetterPdf as downloadPdf } from '$lib/export/pdf';
+import { saveBlob } from '$lib/export/save-blob';
 
 export async function downloadLetterDocx(options: {
 	html: string;
@@ -23,7 +23,10 @@ export async function downloadLetterDocx(options: {
 		]
 	});
 	const blob = await Packer.toBlob(doc);
-	saveAs(blob, options.filename.endsWith('.docx') ? options.filename : `${options.filename}.docx`);
+	await saveBlob(
+		blob,
+		options.filename.endsWith('.docx') ? options.filename : `${options.filename}.docx`
+	);
 }
 
 export async function downloadLetterPdf(options: {
