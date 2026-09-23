@@ -90,7 +90,9 @@ Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation
 
 ## Remaining / follow-ups
 
-See **Deferred — after Phases 1–4** above. Prefer that table over chat history when picking the next backlog item after Phase 4.
+Generate-quality track (whole-process language, content truth, **model-derived** document design): [`backlog/generate-quality.md`](./backlog/generate-quality.md).
+
+Also see **Deferred — after Phases 1–4** above for older polish IDs.
 
 ---
 

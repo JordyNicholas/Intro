@@ -47,7 +47,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const lang: LetterLang = body.lang === 'pt' ? 'pt' : 'en';
+	const lang: LetterLang =
+		body.lang === 'pt' || body.lang === 'en'
+			? body.lang
+			: application.lang === 'pt' || application.lang === 'en'
+				? application.lang
+				: application.letterLang === 'pt' || application.cvLang === 'pt'
+					? 'pt'
+					: 'en';
 	const facts = approvedFacts(application);
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;

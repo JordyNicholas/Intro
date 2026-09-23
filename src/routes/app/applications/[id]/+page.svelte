@@ -3,8 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { Application, CompanyFact } from '$lib/domain/application';
-	import { approvedFacts } from '$lib/domain/application';
+	import type { Application, ApplicationLang, CompanyFact } from '$lib/domain/application';
+	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
@@ -39,10 +39,8 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let busyCv = $state(false);
-	let lang = $state<'en' | 'pt'>('en');
-	let cvLang = $state<'en' | 'pt'>('en');
-	/** When both outputs exist, keep CV + letter language in sync by default. */
-	let langLocked = $state(true);
+	/** Whole-application language — briefing, CV, letter, revise. */
+	let lang = $state<ApplicationLang>('en');
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	/** Lazy TipTap editor — loaded only when a draft exists (P1). */
@@ -58,6 +56,18 @@
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
 
+	function suggestLangFromApp(nextApp: Application): ApplicationLang {
+		const resolved = resolveApplicationLang(nextApp, 'en');
+		if (nextApp.lang || nextApp.cvLang || nextApp.letterLang) return resolved;
+		const cvDefault = getTemplate(nextApp.templateId).defaultLang ?? 'en';
+		const letterDefault =
+			getLetterTemplate(nextApp.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID).defaultLang ?? 'en';
+		const wantCv = nextApp.outputs.includes('cv');
+		const wantLetter = nextApp.outputs.includes('letter');
+		if ((wantCv && cvDefault === 'pt') || (wantLetter && letterDefault === 'pt')) return 'pt';
+		return 'en';
+	}
+
 	$effect(() => {
 		if (!browser) return;
 		if (!loadConnection()) {
@@ -72,23 +82,17 @@
 		templates = nextTemplates;
 		letterTemplates = nextLetterTemplates;
 		if (nextApp) {
-			const cvDefault = getTemplate(nextApp.templateId).defaultLang ?? 'en';
-			const letterDefault =
-				getLetterTemplate(nextApp.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID).defaultLang ??
-				'en';
-			cvLang = nextApp.cvLang ?? cvDefault;
-			lang = nextApp.letterLang ?? letterDefault;
-			// Lock when both outputs share a language (or user never set either).
-			if (nextApp.outputs.includes('cv') && nextApp.outputs.includes('letter')) {
-				langLocked = !nextApp.cvLang || !nextApp.letterLang || nextApp.cvLang === nextApp.letterLang;
-				if (langLocked && !nextApp.cvLang && !nextApp.letterLang) {
-					// Prefer PT when either model defaults to PT (BR templates).
-					const shared = cvDefault === 'pt' || letterDefault === 'pt' ? 'pt' : 'en';
-					cvLang = shared;
-					lang = shared;
-				} else if (langLocked) {
-					lang = cvLang;
-				}
+			lang = suggestLangFromApp(nextApp);
+			// Persist canonical lang for older apps that only had cvLang/letterLang.
+			if (!nextApp.lang) {
+				const migrated = {
+					...nextApp,
+					lang,
+					cvLang: lang,
+					letterLang: lang
+				};
+				app = migrated;
+				saveApplication(migrated);
 			}
 		}
 		const connection = loadConnection();
@@ -145,61 +149,38 @@
 
 	function setTemplate(id: string) {
 		if (!app) return;
-		const tpl = getTemplate(id);
-		const nextLang = tpl.defaultLang ?? cvLang;
-		cvLang = nextLang;
-		if (langLocked && showLetter) lang = nextLang;
-		persist({
-			...app,
-			templateId: id,
-			cvLang: nextLang,
-			letterLang: langLocked && showLetter ? nextLang : app.letterLang
-		});
+		persist({ ...app, templateId: id });
 	}
 
 	function setLetterTemplate(id: string) {
 		if (!app) return;
-		const tpl = getLetterTemplate(id);
-		const nextLang = tpl.defaultLang ?? lang;
-		lang = nextLang;
-		if (langLocked && showCv) cvLang = nextLang;
-		persist({
-			...app,
-			letterTemplateId: id,
-			letterLang: nextLang,
-			cvLang: langLocked && showCv ? nextLang : app.cvLang
-		});
+		persist({ ...app, letterTemplateId: id });
 		savePreferredLetterTemplateId(id);
 	}
 
-	function setCvLang(next: 'en' | 'pt') {
-		if (!app) return;
-		cvLang = next;
-		if (langLocked && showLetter) lang = next;
-		persist({
-			...app,
-			cvLang: next,
-			letterLang: langLocked && showLetter ? next : app.letterLang
-		});
-	}
-
-	function setLetterLang(next: 'en' | 'pt') {
-		if (!app) return;
-		lang = next;
-		if (langLocked && showCv) cvLang = next;
-		persist({
-			...app,
-			letterLang: next,
-			cvLang: langLocked && showCv ? next : app.cvLang
-		});
-	}
-
-	function toggleLangLock() {
-		langLocked = !langLocked;
-		if (langLocked && app && showCv && showLetter) {
-			lang = cvLang;
-			persist({ ...app, letterLang: cvLang, cvLang });
+	function setAppLang(next: ApplicationLang) {
+		if (!app || next === lang) return;
+		const hasDrafts = Boolean(app.cvHtml || app.letterHtml || app.companyBriefing);
+		if (
+			hasDrafts &&
+			!confirmInterrupt(
+				'Changing language clears the company briefing. Regenerate CV and letter drafts in the new language.'
+			)
+		) {
+			return;
 		}
+		lang = next;
+		persist({
+			...app,
+			lang: next,
+			cvLang: next,
+			letterLang: next,
+			companyBriefing: undefined
+		});
+		notice =
+			'Language set to ' +
+			next.toUpperCase() +
+			'. Briefing will rebuild on next generate; regenerate drafts to rewrite in this language.';
 	}
 
 	async function generateLetter() {
@@ -237,15 +218,15 @@
 			persist({
 				...app,
 				letterHtml: data.html,
+				lang: data.lang,
 				letterLang: data.lang,
-				cvLang: langLocked && showCv ? data.lang : app.cvLang,
+				cvLang: data.lang,
 				letterVia: data.via,
 				letterTemplateId: data.letterTemplateId ?? app.letterTemplateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
 			lang = data.lang;
-			if (langLocked && showCv) cvLang = data.lang;
 			notice = tailorFallbackNotice(
 				'Letter',
 				getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
@@ -288,7 +269,7 @@
 					connection,
 					templateId: app.templateId,
 					template: getTemplate(app.templateId),
-					lang: cvLang
+					lang
 				})
 			});
 			const data = await res.json();
@@ -299,14 +280,14 @@
 			persist({
 				...app,
 				cvHtml: data.html,
+				lang: data.lang,
 				cvLang: data.lang,
-				letterLang: langLocked && showLetter ? data.lang : app.letterLang,
+				letterLang: data.lang,
 				templateId: data.templateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
-			cvLang = data.lang;
-			if (langLocked && showLetter) lang = data.lang;
+			lang = data.lang;
 			notice = tailorFallbackNotice(
 				'CV',
 				getTemplate(data.templateId).name,
@@ -383,7 +364,7 @@
 					application: app,
 					profile,
 					connection,
-					lang: kind === 'cv' ? cvLang : lang,
+					lang,
 					documentKind: kind,
 					selectedText: req.selectedText,
 					surroundingText: req.surroundingText
@@ -490,7 +471,7 @@
 					· {approvedFacts(app).length} approved facts
 				</p>
 				<p class="text-xs text-ink-muted" aria-hidden="true">
-					1 Facts → 2 Generate → 3 Edit & export
+					1 Facts → 2 Generate → 3 Edit & export · Language: {lang.toUpperCase()}
 				</p>
 			</div>
 
@@ -506,6 +487,34 @@
 					{error}
 				</p>
 			{/if}
+
+			<section class="space-y-3 border-t border-rule/70 pt-8">
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					<div class="space-y-1">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Language</p>
+						<h2 class="font-display text-xl font-semibold">Application language</h2>
+						<p class="text-sm text-ink-muted">
+							One language for company briefing, CV, cover letter, and in-place rewrite.
+						</p>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+							onclick={() => setAppLang('en')}
+						>
+							EN
+						</button>
+						<button
+							type="button"
+							class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+							onclick={() => setAppLang('pt')}
+						>
+							PT
+						</button>
+					</div>
+				</div>
+			</section>
 
 			<section class="space-y-3 border-t border-rule/70 pt-8">
 				<div class="space-y-1">
@@ -595,26 +604,13 @@
 			</section>
 
 			<section class="space-y-6 border-t border-rule/70 pt-8">
-				<div class="flex flex-wrap items-start justify-between gap-3">
-					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
-						<h2 class="font-display text-xl font-semibold">Build drafts</h2>
-						<p class="text-sm text-ink-muted">
-							Pick models, then generate. Edit and export sit beside each other when both outputs are on.
-						</p>
-					</div>
-					{#if dualOutputs}
-						<button
-							type="button"
-							class={langLocked ? 'chip-btn-active' : 'chip-btn'}
-							onclick={toggleLangLock}
-							title={langLocked
-								? 'CV and letter share one language'
-								: 'CV and letter languages are independent'}
-						>
-							{langLocked ? 'Language linked' : 'Language independent'}
-						</button>
-					{/if}
+				<div class="space-y-1">
+					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
+					<h2 class="font-display text-xl font-semibold">Build drafts</h2>
+					<p class="text-sm text-ink-muted">
+						Pick models, then generate in {lang.toUpperCase()}. Edit and export sit beside each other
+						when both outputs are on.
+					</p>
 				</div>
 
 				<div
@@ -624,25 +620,7 @@
 				>
 					{#if showCv}
 						<div class="space-y-3 min-w-0">
-							<div class="flex flex-wrap items-center justify-between gap-3">
-								<h3 class="font-display text-lg font-semibold">CV</h3>
-								<div class="flex flex-wrap gap-2">
-									<button
-										type="button"
-										class={cvLang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-										onclick={() => setCvLang('en')}
-									>
-										EN
-									</button>
-									<button
-										type="button"
-										class={cvLang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-										onclick={() => setCvLang('pt')}
-									>
-										PT
-									</button>
-								</div>
-							</div>
+							<h3 class="font-display text-lg font-semibold">CV</h3>
 							<TemplatePicker
 								{templates}
 								selectedId={app.templateId ?? 'harvard-college'}
@@ -658,25 +636,7 @@
 
 					{#if showLetter}
 						<div class="space-y-3 min-w-0 {showCv && !dualOutputs ? 'border-t border-rule/50 pt-6' : ''}">
-							<div class="flex flex-wrap items-center justify-between gap-3">
-								<h3 class="font-display text-lg font-semibold">Cover letter</h3>
-								<div class="flex flex-wrap gap-2">
-									<button
-										type="button"
-										class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-										onclick={() => setLetterLang('en')}
-									>
-										EN
-									</button>
-									<button
-										type="button"
-										class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-										onclick={() => setLetterLang('pt')}
-									>
-										PT
-									</button>
-								</div>
-							</div>
+							<h3 class="font-display text-lg font-semibold">Cover letter</h3>
 							<LetterTemplatePicker
 								templates={letterTemplates}
 								selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}

@@ -32,6 +32,9 @@ export const CompanyBriefingSchema = v.object({
 
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
 
+export const ApplicationLangSchema = v.picklist(['en', 'pt']);
+export type ApplicationLang = v.InferOutput<typeof ApplicationLangSchema>;
+
 export const ApplicationSchema = v.object({
 	id: v.string(),
 	createdAt: v.string(),
@@ -47,10 +50,17 @@ export const ApplicationSchema = v.object({
 	companyBriefing: v.optional(CompanyBriefingSchema),
 	outputs: v.array(ApplicationOutputSchema),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
+	/**
+	 * Whole-application language — drives briefing, CV, letter, and revise.
+	 * Prefer this over legacy cvLang / letterLang.
+	 */
+	lang: v.optional(ApplicationLangSchema),
 	cvHtml: v.optional(v.string()),
-	cvLang: v.optional(v.picklist(['en', 'pt'])),
+	/** @deprecated Prefer `lang`. Kept for stored apps from before whole-process language. */
+	cvLang: v.optional(ApplicationLangSchema),
 	letterHtml: v.optional(v.string()),
-	letterLang: v.optional(v.picklist(['en', 'pt'])),
+	/** @deprecated Prefer `lang`. Kept for stored apps from before whole-process language. */
+	letterLang: v.optional(ApplicationLangSchema),
 	letterVia: v.optional(v.picklist(['deterministic', 'llm']))
 });
 
@@ -61,6 +71,17 @@ export type ApplicationOutput = v.InferOutput<typeof ApplicationOutputSchema>;
 export type Application = v.InferOutput<typeof ApplicationSchema>;
 
 export const APPLICATIONS_STORAGE_KEY = 'intro-applications-v1';
+
+/** Resolve the single language for this application (legacy dual-lang fallback). */
+export function resolveApplicationLang(
+	app: Pick<Application, 'lang' | 'cvLang' | 'letterLang'>,
+	fallback: ApplicationLang = 'en'
+): ApplicationLang {
+	if (app.lang === 'en' || app.lang === 'pt') return app.lang;
+	if (app.cvLang === 'en' || app.cvLang === 'pt') return app.cvLang;
+	if (app.letterLang === 'en' || app.letterLang === 'pt') return app.letterLang;
+	return fallback;
+}
 
 export function emptyJobTarget(partial?: Partial<JobTarget>): JobTarget {
 	return {
@@ -83,11 +104,13 @@ export function createApplication(partial: {
 	companyWebsite?: string;
 	companyNotes?: string;
 	companyFacts?: CompanyFact[];
+	lang?: ApplicationLang;
 }): Application {
 	const now = new Date().toISOString();
 	const label =
 		[partial.job.companyName, partial.job.jobTitle].filter(Boolean).join(' · ') ||
 		'Untitled application';
+	const lang = partial.lang === 'pt' ? 'pt' : partial.lang === 'en' ? 'en' : undefined;
 	return {
 		id: cryptoRandomId(),
 		createdAt: now,
@@ -101,7 +124,11 @@ export function createApplication(partial: {
 		companyNotes: partial.companyNotes,
 		companyFacts: partial.companyFacts ?? [],
 		outputs: partial.outputs.length ? partial.outputs : ['letter'],
-		status: 'draft'
+		status: 'draft',
+		lang,
+		// Mirror for older readers until fully migrated
+		cvLang: lang,
+		letterLang: lang
 	};
 }
 

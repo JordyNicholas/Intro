@@ -55,7 +55,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		body.template && (!templateId || body.template.id === templateId)
 			? body.template
 			: getCuratedTemplate(templateId);
-	const lang = body.lang ?? template.defaultLang ?? 'en';
+	const lang =
+		body.lang === 'pt' || body.lang === 'en'
+			? body.lang
+			: application.lang === 'pt' || application.lang === 'en'
+				? application.lang
+				: application.cvLang === 'pt' || application.letterLang === 'pt'
+					? 'pt'
+					: (template.defaultLang ?? 'en');
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 

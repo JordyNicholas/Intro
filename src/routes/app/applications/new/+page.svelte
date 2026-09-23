@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import {
 		createApplication,
+		type ApplicationLang,
 		type ApplicationOutput,
 		type CompanyFact,
 		type JobTarget
@@ -20,12 +21,14 @@
 	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
 	import {
+		getTemplate,
 		listTemplates,
 		loadPreferredTemplateId,
 		savePreferredTemplateId
 	} from '$lib/cv/templates';
 	import {
 		DEFAULT_LETTER_TEMPLATE_ID,
+		getLetterTemplate,
 		listLetterTemplates,
 		loadPreferredLetterTemplateId,
 		savePreferredLetterTemplateId
@@ -56,10 +59,23 @@
 	let assist = $state(false);
 	let canAssist = $state(false);
 	let letterTemplateId = $state(DEFAULT_LETTER_TEMPLATE_ID);
+	/** Whole-application language — applies to briefing + CV + letter. */
+	let lang = $state<ApplicationLang>('en');
+	/** Once the user picks EN/PT, template changes only suggest, never overwrite. */
+	let langTouched = $state(false);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
 	let hydrated = $state(false);
+
+	function suggestLangFromModels(cvId: string, letterId: string, outs: ApplicationOutput[]): ApplicationLang {
+		const cvPt =
+			outs.includes('cv') && (getTemplate(cvId).defaultLang ?? 'en') === 'pt';
+		const letterPt =
+			outs.includes('letter') &&
+			(getLetterTemplate(letterId).defaultLang ?? 'en') === 'pt';
+		return cvPt || letterPt ? 'pt' : 'en';
+	}
 
 	function snapshot(): Omit<WizardDraft, 'updatedAt'> {
 		return {
@@ -72,7 +88,8 @@
 			facts,
 			outputs,
 			templateId,
-			letterTemplateId
+			letterTemplateId,
+			lang
 		};
 	}
 
@@ -92,6 +109,10 @@
 		outputs = draft.outputs.length ? draft.outputs : ['letter'];
 		templateId = draft.templateId;
 		letterTemplateId = draft.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID;
+		if (draft.lang === 'en' || draft.lang === 'pt') {
+			lang = draft.lang;
+			langTouched = true;
+		}
 	}
 
 	onMount(() => {
@@ -116,6 +137,7 @@
 		} else {
 			templateId = loadPreferredTemplateId();
 			letterTemplateId = loadPreferredLetterTemplateId();
+			lang = suggestLangFromModels(templateId, letterTemplateId, outputs);
 		}
 		hydrated = true;
 
@@ -141,6 +163,7 @@
 		void outputs;
 		void templateId;
 		void letterTemplateId;
+		void lang;
 		persistDraft();
 	});
 
@@ -151,16 +174,30 @@
 		} else {
 			outputs = [...outputs, o];
 		}
+		if (!langTouched) {
+			lang = suggestLangFromModels(templateId, letterTemplateId, outputs);
+		}
 	}
 
 	function selectTemplate(id: string) {
 		templateId = id;
 		savePreferredTemplateId(id);
+		if (!langTouched) {
+			lang = suggestLangFromModels(id, letterTemplateId, outputs);
+		}
 	}
 
 	function selectLetterTemplate(id: string) {
 		letterTemplateId = id;
 		savePreferredLetterTemplateId(id);
+		if (!langTouched) {
+			lang = suggestLangFromModels(templateId, id, outputs);
+		}
+	}
+
+	function setLang(next: ApplicationLang) {
+		lang = next;
+		langTouched = true;
 	}
 
 	async function ingestJob() {
@@ -263,7 +300,8 @@
 			letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,
 			companyWebsite: companyWebsite.trim() || undefined,
 			companyNotes: companyNotes.trim() || undefined,
-			companyFacts: facts
+			companyFacts: facts,
+			lang
 		});
 		saveApplication(app);
 		clearWizardDraft();
@@ -415,8 +453,33 @@
 		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
 				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next screen.
-				Choose outputs and models for each.
+				Choose language, outputs, and models — language applies to the whole application.
 			</p>
+
+			<div class="space-y-2">
+				<p class="text-sm font-medium text-ink">Application language</p>
+				<p class="text-xs text-ink-muted">
+					One language for company briefing, CV, and cover letter. Suggested from BR models when you
+					have not chosen yet.
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<button
+						type="button"
+						class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+						onclick={() => setLang('en')}
+					>
+						EN
+					</button>
+					<button
+						type="button"
+						class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+						onclick={() => setLang('pt')}
+					>
+						PT
+					</button>
+				</div>
+			</div>
+
 			<div class="flex flex-wrap gap-3">
 				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt (opt.id)}
 					<button
