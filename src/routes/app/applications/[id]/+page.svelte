@@ -8,8 +8,8 @@
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
 	import LetterEditor from '$lib/components/LetterEditor.svelte';
-	import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
-	import { downloadCvDocxWithHeadings, printCvHtml } from '$lib/cv/export';
+	import { downloadLetterDocx, downloadLetterPdf, printLetterHtml } from '$lib/letter/export';
+	import { downloadCvDocxWithHeadings, downloadCvPdf, printCvHtml } from '$lib/cv/export';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
@@ -211,7 +211,13 @@
 		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
 	}
 
-	function exportLetterPdf() {
+	async function exportLetterPdf() {
+		if (!app?.letterHtml) return;
+		const safe = (app.label || 'cover-letter').replace(/[^\w\-]+/g, '_');
+		await downloadLetterPdf({ html: app.letterHtml, filename: `${safe}.pdf` });
+	}
+
+	function printLetter() {
 		if (!app?.letterHtml) return;
 		printLetterHtml(app.letterHtml, app.label || 'Cover letter');
 	}
@@ -222,7 +228,13 @@
 		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
 	}
 
-	function exportCvPdf() {
+	async function exportCvPdf() {
+		if (!app?.cvHtml) return;
+		const safe = (app.label || 'cv').replace(/[^\w\-]+/g, '_');
+		await downloadCvPdf({ html: app.cvHtml, filename: `${safe}_cv.pdf` });
+	}
+
+	function printCv() {
 		if (!app?.cvHtml) return;
 		printCvHtml(app.cvHtml, app.label || 'CV');
 	}
@@ -403,7 +415,8 @@
 						<LetterEditor html={app.cvHtml} onChange={onCvChange} />
 						<div class="flex flex-wrap gap-3">
 							<button type="button" class="btn-secondary" onclick={exportCvDocx}>Download DOCX</button>
-							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Print / PDF</button>
+							<button type="button" class="btn-secondary" onclick={exportCvPdf}>Download PDF</button>
+							<button type="button" class="btn-outline" onclick={printCv}>Print</button>
 						</div>
 					{/if}
 				</section>
@@ -448,8 +461,9 @@
 								>Download DOCX</button
 							>
 							<button type="button" class="btn-secondary" onclick={exportLetterPdf}
-								>Print / PDF</button
+								>Download PDF</button
 							>
+							<button type="button" class="btn-outline" onclick={printLetter}>Print</button>
 						</div>
 					{/if}
 				</section>

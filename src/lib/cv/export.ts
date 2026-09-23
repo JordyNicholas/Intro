@@ -1,5 +1,7 @@
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { saveAs } from 'file-saver';
+import { htmlToCvLines } from '$lib/export/html-lines';
+import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
 import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
 
 /** Reuse letter DOCX adapter for CV HTML. */
@@ -13,50 +15,39 @@ export async function downloadCvDocx(options: {
 	await downloadLetterDocx({ html: options.html, filename: name });
 }
 
-/** Reuse letter print path with CV-oriented title styling. */
+export async function downloadCvPdf(options: {
+	html: string;
+	filename: string;
+}): Promise<void> {
+	await downloadPdf(options);
+}
+
+/** Browser print dialog — fallback / preview path. */
 export function printCvHtml(html: string, title: string): void {
 	printLetterHtml(html, title);
 }
 
-/** Optional richer DOCX that preserves simple headings from CV HTML. */
+/** Richer DOCX that preserves simple headings from CV HTML. */
 export async function downloadCvDocxWithHeadings(options: {
 	html: string;
 	filename: string;
 }): Promise<void> {
-	const parts = options.html
-		.replace(/<br\s*\/?>/gi, '\n')
-		.replace(/<\/h2>/gi, '\n')
-		.replace(/<\/p>/gi, '\n\n')
-		.replace(/<\/li>/gi, '\n')
-		.replace(/<li[^>]*>/gi, '• ')
-		.replace(/<h2[^>]*>/gi, '## ')
-		.replace(/<[^>]+>/g, '')
-		.replace(/&amp;/g, '&')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"');
-
-	const lines = parts
-		.split(/\n+/)
-		.map((l) => l.trim())
-		.filter(Boolean);
+	const lines = htmlToCvLines(options.html);
 
 	const doc = new Document({
 		sections: [
 			{
 				properties: {},
-				children: lines.map((text) => {
-					const isHeading = text.startsWith('## ');
-					const content = isHeading ? text.slice(3) : text;
+				children: lines.map(({ text, heading }) => {
 					return new Paragraph({
-						spacing: { after: isHeading ? 120 : 160 },
+						spacing: { after: heading ? 120 : 160 },
 						children: [
 							new TextRun({
-								text: content,
+								text,
 								font: 'Calibri',
-								size: isHeading ? 22 : 20,
-								bold: isHeading,
-								allCaps: isHeading
+								size: heading ? 22 : 20,
+								bold: heading,
+								allCaps: heading
 							})
 						]
 					});

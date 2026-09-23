@@ -1,26 +1,13 @@
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { saveAs } from 'file-saver';
-
-function htmlToParagraphs(html: string): string[] {
-	const wrapped = html
-		.replace(/<br\s*\/?>/gi, '\n')
-		.replace(/<\/p>/gi, '\n\n')
-		.replace(/<[^>]+>/g, '')
-		.replace(/&amp;/g, '&')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"');
-	return wrapped
-		.split(/\n+/)
-		.map((l) => l.trim())
-		.filter(Boolean);
-}
+import { htmlToLines } from '$lib/export/html-lines';
+import { downloadLetterPdf as downloadPdf } from '$lib/export/pdf';
 
 export async function downloadLetterDocx(options: {
 	html: string;
 	filename: string;
 }): Promise<void> {
-	const lines = htmlToParagraphs(options.html);
+	const lines = htmlToLines(options.html);
 	const doc = new Document({
 		sections: [
 			{
@@ -39,6 +26,14 @@ export async function downloadLetterDocx(options: {
 	saveAs(blob, options.filename.endsWith('.docx') ? options.filename : `${options.filename}.docx`);
 }
 
+export async function downloadLetterPdf(options: {
+	html: string;
+	filename: string;
+}): Promise<void> {
+	await downloadPdf(options);
+}
+
+/** Browser print dialog — fallback / preview path. */
 export function printLetterHtml(html: string, title: string): void {
 	const w = window.open('', '_blank', 'noopener,noreferrer,width=800,height=900');
 	if (!w) return;
