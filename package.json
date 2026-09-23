@@ -6,6 +6,7 @@
 	"scripts": {
 		"dev": "vite dev --host 0.0.0.0 --port 4317",
 		"build": "vite build",
+		"build:desktop": "INTRO_DESKTOP_BUILD=1 INTRO_DESKTOP=1 vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -17,6 +18,7 @@
 		"test:e2e": "playwright test",
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
 		"studio:serve": "bun ./scripts/studio-serve.mjs",
+		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"tauri:build": "tauri build"
@@ -26,6 +28,7 @@
 		"@fontsource-variable/newsreader": "^5.3.0",
 		"@playwright/test": "^1.63.0",
 		"@sveltejs/adapter-auto": "^7.0.1",
+		"@sveltejs/adapter-node": "^5.5.7",
 		"@sveltejs/kit": "^2.63.0",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tauri-apps/cli": "2",
