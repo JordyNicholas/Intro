@@ -1,4 +1,10 @@
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
+import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
+import {
+	getLetterTemplate,
+	letterClose,
+	letterSalutation
+} from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
 
@@ -9,12 +15,16 @@ export type LetterBuildInput = {
 	job: JobTarget;
 	approvedFacts: CompanyFact[];
 	lang: LetterLang;
+	/** Cover-letter model — defaults to US Classic. */
+	template?: LetterTemplate | null;
+	templateId?: string;
 };
 
 export type BuiltLetter = {
 	html: string;
 	plainText: string;
 	paragraphs: string[];
+	templateId: string;
 };
 
 function clean(s: string | undefined): string {
@@ -92,13 +102,10 @@ function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): st
 		: 'Fico à disposição para conversar sobre como posso contribuir.';
 }
 
-function proofParagraph(profile: Profile, lang: LetterLang): string {
-	const bullets = pickBullets(profile, 3);
+function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
+	const bullets = pickBullets(profile, bulletLimit);
 	if (!bullets.length) return experienceLine(profile, lang);
-	const joined =
-		lang === 'en'
-			? bullets.map((b) => asSentence(b)).join(' ')
-			: bullets.map((b) => asSentence(b)).join(' ');
+	const joined = bullets.map((b) => asSentence(b)).join(' ');
 	const lead = experienceLine(profile, lang);
 	return `${lead} ${joined}`;
 }
@@ -112,12 +119,37 @@ function educationLine(profile: Profile, lang: LetterLang): string {
 	return `Formação: ${bits.join(', ')}.`;
 }
 
-function salutation(lang: LetterLang): string {
-	return lang === 'en' ? 'Dear Hiring Team,' : 'Prezada equipe de seleção,';
+function openingLine(
+	company: string,
+	role: string,
+	lang: LetterLang,
+	template: LetterTemplate
+): string {
+	const oxford = template.id === 'oxford-traditional';
+	if (lang === 'en') {
+		if (oxford) {
+			return company
+				? `I wish to apply for the ${role} position at ${company}.`
+				: `I wish to apply for ${role}.`;
+		}
+		return company
+			? `I am writing to apply for the ${role} role at ${company}.`
+			: `I am writing to apply for ${role}.`;
+	}
+	return company
+		? `Candidato-me à vaga de ${role} em ${company}.`
+		: `Candidato-me a ${role}.`;
 }
 
-function close(lang: LetterLang): string {
-	return lang === 'en' ? 'Sincerely,' : 'Atenciosamente,';
+function closeOffer(company: string, lang: LetterLang): string {
+	if (lang === 'en') {
+		return company
+			? `I would welcome the opportunity to discuss how I can contribute at ${company}.`
+			: 'I would welcome the opportunity to discuss how I can contribute.';
+	}
+	return company
+		? `Fico à disposição para conversar sobre como posso contribuir em ${company}.`
+		: 'Fico à disposição para conversar sobre como posso contribuir.';
 }
 
 function headerLines(profile: Profile): string[] {
@@ -131,38 +163,64 @@ function headerLines(profile: Profile): string[] {
 	return lines;
 }
 
+function resolveTemplate(input: LetterBuildInput): LetterTemplate {
+	if (input.template) return input.template;
+	return getLetterTemplate(input.templateId);
+}
+
+function slotText(
+	slot: LetterSlot,
+	ctx: {
+		profile: Profile;
+		job: JobTarget;
+		approvedFacts: CompanyFact[];
+		lang: LetterLang;
+		template: LetterTemplate;
+		company: string;
+		role: string;
+	}
+): string {
+	const bulletLimit = ctx.template.length === 'brief' ? 1 : ctx.template.length === 'concise' ? 2 : 3;
+	switch (slot) {
+		case 'opening':
+			return openingLine(ctx.company, ctx.role, ctx.lang, ctx.template);
+		case 'summary': {
+			const summary = clean(ctx.profile.summary);
+			return summary ? asSentence(summary) : '';
+		}
+		case 'proof':
+			return proofParagraph(ctx.profile, ctx.lang, bulletLimit);
+		case 'skills':
+			return skillsLine(ctx.profile, ctx.job, ctx.lang);
+		case 'why_company':
+			return whyCompany(ctx.approvedFacts, ctx.company, ctx.lang);
+		case 'education':
+			return educationLine(ctx.profile, ctx.lang);
+		case 'close_offer':
+			return closeOffer(ctx.company, ctx.lang);
+	}
+}
+
 /**
- * Deterministic cover letter from Profile + Job + approved facts only.
+ * Deterministic cover letter from Profile + Job + approved facts + letter model.
  * Does not invent employers, dates, or metrics.
  */
 export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
-	const { profile, job, approvedFacts, lang } = input;
+	const template = resolveTemplate(input);
+	const { profile, job, approvedFacts } = input;
+	const lang = input.lang ?? template.defaultLang ?? 'en';
 	const company = clean(job.companyName);
 	const role =
 		clean(job.jobTitle) || (lang === 'en' ? 'the open role' : 'a vaga em aberto');
 
-	const opening =
-		lang === 'en'
-			? company
-				? `I am applying for the ${role} role at ${company}.`
-				: `I am applying for ${role}.`
-			: company
-				? `Candidato-me à vaga de ${role} em ${company}.`
-				: `Candidato-me a ${role}.`;
-
-	const summary = clean(profile.summary);
-	const paragraphs = [
-		opening,
-		summary ? asSentence(summary) : '',
-		proofParagraph(profile, lang),
-		skillsLine(profile, job, lang),
-		whyCompany(approvedFacts, company, lang),
-		educationLine(profile, lang)
-	].filter(Boolean);
+	const ctx = { profile, job, approvedFacts, lang, template, company, role };
+	const paragraphs = template.slots
+		.map((slot) => slotText(slot, ctx))
+		.filter(Boolean);
 
 	const name = clean(profile.identity.fullName) || 'Candidate';
-	const hello = salutation(lang);
-	const signoff = close(lang);
+	const hello = letterSalutation(template, lang);
+	const signoff = letterClose(template, lang);
 	const header = headerLines(profile);
 
 	const plainText = [
@@ -182,7 +240,7 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		`<p>${escapeHtml(signoff)}<br>${escapeHtml(name)}</p>`
 	].join('');
 
-	return { html, plainText, paragraphs };
+	return { html, plainText, paragraphs, templateId: template.id };
 }
 
 export function escapeHtml(s: string): string {

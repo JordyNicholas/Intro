@@ -61,7 +61,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			companyFacts: application.companyFacts,
 			companyBriefing: application.companyBriefing,
 			userNotes: application.companyNotes,
-			lang
+			lang,
+			templateId: application.letterTemplateId
 		},
 		provider
 	);
@@ -72,6 +73,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		plainText: letter.plainText,
 		via: letter.via,
 		lang,
+		letterTemplateId: letter.templateId,
 		companyBriefing: letter.companyBriefing
 	});
 };

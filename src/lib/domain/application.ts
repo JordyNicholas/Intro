@@ -42,6 +42,7 @@ export const ApplicationSchema = v.object({
 	updatedAt: v.string(),
 	profileId: v.optional(v.string()),
 	templateId: v.optional(v.string()),
+	letterTemplateId: v.optional(v.string()),
 	label: v.string(),
 	job: JobTargetSchema,
 	companyWebsite: v.optional(v.string()),
@@ -82,6 +83,7 @@ export function createApplication(partial: {
 	outputs: ApplicationOutput[];
 	profileId?: string;
 	templateId?: string;
+	letterTemplateId?: string;
 	companyWebsite?: string;
 	companyNotes?: string;
 	companyFacts?: CompanyFact[];
@@ -96,6 +98,7 @@ export function createApplication(partial: {
 		updatedAt: now,
 		profileId: partial.profileId,
 		templateId: partial.templateId,
+		letterTemplateId: partial.letterTemplateId,
 		label,
 		job: partial.job,
 		companyWebsite: partial.companyWebsite,

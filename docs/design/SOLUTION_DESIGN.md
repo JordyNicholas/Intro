@@ -70,7 +70,8 @@ JobTarget {
 }
 
 Application {
-  profileId, templateId,
+  profileId, templateId,          // CV model
+  letterTemplateId?,              // cover-letter model
   job, companyFacts[],
   outputs: ("cv" | "letter")[],
   cvDraft?, letterDraft?,
@@ -163,6 +164,8 @@ src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
 **Guardrails (factual steps):** `PRODUCT_PREFACE` + anti-hallucination + formal tone; use only allowlisted Profile + approved CompanyFacts (+ briefing); omit rather than guess; match EN/PT.
 
 **Wired today:** `brief_company` (inside tailor), `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
+
+**Models:** CV templates (`templateId` + `guidance[]`); letter models (`letterTemplateId` + slots/guidance) in `src/lib/domain/letter-template.ts`.
 
 **Post-validators (code, mandatory):** allowlist grounding checks in `briefCompany` / `tailorCv` / `tailorLetter`; deterministic fallback on failure.
 
