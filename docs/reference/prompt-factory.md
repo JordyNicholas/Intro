@@ -5,6 +5,8 @@
 
 Intro’s product core is **LLM generation grounded in user data**. Prompts are not buried in adapters — each pipeline step owns a module; a factory composes them.
 
+**Product goal (every factual step):** map profile + job + approved company facts → relate overlap → tailor a dedicated CV and/or cover letter. Enrich by relating and rephrasing; never invent employers, metrics, or culture claims.
+
 ---
 
 ## Layout
@@ -12,7 +14,7 @@ Intro’s product core is **LLM generation grounded in user data**. Prompts are 
 ```text
 src/lib/ai/prompts/
   types.ts                 # PromptStep, PromptModule, BuiltPrompt
-  guardrails.ts            # CORE_GUARDRAILS (always for factual steps)
+  guardrails.ts            # PRODUCT_PREFACE + CORE_GUARDRAILS
   builder.ts               # registry + buildPrompt(step, input)
   connection_test.ts
   ingest_pdf.ts
@@ -21,6 +23,7 @@ src/lib/ai/prompts/
   normalize_profile.ts
   extract_job.ts
   extract_company.ts
+  brief_company.ts         # intermediate company briefing
   tailor_cv.ts             # wired → generate CV
   tailor_letter.ts         # wired → generate letter
   index.ts
@@ -45,7 +48,23 @@ function buildPrompt(step: PromptStep, input: unknown): BuiltPrompt;
 // → { step, messages, schema } for LlmProvider.completeJson
 ```
 
-**Factory flow:** look up module → `buildContext(userData)` → system = guardrails? + instructions → user = JSON context → return messages + schema.
+**Factory flow:** look up module → `buildContext(userData)` → system = `PRODUCT_PREFACE` + anti-hallucination / tone rules (when enabled) + step instructions → user = JSON context → return messages + schema.
+
+---
+
+## Pipeline (complementary steps)
+
+```text
+ingest / normalize profile
+        ↓
+extract_job + extract_company  →  proposed facts (user approves)
+        ↓
+brief_company  →  CompanyBriefing (summary + themes)
+        ↓
+tailor_cv  /  tailor_letter  (relationship + briefing + allowlist)
+```
+
+Each step feeds the next. Tailor steps consume the briefing; they do not invent a company story.
 
 ---
 
@@ -53,13 +72,26 @@ function buildPrompt(step: PromptStep, input: unknown): BuiltPrompt;
 
 | Step | Module | Runtime |
 | ---- | ------ | ------- |
-| `connection_test` | yes | AI setup test |
+| `connection_test` | yes | AI setup test (no product preface) |
 | `ingest_*` / `normalize_profile` | yes (prompts ready) | Heuristic parsers still primary; LLM path can adopt later |
 | `extract_job` / `extract_company` | yes (prompts ready) | Deterministic extract today; prompts ready for LLM assist |
+| `brief_company` | yes | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
 | `tailor_cv` | yes | `/api/generate/cv` via `tailorCv` |
 | `tailor_letter` | yes | `/api/generate/letter` via `tailorLetter` |
 
-Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`).
+Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks.
+
+**Domain:** `CompanyBriefing` on `Application` (`summary`, `themes`, optional `toneNotes`, `via`). Cleared when company facts change; rebuilt on next generate.
+
+---
+
+## Guardrails (factual steps)
+
+- **PRODUCT_PREFACE** — Intro’s goal and complementary pipeline
+- **ANTI-HALLUCINATION** — only allowlist + provided JSON fields
+- **TONE** — formal professional language; no slang/hype/emoji
+- Prefer omit / `needs_user_input` over guessing
+- When `companyBriefing` is present, do not contradict it with new claims
 
 ---
 

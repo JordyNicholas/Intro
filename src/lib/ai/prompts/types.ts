@@ -12,6 +12,7 @@ export type PromptStep =
 	| 'normalize_profile'
 	| 'extract_job'
 	| 'extract_company'
+	| 'brief_company'
 	| 'tailor_cv'
 	| 'tailor_letter'
 	| 'connection_test';

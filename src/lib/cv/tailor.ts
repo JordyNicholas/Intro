@@ -1,7 +1,8 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
-import type { CompanyFact, JobTarget } from '$lib/domain/application';
+import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
+import { briefCompany } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
@@ -11,34 +12,71 @@ import {
 
 export type TailorCvInput = BuildCvInput & {
 	approvedFacts?: CompanyFact[];
+	companyFacts?: CompanyFact[];
+	companyBriefing?: CompanyBriefing | null;
+	userNotes?: string;
 };
 
 /**
  * Prefer LLM-tailored CV when a provider is ready; fall back to deterministic HTML.
+ * Ensures a company briefing exists before tailor.
  */
 export async function tailorCv(
 	input: TailorCvInput,
 	provider: LlmProvider | null
-): Promise<{ html: string; via: 'deterministic' | 'llm'; templateId: string; lang: 'en' | 'pt' }> {
+): Promise<{
+	html: string;
+	via: 'deterministic' | 'llm';
+	templateId: string;
+	lang: 'en' | 'pt';
+	companyBriefing?: CompanyBriefing;
+}> {
 	const template = input.template;
 	const deterministic = buildCvHtml(input);
 	const draft = buildCvDraftForPrompt(input);
 	const lang = draft.lang;
-
-	if (!provider) {
-		return { html: deterministic, via: 'deterministic', templateId: template.id, lang };
-	}
 
 	const job: JobTarget = input.job ?? {
 		source: 'paste',
 		rawText: '',
 		keywords: []
 	};
+
+	const facts =
+		input.companyFacts?.length
+			? input.companyFacts
+			: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
+
+	const companyBriefing =
+		input.companyBriefing ??
+		(await briefCompany(
+			{
+				facts,
+				job,
+				profile: input.profile,
+				userNotes: input.userNotes,
+				lang
+			},
+			provider
+		));
+
+	if (!provider) {
+		return {
+			html: deterministic,
+			via: 'deterministic',
+			templateId: template.id,
+			lang,
+			companyBriefing
+		};
+	}
+
 	const allowlist = allowlistFromProfileJobFacts({
 		profile: input.profile,
 		job,
 		approvedFacts: input.approvedFacts ?? []
 	});
+	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
+	allowlist.push(...companyBriefing.themes);
 
 	try {
 		const { messages, schema } = buildPrompt('tailor_cv', {
@@ -46,8 +84,16 @@ export async function tailorCv(
 			templateId: template.id,
 			templateName: template.name,
 			sectionOrder: draft.sectionOrder,
+			candidateName: input.profile.identity.fullName,
+			candidateHeadline: input.profile.identity.headline,
 			jobTitle: job.jobTitle,
 			companyName: job.companyName,
+			jobKeywords: job.keywords,
+			companyBriefing: {
+				summary: companyBriefing.summary,
+				themes: companyBriefing.themes,
+				toneNotes: companyBriefing.toneNotes
+			},
 			allowlist,
 			draftSections: draft.sections,
 			headerLines: draft.headerLines
@@ -75,13 +121,25 @@ export async function tailorCv(
 			.slice(0, 12);
 
 		if (headerLines.length < 1 || sections.length < 1) {
-			return { html: deterministic, via: 'deterministic', templateId: template.id, lang };
+			return {
+				html: deterministic,
+				via: 'deterministic',
+				templateId: template.id,
+				lang,
+				companyBriefing
+			};
 		}
 
 		const groundedHeader = headerLines.every((l) => textLooksGrounded(l, allowlist));
 		const groundedSections = sections.filter((s) => textLooksGrounded(s.body, allowlist));
 		if (!groundedHeader || groundedSections.length < 1) {
-			return { html: deterministic, via: 'deterministic', templateId: template.id, lang };
+			return {
+				html: deterministic,
+				via: 'deterministic',
+				templateId: template.id,
+				lang,
+				companyBriefing
+			};
 		}
 
 		const html = assembleCvHtmlFromTailored({
@@ -91,8 +149,14 @@ export async function tailorCv(
 			sections: groundedSections
 		});
 
-		return { html, via: 'llm', templateId: template.id, lang };
+		return { html, via: 'llm', templateId: template.id, lang, companyBriefing };
 	} catch {
-		return { html: deterministic, via: 'deterministic', templateId: template.id, lang };
+		return {
+			html: deterministic,
+			via: 'deterministic',
+			templateId: template.id,
+			lang,
+			companyBriefing
+		};
 	}
 }

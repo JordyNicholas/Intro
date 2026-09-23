@@ -11,9 +11,10 @@ export const extractCompanyPrompt: PromptModule<ExtractCompanyContext> = {
 	step: 'extract_company',
 	useGuardrails: true,
 	instructions: [
-		'Extract proposed CompanyFact claims about the employer from website text and/or user notes.',
-		'Prefer mission, product, market, and culture statements that a candidate might honestly reference.',
-		'Drop navigation, cookies, and generic marketing fluff.',
+		'STEP: Extract proposed CompanyFact claims from website text and/or user notes (map the company).',
+		'These facts will be briefed and then used to tailor CV/letter — quality over quantity.',
+		'Prefer mission, product, market, and culture statements that appear explicitly.',
+		'Drop navigation, cookies, and generic marketing fluff. Formal wording in claims.',
 		'Return JSON only: { "proposedFacts": [{ "claim": string, "sourceType": string }] }.'
 	].join(' '),
 	schema: {

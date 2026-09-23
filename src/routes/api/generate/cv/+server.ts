@@ -60,7 +60,10 @@ export const POST: RequestHandler = async ({ request }) => {
 			template,
 			job: application.job,
 			lang,
-			approvedFacts: approvedFacts(application)
+			approvedFacts: approvedFacts(application),
+			companyFacts: application.companyFacts,
+			companyBriefing: application.companyBriefing,
+			userNotes: application.companyNotes
 		},
 		provider
 	);
@@ -70,6 +73,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		html: result.html,
 		templateId: result.templateId,
 		lang: result.lang,
-		via: result.via
+		via: result.via,
+		companyBriefing: result.companyBriefing
 	});
 };

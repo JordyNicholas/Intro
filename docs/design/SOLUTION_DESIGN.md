@@ -151,17 +151,20 @@ src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
   ingest_pdf.ts · ingest_linkedin_url.ts · ingest_paste.ts
   normalize_profile.ts
   extract_job.ts · extract_company.ts
+  brief_company.ts           # intermediate CompanyBriefing
   tailor_cv.ts · tailor_letter.ts
   connection_test.ts
 ```
 
 **Builder:** `buildPrompt(step, input)` → `{ messages, schema }` for `LlmProvider.completeJson`.
 
-**Guardrails (factual steps):** use only allowlisted Profile + approved CompanyFacts; never invent employers/dates/metrics; omit rather than guess; match EN/PT.
+**Product story:** profile + job + approved facts → `brief_company` → tailored CV/letter. Enrich by relating overlap; never invent.
 
-**Wired today:** `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
+**Guardrails (factual steps):** `PRODUCT_PREFACE` + anti-hallucination + formal tone; use only allowlisted Profile + approved CompanyFacts (+ briefing); omit rather than guess; match EN/PT.
 
-**Post-validators (code, mandatory):** allowlist grounding checks in `tailorCv` / `tailorLetter`; deterministic fallback on failure.
+**Wired today:** `brief_company` (inside tailor), `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
+
+**Post-validators (code, mandatory):** allowlist grounding checks in `briefCompany` / `tailorCv` / `tailorLetter`; deterministic fallback on failure.
 
 ---
 

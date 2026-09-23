@@ -7,6 +7,7 @@ import { ingestPastePrompt } from './ingest_paste';
 import { normalizeProfilePrompt } from './normalize_profile';
 import { extractJobPrompt } from './extract_job';
 import { extractCompanyPrompt } from './extract_company';
+import { briefCompanyPrompt } from './brief_company';
 import { tailorCvPrompt } from './tailor_cv';
 import { tailorLetterPrompt } from './tailor_letter';
 import type { BuiltPrompt, PromptModule, PromptStep } from './types';
@@ -24,6 +25,7 @@ const REGISTRY: Record<PromptStep, PromptModule<any>> = {
 	normalize_profile: normalizeProfilePrompt,
 	extract_job: extractJobPrompt,
 	extract_company: extractCompanyPrompt,
+	brief_company: briefCompanyPrompt,
 	tailor_cv: tailorCvPrompt,
 	tailor_letter: tailorLetterPrompt
 };
@@ -41,15 +43,14 @@ export function listPromptSteps(): PromptStep[] {
 }
 
 /**
- * Prompt factory: guardrails (when enabled) + step instructions + sliced user context.
+ * Prompt factory: product preface + guardrails (when enabled) + step instructions + context.
  */
 export function buildPrompt<TContext>(step: PromptStep, input: TContext): BuiltPrompt {
 	const mod = getPromptModule(step) as PromptModule<TContext>;
 	const context = mod.buildContext(input);
-	const systemParts = [
-		mod.useGuardrails ? CORE_GUARDRAILS : '',
-		mod.instructions
-	].filter(Boolean);
+	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(
+		Boolean
+	);
 
 	const messages: LlmMessage[] = [
 		{ role: 'system', content: systemParts.join('\n\n') },

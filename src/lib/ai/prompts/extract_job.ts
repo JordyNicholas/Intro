@@ -10,9 +10,10 @@ export const extractJobPrompt: PromptModule<ExtractJobContext> = {
 	step: 'extract_job',
 	useGuardrails: true,
 	instructions: [
-		'Extract job target fields from a job posting.',
-		'Return companyName, jobTitle, location, and a short keywords list only when explicit in the text.',
-		'Also return proposed companyFacts as short factual claims (not UI chrome).',
+		'STEP: Extract structured job fields from a posting (map the job).',
+		'This output feeds company briefing and CV/letter tailor steps — prefer precise, attributable facts.',
+		'Return companyName, jobTitle, location, and keywords only when explicit in the text.',
+		'proposedFacts must be short formal claims a candidate could honestly cite — not UI chrome.',
 		'Return JSON only matching the schema.'
 	].join(' '),
 	schema: {
