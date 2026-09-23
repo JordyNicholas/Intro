@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 	import {
@@ -12,6 +13,7 @@
 		savePreferredTemplateId
 	} from '$lib/cv/templates';
 	import TemplatePreview from '$lib/components/cv/TemplatePreview.svelte';
+	import SampleCvDialog from '$lib/components/cv/SampleCvDialog.svelte';
 	import { loadWizardDraft } from '$lib/job/wizard-draft';
 
 	const SECTION_LABELS: Record<CvSectionId, string> = {
@@ -29,11 +31,18 @@
 	let blankOrder = $state<CvSectionId[]>([]);
 	let notice = $state<string | null>(null);
 	let ready = $state(false);
+	let hasWizardDraft = $state(false);
+	let sampleTemplate = $state<CvTemplate | null>(null);
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
-	let hasWizardDraft = $state(false);
 
-	$effect(() => {
+	const blankPreview = $derived.by(() => {
+		const blank = templates.find((t) => t.id === 'blank');
+		if (!blank) return null;
+		return { ...blank, sections: blankOrder };
+	});
+
+	onMount(() => {
 		if (!browser) return;
 		if (!loadConnection()) {
 			goto('/setup/ai');
@@ -42,15 +51,9 @@
 		templates = listTemplates();
 		preferredId = loadPreferredTemplateId();
 		const blank = templates.find((t) => t.id === 'blank');
-		blankOrder = blank?.sections.length ? [...blank.sections] : [];
+		blankOrder = blank?.sections?.length ? [...blank.sections] : [];
 		hasWizardDraft = Boolean(loadWizardDraft());
 		ready = true;
-	});
-
-	const blankPreview = $derived.by(() => {
-		const blank = templates.find((t) => t.id === 'blank');
-		if (!blank) return null;
-		return { ...blank, sections: blankOrder };
 	});
 
 	function selectPreferred(id: string) {
@@ -80,6 +83,10 @@
 	}
 
 	function saveBlank() {
+		if (!blankOrder.length) {
+			notice = 'Pick at least one section before saving.';
+			return;
+		}
 		saveCustomBlank(blankOrder);
 		templates = listTemplates();
 		selectPreferred('blank');
@@ -92,13 +99,13 @@
 </svelte:head>
 
 {#if ready}
-	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">
-				Curated section orders inspired by institutional guidance. Previews show structure only —
-				your Profile facts fill the CV.
+				Curated section orders. Click a miniature for a John Doe sample CV. Your Profile facts fill
+				the real document.
 			</p>
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
 				<p class="status-note" data-tone="ok" role="status">
@@ -116,11 +123,16 @@
 			</p>
 		{/if}
 
-		<ul class="space-y-8">
+		<ul class="space-y-10">
 			{#each templates.filter((t) => t.kind !== 'blank') as tpl}
-				<li class="flex flex-col gap-4 border-t border-rule/70 pt-6 sm:flex-row sm:items-start">
-					<div class="shrink-0">
-						<TemplatePreview template={tpl} size="md" />
+				<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
+					<div class="shrink-0 space-y-1">
+						<TemplatePreview
+							template={tpl}
+							size="md"
+							onOpenSample={() => (sampleTemplate = tpl)}
+						/>
+						<p class="text-xs text-ink-muted">Click for sample</p>
 					</div>
 					<div class="min-w-0 flex-1 space-y-3">
 						<div class="flex flex-wrap items-start justify-between gap-3">
@@ -130,10 +142,7 @@
 							</div>
 							<button
 								type="button"
-								class="min-h-9 shrink-0 border px-3 text-sm transition-colors {preferredId ===
-								tpl.id
-									? 'border-accent bg-accent text-canvas'
-									: 'border-rule hover:border-accent'}"
+								class={preferredId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
 								onclick={() => selectPreferred(tpl.id)}
 							>
 								{preferredId === tpl.id ? 'Default' : 'Use as default'}
@@ -157,11 +166,16 @@
 			{/each}
 		</ul>
 
-		<section class="space-y-4 border-t border-rule/70 pt-8">
+		<section class="space-y-4 border-t border-rule/70 pt-10">
 			<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
 				{#if blankPreview}
-					<div class="shrink-0">
-						<TemplatePreview template={blankPreview} size="md" />
+					<div class="shrink-0 space-y-1">
+						<TemplatePreview
+							template={blankPreview}
+							size="md"
+							onOpenSample={() => (sampleTemplate = blankPreview)}
+						/>
+						<p class="text-xs text-ink-muted">Click for sample</p>
 					</div>
 				{/if}
 				<div class="min-w-0 flex-1 space-y-4">
@@ -169,27 +183,24 @@
 						<div class="space-y-1">
 							<h2 class="font-display text-xl font-semibold">Blank</h2>
 							<p class="text-sm text-ink-muted">
-								Pick and order sections. Saved in this browser; use as the application default.
+								Toggle sections to build an order, then save. Use as the application default.
 							</p>
 						</div>
 						<button
 							type="button"
-							class="min-h-9 shrink-0 border px-3 text-sm {preferredId === 'blank'
-								? 'border-accent bg-accent text-canvas'
-								: 'border-rule hover:border-accent'}"
+							class={preferredId === 'blank' ? 'chip-btn-active' : 'chip-btn'}
 							onclick={() => selectPreferred('blank')}
 						>
 							{preferredId === 'blank' ? 'Default' : 'Use as default'}
 						</button>
 					</div>
 
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap gap-2" role="group" aria-label="Blank CV sections">
 						{#each ALL_SECTIONS as sid}
 							<button
 								type="button"
-								class="min-h-9 border px-3 text-sm {blankOrder.includes(sid)
-									? 'border-accent bg-accent text-canvas'
-									: 'border-rule bg-transparent hover:border-accent'}"
+								class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={blankOrder.includes(sid)}
 								onclick={() => toggleBlankSection(sid)}
 							>
 								{SECTION_LABELS[sid]}
@@ -207,12 +218,12 @@
 									<span class="flex gap-2">
 										<button
 											type="button"
-											class="btn-secondary min-h-8 px-2"
+											class="btn-outline min-h-8 px-2 text-sm"
 											onclick={() => moveBlank(sid, -1)}>Up</button
 										>
 										<button
 											type="button"
-											class="btn-secondary min-h-8 px-2"
+											class="btn-outline min-h-8 px-2 text-sm"
 											onclick={() => moveBlank(sid, 1)}>Down</button
 										>
 									</span>
@@ -228,12 +239,19 @@
 			</div>
 		</section>
 
-		{#if returnTo === '/app/applications/new' || hasWizardDraft}
-			<a href="/app/applications/new" class="btn-primary self-start no-underline"
-				>Return to application</a
-			>
-		{:else}
-			<a href="/app" class="btn-secondary self-start no-underline">Back to studio</a>
-		{/if}
+		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-8">
+			{#if returnTo === '/app/applications/new' || hasWizardDraft}
+				<a href="/app/applications/new" class="btn-primary no-underline">Return to application</a>
+			{/if}
+			<a href="/app" class="btn-outline no-underline">Back to studio</a>
+		</div>
 	</div>
+{/if}
+
+{#if sampleTemplate}
+	<SampleCvDialog
+		template={sampleTemplate}
+		open={true}
+		onClose={() => (sampleTemplate = null)}
+	/>
 {/if}

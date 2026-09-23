@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { CvTemplate } from '$lib/domain/template';
 	import TemplatePreview from './TemplatePreview.svelte';
+	import SampleCvDialog from './SampleCvDialog.svelte';
 
 	type Props = {
 		templates: CvTemplate[];
@@ -19,13 +20,19 @@
 	}: Props = $props();
 
 	const selected = $derived(templates.find((t) => t.id === selectedId) ?? templates[0]);
+	let sampleOpen = $state(false);
 </script>
 
 <div class="space-y-4">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
 		{#if selected}
-			<div class="shrink-0">
-				<TemplatePreview template={selected} size="md" />
+			<div class="shrink-0 space-y-1">
+				<TemplatePreview
+					template={selected}
+					size="md"
+					onOpenSample={() => (sampleOpen = true)}
+				/>
+				<p class="text-xs text-ink-muted">Click preview for a John Doe sample.</p>
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1 space-y-2">
@@ -45,9 +52,7 @@
 						type="button"
 						role="option"
 						aria-selected={selectedId === tpl.id}
-						class="min-h-9 border px-3 text-sm transition-colors {selectedId === tpl.id
-							? 'border-accent bg-accent text-canvas'
-							: 'border-rule bg-transparent text-ink hover:border-accent'}"
+						class={selectedId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
 						onclick={() => onSelect(tpl.id)}
 					>
 						{tpl.name}
@@ -62,3 +67,7 @@
 		</div>
 	</div>
 </div>
+
+{#if selected}
+	<SampleCvDialog template={selected} open={sampleOpen} onClose={() => (sampleOpen = false)} />
+{/if}

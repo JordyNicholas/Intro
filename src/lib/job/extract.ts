@@ -32,6 +32,10 @@ const STOP = new Set([
 	'etc'
 ]);
 
+/** UI / chrome phrases that should never become company facts. */
+const JUNK_FACT =
+	/\b(this button|click here|cookie|sign in|log in|javascript|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader)\b/i;
+
 function firstNonEmpty(...vals: (string | undefined)[]): string | undefined {
 	for (const v of vals) {
 		const t = v?.trim();
@@ -52,6 +56,16 @@ function extractKeywords(text: string): string[] {
 		.sort((a, b) => b[1] - a[1])
 		.slice(0, 12)
 		.map(([w]) => w);
+}
+
+function isUsefulClaim(text: string): boolean {
+	const t = text.trim();
+	if (t.length < 24 || t.length > 220) return false;
+	if (JUNK_FACT.test(t)) return false;
+	if (/^https?:\/\//i.test(t)) return false;
+	if ((t.match(/\|/g) ?? []).length >= 3) return false;
+	// Prefer sentences that look like statements about the company / role.
+	return /[a-z]/i.test(t);
 }
 
 /**
@@ -80,7 +94,7 @@ export function extractJobFromText(
 	}
 
 	// Common boards: first substantial line = title, second mentions company
-	if (!jobTitle && lines[0] && lines[0].length < 100) {
+	if (!jobTitle && lines[0] && lines[0].length < 100 && !JUNK_FACT.test(lines[0])) {
 		jobTitle = lines[0];
 	}
 
@@ -116,39 +130,42 @@ export function extractJobFromText(
 
 export function factsFromJob(job: JobTarget): CompanyFact[] {
 	const facts: CompanyFact[] = [];
-	if (job.companyName) {
+	if (job.companyName && !JUNK_FACT.test(job.companyName)) {
 		facts.push({
 			id: cryptoRandomId(),
-			claim: `Company name stated in the job post: ${job.companyName}`,
+			claim: `Company: ${job.companyName}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
 			status: 'proposed'
 		});
 	}
-	if (job.jobTitle) {
+	if (job.jobTitle && !JUNK_FACT.test(job.jobTitle)) {
 		facts.push({
 			id: cryptoRandomId(),
-			claim: `Role titled “${job.jobTitle}” in the job post`,
+			claim: `Role: ${job.jobTitle}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
 			status: 'proposed'
 		});
 	}
-	if (job.location) {
+	if (job.location && !JUNK_FACT.test(job.location)) {
 		facts.push({
 			id: cryptoRandomId(),
-			claim: `Location / arrangement mentioned: ${job.location}`,
+			claim: `Location: ${job.location}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
 			status: 'proposed'
 		});
 	}
-	// Short blurb from first paragraph
-	const para = job.rawText.split(/\n\s*\n/).map((p) => p.trim()).find((p) => p.length > 80);
+	// Short blurb — only if it looks like real company/role copy
+	const para = job.rawText
+		.split(/\n\s*\n/)
+		.map((p) => p.replace(/\s+/g, ' ').trim())
+		.find((p) => isUsefulClaim(p.slice(0, 220)) && /(we|our|company|mission|product|team|building)/i.test(p));
 	if (para) {
 		facts.push({
 			id: cryptoRandomId(),
-			claim: para.slice(0, 280) + (para.length > 280 ? '…' : ''),
+			claim: para.slice(0, 200) + (para.length > 200 ? '…' : ''),
 			sourceType: 'job_post',
 			sourceUrl: job.url,
 			status: 'proposed'
@@ -168,8 +185,9 @@ export function factsFromCompanySiteText(
 	const sentences = cleaned
 		.split(/(?<=[.!?])\s+/)
 		.map((s) => s.trim())
-		.filter((s) => s.length > 40 && s.length < 240)
-		.slice(0, 5);
+		.filter(isUsefulClaim)
+		.filter((s) => /(we|our|company|mission|product|customers|founded|team|building)/i.test(s))
+		.slice(0, 4);
 
 	return sentences.map((claim) => ({
 		id: cryptoRandomId(),
@@ -184,11 +202,11 @@ export function factsFromUserNotes(notes: string): CompanyFact[] {
 	const lines = notes
 		.split(/\n/)
 		.map((l) => l.trim())
-		.filter((l) => l.length > 8);
+		.filter((l) => l.length > 8 && isUsefulClaim(l.slice(0, 220)));
 	return lines.slice(0, 8).map((claim) => ({
 		id: cryptoRandomId(),
 		claim,
 		sourceType: 'user_notes' as const,
-		status: 'proposed' as const
+		status: 'proposed'
 	}));
 }
