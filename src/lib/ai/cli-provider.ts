@@ -36,8 +36,9 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 			}
 			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 60_000;
 			const prompt = [
+				'Return JSON only. No markdown fences. No commentary.',
 				...input.messages.map((m) => `${m.role}: ${m.content}`),
-				'Return JSON only that matches this JSON Schema:',
+				'JSON Schema:',
 				JSON.stringify(input.schema)
 			].join('\n\n');
 

@@ -122,7 +122,8 @@ describe('prompt factory', () => {
 		const built = buildPrompt('connection_test', {});
 		expect(built.messages[0]?.content).not.toContain('Never invent employers');
 		expect(built.messages[0]?.content).not.toContain(PRODUCT_PREFACE.slice(0, 30));
-		expect(built.messages[0]?.content).toMatch(/JSON only/i);
+		expect(built.messages[0]?.content).toMatch(/\{\"ok\":true\}/);
+		expect(built.messages[0]?.content).toMatch(/connection probe/i);
 	});
 
 	it('builds normalize_profile with partial profile context', () => {

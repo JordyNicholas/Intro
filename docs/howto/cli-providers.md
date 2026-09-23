@@ -65,7 +65,7 @@ Intro builds a prompt that asks for **JSON only** matching a small schema, then 
 
 | Provider    | Shape (simplified)                                      |
 | ----------- | ------------------------------------------------------- |
-| Cursor      | `agent -p --output-format text --mode ask [--model id] "<prompt>"` |
+| Cursor      | `agent -p --output-format json --mode ask [--model id] "<prompt>"` |
 | Gemini CLI  | `gemini [-m id] -p "<prompt>"`                          |
 | Claude Code | `claude -p [--model id] "<prompt>"`                     |
 
@@ -122,7 +122,7 @@ Suggested fallbacks when the list is empty (account / PATH / auth issues): `auto
 ### Smoke-test outside Intro
 
 ```bash
-agent -p --output-format text --mode ask --model auto 'Reply with JSON only: {"ok":true}'
+agent -p --output-format json --mode ask --model auto 'Reply with JSON only: {"ok":true}'
 ```
 
 Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Run test**.

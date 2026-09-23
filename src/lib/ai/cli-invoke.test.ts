@@ -4,7 +4,8 @@ import {
 	buildListModelsArgs,
 	defaultBinaryFor,
 	parseCursorModelList,
-	stripAnsi
+	stripAnsi,
+	unwrapCliStdout
 } from './cli-invoke';
 
 describe('cli-invoke', () => {
@@ -14,11 +15,11 @@ describe('cli-invoke', () => {
 		expect(defaultBinaryFor('claude-code')).toBe('claude');
 	});
 
-	it('builds Cursor print-mode args with ask mode', () => {
+	it('builds Cursor print-mode args with ask mode and json output', () => {
 		expect(buildCliArgs('cursor-cli', 'auto', 'Return {"ok":true}')).toEqual([
 			'-p',
 			'--output-format',
-			'text',
+			'json',
 			'--mode',
 			'ask',
 			'--model',
@@ -60,5 +61,27 @@ gpt-5.6-medium - GPT-5.6
 			{ id: 'composer-2.5', label: 'Composer 2.5' },
 			{ id: 'gpt-5.6-medium', label: 'GPT-5.6' }
 		]);
+	});
+
+	it('unwraps Cursor --output-format json envelopes', () => {
+		const stdout = JSON.stringify({
+			type: 'result',
+			subtype: 'success',
+			is_error: false,
+			result: '{"ok":true}',
+			session_id: 'abc'
+		});
+		expect(unwrapCliStdout('cursor-cli', stdout)).toBe('{"ok":true}');
+		expect(unwrapCliStdout('gemini-cli', stdout).startsWith('{')).toBe(true);
+		expect(unwrapCliStdout('cursor-cli', 'plain text ok')).toBe('plain text ok');
+	});
+
+	it('surfaces Cursor envelope errors', () => {
+		const stdout = JSON.stringify({
+			type: 'result',
+			is_error: true,
+			result: 'Authentication required'
+		});
+		expect(() => unwrapCliStdout('cursor-cli', stdout)).toThrow(/Authentication required/);
 	});
 });

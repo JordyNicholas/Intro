@@ -94,7 +94,15 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 			error && typeof error === 'object' && 'code' in error
 				? String((error as { code: string }).code)
 				: 'unreachable';
-		const message = error instanceof Error ? error.message : 'Connection test failed.';
+		let message = error instanceof Error ? error.message : 'Connection test failed.';
+		const raw =
+			error && typeof error === 'object' && 'rawText' in error
+				? String((error as { rawText?: string }).rawText ?? '')
+				: '';
+		if (raw.trim()) {
+			const snippet = raw.trim().replace(/\s+/g, ' ').slice(0, 180);
+			message = `${message} Provider said: ${snippet}${raw.trim().length > 180 ? '…' : ''}`;
+		}
 		return { ok: false, code, message };
 	}
 }

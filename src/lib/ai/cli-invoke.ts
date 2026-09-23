@@ -30,9 +30,10 @@ export function buildCliArgs(
 	const trimmedModel = model?.trim();
 	switch (provider) {
 		case 'cursor-cli': {
-			// Print mode + ask mode: return text without applying file edits.
-			// See https://cursor.com/docs/cli/headless
-			const args = ['-p', '--output-format', 'text', '--mode', 'ask'];
+			// Print mode + ask mode: no file edits. Prefer json envelope so we can
+			// read `.result` reliably (text mode often returns prose without JSON).
+			// See https://cursor.com/docs/cli/reference/output-format
+			const args = ['-p', '--output-format', 'json', '--mode', 'ask'];
 			if (trimmedModel) args.push('--model', trimmedModel);
 			args.push(prompt);
 			return args;
@@ -48,6 +49,39 @@ export function buildCliArgs(
 			return trimmedModel ? ['-m', trimmedModel, '-p', prompt] : ['-p', prompt];
 		}
 	}
+}
+
+/**
+ * Cursor `--output-format json` wraps the assistant text in `{ type, result, ... }`.
+ * Return the inner `result` string when present; otherwise return stdout unchanged.
+ */
+export function unwrapCliStdout(provider: string, stdout: string): string {
+	const cleaned = stripAnsi(stdout).trim();
+	if (provider !== 'cursor-cli' || !cleaned.startsWith('{')) return cleaned;
+	try {
+		const envelope = JSON.parse(cleaned) as {
+			type?: string;
+			is_error?: boolean;
+			result?: unknown;
+		};
+		if (envelope && typeof envelope === 'object' && 'result' in envelope) {
+			if (envelope.is_error) {
+				const msg =
+					typeof envelope.result === 'string' && envelope.result.trim()
+						? envelope.result.trim()
+						: 'Cursor CLI returned an error result.';
+				throw Object.assign(new Error(msg), { code: 'unreachable' });
+			}
+			if (typeof envelope.result === 'string') return envelope.result;
+			if (envelope.result != null) return JSON.stringify(envelope.result);
+		}
+	} catch (error) {
+		if (error instanceof Error && (error as Error & { code?: string }).code === 'unreachable') {
+			throw error;
+		}
+		/* not a Cursor print envelope — fall through */
+	}
+	return cleaned;
 }
 
 /** Args to list models for a CLI provider (when supported). */
