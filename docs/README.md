@@ -12,6 +12,7 @@ The **product app** is SvelteKit at the repo root. The former Next.js letter des
 | Wire BYOK / debug Gemini failures | [`reference/ai-integration.md`](./reference/ai-integration.md)   |
 | Prompt factory (per-step modules) | [`reference/prompt-factory.md`](./reference/prompt-factory.md)   |
 | UX conventions (confirm, drafts)  | [`reference/ux-conventions.md`](./reference/ux-conventions.md)     |
+| Package / sign the desktop shell  | [`reference/desktop-packaging.md`](./reference/desktop-packaging.md) |
 | See the locked stack              | [`design/STACK.md`](./design/STACK.md)                           |
 | See architecture & domain model   | [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md)       |
 | Read ADRs (Tauri, Drizzle)        | [`decisions/`](./decisions/)                                     |

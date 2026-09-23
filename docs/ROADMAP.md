@@ -41,10 +41,10 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | Profile | File / URL / paste + optional AI assist | `/app/profile`, `api/profile/*` |
 | Templates | 5 CV + blank + uploaded-from-file | `/app/templates`, `infer-template-schema.ts` |
 | Applications | Job + company research (+ assist) + generate | `/app/applications/*` |
-| Export | DOCX + PDF + Print | `export/pdf.ts` (letter/CV presets, headings, emphasis) |
+| Export | DOCX + PDF + Print | `export/pdf.ts` (Newsreader embed, letter/CV presets) |
 | Secrets | Session vault (browser) · keychain adapter (desktop) | `secret-vault.ts` |
-| Durable sync | Opt-in Drizzle/libSQL mirror + pull-on-empty | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
-| Desktop | Tauri 2 scaffold + CLI + OS keychain commands | `src-tauri/`, `bun run tauri:dev` |
+| Durable sync | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
+| Desktop | Tauri 2 scaffold + CLI + OS keychain + studio poll shell | `src-tauri/`, `bun run tauri:dev` |
 | E2E | Playwright smoke | `e2e/smoke.spec.ts` |
 
 ---
@@ -53,9 +53,8 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 | Item | Today | Later |
 | ---- | ----- | ----- |
-| Signed installers | `bun run tauri:build` produces unsigned bundles | Notarize / codesign per platform |
-| PDF custom fonts | Times presets + rules / title / emphasis | Embedded Newsreader subset |
-| Sync templates | Profile, applications, connection public | Preferred template ids |
+| Signed installers | `tauri:build` unsigned + [packaging notes](./reference/desktop-packaging.md) | Notarize / codesign per platform (CI secrets) |
+| Packaged sidecar server | Bootstrap UI polls `:4317` | Bundle Bun/Node sidecar with the app |
 
 ---
 
@@ -63,7 +62,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 Out of scope / non-goals stay (SaaS billing, pixel clone, deep LinkedIn scrape, editable PDF round-trip, auto-send).
 
-Follow-ups if desired: signed Tauri releases, embedded PDF fonts, sync template preferences.
+Follow-ups if desired: signed Tauri releases, embedded studio sidecar.
 
 ---
 
