@@ -15,7 +15,7 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 
 ## In-scope phases
 
-### Phase 1 — Whole-process language _(this PR)_
+### Phase 1 — Whole-process language _(done — #46)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
@@ -25,15 +25,15 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 | GQ-L4 | Generate CV/letter + revise + brief all read `app.lang` | **Done** |
 | GQ-L5 | Docs: HOWTO + SOLUTION_DESIGN language rule | **Done** |
 
-### Phase 2 — Wrong / misaligned content
+### Phase 2 — Wrong / misaligned content _(this PR)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
-| GQ-C1 | Letter slot hygiene (no raw résumé dump; tight proof; PT fallbacks) | `letter/build.ts` |
-| GQ-C2 | Finish metadata-vs-narrative fact split in UI/prose | `text/claims.ts` + facts UI |
-| GQ-C3 | Briefing always rebuilt in `app.lang`; never cross-lang reuse | tailor paths |
-| GQ-C4 | Profile→experience sanity (orphan wraps, junk bullets) | structure / generate gate |
-| GQ-C5 | Golden fixtures from real bad outputs (anonymized) | regression tests |
+| GQ-C1 | Letter slot hygiene (no raw résumé dump; tight proof; PT fallbacks) | **Done** |
+| GQ-C2 | Finish metadata-vs-narrative fact split in UI/prose | **Done** |
+| GQ-C3 | Briefing always rebuilt in `app.lang`; never cross-lang reuse | **Done** (`briefing.lang` + `briefingMatchesLang`) |
+| GQ-C4 | Profile→experience sanity (orphan wraps, junk bullets) | **Done** |
+| GQ-C5 | Golden fixtures from real bad outputs (anonymized) | **Done** |
 
 ### Phase 3 — Document design _(derive from models)_
 

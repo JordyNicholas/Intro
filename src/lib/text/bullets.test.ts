@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pushOrJoinBullet, rejoinSoftWrappedLines, shouldJoinBulletContinuation } from './bullets';
-import { isLabeledMetadataClaim, narrativeClaims, stripClaimLabel } from './claims';
+import { pushOrJoinBullet, rejoinSoftWrappedLines, sanitizeBullets, shouldJoinBulletContinuation } from './bullets';
+import { formatMetadataFact, isLabeledMetadataClaim, narrativeClaims, partitionCompanyFacts, stripClaimLabel } from './claims';
 
 describe('bullet soft-wrap rejoin', () => {
 	it('joins lowercase continuations onto the prior bullet', () => {
@@ -34,6 +34,17 @@ describe('bullet soft-wrap rejoin', () => {
 		pushOrJoinBullet(bullets, '- Second marked item');
 		expect(bullets).toEqual(['First item without end', 'Second marked item']);
 	});
+
+	it('sanitizeBullets drops junk and rejoins wraps', () => {
+		expect(
+			sanitizeBullets([
+				'Built a secure export with AWS',
+				'Lambda for billing.',
+				'Company: Acme',
+				'x'
+			])
+		).toEqual(['Built a secure export with AWS Lambda for billing.']);
+	});
 });
 
 describe('labeled claim filtering', () => {
@@ -48,5 +59,25 @@ describe('labeled claim filtering', () => {
 			narrativeClaims(['Company: Skeelo', 'We build digital reading products for Latin America.'])
 		).toEqual(['We build digital reading products for Latin America.']);
 		expect(stripClaimLabel('Company: Skeelo')).toBe('Skeelo');
+	});
+
+	it('partitions metadata vs narrative facts', () => {
+		const { metadata, narrative } = partitionCompanyFacts([
+			{
+				id: '1',
+				claim: 'Company: Skeelo',
+				sourceType: 'job_post',
+				status: 'proposed'
+			},
+			{
+				id: '2',
+				claim: 'Skeelo builds digital reading products.',
+				sourceType: 'company_site',
+				status: 'proposed'
+			}
+		]);
+		expect(metadata.map((f) => f.id)).toEqual(['1']);
+		expect(narrative.map((f) => f.id)).toEqual(['2']);
+		expect(formatMetadataFact('Company: Skeelo')).toEqual({ label: 'Company', value: 'Skeelo' });
 	});
 });

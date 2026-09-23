@@ -2,6 +2,7 @@ import type { JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
+import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 
 function clean(s: string | undefined): string {
@@ -287,7 +288,7 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 } {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const profile = emphasizeProfileForJob(input.profile, job);
+	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job);
 	const sectionOrder = input.sectionOrder?.length
 		? input.sectionOrder
 		: template.sections.length
@@ -377,7 +378,7 @@ export function assembleCvHtmlFromTailored(input: {
 export function buildCvHtml(input: BuildCvInput): string {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const profile = emphasizeProfileForJob(input.profile, job);
+	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job);
 	const order = input.sectionOrder?.length
 		? input.sectionOrder
 		: template.sections.length

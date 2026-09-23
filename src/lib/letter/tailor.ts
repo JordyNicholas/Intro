@@ -6,7 +6,7 @@ import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/le
 import { buildLetterDeterministic, type LetterBuildInput, type BuiltLetter } from './build';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
-import { briefCompany } from '$lib/job/brief-company';
+import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 
 export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
@@ -36,8 +36,12 @@ export async function tailorLetter(
 		? input.companyFacts
 		: input.approvedFacts.map((f) => ({ ...f, status: 'approved' as const }));
 
+	const reusable = briefingMatchesLang(input.companyBriefing, input.lang)
+		? input.companyBriefing!
+		: null;
+
 	const companyBriefing =
-		input.companyBriefing ??
+		reusable ??
 		(await briefCompany(
 			{
 				facts,
@@ -106,7 +110,9 @@ export async function tailorLetter(
 			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'ungrounded' };
 		}
 
-		const name = input.profile.identity.fullName?.trim() || 'Candidate';
+		const name =
+			input.profile.identity.fullName?.trim() ||
+			(input.lang === 'pt' ? 'Candidato' : 'Candidate');
 		const hello = letterSalutation(template, input.lang);
 		const signoff = letterClose(template, input.lang);
 		const header = [

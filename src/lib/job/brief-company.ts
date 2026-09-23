@@ -75,8 +75,20 @@ export function buildCompanyBriefingDeterministic(input: {
 				? 'Tom formal e objetivo; cite apenas fatos aprovados.'
 				: 'Formal, concise tone; cite only approved facts.',
 		via: 'deterministic',
-		updatedAt: new Date().toISOString()
+		updatedAt: new Date().toISOString(),
+		lang
 	};
+}
+
+/** True when a stored briefing can be reused for this generate language. */
+export function briefingMatchesLang(
+	briefing: CompanyBriefing | null | undefined,
+	lang: 'en' | 'pt'
+): boolean {
+	if (!briefing?.summary) return false;
+	// Legacy briefings without lang: treat as reusable only for EN (historical default).
+	if (!briefing.lang) return lang === 'en';
+	return briefing.lang === lang;
 }
 
 export async function briefCompany(
@@ -153,7 +165,8 @@ export async function briefCompany(
 			themes: groundedThemes,
 			toneNotes: result.toneNotes?.trim() || fallback.toneNotes,
 			via: 'llm',
-			updatedAt: new Date().toISOString()
+			updatedAt: new Date().toISOString(),
+			lang
 		};
 	} catch {
 		return fallback;

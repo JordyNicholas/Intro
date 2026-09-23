@@ -22,6 +22,7 @@
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { debounce } from '$lib/ux/debounce';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
+	import { formatMetadataFact, partitionCompanyFacts } from '$lib/text/claims';
 	import type { Component } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
@@ -55,6 +56,9 @@
 	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
+	const factPartitions = $derived(
+		app ? partitionCompanyFacts(app.companyFacts) : { metadata: [], narrative: [] }
+	);
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
 		const resolved = resolveApplicationLang(nextApp, 'en');
@@ -546,49 +550,89 @@
 						No facts yet — drafts will rely on profile + job title/company.
 					</p>
 				{:else}
-					<ul class="divide-y divide-rule/70 border-y border-rule/70">
-						{#each app.companyFacts as fact (fact.id)}
-							<li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
-								<div class="min-w-0 space-y-2">
-									<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
-									<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
-										{fact.sourceType.replace(/_/g, ' ')}
-										{#if fact.via}
-											· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
-										{/if}
-										·
-										<span
-											class={fact.status === 'approved'
-												? 'text-accent'
-												: fact.status === 'rejected'
-													? 'text-danger'
-													: ''}
-										>
-											{fact.status}
-										</span>
-									</p>
-								</div>
-								<div class="flex shrink-0 flex-wrap gap-2">
-									<button
-										type="button"
-										class={fact.status === 'approved' ? 'chip-btn-active' : 'chip-btn'}
-										onclick={() => setFactStatus(fact.id, 'approved')}
+					{#if factPartitions.metadata.length}
+						<div class="space-y-2">
+							<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+								Job fields
+							</p>
+							<p class="text-xs text-ink-muted">
+								Extracted labels for context — not pasted into letter prose.
+							</p>
+							<ul class="flex flex-wrap gap-2">
+								{#each factPartitions.metadata as fact (fact.id)}
+									{@const meta = formatMetadataFact(fact.claim)}
+									<li
+										class="border border-rule/70 px-3 py-1.5 text-sm text-ink"
+										title={fact.status}
 									>
-										Approve
-									</button>
-									<button
-										type="button"
-										class={fact.status === 'rejected'
-											? 'chip-btn border-danger text-danger'
-											: 'chip-btn'}
-										onclick={() => setFactStatus(fact.id, 'rejected')}
+										<span class="text-ink-muted">{meta.label}:</span>
+										{meta.value}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+					{#if factPartitions.narrative.length}
+						<div class="space-y-2 {factPartitions.metadata.length ? 'pt-4' : ''}">
+							{#if factPartitions.metadata.length}
+								<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+									Company narrative
+								</p>
+								<p class="text-xs text-ink-muted">
+									Approve claims you trust for “why this company” and briefing.
+								</p>
+							{/if}
+							<ul class="divide-y divide-rule/70 border-y border-rule/70">
+								{#each factPartitions.narrative as fact (fact.id)}
+									<li
+										class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
 									>
-										Reject
-									</button>
-								</div>
-							</li>
-						{/each}
-					</ul>
+										<div class="min-w-0 space-y-2">
+											<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
+											<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
+												{fact.sourceType.replace(/_/g, ' ')}
+												{#if fact.via}
+													· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
+												{/if}
+												·
+												<span
+													class={fact.status === 'approved'
+														? 'text-accent'
+														: fact.status === 'rejected'
+															? 'text-danger'
+															: ''}
+												>
+													{fact.status}
+												</span>
+											</p>
+										</div>
+										<div class="flex shrink-0 flex-wrap gap-2">
+											<button
+												type="button"
+												class={fact.status === 'approved' ? 'chip-btn-active' : 'chip-btn'}
+												onclick={() => setFactStatus(fact.id, 'approved')}
+											>
+												Approve
+											</button>
+											<button
+												type="button"
+												class={fact.status === 'rejected'
+													? 'chip-btn border-danger text-danger'
+													: 'chip-btn'}
+												onclick={() => setFactStatus(fact.id, 'rejected')}
+											>
+												Reject
+											</button>
+										</div>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{:else if !factPartitions.metadata.length}
+						<p class="text-sm text-ink-muted">
+							No narrative company claims yet — drafts will rely on profile + job title/company.
+						</p>
+					{/if}
 				{/if}
 				{#if app.companyBriefing?.summary}
 					<div class="space-y-2 border-t border-rule/50 pt-4">

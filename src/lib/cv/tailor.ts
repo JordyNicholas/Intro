@@ -3,13 +3,14 @@ import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/applic
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
-import { briefCompany } from '$lib/job/brief-company';
+import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
 	buildCvHtml,
 	type BuildCvInput
 } from './build';
+import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 
 export type TailorCvInput = BuildCvInput & {
 	approvedFacts?: CompanyFact[];
@@ -36,8 +37,9 @@ export async function tailorCv(
 	provider: LlmProvider | null
 ): Promise<TailorCvResult> {
 	const template = input.template;
-	const deterministic = buildCvHtml(input);
-	const draft = buildCvDraftForPrompt(input);
+	const sanitized = { ...input, profile: sanitizeProfileForGenerate(input.profile) };
+	const deterministic = buildCvHtml(sanitized);
+	const draft = buildCvDraftForPrompt(sanitized);
 	const lang = draft.lang;
 
 	const job: JobTarget = input.job ?? {
@@ -50,13 +52,15 @@ export async function tailorCv(
 		? input.companyFacts
 		: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
 
+	const reusable = briefingMatchesLang(input.companyBriefing, lang) ? input.companyBriefing! : null;
+
 	const companyBriefing =
-		input.companyBriefing ??
+		reusable ??
 		(await briefCompany(
 			{
 				facts,
 				job,
-				profile: input.profile,
+				profile: sanitized.profile,
 				userNotes: input.userNotes,
 				lang
 			},
@@ -75,7 +79,7 @@ export async function tailorCv(
 	}
 
 	const allowlist = allowlistFromProfileJobFacts({
-		profile: input.profile,
+		profile: sanitized.profile,
 		job,
 		approvedFacts: input.approvedFacts ?? []
 	});
