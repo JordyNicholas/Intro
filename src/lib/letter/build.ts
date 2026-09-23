@@ -3,6 +3,7 @@ import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
+import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { narrativeClaims } from '$lib/text/claims';
 
 export type LetterLang = 'en' | 'pt';
@@ -32,6 +33,10 @@ function asSentence(value: string): string {
 	const t = clean(value);
 	if (!t) return '';
 	return /[.!?…]$/.test(t) ? t : `${t}.`;
+}
+
+function candidateFallback(lang: LetterLang): string {
+	return lang === 'pt' ? 'Candidato' : 'Candidate';
 }
 
 function pickBullets(profile: Profile, limit = 4): string[] {
@@ -98,12 +103,44 @@ function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): st
 		: 'Fico à disposição para conversar sobre como posso contribuir.';
 }
 
+/**
+ * Tight proof: role lead + at most one accomplishment sentence (not a bullet wall).
+ * Brief models: lead only when no strong bullet.
+ */
 function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
-	const bullets = pickBullets(profile, bulletLimit);
-	if (!bullets.length) return experienceLine(profile, lang);
-	const joined = bullets.map((b) => asSentence(b)).join(' ');
 	const lead = experienceLine(profile, lang);
-	return `${lead} ${joined}`;
+	if (bulletLimit <= 0) return lead;
+	const bullets = pickBullets(profile, Math.min(bulletLimit, 2));
+	if (!bullets.length) return lead;
+	// Prefer a single concrete proof sentence for letter readability.
+	const proof = asSentence(bullets[0]!);
+	if (bulletLimit === 1 || bullets.length === 1) return `${lead} ${proof}`;
+	const second = asSentence(bullets[1]!);
+	return `${lead} ${proof} ${second}`;
+}
+
+/**
+ * Letter summary must not dump a third-person résumé blurb.
+ * Keep only short, first-person-friendly lines; otherwise omit (CV holds the pitch).
+ */
+function summaryForLetter(profile: Profile, lang: LetterLang): string {
+	const summary = clean(profile.summary);
+	if (!summary) return '';
+	if (summary.length > 220) return '';
+	// Third-person / CV-pitch openings are poor in a letter body.
+	if (
+		/^(builds|develops|engenheiro|engenheira|profissional|software engineer|platform engineer)\b/i.test(
+			summary
+		) &&
+		!/^(i |i'm |i’ve |i've |eu |sou |trabalho )/i.test(summary)
+	) {
+		return '';
+	}
+	if (lang === 'en' && /^(i |i'm |i’ve |i've )/i.test(summary)) return asSentence(summary);
+	if (lang === 'pt' && /^(eu |sou |trabalho |atuo )/i.test(summary)) return asSentence(summary);
+	// Neutral short pitch OK if already sentence-like and not too CV-ish
+	if (summary.length <= 140 && /[.!?]$/.test(summary)) return summary;
+	return '';
 }
 
 function educationLine(profile: Profile, lang: LetterLang): string {
@@ -146,10 +183,10 @@ function closeOffer(company: string, lang: LetterLang): string {
 		: 'Fico à disposição para conversar sobre como posso contribuir.';
 }
 
-function headerLines(profile: Profile): string[] {
+function headerLines(profile: Profile, lang: LetterLang): string[] {
 	const id = profile.identity;
 	const lines = [
-		clean(id.fullName) || 'Candidate',
+		clean(id.fullName) || candidateFallback(lang),
 		clean(id.headline),
 		[clean(id.phone), clean(id.email)].filter(Boolean).join(' · '),
 		[clean(id.location), ...profile.links.slice(0, 2)].filter(Boolean).join(' · ')
@@ -175,14 +212,12 @@ function slotText(
 	}
 ): string {
 	const bulletLimit =
-		ctx.template.length === 'brief' ? 1 : ctx.template.length === 'concise' ? 2 : 3;
+		ctx.template.length === 'brief' ? 0 : ctx.template.length === 'concise' ? 1 : 2;
 	switch (slot) {
 		case 'opening':
 			return openingLine(ctx.company, ctx.role, ctx.lang, ctx.template);
-		case 'summary': {
-			const summary = clean(ctx.profile.summary);
-			return summary ? asSentence(summary) : '';
-		}
+		case 'summary':
+			return summaryForLetter(ctx.profile, ctx.lang);
 		case 'proof':
 			return proofParagraph(ctx.profile, ctx.lang, bulletLimit);
 		case 'skills':
@@ -202,7 +237,8 @@ function slotText(
  */
 export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 	const template = resolveTemplate(input);
-	const { profile, job, approvedFacts } = input;
+	const profile = sanitizeProfileForGenerate(input.profile);
+	const { job, approvedFacts } = input;
 	const lang = input.lang ?? template.defaultLang ?? 'en';
 	const company = clean(job.companyName);
 	const role = clean(job.jobTitle) || (lang === 'en' ? 'the open role' : 'a vaga em aberto');
@@ -210,10 +246,10 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 	const ctx = { profile, job, approvedFacts, lang, template, company, role };
 	const paragraphs = template.slots.map((slot) => slotText(slot, ctx)).filter(Boolean);
 
-	const name = clean(profile.identity.fullName) || 'Candidate';
+	const name = clean(profile.identity.fullName) || candidateFallback(lang);
 	const hello = letterSalutation(template, lang);
 	const signoff = letterClose(template, lang);
-	const header = headerLines(profile);
+	const header = headerLines(profile, lang);
 
 	const plainText = [
 		...header,

@@ -153,4 +153,54 @@ describe('buildLetterDeterministic', () => {
 		expect(concise.paragraphs.length).toBeLessThanOrEqual(classic.paragraphs.length);
 		expect(concise.plainText).not.toMatch(/Education:/i);
 	});
+
+	it('omits third-person résumé summary from letter body', () => {
+		const letter = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'stanford-career'
+		});
+		expect(letter.plainText).not.toMatch(/Builds reliable data platforms/i);
+	});
+
+	it('keeps proof to at most two accomplishment sentences', () => {
+		const heavy: Profile = {
+			...profile,
+			experience: [
+				{
+					id: 'e1',
+					title: 'Engineer',
+					company: 'Acme',
+					bullets: ['Alpha win.', 'Beta win.', 'Gamma win.', 'Delta win.']
+				}
+			]
+		};
+		const letter = buildLetterDeterministic({
+			profile: heavy,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		expect(letter.plainText).toMatch(/Alpha win/);
+		expect(letter.plainText).toMatch(/Beta win/);
+		expect(letter.plainText).not.toMatch(/Gamma win/);
+		expect(letter.plainText).not.toMatch(/Delta win/);
+	});
+
+	it('uses PT candidate fallback when name is missing', () => {
+		const letter = buildLetterDeterministic({
+			profile: {
+				...profile,
+				identity: { ...profile.identity, fullName: '' }
+			},
+			job,
+			approvedFacts: [],
+			lang: 'pt'
+		});
+		expect(letter.plainText).toMatch(/Candidato/);
+		expect(letter.plainText).not.toMatch(/\bCandidate\b/);
+	});
 });

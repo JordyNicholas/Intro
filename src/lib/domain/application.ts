@@ -21,19 +21,21 @@ export const CompanyFactSchema = v.object({
 	via: v.optional(v.picklist(['deterministic', 'llm']))
 });
 
+export const ApplicationLangSchema = v.picklist(['en', 'pt']);
+export type ApplicationLang = v.InferOutput<typeof ApplicationLangSchema>;
+
 /** Intermediate narrative for tailor steps — synthesized from facts, never invented freely. */
 export const CompanyBriefingSchema = v.object({
 	summary: v.string(),
 	themes: v.array(v.string()),
 	toneNotes: v.optional(v.string()),
 	via: v.optional(v.picklist(['deterministic', 'llm'])),
-	updatedAt: v.optional(v.string())
+	updatedAt: v.optional(v.string()),
+	/** Language the briefing was written in — must match Application.lang to reuse. */
+	lang: v.optional(ApplicationLangSchema)
 });
 
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
-
-export const ApplicationLangSchema = v.picklist(['en', 'pt']);
-export type ApplicationLang = v.InferOutput<typeof ApplicationLangSchema>;
 
 export const ApplicationSchema = v.object({
 	id: v.string(),

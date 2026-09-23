@@ -75,3 +75,18 @@ export function pushOrJoinBullet(bullets: string[], text: string): void {
 	}
 	bullets.push(cleaned);
 }
+
+/** Drop junk / wrap orphans from experience bullets before generate. */
+export function sanitizeBullets(bullets: string[]): string[] {
+	const rejoined = rejoinSoftWrappedLines(bullets.map((b) => b.trim()).filter(Boolean));
+	return rejoined.filter((b) => {
+		const t = b.replace(BULLET_PREFIX, '').trim();
+		if (t.length < 8) return false;
+		// Pure labeled metadata that slipped into bullets
+		if (/^(Company|Role|Location|Empresa|Vaga|Cargo)\s*:/i.test(t) && t.length < 80) return false;
+		// Single token / bare tech tag without context (likely wrap noise)
+		if (/^[\w+#./-]{1,24}$/.test(t) && !/\s/.test(t)) return false;
+		return true;
+	});
+}
+

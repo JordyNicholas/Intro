@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCompanyBriefingDeterministic } from './brief-company';
+import { briefingMatchesLang, buildCompanyBriefingDeterministic } from './brief-company';
 import type { CompanyFact } from '$lib/domain/application';
 import { cryptoRandomId } from '$lib/domain/profile';
 
@@ -25,8 +25,20 @@ describe('buildCompanyBriefingDeterministic', () => {
 		expect(briefing.summary).toMatch(/Acme Cloud/i);
 		expect(briefing.summary).toMatch(/Platform Engineer/i);
 		expect(briefing.summary).not.toMatch(/Company:\s*Acme/i);
+		expect(briefing.lang).toBe('en');
 		expect(briefing.themes.length).toBeGreaterThan(0);
 		expect(briefing.via).toBe('deterministic');
+	});
+
+	it('tags PT briefing language', () => {
+		const briefing = buildCompanyBriefingDeterministic({
+			companyName: 'Acme',
+			jobTitle: 'Engenheiro',
+			lang: 'pt',
+			facts: [fact('We build reliable data platforms for mid-market SaaS.')]
+		});
+		expect(briefing.lang).toBe('pt');
+		expect(briefing.summary).toMatch(/vaga:/i);
 	});
 
 	it('ignores rejected facts', () => {
@@ -38,5 +50,19 @@ describe('buildCompanyBriefingDeterministic', () => {
 			]
 		});
 		expect(briefing.summary).not.toMatch(/Mars/i);
+	});
+});
+
+describe('briefingMatchesLang', () => {
+	it('rejects cross-language reuse', () => {
+		expect(
+			briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'], lang: 'en' }, 'pt')
+		).toBe(false);
+		expect(
+			briefingMatchesLang({ summary: 'Acme — vaga.', themes: ['acme'], lang: 'pt' }, 'pt')
+		).toBe(true);
+		// Legacy briefings without lang only reuse for EN
+		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'en')).toBe(true);
+		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'pt')).toBe(false);
 	});
 });
