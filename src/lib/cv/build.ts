@@ -218,6 +218,138 @@ export type BuildCvInput = {
 	sectionOrder?: CvSectionId[];
 };
 
+export type CvDraftSection = {
+	id: CvSectionId;
+	heading: string;
+	body: string;
+};
+
+function experiencePlain(exp: Profile['experience'][number], layout: CvTemplate['layout']): string {
+	const company = clean(exp.company);
+	const title = clean(exp.title);
+	const when = [clean(exp.start), clean(exp.end)].filter(Boolean).join(' – ');
+	const loc = clean(exp.location);
+	const bullets = exp.bullets.map((b) => `- ${b}`).join('\n');
+	if (layout === 'br-strategic') {
+		return [company, loc, title, when, bullets].filter(Boolean).join('\n');
+	}
+	return [[title, company].filter(Boolean).join(' · '), [when, loc].filter(Boolean).join(' · '), bullets]
+		.filter(Boolean)
+		.join('\n');
+}
+
+function sectionPlain(
+	id: CvSectionId,
+	profile: Profile,
+	template: CvTemplate
+): string {
+	const layout = template.layout ?? 'us-classic';
+	switch (id) {
+		case 'summary':
+			return clean(profile.summary);
+		case 'experience':
+			return profile.experience.map((e) => experiencePlain(e, layout)).join('\n\n');
+		case 'leadership':
+			return (profile.leadership ?? []).map((e) => experiencePlain(e, layout)).join('\n\n');
+		case 'education':
+			return profile.education
+				.map((ed) => {
+					const title = [clean(ed.degree), clean(ed.school)].filter(Boolean).join(' · ');
+					const when = [clean(ed.start), clean(ed.end)].filter(Boolean).join(' – ');
+					const details = ed.details.map((d) => `- ${d}`).join('\n');
+					return [title, when, details].filter(Boolean).join('\n');
+				})
+				.join('\n\n');
+		case 'skills':
+			return profile.skills.join('\n');
+		case 'languages':
+			return profile.languages.join(' · ');
+		case 'links':
+			return profile.links.join('\n');
+	}
+}
+
+/** Plain-text draft for LLM tailor prompts (facts only, no invented content). */
+export function buildCvDraftForPrompt(input: BuildCvInput): {
+	headerLines: string[];
+	sections: CvDraftSection[];
+	sectionOrder: CvSectionId[];
+	lang: 'en' | 'pt';
+} {
+	const { template, job = null } = input;
+	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
+	const profile = emphasizeProfileForJob(input.profile, job);
+	const sectionOrder =
+		input.sectionOrder?.length
+			? input.sectionOrder
+			: template.sections.length
+				? template.sections
+				: ALL_SECTIONS;
+	const labels = resolveLabels(template, lang);
+	const id = profile.identity;
+	const br = (template.layout ?? 'us-classic') === 'br-strategic';
+	const contactSep = br ? ' • ' : ' · ';
+	const headerLines = [
+		clean(id.fullName) || (lang === 'pt' ? 'Candidato' : 'Candidate'),
+		clean(id.headline),
+		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(contactSep)
+	].filter(Boolean);
+
+	const sections: CvDraftSection[] = [];
+	for (const sid of sectionOrder) {
+		const body = sectionPlain(sid, profile, template).trim();
+		if (!body) continue;
+		sections.push({ id: sid, heading: labels[sid], body });
+	}
+	return { headerLines, sections, sectionOrder, lang };
+}
+
+function bodyPlainToHtml(body: string): string {
+	const blocks = body
+		.split(/\n\s*\n/)
+		.map((b) => b.trim())
+		.filter(Boolean);
+	if (!blocks.length) return '';
+	return blocks
+		.map((block) => {
+			const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+			const bulletLines = lines.filter((l) => /^[-•*]\s+/.test(l));
+			if (bulletLines.length === lines.length && lines.length > 0) {
+				const items = lines
+					.map((l) => `<li>${escapeHtml(l.replace(/^[-•*]\s+/, ''))}</li>`)
+					.join('');
+				return `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${items}</ul>`;
+			}
+			const withBreaks = lines.map(escapeHtml).join('<br>');
+			return `<p style="margin:0.6em 0 0.15em">${withBreaks}</p>`;
+		})
+		.join('');
+}
+
+/** Assemble CV HTML from LLM (or deterministic) tailored sections + template chrome. */
+export function assembleCvHtmlFromTailored(input: {
+	template: CvTemplate;
+	lang: 'en' | 'pt';
+	headerLines: string[];
+	sections: { id: string; body: string }[];
+	labels?: Record<CvSectionId, string>;
+}): string {
+	const labels = input.labels ?? resolveLabels(input.template, input.lang);
+	const parts: string[] = [];
+	parts.push(
+		`<p style="margin:0 0 0.8em">${input.headerLines.map(escapeHtml).join('<br>')}</p>`
+	);
+	for (const section of input.sections) {
+		const body = section.body.trim();
+		if (!body) continue;
+		const id = section.id as CvSectionId;
+		const label = labels[id] ?? section.id;
+		parts.push(heading(label, input.template.headingStyle));
+		parts.push(bodyPlainToHtml(body));
+	}
+	return `<div style="${densityStyle(input.template.density)}">${parts.join('')}</div>`;
+}
+
 /**
  * Deterministic CV HTML from Profile + template section order only.
  * Never invents employers, dates, metrics, or leadership entries.

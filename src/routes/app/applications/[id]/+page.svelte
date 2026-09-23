@@ -138,12 +138,14 @@
 		error = null;
 		notice = null;
 		try {
+			const connection = loadConnection();
 			const res = await fetch('/api/generate/cv', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					application: app,
 					profile,
+					connection,
 					templateId: app.templateId,
 					lang: cvLang
 				})
@@ -160,7 +162,10 @@
 				templateId: data.templateId,
 				status: 'generated'
 			});
-			notice = `CV built from profile using ${getTemplate(data.templateId).name} (deterministic).`;
+			notice =
+				data.via === 'llm'
+					? `CV tailored with your AI connection using ${getTemplate(data.templateId).name}.`
+					: `CV built from profile using ${getTemplate(data.templateId).name} (deterministic fallback).`;
 		} catch {
 			error = 'Could not reach CV generate endpoint.';
 		} finally {
