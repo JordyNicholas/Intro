@@ -15,9 +15,9 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-	title: 'Jordy Nicholas — Cover letter',
+	title: 'Intro legacy letter studio',
 	description:
-		'A bilingual cover letter for Jordy Nicholas Campos da Silva, written from his CV and LinkedIn and ready to tailor, print, or copy.'
+		'A bilingual sample cover letter desk — tailor fictional demo copy, then print or copy.'
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

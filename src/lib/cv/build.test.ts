@@ -11,8 +11,8 @@ const profile: Profile = {
 		fullName: 'Jordan Example',
 		email: 'jordan@example.com',
 		headline: 'Platform Engineer',
-		location: 'Cruzeiro, SP',
-		phone: '+55 12 0000-0000'
+		location: 'Boston, MA',
+		phone: '+1 (555) 010-0000'
 	},
 	summary: 'Builds reliable data platforms on AWS.',
 	experience: [

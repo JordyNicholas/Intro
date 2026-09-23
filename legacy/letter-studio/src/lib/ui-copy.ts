@@ -79,10 +79,10 @@ export const UI: Record<Lang, UiCopy> = {
 		platform: 'Platform',
 		platformHelp: 'Aurora, Step Functions, access control, and release artifacts.',
 		trajectory: 'Trajectory',
-		trajectoryHelp: 'The Cruzeiro plant first, then the engineering proof.',
+		trajectoryHelp: 'Earlier operations work first, then the engineering proof.',
 		floor: 'Mention the shop floor',
 		floorHelp:
-			'Production, wheel painting, and first place in the 2023 Maxion Team Awards. That is on your LinkedIn. The short CV leaves those years out.',
+			'Sample copy about continuous improvement on an operations floor. Toggle this off for a shorter, cloud-only letter.',
 		arrangement: 'Working arrangement',
 		open: 'Open',
 		remote: 'Remote',
@@ -98,9 +98,9 @@ export const UI: Record<Lang, UiCopy> = {
 		fits: 'Fits on one A4 page.',
 		overflows: 'This version runs past one page. Shorten the company note, or switch emphasis.',
 		missingCompany: 'Add a company before you send it.',
-		sourcesTitle: 'What the letter is allowed to say',
+		sourcesTitle: 'About this sample letter',
 		sourcesBody:
-			'The engineering record comes from your CV. The shop-floor team and the 2023 award come from your public LinkedIn. There is no figure here that you have not already published. The letter is written for an application outside your current team, so it names Encora and Coforge as the places the work happened.'
+			'This archived desk ships fictional sample copy for Alex Rivera at Northwind Labs and Acme Cloud. Swap the profile and paragraphs for your own facts before you send anything.'
 	},
 	pt: {
 		kicker: 'Carta de apresentação',
@@ -130,10 +130,10 @@ export const UI: Record<Lang, UiCopy> = {
 		platform: 'Plataforma',
 		platformHelp: 'Aurora, Step Functions, controle de acesso e artefatos de release.',
 		trajectory: 'Trajetória',
-		trajectoryHelp: 'Primeiro a planta de Cruzeiro, depois a prova de engenharia.',
+		trajectoryHelp: 'Primeiro o trabalho em operações, depois a prova de engenharia.',
 		floor: 'Mencionar o chão de fábrica',
 		floorHelp:
-			'Produção, pintura de rodas e o primeiro lugar no Maxion Team Awards 2023. Isso está no LinkedIn. O CV curto deixa esses anos de fora.',
+			'Texto de exemplo sobre melhoria contínua no chão de operações. Desative para uma carta mais curta, só de nuvem.',
 		arrangement: 'Regime de trabalho',
 		open: 'Aberto',
 		remote: 'Remoto',
@@ -150,8 +150,8 @@ export const UI: Record<Lang, UiCopy> = {
 		overflows:
 			'Esta versão passa de uma página. Encurte a nota sobre a empresa ou troque a ênfase.',
 		missingCompany: 'Inclua a empresa antes de enviar.',
-		sourcesTitle: 'O que a carta pode afirmar',
+		sourcesTitle: 'Sobre esta carta de exemplo',
 		sourcesBody:
-			'O histórico de engenharia vem do seu CV. O time de chão de fábrica e o prêmio de 2023 vêm do LinkedIn público. Não há número aqui que você já não tenha publicado. A carta é para uma candidatura fora do time atual, então cita Encora e Coforge como os lugares onde o trabalho aconteceu.'
+			'Este desk arquivado traz texto fictício de exemplo para Alex Rivera na Northwind Labs e na Acme Cloud. Troque o perfil e os parágrafos pelos seus fatos antes de enviar qualquer coisa.'
 	}
 };
