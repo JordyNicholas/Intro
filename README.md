@@ -37,10 +37,11 @@ Start at **[docs/README.md](docs/README.md)**. Progress: **[docs/ROADMAP.md](doc
 | `bun run desktop:dev` | Dev with desktop + local SQLite flags |
 | `bun run build:desktop` | adapter-node production build for the desktop shell |
 | `bun run package:studio-resources` | Copy build → `src-tauri/resources/studio` |
-| `bun run fetch:bun-sidecar` | Download Bun as Tauri `externalBin` (gitignored) |
+| `bun run fetch:bun-sidecar` | Download Bun for optional embed builds (gitignored) |
 | `bun run studio:serve` | Studio process for local/Tauri fallback |
 | `bun run tauri:dev` | Tauri 2 shell + Vite (CLI + keychain) |
-| `bun run tauri:build` | Build studio + fetch Bun + package installers |
+| `bun run tauri:build` | Package installers (studio; Bun lazy on first run) |
+| `bun run tauri:build:embedded` | Package with vendored Bun sidecar (~100MB) |
 | `bun run build` | Production build |
 | `bun run check` | `svelte-check` |
 | `bun run test` | Vitest unit tests |
