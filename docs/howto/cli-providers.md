@@ -56,7 +56,7 @@ Gemini CLI may stay local depending on how you configured it; still tick allow-e
 ### 5. Pick a model and run Test
 
 - Leave model blank only if the CLI has a sensible default (Intro still suggests defaults).
-- Cursor: refresh the live list from `agent --list-models`, or pick a suggested id.
+- Cursor: refresh the live list from `agent --list-models`, or pick a suggested id. Search, reorder (name / id / family), and page through long catalogs in the Model step.
 - **Run test** must return `ok` before Confirm unlocks.
 
 ### 6. How Intro invokes the CLI
