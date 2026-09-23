@@ -57,7 +57,7 @@ describe('secret vault', () => {
 
 	it('migrates legacy localStorage apiKey into session', () => {
 		const store = memoryStore();
-		let durable: AiConnection | null = null;
+		let durable: AiConnection | undefined;
 		const hydrated = hydrateConnection(
 			{
 				kind: 'api',
