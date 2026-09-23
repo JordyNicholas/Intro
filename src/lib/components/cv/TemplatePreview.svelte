@@ -34,7 +34,7 @@
 	<div class="template-preview__page {densityClass}">
 		<div class="template-preview__name"></div>
 		<div class="template-preview__meta"></div>
-		{#each order as sid}
+		{#each order as sid (sid)}
 			<div class="template-preview__section" data-style={template.headingStyle}>
 				<span class="template-preview__heading">{sectionLabels[sid] ?? sid}</span>
 				<span class="template-preview__lines">

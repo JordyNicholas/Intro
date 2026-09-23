@@ -4,6 +4,7 @@
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
@@ -56,7 +57,11 @@
 	{#if !isMarketing}
 		<header class="sticky top-0 z-10 border-b border-rule/70 bg-surface/90 backdrop-blur">
 			<div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-				<a href={brandHref} class="no-underline" aria-label="Intro studio home">
+				<a
+					href={resolve(brandHref as '/' | '/app')}
+					class="no-underline"
+					aria-label="Intro studio home"
+				>
 					<BrandLockup size="sm" />
 				</a>
 				<div class="flex min-w-0 items-center gap-3">
@@ -65,7 +70,7 @@
 					</p>
 					{#if connected}
 						<a
-							href="/setup/ai"
+							href={resolve('/setup/ai')}
 							class="shrink-0 text-sm text-accent underline-offset-4 hover:underline"
 						>
 							{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}

@@ -22,7 +22,7 @@
 		</p>
 	{/if}
 	<div class="flex flex-wrap gap-2 pt-1" role="listbox" aria-label="Cover letter models">
-		{#each templates as tpl}
+		{#each templates as tpl (tpl.id)}
 			<button
 				type="button"
 				role="option"

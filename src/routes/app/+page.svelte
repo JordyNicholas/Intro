@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { loadConnection, connectionLabel } from '$lib/ai/connection-store';
 	import { loadProfile, profileSummaryLabel } from '$lib/profile/store';
 	import { listApplications } from '$lib/job/store';
@@ -28,7 +29,7 @@
 		hasDraft = nextDraft;
 		ready = true;
 		if (!nextConnection) {
-			goto('/setup/ai');
+			goto(resolve('/setup/ai'));
 		}
 	});
 </script>
@@ -48,11 +49,11 @@
 				AI: {connectionLabel(connection)}. Profile: {profileSummaryLabel(profile)}.
 			</p>
 			<div class="flex flex-wrap gap-3 pt-1">
-				<a href="/app/applications/new" class="btn-primary no-underline">
+				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">
 					{hasDraft ? 'Continue draft' : 'New application'}
 				</a>
 				{#if hasDraft}
-					<a href="/app/applications/new" class="btn-secondary no-underline"
+					<a href={resolve('/app/applications/new')} class="btn-secondary no-underline"
 						>Resume unfinished target</a
 					>
 				{/if}
@@ -67,10 +68,10 @@
 				</p>
 			{:else}
 				<ul class="divide-y divide-rule/70 border-y border-rule/70">
-					{#each applications as item}
+					{#each applications as item (item.id)}
 						<li>
 							<a
-								href="/app/applications/{item.id}"
+								href={resolve(`/app/applications/${item.id}`)}
 								class="flex flex-col gap-1 py-4 no-underline transition-colors hover:text-accent sm:flex-row sm:items-baseline sm:justify-between"
 							>
 								<span class="font-medium text-ink">{item.label}</span>

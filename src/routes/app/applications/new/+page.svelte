@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		createApplication,
@@ -96,12 +97,12 @@
 	onMount(() => {
 		const connection = loadConnection();
 		if (!connection) {
-			goto('/setup/ai');
+			goto(resolve('/setup/ai'));
 			return;
 		}
 		canAssist = connection.status === 'ready' && !connectionMissingApiKey(connection);
 		if (!profileLooksReady(loadProfile())) {
-			goto('/app/profile?return=/app/applications/new');
+			goto(resolve('/app/profile?return=/app/applications/new'));
 			return;
 		}
 		templates = listTemplates();
@@ -251,7 +252,7 @@
 		});
 		saveApplication(app);
 		clearWizardDraft();
-		goto(`/app/applications/${app.id}`);
+		goto(resolve(`/app/applications/${app.id}`));
 	}
 
 	function cancelWizard() {
@@ -262,7 +263,7 @@
 			return;
 		}
 		clearWizardDraft();
-		goto('/app');
+		goto(resolve('/app'));
 	}
 </script>
 
@@ -281,7 +282,7 @@
 	</div>
 
 	<ol class="wizard-steps" aria-label="Steps">
-		{#each STEP_META as s, i}
+		{#each STEP_META as s, i (s.id)}
 			<li
 				class="wizard-steps__item"
 				data-active={step === s.id}
@@ -387,7 +388,7 @@
 				Choose outputs and models for each.
 			</p>
 			<div class="flex flex-wrap gap-3">
-				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt}
+				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt (opt.id)}
 					<button
 						type="button"
 						class={outputs.includes(opt.id)
