@@ -62,7 +62,8 @@ export function textLooksGrounded(text: string, allowlist: string[]): boolean {
 	if (phraseHits.length === 0) {
 		return text.length < 80 && !/\d{4}/.test(text);
 	}
-	if (text.length < 160) return true;
+	// Short reuse of known phrases is fine; longer prose needs denser overlap.
+	if (text.length < 100) return true;
 
 	const allowBlob = allowlist.join(' ').toLowerCase();
 	const tokens = significantTokens(text);
