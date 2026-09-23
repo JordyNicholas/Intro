@@ -33,6 +33,8 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		'You are relating three inputs: the candidate profile (draft + allowlist), the job, and the company briefing.',
 		'Follow templateGuidance as editorial rules for this CV model (tone, density of bullets, section emphasis) — still never invent facts.',
 		'Emphasize experience and skills that overlap the job keywords and briefing themes — reorder and tighten; do not invent.',
+		'Write all headings and body text in lang (en or pt) only — do not mix languages.',
+		'Keep each bullet as one complete sentence on a single "- " line; do not soft-wrap mid-bullet across lines.',
 		'Use formal professional wording. Keep the template section order.',
 		'Do not add empty sections. Do not invent metrics or employers.',
 		'Return JSON: { "headerLines": string[], "sections": [{ "id": string, "body": string }] }.',

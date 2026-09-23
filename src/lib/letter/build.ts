@@ -3,6 +3,7 @@ import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
+import { narrativeClaims } from '$lib/text/claims';
 
 export type LetterLang = 'en' | 'pt';
 
@@ -78,7 +79,8 @@ function skillsLine(profile: Profile, job: JobTarget, lang: LetterLang): string 
 }
 
 function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): string {
-	const claim = facts[0]?.claim;
+	// Skip labeled metadata (`Company: X`) — those leak into openers as "What draws me to Skeelo: Company: Skeelo."
+	const claim = narrativeClaims(facts.map((f) => f.claim))[0];
 	if (claim) {
 		const short = claim.length > 180 ? `${claim.slice(0, 177)}…` : claim;
 		if (lang === 'en') {

@@ -85,6 +85,56 @@ describe('buildLetterDeterministic', () => {
 		expect(letter.plainText).toMatch(/Education:/i);
 	});
 
+	it('skips labeled Company/Role facts in the why-company opener', () => {
+		const letter = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [
+				{
+					id: 'f1',
+					claim: 'Company: Northwind',
+					sourceType: 'job_post',
+					status: 'approved'
+				},
+				{
+					id: 'f2',
+					claim: 'Northwind builds mid-market SaaS analytics.',
+					sourceType: 'user_notes',
+					status: 'approved'
+				}
+			],
+			lang: 'en'
+		});
+		expect(letter.plainText).toMatch(/What draws me to Northwind/i);
+		expect(letter.plainText).toMatch(/mid-market SaaS/i);
+		expect(letter.plainText).not.toMatch(/Company:\s*Northwind/i);
+	});
+
+	it('falls back without leaking Company: when only metadata facts exist', () => {
+		const letter = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [
+				{
+					id: 'f1',
+					claim: 'Company: Northwind',
+					sourceType: 'job_post',
+					status: 'approved'
+				},
+				{
+					id: 'f2',
+					claim: 'Role: Senior Platform Engineer',
+					sourceType: 'job_post',
+					status: 'approved'
+				}
+			],
+			lang: 'en'
+		});
+		expect(letter.plainText).not.toMatch(/Company:\s*/i);
+		expect(letter.plainText).not.toMatch(/Role:\s*/i);
+		expect(letter.plainText).toMatch(/interested in contributing at Northwind/i);
+	});
+
 	it('keeps stanford-email model shorter', () => {
 		const classic = buildLetterDeterministic({
 			profile,

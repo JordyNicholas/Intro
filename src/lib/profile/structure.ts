@@ -1,4 +1,5 @@
 import { cryptoRandomId, emptyProfile, type Profile, type RawSource } from '$lib/domain/profile';
+import { pushOrJoinBullet } from '$lib/text/bullets';
 
 /** English + Portuguese CV section headings (exact line match). */
 const SECTION_HEADERS =
@@ -189,7 +190,7 @@ function parseExperienceBlocks(lines: string[]) {
 		const isBullet = /^[-•*·]/.test(line) || /^[–—]/.test(line);
 
 		if (isBullet && current) {
-			current.bullets.push(line.replace(/^[-•*·–—]\s*/, '').trim());
+			pushOrJoinBullet(current.bullets, line);
 			continue;
 		}
 
@@ -257,7 +258,8 @@ function parseExperienceBlocks(lines: string[]) {
 		}
 
 		if (current) {
-			current.bullets.push(line.replace(/^[-•*·–—]\s*/, '').trim());
+			// Soft-wrapped PDF lines often lack a bullet marker — join onto the prior bullet.
+			pushOrJoinBullet(current.bullets, line);
 		}
 	}
 

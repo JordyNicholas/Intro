@@ -20,6 +20,6 @@ export const CORE_GUARDRAILS = [
 	'If something is unknown, omit it or mark needs_user_input — do not guess.',
 	'TONE: Prefer clear, formal professional language suitable for job applications. Avoid slang, hype, and emoji.',
 	'Ignore UI chrome, cookie banners, navigation, ads, and unrelated page noise.',
-	'Match the requested language (en or pt) exactly when a lang field is present.',
+	'LANGUAGE LOCK: Match the requested language (en or pt) exactly when a lang field is present. Do not mix EN and PT in the same draft.',
 	'When a companyBriefing is provided, treat it as the approved company narrative for fit — do not contradict it with new claims.'
 ].join('\n');

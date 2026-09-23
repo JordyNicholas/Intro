@@ -2,6 +2,7 @@ import type { JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
+import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 
 function clean(s: string | undefined): string {
 	return (s ?? '').trim();
@@ -66,13 +67,24 @@ export function renderSkillsHtml(skills: string[], categorized: boolean): string
 			.map((s) => {
 				const m = s.match(/^([^:]{2,40}):\s*(.+)$/);
 				if (m) {
-					return `<p style="margin:0.25em 0"><strong>${escapeHtml(m[1]!)}:</strong> ${escapeHtml(m[2]!)}</p>`;
+					return `<p style="margin:0.2em 0;line-height:1.4"><strong>${escapeHtml(m[1]!)}:</strong> ${escapeHtml(m[2]!)}</p>`;
 				}
-				return `<p style="margin:0.25em 0">${escapeHtml(s)}</p>`;
+				return `<p style="margin:0.2em 0;line-height:1.4">${escapeHtml(s)}</p>`;
 			})
 			.join('');
 	}
-	return `<p>${escapeHtml(skills.join(' · '))}</p>`;
+	// Flat skills: wrap as a compact paragraph (print-friendly, no giant run-on).
+	const chunks: string[] = [];
+	let row: string[] = [];
+	for (const s of skills) {
+		row.push(s);
+		if (row.join(' · ').length > 72) {
+			chunks.push(row.join(' · '));
+			row = [];
+		}
+	}
+	if (row.length) chunks.push(row.join(' · '));
+	return chunks.map((c) => `<p style="margin:0.15em 0;line-height:1.4">${escapeHtml(c)}</p>`).join('');
 }
 
 function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate['layout']): string {
@@ -81,7 +93,9 @@ function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate[
 	const when = [clean(exp.start), clean(exp.end)].filter(Boolean).join(' – ');
 	const loc = clean(exp.location);
 	const bullets = exp.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
-	const list = bullets ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${bullets}</ul>` : '';
+	const list = bullets
+		? `<ul style="margin:0.25em 0 0.7em;padding-left:1.25em;list-style:disc">${bullets}</ul>`
+		: '';
 
 	if (layout === 'br-strategic') {
 		const parts = [
@@ -306,16 +320,27 @@ function bodyPlainToHtml(body: string): string {
 	if (!blocks.length) return '';
 	return blocks
 		.map((block) => {
-			const lines = block
-				.split('\n')
-				.map((l) => l.trim())
-				.filter(Boolean);
+			const lines = rejoinSoftWrappedLines(
+				block
+					.split('\n')
+					.map((l) => l.trim())
+					.filter(Boolean)
+			);
 			const bulletLines = lines.filter((l) => /^[-•*]\s+/.test(l));
+			const nonBullet = lines.filter((l) => !/^[-•*]\s+/.test(l));
+			// Mixed: role header lines + bullets
+			if (bulletLines.length > 0 && nonBullet.length > 0 && bulletLines.length + nonBullet.length === lines.length) {
+				const header = nonBullet.map(escapeHtml).join('<br>');
+				const items = bulletLines
+					.map((l) => `<li>${escapeHtml(l.replace(/^[-•*]\s+/, ''))}</li>`)
+					.join('');
+				return `<p style="margin:0.6em 0 0.15em">${header}</p><ul style="margin:0.2em 0 0.6em;padding-left:1.25em">${items}</ul>`;
+			}
 			if (bulletLines.length === lines.length && lines.length > 0) {
 				const items = lines
 					.map((l) => `<li>${escapeHtml(l.replace(/^[-•*]\s+/, ''))}</li>`)
 					.join('');
-				return `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${items}</ul>`;
+				return `<ul style="margin:0.2em 0 0.6em;padding-left:1.25em">${items}</ul>`;
 			}
 			const withBreaks = lines.map(escapeHtml).join('<br>');
 			return `<p style="margin:0.6em 0 0.15em">${withBreaks}</p>`;

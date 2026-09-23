@@ -171,6 +171,23 @@
 		margin: 0 0 0.85em;
 		line-height: 1.5;
 	}
+	:global(.letter-editor ul) {
+		margin: 0.2em 0 0.7em;
+		padding-left: 1.25em;
+		list-style: disc;
+	}
+	:global(.letter-editor li) {
+		margin: 0.15em 0;
+		line-height: 1.4;
+	}
+	:global(.letter-editor h2) {
+		font-size: 0.95rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		margin: 1em 0 0.35em;
+		border-bottom: 1px solid var(--rule);
+		padding-bottom: 0.15em;
+	}
 	:global(.letter-editor:focus) {
 		outline: none;
 	}

@@ -40,7 +40,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                | `/setup/ai`, `POST /api/ai/test`                              |
 | Profile                 | File / URL / paste + optional AI assist                                 | `/app/profile`, `api/profile/*`                               |
 | Templates               | 6 CV + blank + uploaded-from-file                                       | `/app/templates`, `infer-template-schema.ts`                  |
-| Applications            | Job + company research (+ assist) + generate                            | `/app/applications/*`                                         |
+| Applications            | Job + company research (+ assist) + generate; two-column CV|letter edit | `/app/applications/*`                                         |
 | Export                  | DOCX + PDF + Print                                                      | `export/pdf.ts` (Newsreader embed, letter/CV presets)         |
 | Secrets                 | Session vault (browser) · keychain adapter (desktop)                    | `secret-vault.ts`                                             |
 | Durable sync            | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs           | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |

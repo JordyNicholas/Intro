@@ -200,7 +200,7 @@ Registry resolves from `AiConnection` (see [`ai-connection.md`](../reference/ai-
 | `/app/profile`           | Profile editor                          |
 | `/app/templates`         | Template picker / blank builder         |
 | `/app/applications/new`  | Job + outputs + company facts           |
-| `/app/applications/[id]` | TipTap edit + preview + export          |
+| `/app/applications/[id]` | Shared facts → side-by-side CV|letter generate/edit/export |
 
 Gate: studio routes require a configured connection (`ready` or `manual`); otherwise redirect to `/setup/ai`. Manual mode allows deterministic generate (no LLM). LLM generate needs `status === "ready"` with a resolved provider.
 

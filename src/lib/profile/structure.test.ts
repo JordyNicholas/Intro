@@ -104,4 +104,22 @@ describe('structureProfileFromText', () => {
 		);
 		expect(profile.skills.some((s) => /TypeScript/i.test(s))).toBe(true);
 	});
+
+	it('rejoins soft-wrapped experience bullets from PDF-style paste', () => {
+		const profile = structureProfileFromText(
+			`
+Experience
+Platform Engineer | Acme Cloud
+Jan 2022 – Present
+- Built a secure data export pipeline with AWS
+Lambda and Step Functions for billing.
+- Separate accomplishment with clear end.
+`,
+			{ source: { kind: 'paste', label: 'wrap' } }
+		);
+		const bullets = profile.experience[0]?.bullets ?? [];
+		expect(bullets.some((b) => /Lambda and Step Functions/i.test(b))).toBe(true);
+		expect(bullets.some((b) => /^Lambda\b/i.test(b))).toBe(false);
+		expect(bullets.filter((b) => /Separate accomplishment/i.test(b)).length).toBe(1);
+	});
 });

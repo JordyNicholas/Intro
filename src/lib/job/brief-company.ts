@@ -3,6 +3,7 @@ import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/applic
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import type { Profile } from '$lib/domain/profile';
+import { isLabeledMetadataClaim } from '$lib/text/claims';
 
 const THEME_STOP = new Set([
 	'the',
@@ -22,7 +23,9 @@ function usableClaims(facts: CompanyFact[]): string[] {
 	return facts
 		.filter((f) => f.status !== 'rejected')
 		.map((f) => f.claim.trim())
-		.filter((c) => c.length > 12);
+		.filter((c) => c.length > 12)
+		// Keep labeled metadata out of the prose body — lead already names company/role.
+		.filter((c) => !isLabeledMetadataClaim(c));
 }
 
 /** Deterministic briefing — concatenate grounded claims; no invention. */
