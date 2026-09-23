@@ -331,6 +331,54 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	))
 }
 
+#[cfg(test)]
+mod bun_runtime_tests {
+	use super::bun_platform_asset;
+
+	#[test]
+	fn bun_platform_asset_matches_host() {
+		let (platform, bin) = bun_platform_asset().expect("host should be supported");
+		assert!(!platform.is_empty());
+		assert!(bin == "bun" || bin == "bun.exe");
+		let arch = std::env::consts::ARCH;
+		let os = std::env::consts::OS;
+		match (os, arch) {
+			("linux", "x86_64") => {
+				assert_eq!(platform, "linux-x64");
+				assert_eq!(bin, "bun");
+			}
+			("linux", "aarch64") => {
+				assert_eq!(platform, "linux-aarch64");
+				assert_eq!(bin, "bun");
+			}
+			("macos", "x86_64") => {
+				assert_eq!(platform, "darwin-x64");
+				assert_eq!(bin, "bun");
+			}
+			("macos", "aarch64") => {
+				assert_eq!(platform, "darwin-aarch64");
+				assert_eq!(bin, "bun");
+			}
+			("windows", "x86_64") => {
+				assert_eq!(platform, "windows-x64");
+				assert_eq!(bin, "bun.exe");
+			}
+			_ => panic!("unexpected host {os}/{arch}")
+		}
+	}
+
+	#[test]
+	fn bun_release_url_shape() {
+		let (platform, _) = bun_platform_asset().unwrap();
+		let url = format!(
+			"https://github.com/oven-sh/bun/releases/download/bun-v{}/bun-{platform}.zip",
+			super::BUN_VERSION
+		);
+		assert!(url.contains("bun-v1.2.23"));
+		assert!(url.ends_with(".zip"));
+	}
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 	tauri::Builder::default()
