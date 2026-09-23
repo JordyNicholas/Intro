@@ -24,3 +24,8 @@ vite.config.ts.timestamp-*
 
 # Bun
 .bun
+
+# Local durable DB
+/data
+*.db
+*.db-*

@@ -1,4 +1,6 @@
 import type { AiConnection, LlmProvider } from '$lib/domain/ai-connection';
+import { readDesktopCapabilities } from '$lib/desktop/capabilities';
+import { createCliProvider } from './cli-provider';
 import { createGeminiProvider } from './gemini';
 import { createNoopProvider } from './noop';
 import { createOllamaProvider } from './ollama';
@@ -48,6 +50,16 @@ export function resolveProvider(connection: AiConnection): LlmProvider | null {
 		});
 	}
 
-	// cli — desktop shell follow-up
+	if (connection.kind === 'cli') {
+		const caps = readDesktopCapabilities();
+		if (!caps.cliAllowed) return null;
+		return createCliProvider({
+			id: connection.provider,
+			binaryPath: connection.binaryPath,
+			model: connection.model,
+			allowExternal: connection.allowExternal
+		});
+	}
+
 	return null;
 }

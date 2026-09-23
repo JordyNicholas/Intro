@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
+import { mirrorSync } from '$lib/db/mirror-client';
 import {
 	clearSessionSecret,
 	connectionMissingApiKey,
@@ -31,13 +32,16 @@ export function saveConnection(connection: AiConnection): void {
 	} else {
 		clearSessionSecret(sessionStorage);
 	}
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(publicConnection(connection)));
+	const pub = publicConnection(connection);
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
+	mirrorSync({ connectionPublic: pub });
 }
 
 export function clearConnection(): void {
 	if (!browser) return;
 	localStorage.removeItem(STORAGE_KEY);
 	clearSessionSecret(sessionStorage);
+	mirrorSync({ connectionPublic: null });
 }
 
 /** Ready or manual — user already completed AI setup for this browser. */

@@ -1,5 +1,6 @@
 import type { AiConnection, ConnectionTestResult } from '$lib/domain/ai-connection';
 import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
+import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
@@ -10,19 +11,22 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 	}
 
 	if (connection.kind === 'cli') {
-		return {
-			ok: false,
-			code: 'external_blocked',
-			message:
-				'CLI providers need the desktop shell. Use API or Local for now, or choose Manual only.'
-		};
+		const caps = readDesktopCapabilities();
+		if (!caps.cliAllowed) {
+			return {
+				ok: false,
+				code: 'external_blocked',
+				message:
+					'CLI providers need the desktop shell. Use API or Local for now, or choose Manual only.'
+			};
+		}
 	}
 
 	if (connection.kind === 'api' && !connection.apiKey?.trim() && connection.provider !== 'noop') {
 		return { ok: false, code: 'unauthorized', message: 'API key is required.' };
 	}
 
-	if (!connection.model?.trim()) {
+	if (connection.kind !== 'cli' && !connection.model?.trim()) {
 		return { ok: false, code: 'model_not_found', message: 'Model id is required.' };
 	}
 
@@ -37,7 +41,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 					message: `Ollama is reachable at ${endpoint}, but no models are installed. Run ollama pull ${connection.model}.`
 				};
 			}
-			if (!ollamaModelAvailable(names, connection.model)) {
+			if (!ollamaModelAvailable(names, connection.model!)) {
 				return {
 					ok: false,
 					code: 'model_not_found',
@@ -69,7 +73,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		const result = await provider.completeJson<{ ok?: boolean }>({
 			messages: ping.messages,
 			schema: ping.schema,
-			timeoutMs: connection.kind === 'local' ? 60_000 : 30_000
+			timeoutMs: connection.kind === 'local' || connection.kind === 'cli' ? 60_000 : 30_000
 		});
 
 		if (result?.ok !== true) {
@@ -83,7 +87,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		return {
 			ok: true,
 			latencyMs: Date.now() - started,
-			model: connection.model
+			model: connection.model || connection.provider
 		};
 	} catch (error) {
 		const code =
