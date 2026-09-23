@@ -34,28 +34,28 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 ## Shipped on `main` (usable path)
 
-| Area                    | What works                                                      | Where                                                         |
-| ----------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| Landing + studio chrome | Brand-first landing; nav; connection chip                       | `src/routes/+page.svelte`, `StudioNav`                        |
-| AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test        | `/setup/ai`, `POST /api/ai/test`                              |
-| Profile                 | File / URL / paste + optional AI assist                         | `/app/profile`, `api/profile/*`                               |
-| Templates               | 5 CV + blank + uploaded-from-file                               | `/app/templates`, `infer-template-schema.ts`                  |
-| Applications            | Job + company research (+ assist) + generate                    | `/app/applications/*`                                         |
-| Export                  | DOCX + PDF + Print                                              | `export/pdf.ts` (Newsreader embed, letter/CV presets)         |
-| Secrets                 | Session vault (browser) · keychain adapter (desktop)            | `secret-vault.ts`                                             |
-| Durable sync            | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs   | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
-| Desktop                 | Tauri 2 + packaged studio + lazy Bun (optional embed)           | `tauri:build` / `tauri:build:embedded`, `ensure_studio`       |
-| CI                      | Unit/e2e; unsigned Linux+Windows; signed macOS/Windows when secrets set | `.github/workflows/`                                |
-| E2E                     | Playwright smoke                                                | `e2e/smoke.spec.ts`                                           |
+| Area                    | What works                                                              | Where                                                         |
+| ----------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Landing + studio chrome | Brand-first landing; nav; connection chip                               | `src/routes/+page.svelte`, `StudioNav`                        |
+| AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                | `/setup/ai`, `POST /api/ai/test`                              |
+| Profile                 | File / URL / paste + optional AI assist                                 | `/app/profile`, `api/profile/*`                               |
+| Templates               | 5 CV + blank + uploaded-from-file                                       | `/app/templates`, `infer-template-schema.ts`                  |
+| Applications            | Job + company research (+ assist) + generate                            | `/app/applications/*`                                         |
+| Export                  | DOCX + PDF + Print                                                      | `export/pdf.ts` (Newsreader embed, letter/CV presets)         |
+| Secrets                 | Session vault (browser) · keychain adapter (desktop)                    | `secret-vault.ts`                                             |
+| Durable sync            | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs           | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty` |
+| Desktop                 | Tauri 2 + packaged studio + lazy Bun (optional embed)                   | `tauri:build` / `tauri:build:embedded`, `ensure_studio`       |
+| CI                      | Unit/e2e; unsigned Linux+Windows; signed macOS/Windows when secrets set | `.github/workflows/`                                          |
+| E2E                     | Playwright smoke                                                        | `e2e/smoke.spec.ts`                                           |
 
 ---
 
 ## Partial (polish / later)
 
-| Item              | Today                                                        | Later                                                      |
-| ----------------- | ------------------------------------------------------------ | ---------------------------------------------------------- |
-| Signed installers | CI jobs when Apple/Windows secrets exist                     | Add secrets and cut a `v*` tag                             |
-| Sidecar size      | Default slim installers; Bun lazy-downloaded to app data     | Keep `tauri:build:embedded` for offline / air-gapped       |
+| Item              | Today                                                    | Later                                                |
+| ----------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| Signed installers | CI jobs when Apple/Windows secrets exist                 | Add secrets and cut a `v*` tag                       |
+| Sidecar size      | Default slim installers; Bun lazy-downloaded to app data | Keep `tauri:build:embedded` for offline / air-gapped |
 
 ---
 
