@@ -52,6 +52,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 
+	const started = Date.now();
 	const letter = await tailorLetter(
 		{
 			profile,
@@ -71,6 +72,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		html: letter.html,
 		plainText: letter.plainText,
 		via: letter.via,
+		fallbackReason: letter.fallbackReason,
+		latencyMs: Date.now() - started,
 		lang,
 		letterTemplateId: letter.templateId,
 		companyBriefing: letter.companyBriefing

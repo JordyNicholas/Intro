@@ -1,6 +1,7 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
+import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import { buildLetterDeterministic, type LetterBuildInput, type BuiltLetter } from './build';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
@@ -13,6 +14,12 @@ export type TailorLetterInput = LetterBuildInput & {
 	userNotes?: string;
 };
 
+export type TailorLetterResult = BuiltLetter & {
+	via: 'deterministic' | 'llm';
+	companyBriefing?: CompanyBriefing;
+	fallbackReason?: TailorFallbackReason;
+};
+
 /**
  * Prefer LLM-tailored letter when a provider is ready; fall back to deterministic.
  * Ensures a company briefing exists (builds one if missing) before tailor.
@@ -20,12 +27,7 @@ export type TailorLetterInput = LetterBuildInput & {
 export async function tailorLetter(
 	input: TailorLetterInput,
 	provider: LlmProvider | null
-): Promise<
-	BuiltLetter & {
-		via: 'deterministic' | 'llm';
-		companyBriefing?: CompanyBriefing;
-	}
-> {
+): Promise<TailorLetterResult> {
 	const template: LetterTemplate = input.template ?? getLetterTemplate(input.templateId);
 	const withTemplate: LetterBuildInput = { ...input, template };
 	const base = buildLetterDeterministic(withTemplate);
@@ -48,7 +50,7 @@ export async function tailorLetter(
 		));
 
 	if (!provider) {
-		return { ...base, via: 'deterministic', companyBriefing };
+		return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'no_provider' };
 	}
 
 	const allowlist = allowlistFromProfileJobFacts({
@@ -96,12 +98,12 @@ export async function tailorLetter(
 			.slice(0, max);
 
 		if (paragraphs.length < min) {
-			return { ...base, via: 'deterministic', companyBriefing };
+			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'incomplete' };
 		}
 
 		const safe = paragraphs.filter((p) => textLooksGrounded(p, allowlist));
 		if (safe.length < min) {
-			return { ...base, via: 'deterministic', companyBriefing };
+			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'ungrounded' };
 		}
 
 		const name = input.profile.identity.fullName?.trim() || 'Candidate';
@@ -140,6 +142,6 @@ export async function tailorLetter(
 			companyBriefing
 		};
 	} catch {
-		return { ...base, via: 'deterministic', companyBriefing };
+		return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'error' };
 	}
 }

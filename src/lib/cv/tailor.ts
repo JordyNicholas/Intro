@@ -1,5 +1,6 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
+import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany } from '$lib/job/brief-company';
@@ -17,6 +18,15 @@ export type TailorCvInput = BuildCvInput & {
 	userNotes?: string;
 };
 
+export type TailorCvResult = {
+	html: string;
+	via: 'deterministic' | 'llm';
+	templateId: string;
+	lang: 'en' | 'pt';
+	companyBriefing?: CompanyBriefing;
+	fallbackReason?: TailorFallbackReason;
+};
+
 /**
  * Prefer LLM-tailored CV when a provider is ready; fall back to deterministic HTML.
  * Ensures a company briefing exists before tailor.
@@ -24,13 +34,7 @@ export type TailorCvInput = BuildCvInput & {
 export async function tailorCv(
 	input: TailorCvInput,
 	provider: LlmProvider | null
-): Promise<{
-	html: string;
-	via: 'deterministic' | 'llm';
-	templateId: string;
-	lang: 'en' | 'pt';
-	companyBriefing?: CompanyBriefing;
-}> {
+): Promise<TailorCvResult> {
 	const template = input.template;
 	const deterministic = buildCvHtml(input);
 	const draft = buildCvDraftForPrompt(input);
@@ -65,7 +69,8 @@ export async function tailorCv(
 			via: 'deterministic',
 			templateId: template.id,
 			lang,
-			companyBriefing
+			companyBriefing,
+			fallbackReason: 'no_provider'
 		};
 	}
 
@@ -126,7 +131,8 @@ export async function tailorCv(
 				via: 'deterministic',
 				templateId: template.id,
 				lang,
-				companyBriefing
+				companyBriefing,
+				fallbackReason: 'incomplete'
 			};
 		}
 
@@ -138,7 +144,8 @@ export async function tailorCv(
 				via: 'deterministic',
 				templateId: template.id,
 				lang,
-				companyBriefing
+				companyBriefing,
+				fallbackReason: 'ungrounded'
 			};
 		}
 
@@ -156,7 +163,8 @@ export async function tailorCv(
 			via: 'deterministic',
 			templateId: template.id,
 			lang,
-			companyBriefing
+			companyBriefing,
+			fallbackReason: 'error'
 		};
 	}
 }

@@ -70,7 +70,8 @@ export async function extractCompanyWithLlm(
 							claim,
 							sourceType,
 							sourceUrl: options.website,
-							status: 'proposed' as const
+							status: 'proposed' as const,
+							via: 'llm' as const
 						};
 					})
 					.filter(Boolean) as CompanyFact[])
@@ -82,7 +83,12 @@ export async function extractCompanyWithLlm(
 
 		// Prefer LLM facts when grounded; keep heuristic extras not duplicated.
 		const seen = new Set(llmFacts.map((f) => f.claim.toLowerCase()));
-		const merged = [...llmFacts, ...heuristic.filter((f) => !seen.has(f.claim.toLowerCase()))];
+		const merged = [
+			...llmFacts,
+			...heuristic
+				.map((f) => ({ ...f, via: f.via ?? ('deterministic' as const) }))
+				.filter((f) => !seen.has(f.claim.toLowerCase()))
+		];
 		return { facts: merged, via: 'llm' };
 	} catch {
 		return { facts: heuristic, via: 'deterministic' };

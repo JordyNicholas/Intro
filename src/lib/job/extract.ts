@@ -139,7 +139,8 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 			claim: `Company: ${job.companyName}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
-			status: 'proposed'
+			status: 'proposed',
+			via: 'deterministic'
 		});
 	}
 	if (job.jobTitle && !JUNK_FACT.test(job.jobTitle)) {
@@ -148,7 +149,8 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 			claim: `Role: ${job.jobTitle}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
-			status: 'proposed'
+			status: 'proposed',
+			via: 'deterministic'
 		});
 	}
 	if (job.location && !JUNK_FACT.test(job.location)) {
@@ -157,7 +159,8 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 			claim: `Location: ${job.location}`,
 			sourceType: 'job_post',
 			sourceUrl: job.url,
-			status: 'proposed'
+			status: 'proposed',
+			via: 'deterministic'
 		});
 	}
 	// Short blurb — only if it looks like real company/role copy
@@ -174,7 +177,8 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 			claim: para.slice(0, 200) + (para.length > 200 ? '…' : ''),
 			sourceType: 'job_post',
 			sourceUrl: job.url,
-			status: 'proposed'
+			status: 'proposed',
+			via: 'deterministic'
 		});
 	}
 	return facts;
@@ -200,7 +204,8 @@ export function factsFromCompanySiteText(
 		claim,
 		sourceType,
 		sourceUrl,
-		status: 'proposed' as const
+		status: 'proposed' as const,
+		via: 'deterministic' as const
 	}));
 }
 
@@ -213,6 +218,7 @@ export function factsFromUserNotes(notes: string): CompanyFact[] {
 		id: cryptoRandomId(),
 		claim,
 		sourceType: 'user_notes' as const,
-		status: 'proposed'
+		status: 'proposed' as const,
+		via: 'deterministic' as const
 	}));
 }
