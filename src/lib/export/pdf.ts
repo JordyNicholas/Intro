@@ -1,6 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { saveAs } from 'file-saver';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
+import newsreaderRegularUrl from './fonts/Newsreader-Regular.ttf?url';
+import newsreaderBoldUrl from './fonts/Newsreader-Bold.ttf?url';
+import newsreaderItalicUrl from './fonts/Newsreader-Italic.ttf?url';
+import newsreaderBoldItalicUrl from './fonts/Newsreader-BoldItalic.ttf?url';
 
 const PAGE_WIDTH = 595.28; // A4
 const PAGE_HEIGHT = 841.89;
@@ -31,6 +36,65 @@ const PRESETS: Record<
 		afterBody: 4
 	}
 };
+
+async function loadFontBytes(url: string): Promise<Uint8Array> {
+	// Browser / Tauri: Vite serves the ?url asset — fetch it.
+	if (typeof window !== 'undefined') {
+		const res = await fetch(url);
+		if (!res.ok) throw new Error(`font fetch failed: ${url}`);
+		return new Uint8Array(await res.arrayBuffer());
+	}
+
+	// Node (vitest): Vite may emit `/src/...` root-relative paths.
+	const { readFile } = await import('node:fs/promises');
+	const { join } = await import('node:path');
+	const candidates = [
+		url,
+		url.startsWith('/') ? join(process.cwd(), url.slice(1)) : join(process.cwd(), url)
+	];
+	let lastErr: unknown;
+	for (const candidate of candidates) {
+		try {
+			return new Uint8Array(await readFile(candidate));
+		} catch (err) {
+			lastErr = err;
+		}
+	}
+	throw lastErr instanceof Error ? lastErr : new Error(`font load failed: ${url}`);
+}
+
+async function embedBrandFonts(doc: PDFDocument): Promise<{
+	regular: PDFFont;
+	bold: PDFFont;
+	italic: PDFFont;
+	boldItalic: PDFFont;
+	branded: boolean;
+}> {
+	doc.registerFontkit(fontkit);
+	try {
+		const [regularBytes, boldBytes, italicBytes, boldItalicBytes] = await Promise.all([
+			loadFontBytes(newsreaderRegularUrl),
+			loadFontBytes(newsreaderBoldUrl),
+			loadFontBytes(newsreaderItalicUrl),
+			loadFontBytes(newsreaderBoldItalicUrl)
+		]);
+		return {
+			regular: await doc.embedFont(regularBytes, { subset: true }),
+			bold: await doc.embedFont(boldBytes, { subset: true }),
+			italic: await doc.embedFont(italicBytes, { subset: true }),
+			boldItalic: await doc.embedFont(boldItalicBytes, { subset: true }),
+			branded: true
+		};
+	} catch {
+		return {
+			regular: await doc.embedFont(StandardFonts.TimesRoman),
+			bold: await doc.embedFont(StandardFonts.TimesRomanBold),
+			italic: await doc.embedFont(StandardFonts.TimesRomanItalic),
+			boldItalic: await doc.embedFont(StandardFonts.TimesRomanBoldItalic),
+			branded: false
+		};
+	}
+}
 
 function wrapLine(
 	text: string,
@@ -66,18 +130,13 @@ function pickFont(
 	return fonts.regular;
 }
 
-export async function buildPdfBytes(options: {
+export async function buildPdfDocument(options: {
 	lines: PdfLine[];
 	preset?: PdfPreset;
-}): Promise<Uint8Array> {
+}): Promise<{ bytes: Uint8Array; branded: boolean }> {
 	const preset = PRESETS[options.preset ?? 'letter'];
 	const doc = await PDFDocument.create();
-	const fonts = {
-		regular: await doc.embedFont(StandardFonts.TimesRoman),
-		bold: await doc.embedFont(StandardFonts.TimesRomanBold),
-		italic: await doc.embedFont(StandardFonts.TimesRomanItalic),
-		boldItalic: await doc.embedFont(StandardFonts.TimesRomanBoldItalic)
-	};
+	const fonts = await embedBrandFonts(doc);
 	const maxWidth = PAGE_WIDTH - MARGIN * 2;
 	let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 	let y = PAGE_HEIGHT - MARGIN;
@@ -123,7 +182,15 @@ export async function buildPdfBytes(options: {
 		y -= gapAfter;
 	}
 
-	return doc.save();
+	return { bytes: await doc.save(), branded: fonts.branded };
+}
+
+export async function buildPdfBytes(options: {
+	lines: PdfLine[];
+	preset?: PdfPreset;
+}): Promise<Uint8Array> {
+	const { bytes } = await buildPdfDocument(options);
+	return bytes;
 }
 
 function bytesToBlob(bytes: Uint8Array, type: string): Blob {
