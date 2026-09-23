@@ -23,7 +23,7 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../
 | **AI port**           | `LlmProvider.completeJson`                          | Wired: noop, gemini, openai, openrouter, ollama, cli (desktop)                                 |
 | **Default AI (dev)**  | Gemini BYOK + noop tests                            | No Anthropic requirement                                                                       |
 | **Docs in**           | PDF/DOCX parsers at the edge                        | **`unpdf`** (PDF) + **`mammoth`** (DOCX); URL fetch best-effort                                |
-| **Docs out**          | DOCX + PDF adapters                                 | DOCX + **pdf-lib** (letter/CV presets, headings, emphasis); print preview; no PDF editing |
+| **Docs out**          | DOCX + PDF adapters                                 | DOCX + **pdf-lib** with Newsreader subsets (Times fallback); print preview; no PDF editing |
 | **Fetch**             | Server/desktop HTTP                                 | Job URL + company site; paste fallbacks                                                        |
 | **Test**              | Vitest + **Playwright**                             | Unit + E2E smoke (`bun run test:e2e`)                                                          |
 | **E2E**               | Playwright                                          | Landing + Manual AI → studio                                                                   |

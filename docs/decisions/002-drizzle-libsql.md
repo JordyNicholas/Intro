@@ -14,7 +14,8 @@ Browser `localStorage` is the default for profile, applications, and public AI c
 - Enable when `INTRO_DATABASE_URL` is set (file or Turso)
 - Browser stores remain source of truth; `mirrorSync` best-effort PUTs public payloads to `/api/sync`
 - **Reject** any sync body that includes `apiKey`
-- **Pull-on-empty:** `hydrateFromMirrorIfEmpty()` GETs `/api/sync` once on boot and fills missing local buckets only
+- **Pull-on-empty:** `hydrateFromMirrorIfEmpty()` GETs `/api/sync` once on boot and fills missing local buckets only (profile, applications, connection public, template prefs)
+- Prefs blob: preferred CV/letter template ids, custom blank, uploaded CV template
 
 ## Consequences
 

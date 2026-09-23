@@ -10,6 +10,7 @@
 				--ink: #2d3741;
 				--muted: #5c6570;
 				--accent: #3d5a4c;
+				--rule: #d4cdc0;
 			}
 			html,
 			body {
@@ -17,7 +18,7 @@
 				min-height: 100%;
 				background: radial-gradient(1200px 600px at 20% 0%, #ebe4d6 0%, var(--canvas) 55%);
 				color: var(--ink);
-				font-family: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+				font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
 			}
 			main {
 				max-width: 28rem;
@@ -34,35 +35,102 @@
 				color: var(--muted);
 				line-height: 1.55;
 			}
-			a {
-				color: var(--accent);
-			}
 			code {
-				font-family: ui-monospace, monospace;
+				font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 				font-size: 0.9em;
+				background: rgba(45, 55, 65, 0.06);
+				padding: 0.1em 0.35em;
+			}
+			.status {
+				margin-top: 1.5rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--rule);
+				font-size: 0.95rem;
+			}
+			button {
+				margin-top: 1rem;
+				font: inherit;
+				color: var(--canvas);
+				background: var(--accent);
+				border: 0;
+				padding: 0.55rem 1rem;
+				cursor: pointer;
+			}
+			button:disabled {
+				opacity: 0.55;
+				cursor: default;
 			}
 		</style>
-		<script>
-			// Prefer the local SvelteKit server when it is already up (tauri:dev / desktop:dev).
-			fetch('http://127.0.0.1:4317/', { mode: 'no-cors' })
-				.then(() => {
-					location.replace('http://127.0.0.1:4317/');
-				})
-				.catch(() => {
-					document.getElementById('hint').hidden = false;
-				});
-		</script>
 	</head>
 	<body>
 		<main>
 			<h1>Intro</h1>
 			<p>
-				Desktop shell is ready. Start the studio server, then this window will open the app
-				automatically.
+				This desktop shell starts or attaches to the local studio on
+				<code>http://127.0.0.1:4317</code>.
 			</p>
-			<p id="hint" hidden>
-				In a terminal: <code>bun run desktop:dev</code> or <code>bun run tauri:dev</code>
+			<p>
+				Needs <code>bun</code> on <code>PATH</code> and an Intro checkout
+				(<code>INTRO_REPO_ROOT</code> if the shell cannot find it).
 			</p>
+			<div class="status" id="status" role="status">Starting studio…</div>
+			<button type="button" id="retry">Retry</button>
 		</main>
+		<script>
+			const STUDIO = 'http://127.0.0.1:4317/';
+			const statusEl = document.getElementById('status');
+			const retryBtn = document.getElementById('retry');
+
+			async function studioUp() {
+				try {
+					await fetch(STUDIO, { mode: 'no-cors', cache: 'no-store' });
+					return true;
+				} catch {
+					return false;
+				}
+			}
+
+			async function ensureStudio() {
+				const invoke = window.__TAURI_INTERNALS__?.invoke || window.__TAURI__?.invoke;
+				if (typeof invoke !== 'function') return null;
+				try {
+					return await invoke('ensure_studio');
+				} catch (err) {
+					return String(err?.message || err || 'ensure_studio failed');
+				}
+			}
+
+			async function openStudio() {
+				statusEl.textContent = 'Checking studio…';
+				retryBtn.disabled = true;
+				const ensureResult = await ensureStudio();
+				if (ensureResult === 'ready' || ensureResult === 'started') {
+					statusEl.textContent =
+						ensureResult === 'started' ? 'Studio started — opening…' : 'Studio ready — opening…';
+				} else if (ensureResult) {
+					statusEl.textContent = ensureResult;
+				}
+				if (await studioUp()) {
+					location.replace(STUDIO);
+					return;
+				}
+				statusEl.textContent =
+					typeof ensureResult === 'string' && ensureResult.length > 20
+						? ensureResult
+						: 'Studio not reachable yet. Run bun run desktop:dev or set INTRO_REPO_ROOT.';
+				retryBtn.disabled = false;
+			}
+
+			retryBtn.addEventListener('click', () => {
+				void openStudio();
+			});
+
+			void openStudio();
+			setInterval(() => {
+				void studioUp().then((up) => {
+					if (up) location.replace(STUDIO);
+				});
+			}, 2000);
+		</script>
 	</body>
 </html>

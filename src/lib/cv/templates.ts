@@ -5,10 +5,12 @@ import {
 	CURATED_TEMPLATES,
 	CUSTOM_TEMPLATE_STORAGE_KEY,
 	PREFERRED_TEMPLATE_STORAGE_KEY,
+	UPLOADED_TEMPLATE_STORAGE_KEY,
 	getTemplate as getCuratedTemplate
 } from '$lib/domain/template';
+import { mirrorSync } from '$lib/db/mirror-client';
 
-export const UPLOADED_TEMPLATE_STORAGE_KEY = 'intro-uploaded-template-v1';
+export { UPLOADED_TEMPLATE_STORAGE_KEY };
 
 export function loadCustomBlank(): CvTemplate | null {
 	if (!browser) return null;
@@ -85,6 +87,7 @@ export function saveCustomBlank(sections: CvSectionId[]): CvTemplate {
 	};
 	if (browser) {
 		localStorage.setItem(CUSTOM_TEMPLATE_STORAGE_KEY, JSON.stringify(blank));
+		mirrorSync({ prefs: { customBlank: blank } });
 	}
 	return blank;
 }
@@ -97,6 +100,7 @@ export function saveUploadedTemplate(template: CvTemplate): CvTemplate {
 	};
 	if (browser) {
 		localStorage.setItem(UPLOADED_TEMPLATE_STORAGE_KEY, JSON.stringify(toSave));
+		mirrorSync({ prefs: { uploadedTemplate: toSave } });
 	}
 	return toSave;
 }
@@ -104,6 +108,7 @@ export function saveUploadedTemplate(template: CvTemplate): CvTemplate {
 export function clearUploadedTemplate(): void {
 	if (!browser) return;
 	localStorage.removeItem(UPLOADED_TEMPLATE_STORAGE_KEY);
+	mirrorSync({ prefs: { uploadedTemplate: null } });
 }
 
 export function loadPreferredTemplateId(): string {
@@ -118,6 +123,7 @@ export function loadPreferredTemplateId(): string {
 export function savePreferredTemplateId(id: string): void {
 	if (!browser) return;
 	localStorage.setItem(PREFERRED_TEMPLATE_STORAGE_KEY, id);
+	mirrorSync({ prefs: { preferredCvTemplateId: id } });
 }
 
 export { CURATED_TEMPLATES, ALL_SECTIONS };

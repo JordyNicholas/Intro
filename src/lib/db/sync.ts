@@ -4,12 +4,16 @@ import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import { ensureSchema, getDb, isDbEnabled } from './client';
 import { syncedState } from './schema';
+import type { SyncPrefs } from './sync-prefs';
+
+export type { SyncPrefs } from './sync-prefs';
 
 export type SyncPayload = {
 	deviceId: string;
 	profile?: Profile | null;
 	applications?: Application[] | null;
 	connectionPublic?: AiConnection | null;
+	prefs?: SyncPrefs | null;
 };
 
 function stripSecret(connection: AiConnection | null | undefined): AiConnection | null {
@@ -18,7 +22,29 @@ function stripSecret(connection: AiConnection | null | undefined): AiConnection 
 	return rest;
 }
 
-export async function upsertSyncedState(payload: SyncPayload): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+function mergePrefs(prevRaw: string | null | undefined, next: SyncPrefs | null | undefined): string | null {
+	if (next === undefined) return prevRaw ?? null;
+	if (next === null) return null;
+	let prev: SyncPrefs = {};
+	if (prevRaw) {
+		try {
+			prev = JSON.parse(prevRaw) as SyncPrefs;
+		} catch {
+			prev = {};
+		}
+	}
+	const merged: SyncPrefs = { ...prev };
+	if ('preferredCvTemplateId' in next) merged.preferredCvTemplateId = next.preferredCvTemplateId;
+	if ('preferredLetterTemplateId' in next)
+		merged.preferredLetterTemplateId = next.preferredLetterTemplateId;
+	if ('customBlank' in next) merged.customBlank = next.customBlank;
+	if ('uploadedTemplate' in next) merged.uploadedTemplate = next.uploadedTemplate;
+	return JSON.stringify(merged);
+}
+
+export async function upsertSyncedState(
+	payload: SyncPayload
+): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
 	const db = getDb();
 	if (!db) {
 		return { ok: false, code: 'db_disabled', message: 'INTRO_DATABASE_URL is not configured.' };
@@ -49,6 +75,10 @@ export async function upsertSyncedState(payload: SyncPayload): Promise<{ ok: tru
 				: payload.connectionPublic
 					? JSON.stringify(stripSecret(payload.connectionPublic))
 					: null,
+		prefsJson:
+			payload.prefs === undefined
+				? (prev?.prefsJson ?? null)
+				: mergePrefs(prev?.prefsJson, payload.prefs),
 		updatedAt: now
 	};
 
@@ -60,13 +90,17 @@ export async function upsertSyncedState(payload: SyncPayload): Promise<{ ok: tru
 	return { ok: true };
 }
 
-export async function loadSyncedState(deviceId: string): Promise<{
-	ok: true;
-	profile: Profile | null;
-	applications: Application[] | null;
-	connectionPublic: AiConnection | null;
-	updatedAt: string | null;
-} | { ok: false; code: string; message: string }> {
+export async function loadSyncedState(deviceId: string): Promise<
+	| {
+			ok: true;
+			profile: Profile | null;
+			applications: Application[] | null;
+			connectionPublic: AiConnection | null;
+			prefs: SyncPrefs | null;
+			updatedAt: string | null;
+	  }
+	| { ok: false; code: string; message: string }
+> {
 	const db = getDb();
 	if (!db) {
 		return { ok: false, code: 'db_disabled', message: 'INTRO_DATABASE_URL is not configured.' };
@@ -80,6 +114,7 @@ export async function loadSyncedState(deviceId: string): Promise<{
 			profile: null,
 			applications: null,
 			connectionPublic: null,
+			prefs: null,
 			updatedAt: null
 		};
 	}
@@ -92,6 +127,7 @@ export async function loadSyncedState(deviceId: string): Promise<{
 		connectionPublic: row.connectionPublicJson
 			? (JSON.parse(row.connectionPublicJson) as AiConnection)
 			: null,
+		prefs: row.prefsJson ? (JSON.parse(row.prefsJson) as SyncPrefs) : null,
 		updatedAt: row.updatedAt
 	};
 }

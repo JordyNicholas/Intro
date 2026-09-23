@@ -6,6 +6,8 @@ export const syncedState = sqliteTable('synced_state', {
 	profileJson: text('profile_json'),
 	applicationsJson: text('applications_json'),
 	connectionPublicJson: text('connection_public_json'),
+	/** Preferred template ids + custom/uploaded CV template JSON. */
+	prefsJson: text('prefs_json'),
 	updatedAt: text('updated_at').notNull()
 });
 

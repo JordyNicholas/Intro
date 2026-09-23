@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
-import { buildPdfBytes } from './pdf';
+import { buildPdfBytes, buildPdfDocument } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
@@ -44,5 +44,14 @@ describe('buildPdfBytes', () => {
 		});
 		expect(bytes.byteLength).toBeGreaterThan(100);
 		expect(String.fromCharCode(bytes[0]!, bytes[1]!, bytes[2]!, bytes[3]!)).toBe('%PDF');
+	});
+
+	it('embeds Newsreader brand fonts when available', async () => {
+		const { branded, bytes } = await buildPdfDocument({
+			preset: 'letter',
+			lines: [{ text: 'Intro letter desk', title: true, bold: true }]
+		});
+		expect(branded).toBe(true);
+		expect(bytes.byteLength).toBeGreaterThan(1000);
 	});
 });

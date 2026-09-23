@@ -1,5 +1,6 @@
 import type { RequestHandler } from './$types';
 import { isDbEnabled, loadSyncedState, upsertSyncedState } from '$lib/db/sync';
+import type { SyncPrefs } from '$lib/db/sync-prefs';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
@@ -38,6 +39,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 		profile?: Profile | null;
 		applications?: Application[] | null;
 		connectionPublic?: AiConnection | null;
+		prefs?: SyncPrefs | null;
 	};
 	try {
 		body = await request.json();
@@ -71,7 +73,8 @@ export const PUT: RequestHandler = async ({ request }) => {
 		deviceId,
 		profile: body.profile,
 		applications: body.applications,
-		connectionPublic: body.connectionPublic
+		connectionPublic: body.connectionPublic,
+		prefs: body.prefs
 	});
 	if (!result.ok) {
 		return Response.json(result, { status: 503 });
