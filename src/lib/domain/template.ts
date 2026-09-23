@@ -240,6 +240,34 @@ export const CURATED_TEMPLATES: CvTemplate[] = [
 		}
 	},
 	{
+		id: 'yale-ocs',
+		name: 'Yale OCS',
+		kind: 'curated',
+		description:
+			'Yale OCS–style US resume: experience-led, then education and skills — clear accomplishment bullets.',
+		sections: ['experience', 'education', 'skills', 'leadership'],
+		density: 'balanced',
+		headingStyle: 'ruled',
+		layout: 'us-classic',
+		defaultLang: 'en',
+		guidance: [
+			'Experience first for most roles; education-first only when the draft is clearly early-career.',
+			'Bullets: strong verbs + concrete outcomes from the allowlist — never invent metrics.',
+			'Keep the page scannable; avoid dense paragraph blocks under experience.',
+			'Skills as a focused list aligned to the job keywords present in the draft.'
+		],
+		sectionLabelsEn: {
+			leadership: 'Leadership & Activities'
+		},
+		source: {
+			name: 'Resume guidance',
+			org: 'Yale Office of Career Strategy',
+			url: 'https://ocs.yale.edu/',
+			notes:
+				'Experience-led US resume structure inspired by Yale OCS public career guidance — not Yale sample candidate text.'
+		}
+	},
+	{
 		id: 'blank',
 		name: 'Blank',
 		kind: 'blank',

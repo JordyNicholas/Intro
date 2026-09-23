@@ -12,7 +12,7 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 1. **Ink-on-vellum tokens** from `src/app.css` — no purple AI chrome, no dashboard card walls.
 2. **One composition per viewport** — brand/section title, one support line, primary actions.
 3. **Cards only for interaction** — provider pickers, template choosers. Lists use hairline rules, not boxed grids.
-4. **Studio chrome** — top lockup + `StudioNav` (Applications · Profile · Templates · Connection). Desktop left-rail can replace this later without changing routes. Mobile: ≥44px nav targets, compact “AI” chrome link, horizontal scroll nav when needed.
+4. **Studio chrome** — sticky top lockup + connection chip; **desktop (`md+`)** left rail (`StudioNav` vertical); **mobile** horizontal nav under the header (≥44px targets). Connection stays in the header (not duplicated in the rail).
 5. **Controls** — `btn-primary` / `btn-secondary` / `field-input` shortcuts; sharp corners.
 
 ---
@@ -26,6 +26,7 @@ Any action that **abandons in-progress work** asks once via `confirmInterrupt(re
 | Leave new-application wizard with draft | “This application draft is not finished.”      |
 | Cancel wizard                           | Same                                           |
 | Clear / replace profile while editing   | “Clearing the profile removes imported facts.” |
+| Load John Doe sample over a profile     | “Loading the sample replaces your current…”    |
 | Overwrite generated CV / letter         | “Regenerate replaces the current draft.”       |
 | Leave AI setup mid-wizard (optional)    | “AI setup is not finished.”                    |
 

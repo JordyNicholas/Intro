@@ -26,7 +26,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | 4   | Profile ingest + store                      | **Done** | PDF/DOCX, paste, URL; optional LLM assist                                                                                     |
 | 5   | Job ingest + company ladder + fact approval | **Done** | Deterministic + optional LLM assist                                                                                           |
 | 6   | Letter generate + TipTap + export           | **Done** | DOCX + pdf-lib PDF; print preview                                                                                             |
-| 7   | CV templates (3–5 + blank) + CV generate    | **Done** | 5 curated + blank + uploaded                                                                                                  |
+| 7   | CV templates (3–5 + blank) + CV generate    | **Done** | 6 curated + blank + uploaded                                                                                                  |
 | 8   | Desktop shell + CLI adapters                | **Done** | Tauri 2 scaffold (`tauri:dev` / `tauri:build`); CLI gated by `INTRO_DESKTOP`; keychain commands; Drizzle sync + pull-on-empty |
 | 9   | Uploaded template → schema                  | **Done** | DOCX/PDF → section-order map                                                                                                  |
 
@@ -39,7 +39,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 | Landing + studio chrome | Brand-first landing; nav; connection chip                               | `src/routes/+page.svelte`, `StudioNav`                        |
 | AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                | `/setup/ai`, `POST /api/ai/test`                              |
 | Profile                 | File / URL / paste + optional AI assist                                 | `/app/profile`, `api/profile/*`                               |
-| Templates               | 5 CV + blank + uploaded-from-file                                       | `/app/templates`, `infer-template-schema.ts`                  |
+| Templates               | 6 CV + blank + uploaded-from-file                                       | `/app/templates`, `infer-template-schema.ts`                  |
 | Applications            | Job + company research (+ assist) + generate                            | `/app/applications/*`                                         |
 | Export                  | DOCX + PDF + Print                                                      | `export/pdf.ts` (Newsreader embed, letter/CV presets)         |
 | Secrets                 | Session vault (browser) · keychain adapter (desktop)                    | `secret-vault.ts`                                             |
@@ -76,15 +76,15 @@ Strategy locks: browser LinkedIn walkthrough first; generate→edit MVP; assist 
 
 Work deliberately held until the phase sequence above finished. Status updates as items ship:
 
-| ID / track          | Item                                                                                                                                                                                                                                     | Status / notes                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| **A5**              | Ollama live model list from `/api/tags`                                                                                                                                                                                                  | **Done** — wizard + `GET /api/ai/ollama-models` |
-| **P5**              | CI bundle budget + deeper generate/export e2e                                                                                                                                                                                            | **Done** — source budget guard + e2e            |
-| **U7**              | Mobile chrome (44px targets, compact header, scrollable nav)                                                                                                                                                                             | **Done** — island/left rail still later         |
-| **Release**         | Signed installers + maintainer CI secrets                                                                                                                                                                                                | Open — cut a `v*` tag when secrets exist        |
-| **Skipped for v1+** | Multi-agent, RAG / deep LinkedIn scrape, career-coach chat, TipTap streaming as prerequisite, embeddings, replacing TipTap/pdf-lib, Drizzle-as-primary / CRDT, SaaS billing, pixel-perfect CV clones, editable PDF round-trip, auto-send | Still out of scope                              |
+| ID / track          | Item                                                                                                                                                                                                                                     | Status / notes                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **A5**              | Ollama live model list from `/api/tags`                                                                                                                                                                                                  | **Done** — wizard + `GET /api/ai/ollama-models`                  |
+| **P5**              | CI bundle budget + deeper generate/export e2e                                                                                                                                                                                            | **Done** — source budget guard + e2e                             |
+| **U7**              | Mobile chrome + desktop left-rail                                                                                                                                                                                                        | **Done** — sticky rail on `md+`, horizontal nav on small screens |
+| **Release**         | Signed installers + maintainer CI secrets                                                                                                                                                                                                | Checklist + bump script shipped; signing still needs secrets     |
+| **Skipped for v1+** | Multi-agent, RAG / deep LinkedIn scrape, career-coach chat, TipTap streaming as prerequisite, embeddings, replacing TipTap/pdf-lib, Drizzle-as-primary / CRDT, SaaS billing, pixel-perfect CV clones, editable PDF round-trip, auto-send | Still out of scope                                               |
 
-Optional anytime: more CV/letter models, contributor UX polish.
+Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation`, further contributor UX polish.
 
 ---
 

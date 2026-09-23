@@ -2,6 +2,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
+	type Props = {
+		/** vertical = desktop left rail; horizontal = mobile top strip */
+		orientation?: 'horizontal' | 'vertical';
+	};
+
+	let { orientation = 'horizontal' }: Props = $props();
+
 	const links = [
 		{ href: '/app', label: 'Applications', match: (p: string) => p === '/app' },
 		{
@@ -13,16 +20,14 @@
 			href: '/app/templates',
 			label: 'Templates',
 			match: (p: string) => p.startsWith('/app/templates')
-		},
-		{
-			href: '/setup/ai',
-			label: 'Connection',
-			match: (p: string) => p.startsWith('/setup')
 		}
 	] as const;
 </script>
 
-<nav class="studio-nav" aria-label="Studio">
+<nav class="studio-nav" class:studio-nav--vertical={orientation === 'vertical'} aria-label="Studio">
+	{#if orientation === 'vertical'}
+		<p class="studio-nav__eyebrow">Studio</p>
+	{/if}
 	<ul class="studio-nav__list">
 		{#each links as link (link.href)}
 			<li>
@@ -43,10 +48,27 @@
 <style>
 	.studio-nav {
 		border-bottom: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
-		/* Horizontal scroll on narrow viewports instead of wrap crush */
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
 		scrollbar-width: thin;
+	}
+
+	.studio-nav--vertical {
+		border-bottom: 0;
+		border-right: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+		overflow-x: visible;
+		height: 100%;
+		padding: 1.25rem 0.75rem 1.5rem;
+		background: color-mix(in srgb, var(--surface) 88%, transparent);
+	}
+
+	.studio-nav__eyebrow {
+		margin: 0 0.65rem 0.75rem;
+		font-size: 0.7rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--accent);
 	}
 
 	.studio-nav__list {
@@ -57,7 +79,13 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		min-height: 2.75rem; /* 44px touch row */
+		min-height: 2.75rem;
+	}
+
+	.studio-nav--vertical .studio-nav__list {
+		flex-direction: column;
+		min-height: 0;
+		gap: 0.15rem;
 	}
 
 	.studio-nav__link {
@@ -71,7 +99,16 @@
 		white-space: nowrap;
 		transition:
 			color 0.15s ease,
-			border-color 0.15s ease;
+			border-color 0.15s ease,
+			background 0.15s ease;
+	}
+
+	.studio-nav--vertical .studio-nav__link {
+		width: 100%;
+		border-bottom: 0;
+		border-left: 2px solid transparent;
+		border-radius: 0;
+		padding-inline: 0.75rem;
 	}
 
 	.studio-nav__link:hover {
@@ -83,11 +120,17 @@
 		border-bottom-color: var(--accent);
 	}
 
+	.studio-nav--vertical .studio-nav__link--active {
+		border-bottom-color: transparent;
+		border-left-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 8%, transparent);
+	}
+
 	@media (min-width: 640px) {
-		.studio-nav__list {
+		.studio-nav:not(.studio-nav--vertical) .studio-nav__list {
 			gap: 0.35rem;
 		}
-		.studio-nav__link {
+		.studio-nav:not(.studio-nav--vertical) .studio-nav__link {
 			padding-inline: 0.65rem;
 		}
 	}

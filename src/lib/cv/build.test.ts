@@ -69,6 +69,7 @@ describe('CURATED_TEMPLATES', () => {
 			'oxford-traditional',
 			'europass',
 			'br-estrategico',
+			'yale-ocs',
 			'blank'
 		]);
 		for (const t of CURATED_TEMPLATES.filter((x) => x.kind === 'curated')) {

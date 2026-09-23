@@ -20,6 +20,16 @@ bun run lint
 
 Desktop (optional): Rust toolchain + WebKitGTK on Linux — see [src-tauri/README.md](src-tauri/README.md).
 
+### Demo in 5 minutes (no API key)
+
+1. Open `/setup/ai` → **Manual only** → Enter studio.
+2. **Profile** → **Load John Doe sample** (or import your own PDF).
+3. **Templates** — pick a curated CV / letter model.
+4. **Applications** → New application → paste a short job post → Generate.
+5. Edit in place; with a real AI connection later, select text → **Rewrite**.
+
+Release / signing for maintainers: [docs/reference/release-checklist.md](docs/reference/release-checklist.md).
+
 ## Project layout (useful paths)
 
 | Path                    | Role                                              |

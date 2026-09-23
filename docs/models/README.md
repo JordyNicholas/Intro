@@ -13,12 +13,14 @@ Local PDFs and exports are **structure references** for Intro’s curated templa
 
 **Oxford Traditional** (`oxford-traditional`) has **no local PDF**: Careers Service downloads returned HTTP 403 from this environment. Cite the public guidance instead: [careers.ox.ac.uk/cvs](https://www.careers.ox.ac.uk/cvs).
 
+**Yale OCS** (`yale-ocs`) has **no local PDF**: structure is drawn from public Yale Office of Career Strategy resume guidance — [ocs.yale.edu](https://ocs.yale.edu/).
+
 Harvard CDN sample URLs checked during research returned 404; the user-supplied MCS PDF above is the local reference.
 
 ## Copyright honesty
 
 - **Harvard** materials are typically **copyright reserved**. The PDF here is for **local layout / section-order study only**. Intro must **not** redistribute the sample candidate’s text, employers, or metrics as product defaults or fixtures shown to end users.
-- **Stanford**, **Oxford**, **Europass**, and **BR** guidance remain the property of their respective owners. We implement **inspired** section ordering and labels; we do not claim official affiliation or ship their sample CVs verbatim.
+- **Stanford**, **Oxford**, **Yale**, **Europass**, and **BR** guidance remain the property of their respective owners. We implement **inspired** section ordering and labels; we do not claim official affiliation or ship their sample CVs verbatim.
 - Generated CVs in Intro use **only the user’s Profile facts** (plus job-keyword reordering of existing bullets). No invented employers, dates, titles, or metrics.
 
 ## Template → structure (summary)
@@ -30,8 +32,9 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 | `oxford-traditional` | Education → Experience → Positions of responsibility → Skills / languages (airier spacing) |
 | `europass`           | Work experience → Education and training → Languages → Personal skills                     |
 | `br-estrategico`     | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized)          |
+| `yale-ocs`           | Experience → Education → Skills → Leadership & Activities                                  |
 | `blank`              | User-defined order                                                                         |
 
 ## Cover letter models
 
-See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta) with slots + guidance — same copyright honesty as CV models.
+See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta, Europass motivation) with slots + guidance — same copyright honesty as CV models.

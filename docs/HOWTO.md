@@ -13,7 +13,14 @@ bun run dev
 
 Open [http://127.0.0.1:4317](http://127.0.0.1:4317).
 
-**Desktop (optional):** after install, `bun run tauri:dev` for the shell (CLI providers + OS keychain). Packaged builds: [desktop packaging](./reference/desktop-packaging.md).
+**Desktop (optional):** after install, `bun run tauri:dev` for the shell (CLI providers + OS keychain). Packaged builds: [desktop packaging](./reference/desktop-packaging.md). Releases: [release checklist](./reference/release-checklist.md).
+
+### Fast demo path
+
+1. **Configure AI** → Manual only (no key needed).
+2. **Profile** → Load John Doe sample (or import a PDF).
+3. **Templates** → choose a model.
+4. **New application** → paste a job → Generate → Edit → Export.
 
 ---
 
