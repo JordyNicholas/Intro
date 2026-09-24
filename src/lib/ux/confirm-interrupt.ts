@@ -1,3 +1,6 @@
+import { loadStudioLang } from './studio-lang';
+import { studioCopy } from './studio-copy';
+
 /**
  * Confirm before actions that abandon in-progress work.
  * Convention: interruptible decisions ask once with a short, specific reason.
@@ -5,7 +8,8 @@
  */
 export function confirmInterrupt(reason: string): boolean {
 	if (typeof window === 'undefined') return true;
-	return window.confirm(`${reason}\n\nContinue and leave this progress behind?`);
+	const leave = studioCopy(loadStudioLang()).leaveProgress;
+	return window.confirm(`${reason}\n\n${leave}`);
 }
 
 /** True when the new-application wizard has recoverable progress. */

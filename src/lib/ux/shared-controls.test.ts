@@ -18,6 +18,7 @@ const lightHex = {
 	'--accent-soft': '#c5d7e4',
 	'--rule': '#cfc6b6',
 	'--danger': '#8b2e2e',
+	'--caution': '#6e4b2a',
 	'--on-accent': '#f3efe6'
 } as const;
 
@@ -31,6 +32,7 @@ const darkHex = {
 	'--accent-soft': '#2a4558',
 	'--rule': '#3a424e',
 	'--danger': '#d07070',
+	'--caution': '#d2b48c',
 	'--on-accent': '#12161c'
 } as const;
 
@@ -64,6 +66,7 @@ describe('shared control tokens', () => {
 			'Primary. The one high-emphasis action.',
 			'On-primary.',
 			'Error. Text and icons on the surface. No error-container fill.',
+			'Warm ink for a caution. Not a traffic-light amber.',
 			'Outline variant: decorative dividers, and only where something else already carries the meaning.',
 			'A wash. Not a focus ring and not the only edge of a control.'
 		];

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import {
 		DEFAULT_ENDPOINTS,
 		DEFAULT_MODELS,
@@ -26,6 +26,8 @@
 	} from '$lib/ai/cli-model-list';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { ollamaModelAvailable } from '$lib/ai/ollama';
@@ -40,6 +42,19 @@
 		test: 'Test',
 		confirm: 'Confirm'
 	};
+	const STEP_LABELS_PT: Record<(typeof steps)[number], string> = {
+		kind: 'Tipo',
+		provider: 'Provedor',
+		connect: 'Conectar',
+		model: 'Modelo',
+		test: 'Teste',
+		confirm: 'Confirmar'
+	};
+
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
+	const s = $derived(copy.setup);
+	const stepNames = $derived(studioLang.current === 'pt' ? STEP_LABELS_PT : STEP_LABELS);
 
 	let stepIndex = $state(0);
 	let kind = $state<AiKind | null>(null);
@@ -326,10 +341,7 @@
 	function enterStudio() {
 		const existing = loadConnection();
 		if (existing?.status === 'ready') {
-			const reason =
-				kind === 'manual'
-					? 'Manual only turns off the LLM and replaces your current AI connection. Deterministic generate still works.'
-					: 'Saving replaces your current AI connection settings.';
+			const reason = kind === 'manual' ? s.replaceManual : s.replaceConnection;
 			if (!confirmInterrupt(reason)) return;
 		}
 		if (kind === 'manual') {
@@ -354,42 +366,35 @@
 </script>
 
 <svelte:head>
-	<title>Configure AI — Intro</title>
+	<title>{s.title}</title>
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	{#if showExistingGate && existing}
 		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AI settings</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Already connected</h1>
-			<p class="text-ink-muted leading-relaxed">
-				Your AI connection is saved in this browser for the session. You can return to the studio or
-				change the connection.
-			</p>
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{s.settings}</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">{s.already}</h1>
+			<p class="text-ink-muted leading-relaxed">{s.alreadyLead}</p>
 		</div>
 		<div class="status-note" data-tone="ok" role="status">
-			<span class="status-note__label">Current</span>
+			<span class="status-note__label">{s.current}</span>
 			{connectionLabel(existing)}
 		</div>
 		<div class="flex flex-wrap gap-3">
-			<a href={resolve('/app')} class="btn-primary no-underline">Continue to studio</a>
-			<button type="button" class="btn-outline" onclick={() => (changing = true)}>
-				Change connection
-			</button>
+			<a href={resolve('/app')} class="btn-primary no-underline">{s.continueStudio}</a>
+			<button type="button" class="btn-outline" onclick={() => (changing = true)}>{s.change}</button
+			>
 		</div>
 	{:else}
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-				AI setup · {stepLabel}
+				{s.setupEyebrow} · {stepLabel}
 			</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">Connect your AI</h1>
-			<p class="text-ink-muted leading-relaxed">
-				Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or
-				continue in manual mode (deterministic generate only).
-			</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">{s.connect}</h1>
+			<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
 			{#if missingKey && existing}
 				<div class="status-note" data-tone="fail" role="status">
-					<span class="status-note__label">Session key needed</span>
+					<span class="status-note__label">{s.sessionKey}</span>
 					<span>
 						{existing.provider} is still configured, but the API key is only kept for this browser tab
 						session. Paste the key again to resume LLM generate.
@@ -405,9 +410,9 @@
 					class="wizard-steps__item"
 					data-active={i === stepIndex}
 					data-done={i < stepIndex}
-					title={STEP_LABELS[s]}
+					title={stepNames[s]}
 				>
-					<span class="wizard-steps__num">{i + 1}. {STEP_LABELS[s]}</span>
+					<span class="wizard-steps__num">{i + 1}. {stepNames[s]}</span>
 					<span class="wizard-steps__bar" aria-hidden="true"></span>
 				</li>
 			{/each}
@@ -443,7 +448,7 @@
 							{/if}
 						</button>
 					{/each}
-					<button type="button" class="btn-secondary self-start" onclick={back}>Back</button>
+					<button type="button" class="btn-secondary self-start" onclick={back}>{copy.back}</button>
 				</div>
 			{:else if step === 'connect'}
 				<div class="space-y-4">
@@ -492,8 +497,10 @@
 						{/if}
 					{/if}
 					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>Back</button>
-						<button type="button" class="btn-primary" onclick={goNextFromConnect}>Continue</button>
+						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+						<button type="button" class="btn-primary" onclick={goNextFromConnect}
+							>{copy.continue}</button
+						>
 					</div>
 				</div>
 			{:else if step === 'model'}
@@ -773,8 +780,10 @@
 						</div>
 					{/if}
 					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>Back</button>
-						<button type="button" class="btn-primary" onclick={goNextFromModel}>Continue</button>
+						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+						<button type="button" class="btn-primary" onclick={goNextFromModel}
+							>{copy.continue}</button
+						>
 					</div>
 				</div>
 			{:else if step === 'test'}
@@ -784,10 +793,10 @@
 						passes.
 					</p>
 					{#if testing}
-						<BusyBar label="Testing…" />
+						<BusyBar label={s.testing} />
 					{/if}
 					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>Back</button>
+						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
 						<button
 							type="button"
 							class={testResult?.ok ? 'btn-secondary' : 'btn-primary'}
@@ -795,10 +804,10 @@
 							disabled={testing}
 							bind:this={testButton}
 						>
-							{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
+							{testing ? s.testing : testResult ? s.retest : s.runTest}
 						</button>
 						{#if testing && testSlow}
-							<button type="button" class="btn-outline" onclick={cancelTest}>Cancel</button>
+							<button type="button" class="btn-outline" onclick={cancelTest}>{copy.cancel}</button>
 						{/if}
 						<button
 							type="button"
@@ -806,17 +815,17 @@
 							disabled={!testResult?.ok}
 							onclick={() => (stepIndex = steps.indexOf('confirm'))}
 						>
-							Continue
+							{copy.continue}
 						</button>
 					</div>
 					{#if testResult?.ok}
 						<div class="status-note" data-tone="ok" role="status">
-							<span class="status-note__label">Connected</span>
+							<span class="status-note__label">{s.connected}</span>
 							<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span>
 						</div>
 					{:else if testResult}
 						<p id="ai-test-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-							<span class="status-note__label">Couldn’t connect</span>
+							<span class="status-note__label">{s.couldNotConnect}</span>
 							<span>{testResult.message}</span>
 							{#if testResult.code}
 								<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
@@ -848,14 +857,14 @@
 						</p>
 					{/if}
 					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>Back</button>
+						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
 						<button
 							type="button"
 							class="btn-primary"
 							disabled={kind !== 'manual' && !testResult?.ok}
 							onclick={enterStudio}
 						>
-							Enter studio
+							{s.enter}
 						</button>
 					</div>
 				</div>

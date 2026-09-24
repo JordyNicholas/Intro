@@ -11,7 +11,7 @@ This file tracked generate-quality feedback (formatting, misaligned content, EN�
 
 **One language per application.** `Application.lang` (`en` | `pt`) drives the whole application pipeline: wizard → company briefing → CV generate → letter generate → in-place revise. Not dual CV/letter chips.
 
-Studio-global language (`intro-studio-lang-v1`) is separate: it seeds **profile AI assist** and **new-application language suggestions** when models do not already imply PT. It does not override an open application’s `lang`.
+Studio-global language (`intro-studio-lang-v1`) switches the studio interface and seeds **profile AI assist** and **new-application language suggestions** when models do not already imply PT. It does not override an open application’s `lang`.
 
 ---
 
