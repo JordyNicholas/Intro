@@ -1,16 +1,15 @@
 :root {
-	/* Ink-on-vellum — document desk, not SaaS chrome */
-	--canvas: #f3efe6;
+	/* Ink-on-vellum — document desk, not SaaS chrome. Roles name the job; hex stays. */
+	--canvas: #f3efe6; /* Page background. Stays the desk, not a new surface ramp. */
 	--canvas-muted: #e8e2d6;
-	--surface: #faf7f1;
-	--ink: #1a2330;
-	--ink-muted: #5a6574;
-	--accent: #1e4d6b;
-	--accent-soft: #c5d7e4;
-	--rule: #cfc6b6;
-	--danger: #8b2e2e;
-	/* Text on filled accent / primary controls */
-	--on-accent: #f3efe6;
+	--surface: #faf7f1; /* Surface for the header, fields, and work areas. */
+	--ink: #1a2330; /* On-surface. */
+	--ink-muted: #5a6574; /* On-surface variant. */
+	--accent: #1e4d6b; /* Primary. The one high-emphasis action. */
+	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
+	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
+	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
+	--on-accent: #f3efe6; /* On-primary. */
 	/* Soft washes via color-mix — Uno opacity modifiers break on CSS vars */
 	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
@@ -24,16 +23,16 @@
 
 /* Night desk — same metaphor, lamp-lit slate; no purple SaaS chrome */
 :root[data-theme='dark'] {
-	--canvas: #12161c;
+	--canvas: #12161c; /* Page background. Stays the desk, not a new surface ramp. */
 	--canvas-muted: #1a2028;
-	--surface: #1c232c;
-	--ink: #e8e4dc;
-	--ink-muted: #9aa3b0;
-	--accent: #7eb0cc;
-	--accent-soft: #2a4558;
-	--rule: #3a424e;
-	--danger: #d07070;
-	--on-accent: #12161c;
+	--surface: #1c232c; /* Surface for the header, fields, and work areas. */
+	--ink: #e8e4dc; /* On-surface. */
+	--ink-muted: #9aa3b0; /* On-surface variant. */
+	--accent: #7eb0cc; /* Primary. The one high-emphasis action. */
+	--accent-soft: #2a4558; /* A wash. Not a focus ring and not the only edge of a control. */
+	--rule: #3a424e; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
+	--danger: #d07070; /* Error. Text and icons on the surface. No error-container fill. */
+	--on-accent: #12161c; /* On-primary. */
 	--danger-wash: color-mix(in srgb, var(--danger) 14%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 14%, var(--surface));
 	color-scheme: dark;
@@ -45,16 +44,16 @@
  */
 .paper-sheet {
 	font-family: 'Times New Roman', Times, Georgia, serif;
-	--canvas: #f3efe6;
+	--canvas: #f3efe6; /* Page background. Stays the desk, not a new surface ramp. */
 	--canvas-muted: #e8e2d6;
-	--surface: #faf7f1;
-	--ink: #1a2330;
-	--ink-muted: #5a6574;
-	--accent: #1e4d6b;
-	--accent-soft: #c5d7e4;
-	--rule: #cfc6b6;
-	--danger: #8b2e2e;
-	--on-accent: #f3efe6;
+	--surface: #faf7f1; /* Surface for the header, fields, and work areas. */
+	--ink: #1a2330; /* On-surface. */
+	--ink-muted: #5a6574; /* On-surface variant. */
+	--accent: #1e4d6b; /* Primary. The one high-emphasis action. */
+	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
+	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
+	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
+	--on-accent: #f3efe6; /* On-primary. */
 	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
 	color: var(--ink);
@@ -127,8 +126,8 @@ a {
 /* Native file input — hide and drive via styled label */
 .file-btn {
 	display: inline-flex;
-	min-height: 3rem;
-	min-width: 3rem;
+	min-height: 48px;
+	min-width: 48px;
 	align-items: center;
 	justify-content: center;
 	border: 1px solid var(--accent);
@@ -150,6 +149,21 @@ a {
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
 	border: 0;
+}
+
+/* Clipped file input keeps focus; the label shows the same 2px accent ring. */
+.file-btn:has(:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.file-btn input:focus-visible {
+	outline: none;
+}
+
+label.file-btn:has(input:disabled) {
+	cursor: not-allowed;
+	opacity: 0.4;
 }
 
 .wizard-steps {
@@ -347,7 +361,7 @@ a {
 	animation: mark-draw 1s ease-out both;
 }
 
-/* State layer: hover 8%, focus 10%, press 10%. One overlay, content color. */
+/* State layer: one overlay in the content color. Hover 8% fades; focus and press are 10%. */
 .btn-primary,
 .btn-outline,
 .btn-secondary,
@@ -378,7 +392,7 @@ a {
 .btn-secondary:hover:not(:disabled)::after,
 .chip-btn:hover:not(:disabled)::after,
 .chip-btn-active:hover:not(:disabled)::after,
-.file-btn:hover::after {
+.file-btn:hover:not(:has(input:disabled))::after {
 	opacity: 0.08;
 }
 
@@ -387,22 +401,27 @@ a {
 .btn-secondary:focus-visible:not(:disabled)::after,
 .chip-btn:focus-visible:not(:disabled)::after,
 .chip-btn-active:focus-visible:not(:disabled)::after,
-.file-btn:focus-visible::after,
+.file-btn:has(:focus-visible):not(:has(input:disabled))::after {
+	opacity: 0.1;
+}
+
 .btn-primary:active:not(:disabled)::after,
 .btn-outline:active:not(:disabled)::after,
 .btn-secondary:active:not(:disabled)::after,
 .chip-btn:active:not(:disabled)::after,
 .chip-btn-active:active:not(:disabled)::after,
-.file-btn:active::after {
+.file-btn:active:not(:has(input:disabled))::after {
 	opacity: 0.1;
+	transition-duration: 0s;
 }
 
-.btn-primary:active:not(:disabled),
-.btn-outline:active:not(:disabled),
-.chip-btn:active:not(:disabled),
-.chip-btn-active:active:not(:disabled),
-.file-btn:active {
-	transform: translateY(1px);
+/* Rejected chip keeps the error role on the edge. The shortcut border does not cover it. */
+.chip-btn.border-danger {
+	border-color: var(--danger);
+}
+
+.chip-btn.text-danger {
+	color: var(--danger);
 }
 
 .claim-clamp {

@@ -384,7 +384,7 @@
 						{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
 							<button
 								type="button"
-								class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
+								class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left transition-colors hover:border-b-accent"
 								onclick={() => selectKind(option.id)}
 							>
 								<span class="block font-display text-lg font-semibold text-ink">{option.title}</span
