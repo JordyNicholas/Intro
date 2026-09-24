@@ -12,6 +12,7 @@ export const WizardDraftSchema = v.object({
 	step: v.picklist(['job', 'company', 'outputs']),
 	jobUrl: v.string(),
 	jobPaste: v.string(),
+	jobTitle: v.optional(v.string()),
 	companyWebsite: v.string(),
 	companyNotes: v.string(),
 	job: v.nullable(JobTargetSchema),

@@ -127,7 +127,8 @@ a {
 /* Native file input — hide and drive via styled label */
 .file-btn {
 	display: inline-flex;
-	min-height: 2.5rem;
+	min-height: 3rem;
+	min-width: 3rem;
 	align-items: center;
 	justify-content: center;
 	border: 1px solid var(--accent);
@@ -137,12 +138,7 @@ a {
 	font-size: 0.95rem;
 	letter-spacing: 0.02em;
 	color: var(--on-accent);
-	transition: background-color 0.15s ease;
-}
-
-.file-btn:hover {
-	background: var(--ink);
-	color: var(--on-accent);
+	position: relative;
 }
 
 .file-btn input[type='file'] {
@@ -351,22 +347,117 @@ a {
 	animation: mark-draw 1s ease-out both;
 }
 
-/* Print preview desk. The sheet is white paper; the studio accent stays off it. */
-.paper-desk {
-	background: #e6e1d6;
-	padding: 1rem 0.75rem 0.25rem;
-	overflow: auto;
+/* State layer: hover 8%, focus 10%, press 10%. One overlay, content color. */
+.btn-primary,
+.btn-outline,
+.btn-secondary,
+.chip-btn,
+.chip-btn-active,
+.file-btn {
+	position: relative;
+	isolation: isolate;
 }
 
-.paper-sheet-frame {
-	width: min(100%, 210mm);
-	aspect-ratio: 210 / 297;
-	margin: 0 auto 1rem;
-	background: #fff;
-	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+.btn-primary::after,
+.btn-outline::after,
+.btn-secondary::after,
+.chip-btn::after,
+.chip-btn-active::after,
+.file-btn::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: currentColor;
+	opacity: 0;
+	transition: opacity 120ms ease;
 }
 
-.paper-desk[data-paper='letter'] .paper-sheet-frame {
-	width: min(100%, 8.5in);
-	aspect-ratio: 8.5 / 11;
+.btn-primary:hover:not(:disabled)::after,
+.btn-outline:hover:not(:disabled)::after,
+.btn-secondary:hover:not(:disabled)::after,
+.chip-btn:hover:not(:disabled)::after,
+.chip-btn-active:hover:not(:disabled)::after,
+.file-btn:hover::after {
+	opacity: 0.08;
+}
+
+.btn-primary:focus-visible:not(:disabled)::after,
+.btn-outline:focus-visible:not(:disabled)::after,
+.btn-secondary:focus-visible:not(:disabled)::after,
+.chip-btn:focus-visible:not(:disabled)::after,
+.chip-btn-active:focus-visible:not(:disabled)::after,
+.file-btn:focus-visible::after,
+.btn-primary:active:not(:disabled)::after,
+.btn-outline:active:not(:disabled)::after,
+.btn-secondary:active:not(:disabled)::after,
+.chip-btn:active:not(:disabled)::after,
+.chip-btn-active:active:not(:disabled)::after,
+.file-btn:active::after {
+	opacity: 0.1;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-outline:active:not(:disabled),
+.chip-btn:active:not(:disabled),
+.chip-btn-active:active:not(:disabled),
+.file-btn:active {
+	transform: translateY(1px);
+}
+
+.claim-clamp {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+}
+
+.desk-switch {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+@media (min-width: 840px) {
+	.claim-clamp {
+		display: block;
+		-webkit-line-clamp: unset;
+		overflow: visible;
+	}
+
+	.desk-panes {
+		display: flex;
+		align-items: flex-start;
+		gap: 2rem;
+	}
+
+	.desk-panes__support {
+		flex: 0 0 22rem;
+		max-width: 22rem;
+	}
+
+	.desk-panes__primary {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.desk-switch,
+	.continue-narrow {
+		display: none;
+	}
+
+	.pane-columns,
+	.draft-columns {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 2.5rem;
+		align-items: start;
+	}
+}
+
+@media (max-width: 839px) {
+	.desk-panes[data-pane='draft'] .desk-panes__support,
+	.desk-panes[data-pane='facts'] .desk-panes__primary {
+		display: none;
+	}
 }

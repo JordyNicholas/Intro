@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
-import { extractJobFromText, factsFromJob } from '$lib/job/extract';
+import { applyManualJobTitle, extractJobFromText, factsFromJob } from '$lib/job/extract';
+import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
 import { fetchPageText } from '$lib/job/fetch-page';
 import { titleFromJobUrl } from '$lib/job/job-url';
@@ -10,6 +11,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	let body: {
 		url?: string;
 		text?: string;
+		jobTitle?: string;
 		assist?: boolean;
 		connection?: AiConnection | null;
 	};
@@ -24,7 +26,16 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const url = body.url?.trim();
 	const pasted = body.text?.trim();
+	const manualTitle = body.jobTitle?.trim();
 	const provider = body.assist ? providerFromConnection(body.connection) : null;
+
+	function withManualTitle(job: JobTarget, facts: CompanyFact[]) {
+		const next = applyManualJobTitle(job, { jobTitle: manualTitle, paste: pasted });
+		if (next === job || next.jobTitle === job.jobTitle) return { job, facts };
+		const role = factsFromJob(next).filter((fact) => /^Role:/i.test(fact.claim));
+		const rest = facts.filter((fact) => !/^Role:/i.test(fact.claim));
+		return { job: next, facts: [...role, ...rest] };
+	}
 
 	async function maybeAssist(
 		job: ReturnType<typeof extractJobFromText>,
@@ -45,18 +56,25 @@ export const POST: RequestHandler = async ({ request }) => {
 				source: 'url',
 				url: fetched.finalUrl
 			});
-			const { job, facts, via } = await maybeAssist(heuristic, 'url', fetched.finalUrl);
-			return Response.json({ ok: true, job, facts, via: via === 'llm' ? 'url+llm' : 'url' });
-		}
-
-		if (pasted && pasted.length >= 40) {
-			const heuristic = extractJobFromText(pasted, { source: 'paste', url });
-			const { job, facts, via } = await maybeAssist(heuristic, 'paste', url);
+			const assisted = await maybeAssist(heuristic, 'url', fetched.finalUrl);
+			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
 			return Response.json({
 				ok: true,
 				job,
 				facts,
-				via: via === 'llm' ? 'paste_fallback+llm' : 'paste_fallback',
+				via: assisted.via === 'llm' ? 'url+llm' : 'url'
+			});
+		}
+
+		if (pasted && pasted.length >= 40) {
+			const heuristic = extractJobFromText(pasted, { source: 'paste', url });
+			const assisted = await maybeAssist(heuristic, 'paste', url);
+			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
+			return Response.json({
+				ok: true,
+				job,
+				facts,
+				via: assisted.via === 'llm' ? 'paste_fallback+llm' : 'paste_fallback',
 				warning: fetched.message
 			});
 		}
@@ -64,12 +82,13 @@ export const POST: RequestHandler = async ({ request }) => {
 		// JavaScript shells (InHire and similar) still name the role in the URL slug.
 		if (titleFromJobUrl(url)) {
 			const heuristic = extractJobFromText('', { source: 'url', url });
-			const { job, facts, via } = await maybeAssist(heuristic, 'url', url);
+			const assisted = await maybeAssist(heuristic, 'url', url);
+			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
 			return Response.json({
 				ok: true,
 				job,
 				facts,
-				via: via === 'llm' ? 'url_slug+llm' : 'url_slug',
+				via: assisted.via === 'llm' ? 'url_slug+llm' : 'url_slug',
 				warning: fetched.message
 			});
 		}
@@ -97,11 +116,12 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	const heuristic = extractJobFromText(pasted, { source: 'paste' });
-	const { job, facts, via } = await maybeAssist(heuristic, 'paste');
+	const assisted = await maybeAssist(heuristic, 'paste');
+	const { job, facts } = withManualTitle(assisted.job, assisted.facts);
 	return Response.json({
 		ok: true,
 		job,
 		facts,
-		via: via === 'llm' ? 'paste+llm' : 'paste'
+		via: assisted.via === 'llm' ? 'paste+llm' : 'paste'
 	});
 };

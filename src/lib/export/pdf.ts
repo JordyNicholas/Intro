@@ -431,25 +431,48 @@ export function paintToHtml(paint: PaperPaint): string {
 		.join('');
 }
 
-/** Open the browser print dialog on the same sheet the preview shows. */
+/** Printable document using the same coordinates as the PDF. */
+export function printShellHtml(paint: PaperPaint, title: string): string {
+	const pageName = paint.pageWidth > 600 ? 'letter' : 'A4';
+	const safeTitle = title.replace(/[<>&"]/g, '');
+	return `<!doctype html><html><head><title>${safeTitle}</title><style>
+    @page { size: ${pageName}; margin: 0; }
+    html, body { margin: 0; background: #fff; }
+    article { page-break-after: always; }
+  </style></head><body>${paintToHtml(paint)}</body></html>`;
+}
+
+/**
+ * Open the browser print dialog on the same sheet the PDF uses.
+ * `noopener` returns a window the opener cannot write, so the popup stays about:blank.
+ */
 export async function printLaidOutHtml(options: {
 	html: string;
 	title: string;
 	kind: 'cv' | 'letter';
 }): Promise<void> {
 	if (typeof window === 'undefined') return;
-	const paint =
-		options.kind === 'cv' ? await layoutCvHtml(options.html) : await layoutLetterHtml(options.html);
-	const w = window.open('', '_blank', 'noopener,noreferrer,width=900,height=1100');
+	const w = window.open('', '_blank', 'width=900,height=1100');
 	if (!w) return;
-	const pageName = paint.pageWidth > 600 ? 'Letter' : 'A4';
-	const title = options.title.replace(/[<>&"]/g, '');
-	w.document.write(`<!doctype html><html><head><title>${title}</title><style>
-    @page { size: ${pageName}; margin: 0; }
-    html, body { margin: 0; background: #fff; }
-    article { page-break-after: always; }
-  </style></head><body>${paintToHtml(paint)}</body></html>`);
-	w.document.close();
-	w.focus();
-	w.print();
+	let printed = false;
+	const print = () => {
+		if (printed) return;
+		printed = true;
+		w.focus();
+		w.print();
+	};
+	try {
+		const paint =
+			options.kind === 'cv'
+				? await layoutCvHtml(options.html)
+				: await layoutLetterHtml(options.html);
+		w.document.open();
+		w.document.write(printShellHtml(paint, options.title));
+		w.document.close();
+		w.addEventListener('load', print, { once: true });
+		setTimeout(print, 50);
+		w.opener = null;
+	} catch {
+		w.close();
+	}
 }

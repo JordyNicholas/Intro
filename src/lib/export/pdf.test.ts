@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
-import { buildPdfBytes, layoutPdfLines } from './pdf';
+import { buildPdfBytes, layoutPdfLines, printShellHtml } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
@@ -117,5 +117,23 @@ describe('buildPdfBytes', () => {
 		expect(course).toBeGreaterThanOrEqual(0);
 		expect(date).toBe(course);
 		expect(course).not.toBe(earlier);
+	});
+
+	it('builds a print document with the same text and page size as the PDF', async () => {
+		const paint = await layoutPdfLines({
+			preset: 'cv',
+			templateId: 'br-estrategico',
+			lines: [{ text: 'Ana Exemplo', title: true, bold: true }]
+		});
+		const html = printShellHtml(paint, 'CV');
+		expect(html).toContain('Ana Exemplo');
+		expect(html).toContain('size: A4');
+		expect(html).not.toContain('about:blank');
+		const letter = await layoutPdfLines({
+			preset: 'cv',
+			templateId: 'harvard-college',
+			lines: [{ text: 'Ada Lovelace', title: true, bold: true }]
+		});
+		expect(printShellHtml(letter, 'CV')).toContain('size: letter');
 	});
 });
