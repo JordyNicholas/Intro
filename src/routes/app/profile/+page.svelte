@@ -20,7 +20,12 @@
 	let profile = $state<Profile | null>(null);
 	let busyAction = $state<BusyAction>(null);
 	let error = $state<string | null>(null);
+	let errorOn = $state<BusyAction>(null);
 	let info = $state<string | null>(null);
+	let fileInput = $state<HTMLInputElement | null>(null);
+	let cvPasteButton = $state<HTMLButtonElement | null>(null);
+	let urlButton = $state<HTMLButtonElement | null>(null);
+	let liPasteButton = $state<HTMLButtonElement | null>(null);
 	let pasteCvText = $state('');
 	let pasteLiText = $state('');
 	let url = $state('');
@@ -33,6 +38,36 @@
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
 	const busy = $derived(busyAction !== null);
+	const cvBusy = $derived(busyAction === 'file' || busyAction === 'paste-cv');
+	const liBusy = $derived(busyAction === 'url' || busyAction === 'paste-li');
+
+	function focusImportControl(action: BusyAction) {
+		const target =
+			action === 'file'
+				? fileInput
+				: action === 'paste-cv'
+					? cvPasteButton
+					: action === 'url'
+						? urlButton
+						: action === 'paste-li'
+							? liPasteButton
+							: null;
+		queueMicrotask(() => target?.focus());
+	}
+
+	function failImport(action: Exclude<BusyAction, null>, message: string) {
+		errorOn = action;
+		error = message;
+		queueMicrotask(() => document.getElementById('import-action-error')?.focus());
+	}
+
+	function dismissImportError(next: BusyAction) {
+		const previous = errorOn;
+		const hadError = Boolean(error);
+		error = null;
+		errorOn = null;
+		if (hadError && previous && previous === next) focusImportControl(previous);
+	}
 
 	$effect(() => {
 		if (!browser) return;
@@ -75,7 +110,7 @@
 
 	async function ingestFile(file: File) {
 		busyAction = 'file';
-		error = null;
+		dismissImportError('file');
 		info = null;
 		fileName = file.name;
 		const signal = beginImport();
@@ -91,7 +126,7 @@
 			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body, signal });
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Upload failed.';
+				failImport('file', data.message ?? 'Upload failed.');
 				return;
 			}
 			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
@@ -102,7 +137,7 @@
 					: `Imported from ${file.name}. Add LinkedIn next if it fills gaps — sources merge.${viaNote}`
 			);
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
+			if (!isAbortError(err)) failImport('file', 'Could not reach the ingest endpoint.');
 		} finally {
 			endImport();
 			busyAction = null;
@@ -118,8 +153,9 @@
 
 	async function ingestPaste(kind: 'cv' | 'linkedin') {
 		const text = kind === 'cv' ? pasteCvText : pasteLiText;
-		busyAction = kind === 'cv' ? 'paste-cv' : 'paste-li';
-		error = null;
+		const action = kind === 'cv' ? 'paste-cv' : 'paste-li';
+		busyAction = action;
+		dismissImportError(action);
 		info = null;
 		const signal = beginImport();
 		try {
@@ -136,7 +172,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Paste ingest failed.';
+				failImport(action, data.message ?? 'Paste ingest failed.');
 				return;
 			}
 			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
@@ -148,7 +184,7 @@
 					: `Structured from ${label}. Review fields — you can still add the other source.${viaNote}`
 			);
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
+			if (!isAbortError(err)) failImport(action, 'Could not reach the ingest endpoint.');
 		} finally {
 			endImport();
 			busyAction = null;
@@ -157,7 +193,7 @@
 
 	async function ingestUrl() {
 		busyAction = 'url';
-		error = null;
+		dismissImportError('url');
 		info = null;
 		const signal = beginImport();
 		try {
@@ -174,7 +210,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'URL ingest failed.';
+				failImport('url', data.message ?? 'URL ingest failed.');
 				return;
 			}
 			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
@@ -187,7 +223,7 @@
 						: `Imported from URL. Review fields — add a CV export if gaps remain.${viaNote}`
 			);
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
+			if (!isAbortError(err)) failImport('url', 'Could not reach the ingest endpoint.');
 		} finally {
 			endImport();
 			busyAction = null;
@@ -209,6 +245,7 @@
 		fileName = null;
 		info = 'Profile cleared.';
 		error = null;
+		errorOn = null;
 		panel = 'import';
 	}
 
@@ -226,6 +263,7 @@
 		info =
 			'Loaded John Doe sample profile for demos — replace with your own before a real application.';
 		error = null;
+		errorOn = null;
 		fileName = null;
 	}
 
@@ -303,12 +341,6 @@
 		</div>
 	{/if}
 
-	{#if error}
-		<div class="status-note" data-tone="fail" role="alert">
-			<span class="status-note__label">Import issue</span>
-			{error}
-		</div>
-	{/if}
 	{#if info}
 		<div class="status-note" data-tone="ok" role="status">
 			<span class="status-note__label">Updated</span>
@@ -317,13 +349,7 @@
 	{/if}
 
 	{#if panel === 'import'}
-		<section class="space-y-6" aria-busy={busy}>
-			{#if busy}
-				<BusyBar label="Import in progress" />
-			{/if}
-			{#if busy && importSlow}
-				<button type="button" class="btn-outline" onclick={cancelImport}>Cancel</button>
-			{/if}
+		<section class="space-y-6">
 			<label class="flex items-start gap-3 text-sm text-ink">
 				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
 				<span>
@@ -343,7 +369,16 @@
 				<div
 					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
 					aria-labelledby="import-cv-heading"
+					aria-busy={cvBusy}
 				>
+					{#if cvBusy}
+						<BusyBar label={busyAction === 'file' ? 'Reading file…' : 'Structuring…'} />
+						{#if importSlow}
+							<button type="button" class="btn-outline self-start" onclick={cancelImport}
+								>Cancel</button
+							>
+						{/if}
+					{/if}
 					<div class="space-y-1 border-b border-rule/60 pb-4">
 						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Source A</p>
 						<h2 id="import-cv-heading" class="font-display text-xl font-semibold text-ink">
@@ -362,6 +397,7 @@
 							<label class="file-btn relative">
 								{busyAction === 'file' ? 'Reading file…' : 'Choose file'}
 								<input
+									bind:this={fileInput}
 									type="file"
 									accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 									onchange={onFileChange}
@@ -372,6 +408,18 @@
 								<span class="text-sm text-ink-muted">{fileName}</span>
 							{/if}
 						</div>
+						{#if error && errorOn === 'file'}
+							<p
+								id="import-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">Import issue</span>
+								{error}
+							</p>
+						{/if}
 					</div>
 
 					<div class="space-y-3 border-t border-rule/50 pt-5">
@@ -386,12 +434,25 @@
 						</label>
 						<button
 							type="button"
-							class="btn-primary self-start"
+							class="btn-outline self-start"
+							bind:this={cvPasteButton}
 							disabled={busy || pasteCvText.trim().length < 40}
 							onclick={() => ingestPaste('cv')}
 						>
 							{busyAction === 'paste-cv' ? 'Structuring…' : 'Add CV paste'}
 						</button>
+						{#if error && errorOn === 'paste-cv'}
+							<p
+								id="import-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">Import issue</span>
+								{error}
+							</p>
+						{/if}
 					</div>
 				</div>
 
@@ -399,7 +460,16 @@
 				<div
 					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
 					aria-labelledby="import-li-heading"
+					aria-busy={liBusy}
 				>
+					{#if liBusy}
+						<BusyBar label={busyAction === 'url' ? 'Fetching…' : 'Structuring…'} />
+						{#if importSlow}
+							<button type="button" class="btn-outline self-start" onclick={cancelImport}
+								>Cancel</button
+							>
+						{/if}
+					{/if}
 					<div class="space-y-1 border-b border-rule/60 pb-4">
 						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Source B</p>
 						<h2 id="import-li-heading" class="font-display text-xl font-semibold text-ink">
@@ -428,11 +498,24 @@
 						<button
 							type="button"
 							class="btn-primary self-start"
+							bind:this={urlButton}
 							disabled={busy || !url.trim()}
 							onclick={ingestUrl}
 						>
 							{busyAction === 'url' ? 'Fetching…' : 'Add from URL'}
 						</button>
+						{#if error && errorOn === 'url'}
+							<p
+								id="import-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">Import issue</span>
+								{error}
+							</p>
+						{/if}
 					</div>
 
 					<div class="space-y-3 border-t border-rule/50 pt-5">
@@ -447,12 +530,25 @@
 						</label>
 						<button
 							type="button"
-							class="btn-primary self-start"
+							class="btn-outline self-start"
+							bind:this={liPasteButton}
 							disabled={busy || pasteLiText.trim().length < 40}
 							onclick={() => ingestPaste('linkedin')}
 						>
 							{busyAction === 'paste-li' ? 'Structuring…' : 'Add LinkedIn paste'}
 						</button>
+						{#if error && errorOn === 'paste-li'}
+							<p
+								id="import-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">Import issue</span>
+								{error}
+							</p>
+						{/if}
 					</div>
 				</div>
 			</div>
@@ -683,7 +779,7 @@
 		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
 			<button type="button" class="btn-primary" onclick={persistEdits}>Save profile</button>
 			{#if returnTo === '/app/applications/new'}
-				<a href={resolve('/app/applications/new')} class="btn-primary no-underline"
+				<a href={resolve('/app/applications/new')} class="btn-secondary no-underline"
 					>Continue to job</a
 				>
 			{/if}

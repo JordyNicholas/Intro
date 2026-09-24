@@ -26,6 +26,8 @@
 	} from '$lib/ai/cli-model-list';
 	import { suggestedModelsFor } from '$lib/ai/suggested-models';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { isAbortError, openWait } from '$lib/ux/wait-signal';
+	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { ollamaModelAvailable } from '$lib/ai/ollama';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
@@ -49,6 +51,9 @@
 	let allowExternal = $state(false);
 	let model = $state('');
 	let testing = $state(false);
+	let testSlow = $state(false);
+	let testWait: ReturnType<typeof openWait> | null = null;
+	let testButton = $state<HTMLButtonElement | null>(null);
 	let testResult = $state<ConnectionTestResult | null>(null);
 	let existing = $state<AiConnection | null>(null);
 	let changing = $state(false);
@@ -86,7 +91,13 @@
 		}))
 	);
 	const cliModelView = $derived(
-		prepareCliModelList(cliLiveSuggestions, cliModelQuery, cliModelSort, cliModelPage, CLI_MODEL_PAGE_SIZE)
+		prepareCliModelList(
+			cliLiveSuggestions,
+			cliModelQuery,
+			cliModelSort,
+			cliModelPage,
+			CLI_MODEL_PAGE_SIZE
+		)
 	);
 	const cliModelRangeLabel = $derived.by(() => {
 		const { total, page, items } = cliModelView;
@@ -108,9 +119,9 @@
 	}
 
 	function onCliModelSortChange(value: string) {
-		cliModelSort = (CLI_MODEL_SORT_OPTIONS.some((o) => o.id === value)
-			? value
-			: 'cli') as CliModelSort;
+		cliModelSort = (
+			CLI_MODEL_SORT_OPTIONS.some((o) => o.id === value) ? value : 'cli'
+		) as CliModelSort;
 		cliModelPage = 0;
 	}
 
@@ -187,25 +198,50 @@
 
 	async function runTest() {
 		if (!kind || kind === 'manual') return;
+		const retryingFailure = Boolean(testResult && !testResult.ok);
 		testing = true;
 		testResult = null;
+		if (retryingFailure) {
+			const button = testButton;
+			queueMicrotask(() => button?.focus());
+		}
+		testWait?.finish();
+		testWait = openWait((slow) => {
+			testSlow = slow;
+		});
+		const signal = testWait.signal;
 		try {
 			const response = await fetch('/api/ai/test', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
+				signal,
 				body: JSON.stringify(buildConnection('needs_setup'))
 			});
 			testResult = (await response.json()) as ConnectionTestResult;
-		} catch {
-			testResult = {
-				ok: false,
-				code: 'unreachable',
-				message: 'Could not reach the Intro test endpoint.'
-			};
+		} catch (err) {
+			if (!isAbortError(err)) {
+				testResult = {
+					ok: false,
+					code: 'unreachable',
+					message: 'Could not reach the Intro test endpoint.'
+				};
+			}
 		} finally {
+			testWait?.finish();
+			testWait = null;
 			testing = false;
 		}
 	}
+
+	function cancelTest() {
+		testWait?.cancel();
+	}
+
+	$effect(() => {
+		const result = testResult;
+		if (!result || result.ok) return;
+		queueMicrotask(() => document.getElementById('ai-test-error')?.focus());
+	});
 
 	function goNextFromConnect() {
 		testResult = null;
@@ -380,7 +416,7 @@
 		{#key step}
 			<div class="motion-rise">
 				{#if step === 'kind'}
-					<div class="grid gap-3" role="list">
+					<div class="flex flex-col" role="list">
 						{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
 							<button
 								type="button"
@@ -394,7 +430,7 @@
 						{/each}
 					</div>
 				{:else if step === 'provider'}
-					<div class="grid gap-3">
+					<div class="flex flex-col">
 						{#each providers as p (p.id)}
 							<button
 								type="button"
@@ -746,53 +782,59 @@
 						</div>
 					</div>
 				{:else if step === 'test'}
-					<div class="space-y-4">
+					<div class="space-y-4" aria-busy={testing}>
 						<p class="text-sm text-ink-muted">
 							We send a tiny JSON ping through your provider. Confirm stays locked until the test
 							passes.
 						</p>
-						{#if testResult}
-							<div
-								class="status-note"
-								data-tone={testResult.ok ? 'ok' : 'fail'}
-								role={testResult.ok ? 'status' : 'alert'}
-							>
-								{#if testResult.ok}
-									<span class="status-note__label">Connected</span>
-									<span
-										>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span
-									>
-								{:else}
-									<span class="status-note__label">Couldn’t connect</span>
-									<span>{testResult.message}</span>
-									{#if testResult.code}
-										<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
-									{/if}
-									{#if testResult.detail}
-										<div class="mt-3 space-y-1">
-											<span class="block text-sm font-medium text-ink">Provider response</span>
-											<pre
-												class="max-h-48 overflow-auto whitespace-pre-wrap break-words border border-rule/70 bg-vellum/40 px-3 py-2 font-mono text-xs text-ink"
-											>{testResult.detail}</pre>
-										</div>
-									{/if}
-								{/if}
-							</div>
+						{#if testing}
+							<BusyBar label="Testing…" />
 						{/if}
 						<div class="flex flex-wrap gap-3">
 							<button type="button" class="btn-secondary" onclick={back}>Back</button>
-							<button type="button" class="btn-secondary" onclick={runTest} disabled={testing}>
-								{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
-							</button>
 							<button
 								type="button"
-								class="btn-primary"
+								class={testResult?.ok ? 'btn-secondary' : 'btn-primary'}
+								onclick={runTest}
+								disabled={testing}
+								bind:this={testButton}
+							>
+								{testing ? 'Testing…' : testResult ? 'Retest' : 'Run test'}
+							</button>
+							{#if testing && testSlow}
+								<button type="button" class="btn-outline" onclick={cancelTest}>Cancel</button>
+							{/if}
+							<button
+								type="button"
+								class={testResult?.ok ? 'btn-primary' : 'btn-secondary'}
 								disabled={!testResult?.ok}
 								onclick={() => (stepIndex = steps.indexOf('confirm'))}
 							>
 								Continue
 							</button>
 						</div>
+						{#if testResult?.ok}
+							<div class="status-note" data-tone="ok" role="status">
+								<span class="status-note__label">Connected</span>
+								<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span
+								>
+							</div>
+						{:else if testResult}
+							<p id="ai-test-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
+								<span class="status-note__label">Couldn’t connect</span>
+								<span>{testResult.message}</span>
+								{#if testResult.code}
+									<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
+								{/if}
+							</p>
+							{#if testResult.detail}
+								<div class="space-y-1">
+									<span class="block text-sm font-medium text-ink">Provider response</span>
+									<pre
+										class="max-h-48 overflow-auto whitespace-pre-wrap break-words border border-rule/70 bg-vellum/40 px-3 py-2 font-mono text-xs text-ink">{testResult.detail}</pre>
+								</div>
+							{/if}
+						{/if}
 					</div>
 				{:else if step === 'confirm'}
 					<div class="space-y-4">
