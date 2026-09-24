@@ -254,47 +254,53 @@
 			</p>
 		{/if}
 
-		<ul class="space-y-10">
-			{#each templates.filter((t) => t.kind === 'curated') as tpl (tpl.id)}
-				<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
-					<div class="shrink-0 space-y-1">
-						<TemplatePreview template={tpl} size="md" onOpenSample={() => (sampleTemplate = tpl)} />
-						<p class="text-xs text-ink-muted">Click for sample</p>
-					</div>
-					<div class="min-w-0 flex-1 space-y-3">
-						<div class="flex flex-wrap items-start justify-between gap-3">
-							<div class="space-y-1">
-								<h2 class="font-display text-xl font-semibold">{tpl.name}</h2>
-								<p class="text-sm text-ink-muted">{tpl.description}</p>
-							</div>
-							<button
-								type="button"
-								class={preferredId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
-								onclick={() => selectPreferred(tpl.id)}
-							>
-								{preferredId === tpl.id ? 'Default' : 'Use as default'}
-							</button>
+		<div class="content-fade">
+			<ul class="space-y-10">
+				{#each templates.filter((t) => t.kind === 'curated') as tpl (tpl.id)}
+					<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
+						<div class="shrink-0 space-y-1">
+							<TemplatePreview
+								template={tpl}
+								size="md"
+								onOpenSample={() => (sampleTemplate = tpl)}
+							/>
+							<p class="text-xs text-ink-muted">Click for sample</p>
 						</div>
-						<p class="text-xs text-ink-muted">
-							{tpl.sections.join(' → ') || '(empty)'} · density {tpl.density} · {tpl.headingStyle}
-							headings
-						</p>
-						{#if tpl.source}
-							<p class="text-xs text-ink-muted leading-relaxed">
-								Source: {tpl.source.name} — {tpl.source.org}.
-								<a
-									class="text-accent"
-									href={tpl.source.url}
-									target="_blank"
-									rel="external noreferrer">{tpl.source.url}</a
+						<div class="min-w-0 flex-1 space-y-3">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="space-y-1">
+									<h2 class="font-display text-xl font-semibold">{tpl.name}</h2>
+									<p class="text-sm text-ink-muted">{tpl.description}</p>
+								</div>
+								<button
+									type="button"
+									class={preferredId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
+									onclick={() => selectPreferred(tpl.id)}
 								>
+									{preferredId === tpl.id ? 'Default' : 'Use as default'}
+								</button>
+							</div>
+							<p class="text-xs text-ink-muted">
+								{tpl.sections.join(' → ') || '(empty)'} · density {tpl.density} · {tpl.headingStyle}
+								headings
 							</p>
-							<p class="text-xs text-ink-muted italic">{tpl.source.notes}</p>
-						{/if}
-					</div>
-				</li>
-			{/each}
-		</ul>
+							{#if tpl.source}
+								<p class="text-xs text-ink-muted leading-relaxed">
+									Source: {tpl.source.name} — {tpl.source.org}.
+									<a
+										class="text-accent"
+										href={tpl.source.url}
+										target="_blank"
+										rel="external noreferrer">{tpl.source.url}</a
+									>
+								</p>
+								<p class="text-xs text-ink-muted italic">{tpl.source.notes}</p>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</div>
 
 		<details
 			class="group border-t border-rule/70 pt-8"
@@ -306,9 +312,7 @@
 			<summary
 				class="cursor-pointer list-none font-display text-xl font-semibold text-ink marker:content-none [&::-webkit-details-marker]:hidden"
 			>
-				<span class="border-b border-transparent transition-colors group-open:border-accent"
-					>Build your own</span
-				>
+				<span class="border-b border-transparent group-open:border-accent">Build your own</span>
 				<span class="mt-1 block text-sm font-serif font-normal text-ink-muted">
 					Blank section order or upload a CV to infer a model (structure only — not a layout clone).
 				</span>
@@ -495,6 +499,18 @@
 				>
 			{/if}
 			<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
+		</div>
+	</div>
+{:else}
+	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
+		<div class="space-y-2">
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
+		</div>
+		<div class="list-skeleton" aria-busy="true">
+			<span class="list-skeleton__row" aria-hidden="true"></span>
+			<span class="list-skeleton__row" aria-hidden="true"></span>
+			<span class="list-skeleton__row" aria-hidden="true"></span>
 		</div>
 	</div>
 {/if}

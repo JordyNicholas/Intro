@@ -44,7 +44,7 @@ describe('new application task', () => {
 describe('other screens, one filled action', () => {
 	it('keeps AI setup as one step, a list of kinds, and the failure on the test button', () => {
 		const page = read('src/routes/setup/ai/+page.svelte');
-		expect(page).toContain('motion-rise');
+		expect(page).not.toContain('motion-rise');
 		const kind = between(page, "step === 'kind'", "step === 'provider'");
 		expect(kind).toContain('role="list"');
 		expect(kind).not.toContain('grid');

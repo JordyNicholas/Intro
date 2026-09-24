@@ -1,0 +1,144 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	DEFAULT_EFFECTS_MS,
+	FAST_EFFECTS_MS,
+	dialogFade,
+	shouldFadeRoute,
+	standardDefaultEffects,
+	standardFastEffects
+} from './motion';
+
+const root = resolve(import.meta.dirname, '../../..');
+
+function read(path: string): string {
+	return readFileSync(resolve(root, path), 'utf8');
+}
+
+describe('route fade', () => {
+	it('fades between studio screens and stays still on the first open', () => {
+		expect(shouldFadeRoute(null, '/app')).toBe(false);
+		expect(shouldFadeRoute('/', '/app')).toBe(false);
+		expect(shouldFadeRoute('/', '/setup/ai')).toBe(false);
+		expect(shouldFadeRoute('/app', '/app')).toBe(false);
+		expect(shouldFadeRoute('/app', '/app/profile')).toBe(true);
+		expect(shouldFadeRoute('/app', '/app/templates')).toBe(true);
+		expect(shouldFadeRoute('/app/templates', '/app/applications/job-1')).toBe(true);
+		expect(shouldFadeRoute('/app/applications/job-1', '/setup/ai')).toBe(true);
+		expect(shouldFadeRoute('/setup/ai', '/')).toBe(false);
+	});
+});
+
+describe('effects curves', () => {
+	it('starts and ends on the unit interval without overshoot', () => {
+		for (const ease of [standardFastEffects, standardDefaultEffects]) {
+			expect(ease(0)).toBe(0);
+			expect(ease(1)).toBe(1);
+			for (let i = 0; i <= 20; i++) {
+				const y = ease(i / 20);
+				expect(y).toBeGreaterThanOrEqual(0);
+				expect(y).toBeLessThanOrEqual(1);
+			}
+		}
+	});
+});
+
+describe('dialog fade', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('uses 200ms unless reduced motion is set', () => {
+		expect(dialogFade().duration).toBe(DEFAULT_EFFECTS_MS);
+		expect(FAST_EFFECTS_MS).toBe(150);
+
+		vi.stubGlobal('window', {
+			matchMedia: (query: string) => ({ matches: query.includes('reduce') })
+		});
+		expect(dialogFade().duration).toBe(0);
+	});
+});
+
+describe('motion on the screens', () => {
+	const css = read('src/app.css');
+	const landing = read('src/routes/+page.svelte');
+	const layout = read('src/routes/+layout.svelte');
+	const working = [
+		'src/routes/app/+page.svelte',
+		'src/routes/app/profile/+page.svelte',
+		'src/routes/app/templates/+page.svelte',
+		'src/routes/app/applications/[id]/+page.svelte',
+		'src/routes/setup/ai/+page.svelte'
+	];
+
+	it('keeps reduced motion in force and drops entrance travel', () => {
+		expect(css).toContain('animation-duration: 0.01ms !important;');
+		expect(css).toContain('transition-duration: 0.01ms !important;');
+		expect(css).not.toContain('translateY');
+		expect(css).not.toContain('mark-draw');
+		expect(css).not.toContain('motion-rise');
+		expect(css).not.toContain('1.06');
+		expect(css).toContain('cubic-bezier(0.34, 0.8, 0.34, 1)');
+		expect(css).toContain('cubic-bezier(0.31, 0.94, 0.34, 1)');
+		expect(css).toContain('opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1)');
+		expect(css).toContain('transition-duration: 0s;');
+	});
+
+	it('fades the landing hero only, and leaves the steps still', () => {
+		expect(landing).toContain('class="motion-fade ');
+		expect(landing).not.toContain('motion-rise');
+		expect(landing).not.toContain('motion-mark');
+		const how = landing.slice(landing.indexOf('id="how"'));
+		expect(how).not.toContain('motion-fade');
+		expect(how).not.toContain('animation-delay');
+		expect(read('src/lib/components/brand/BrandMark.svelte')).not.toContain('motion-mark');
+		expect(layout).toContain('class:route-fade={fadeRoute}');
+		expect(layout).toContain('<BrandLockup size="sm" />');
+	});
+
+	it('does not rise on working screens', () => {
+		for (const path of working) {
+			const page = read(path);
+			expect(page).not.toContain('motion-rise');
+			expect(page).not.toContain('motion-mark');
+			expect(page).not.toContain('motion-fade');
+		}
+	});
+
+	it('fades a pane swap only below the expanded breakpoint', () => {
+		const desk = read('src/routes/app/applications/[id]/+page.svelte');
+		expect(desk).toContain('class:desk-panes--swap={paneSwap}');
+		expect(desk).toContain('paneSwap = true');
+		expect(desk).toContain('paneSwap = false');
+		const narrow = css.slice(css.indexOf('@media (max-width: 839px)'));
+		expect(narrow).toContain(".desk-panes--swap[data-pane='draft'] .desk-panes__primary");
+		expect(narrow).toContain('fade-in 200ms');
+		expect(css.slice(0, css.indexOf('@media (max-width: 839px)'))).not.toContain(
+			'desk-panes--swap'
+		);
+	});
+
+	it('pulses placeholders on the short lists and fades the indicator', () => {
+		expect(read('src/routes/app/+page.svelte')).toContain('list-skeleton');
+		expect(read('src/routes/app/+page.svelte')).toContain('content-fade');
+		expect(read('src/routes/app/templates/+page.svelte')).toContain('list-skeleton');
+		expect(read('src/routes/app/templates/+page.svelte')).toContain('content-fade');
+		expect(read('src/routes/app/profile/+page.svelte')).not.toContain('skeleton');
+		expect(read('src/routes/app/applications/[id]/+page.svelte')).not.toContain('skeleton');
+		expect(read('src/lib/components/BusyBar.svelte')).toContain('motion-indicator');
+		expect(css).toContain('animation: skeleton-pulse');
+		expect(css).toContain('animation: none !important;');
+	});
+
+	it('fades the sample dialog and leaves the paper preview still', () => {
+		const dialog = read('src/lib/components/cv/SampleCvDialog.svelte');
+		expect(dialog).toContain('transition:fade={dialogFade()}');
+		expect(dialog).toContain('paper-sheet');
+		expect(dialog).not.toContain('scale');
+		const preview = read('src/lib/components/cv/TemplatePreview.svelte');
+		expect(preview).not.toContain('transition:');
+		expect(preview).not.toContain('animation');
+		expect(read('src/lib/components/LetterEditor.svelte')).not.toContain('paper-sheet');
+	});
+});

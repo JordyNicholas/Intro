@@ -23,7 +23,6 @@
 >
 	<!-- Opening line / doorway — first stroke of a letter -->
 	<path
-		class="motion-mark"
 		d="M7 26 V8.5 C7 7.1 8.1 6 9.5 6 H22.5"
 		stroke="currentColor"
 		stroke-width="2.25"

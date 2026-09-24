@@ -69,6 +69,7 @@
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
 	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
 	let pane = $state<'draft' | 'facts'>('facts');
+	let paneSwap = $state(false);
 	/** Generate and the editors stay closed until the person leaves the review task. */
 	let advanced = $state(false);
 	let openedAppId = '';
@@ -200,6 +201,7 @@
 		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
 		advanced = hasDraft || pastReview;
 		pane = advanced ? 'draft' : 'facts';
+		paneSwap = false;
 	});
 
 	async function focusHeading(id: string) {
@@ -211,12 +213,14 @@
 		if (!reviewDone) return;
 		advanced = true;
 		pane = 'draft';
+		paneSwap = true;
 		void focusHeading('generate-heading');
 	}
 
 	function toggleDeskPane() {
 		const next = pane === 'draft' ? 'facts' : 'draft';
 		pane = next;
+		paneSwap = true;
 		void focusHeading(next === 'draft' ? 'generate-heading' : 'facts-heading');
 	}
 
@@ -696,7 +700,11 @@
 				</p>
 			{/if}
 
-			<div class="desk-panes" data-pane={advanced ? pane : 'facts'}>
+			<div
+				class="desk-panes"
+				class:desk-panes--swap={paneSwap}
+				data-pane={advanced ? pane : 'facts'}
+			>
 				{#if advanced}
 					<button type="button" class="btn-outline desk-switch" onclick={toggleDeskPane}>
 						{pane === 'draft' ? copy.showFacts : copy.showDraft}

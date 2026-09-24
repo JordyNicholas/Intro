@@ -1,0 +1,72 @@
+/** Standard scheme, effects tokens. Opacity only — these curves do not overshoot. */
+
+export const FAST_EFFECTS_MS = 150;
+export const DEFAULT_EFFECTS_MS = 200;
+
+const fastEffects = cubicBezier(0.31, 0.94, 0.34, 1);
+const defaultEffects = cubicBezier(0.34, 0.8, 0.34, 1);
+
+export function standardFastEffects(t: number): number {
+	return fastEffects(clampUnit(t));
+}
+
+export function standardDefaultEffects(t: number): number {
+	return defaultEffects(clampUnit(t));
+}
+
+export function prefersReducedMotion(): boolean {
+	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+	return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Sample dialog. 200ms in and out. Duration 0 when reduced motion is on. */
+export function dialogFade(): { duration: number; easing: (t: number) => number } {
+	return {
+		duration: prefersReducedMotion() ? 0 : DEFAULT_EFFECTS_MS,
+		easing: standardDefaultEffects
+	};
+}
+
+/** Fade the studio main region only when moving between studio screens. */
+export function shouldFadeRoute(previous: string | null, next: string): boolean {
+	if (previous === null || previous === next) return false;
+	return isStudioPath(previous) && isStudioPath(next);
+}
+
+function isStudioPath(path: string): boolean {
+	return path.startsWith('/app') || path.startsWith('/setup');
+}
+
+function clampUnit(t: number): number {
+	if (t <= 0) return 0;
+	if (t >= 1) return 1;
+	return t;
+}
+
+/** Solve y for x on a cubic bezier. Control points stay inside the unit square for effects. */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+	const cx = 3 * x1;
+	const bx = 3 * (x2 - x1) - cx;
+	const ax = 1 - cx - bx;
+	const cy = 3 * y1;
+	const by = 3 * (y2 - y1) - cy;
+	const ay = 1 - cy - by;
+
+	const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t;
+	const sampleY = (t: number) => ((ay * t + by) * t + cy) * t;
+	const sampleDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+
+	return (x: number) => {
+		if (x <= 0) return 0;
+		if (x >= 1) return 1;
+		let t = x;
+		for (let i = 0; i < 8; i++) {
+			const dx = sampleX(t) - x;
+			const slope = sampleDX(t);
+			if (Math.abs(dx) < 1e-6) break;
+			if (Math.abs(slope) < 1e-6) break;
+			t -= dx / slope;
+		}
+		return sampleY(t);
+	};
+}

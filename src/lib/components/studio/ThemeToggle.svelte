@@ -112,10 +112,6 @@
 		font-family: var(--font-serif);
 		font-size: 0.8rem;
 		letter-spacing: 0.04em;
-		transition:
-			color 0.15s ease,
-			border-color 0.15s ease,
-			background-color 0.15s ease;
 	}
 
 	.theme-toggle:hover {

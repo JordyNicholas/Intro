@@ -289,30 +289,25 @@ label.file-btn:has(input:disabled) {
 	}
 }
 
-@keyframes rise {
+@keyframes fade-in {
 	from {
 		opacity: 0;
-		transform: translateY(0.75rem);
 	}
 	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-
-@keyframes mark-draw {
-	from {
-		stroke-dashoffset: 120;
-		opacity: 0.4;
-	}
-	to {
-		stroke-dashoffset: 0;
 		opacity: 1;
 	}
 }
 
-.motion-rise {
-	animation: rise 0.32s ease-out both;
+/* Opacity only. Standard default effects, 200ms. No travel. */
+.motion-fade,
+.route-fade,
+.content-fade {
+	animation: fade-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1) both;
+}
+
+/* Loading indicator appearing. Standard fast effects, 150ms. */
+.motion-indicator {
+	animation: fade-in 150ms cubic-bezier(0.31, 0.94, 0.34, 1) both;
 }
 
 .busy-bar {
@@ -347,23 +342,32 @@ label.file-btn:has(input:disabled) {
 		transform: none !important;
 		width: 100%;
 	}
+
+	.list-skeleton__row {
+		animation: none !important;
+	}
 }
 
-.motion-rise-delay-1 {
-	animation-delay: 0.08s;
+@keyframes skeleton-pulse {
+	from {
+		opacity: 0.45;
+	}
+	to {
+		opacity: 1;
+	}
 }
 
-.motion-rise-delay-2 {
-	animation-delay: 0.16s;
+.list-skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
 }
 
-.motion-rise-delay-3 {
-	animation-delay: 0.24s;
-}
-
-.motion-mark {
-	stroke-dasharray: 120;
-	animation: mark-draw 1s ease-out both;
+.list-skeleton__row {
+	display: block;
+	height: 2.75rem;
+	background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+	animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
 }
 
 /* State layer: one overlay in the content color. Hover 8% fades; focus and press are 10%. */
@@ -372,7 +376,8 @@ label.file-btn:has(input:disabled) {
 .btn-secondary,
 .chip-btn,
 .chip-btn-active,
-.file-btn {
+.file-btn,
+.theme-toggle {
 	position: relative;
 	isolation: isolate;
 }
@@ -382,14 +387,15 @@ label.file-btn:has(input:disabled) {
 .btn-secondary::after,
 .chip-btn::after,
 .chip-btn-active::after,
-.file-btn::after {
+.file-btn::after,
+.theme-toggle::after {
 	content: '';
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 	background: currentColor;
 	opacity: 0;
-	transition: opacity 120ms ease;
+	transition: opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
 }
 
 .btn-primary:hover:not(:disabled)::after,
@@ -397,7 +403,8 @@ label.file-btn:has(input:disabled) {
 .btn-secondary:hover:not(:disabled)::after,
 .chip-btn:hover:not(:disabled)::after,
 .chip-btn-active:hover:not(:disabled)::after,
-.file-btn:hover:not(:has(input:disabled))::after {
+.file-btn:hover:not(:has(input:disabled))::after,
+.theme-toggle:hover:not(:disabled)::after {
 	opacity: 0.08;
 }
 
@@ -406,7 +413,8 @@ label.file-btn:has(input:disabled) {
 .btn-secondary:focus-visible:not(:disabled)::after,
 .chip-btn:focus-visible:not(:disabled)::after,
 .chip-btn-active:focus-visible:not(:disabled)::after,
-.file-btn:has(:focus-visible):not(:has(input:disabled))::after {
+.file-btn:has(:focus-visible):not(:has(input:disabled))::after,
+.theme-toggle:focus-visible:not(:disabled)::after {
 	opacity: 0.1;
 }
 
@@ -415,7 +423,8 @@ label.file-btn:has(input:disabled) {
 .btn-secondary:active:not(:disabled)::after,
 .chip-btn:active:not(:disabled)::after,
 .chip-btn-active:active:not(:disabled)::after,
-.file-btn:active:not(:has(input:disabled))::after {
+.file-btn:active:not(:has(input:disabled))::after,
+.theme-toggle:active:not(:disabled)::after {
 	opacity: 0.1;
 	transition-duration: 0s;
 }
@@ -512,5 +521,11 @@ label.file-btn:has(input:disabled) {
 	.desk-panes[data-pane='draft'] .desk-panes__support,
 	.desk-panes[data-pane='facts'] .desk-panes__primary {
 		display: none;
+	}
+
+	/* Pane swap only. Fade, no slide. Wide desks do not use this. */
+	.desk-panes--swap[data-pane='draft'] .desk-panes__primary,
+	.desk-panes--swap[data-pane='facts'] .desk-panes__support {
+		animation: fade-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1) both;
 	}
 }

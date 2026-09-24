@@ -56,26 +56,26 @@
 		class="mx-auto flex w-full max-w-5xl min-h-[calc(100dvh-4.5rem)] flex-col justify-center px-4 pb-20 pt-6 sm:px-6 sm:pb-24"
 	>
 		<div class="flex flex-col items-start gap-8 sm:gap-10">
-			<div class="motion-rise">
+			<div class="motion-fade flex flex-col items-start gap-8 sm:gap-10">
 				<BrandLockup size="hero" />
-			</div>
 
-			<div class="motion-rise motion-rise-delay-1 max-w-2xl space-y-4">
-				<h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-					Turn one profile into role-fit introductions.
-				</h1>
-				<p class="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-					CV and cover letter, tailored to the job — on your terms. You bring the AI; Intro keeps
-					the facts yours.
-				</p>
-				{#if configured}
-					<p class="text-sm text-ink-muted" role="status">
-						{connectionLabel(connection)} — your connection is saved in this browser.
+				<div class="max-w-2xl space-y-4">
+					<h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+						Turn one profile into role-fit introductions.
+					</h1>
+					<p class="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
+						CV and cover letter, tailored to the job — on your terms. You bring the AI; Intro keeps
+						the facts yours.
 					</p>
-				{/if}
+					{#if configured}
+						<p class="text-sm text-ink-muted" role="status">
+							{connectionLabel(connection)} — your connection is saved in this browser.
+						</p>
+					{/if}
+				</div>
 			</div>
 
-			<div class="motion-rise motion-rise-delay-2 flex flex-wrap items-center gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				{#if configured}
 					<a href={resolve('/app')} class="btn-primary no-underline">Open studio</a>
 					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">Change AI settings</a>
@@ -87,7 +87,7 @@
 		</div>
 	</section>
 
-	<section id="how" class="motion-rise motion-rise-delay-3 border-t border-rule/70">
+	<section id="how" class="border-t border-rule/70">
 		<div class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-14 sm:px-6 sm:py-16">
 			<div class="max-w-2xl space-y-3">
 				<h2 class="font-display text-2xl font-semibold tracking-tight text-accent sm:text-3xl">
