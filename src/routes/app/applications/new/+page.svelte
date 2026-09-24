@@ -38,6 +38,7 @@
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
 	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
 	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
+	import { loadStudioLang } from '$lib/ux/studio-lang';
 
 	const STEP_META = [
 		{ id: 'job' as const, label: 'Job' },
@@ -74,7 +75,9 @@
 		const letterPt =
 			outs.includes('letter') &&
 			(getLetterTemplate(letterId).defaultLang ?? 'en') === 'pt';
-		return cvPt || letterPt ? 'pt' : 'en';
+		// BR / PT models win; otherwise use studio preference (GQ-L6).
+		if (cvPt || letterPt) return 'pt';
+		return loadStudioLang();
 	}
 
 	function snapshot(): Omit<WizardDraft, 'updatedAt'> {

@@ -39,8 +39,20 @@ Do **not** confirm:
 - Saving / continuing within the same flow
 - Navigating when there is no dirty state
 - Opening Browse templates (draft is persisted to `sessionStorage`)
+- Changing **studio** language (header EN/PT) — only affects assist defaults and new-app suggestions
 
 Message shape: short reason + “Continue and leave this progress behind?”
+
+---
+
+## Studio language preference
+
+Header **Lang EN/PT** (`intro-studio-lang-v1`) is the studio default for:
+
+- Profile AI assist (`lang` on ingest-file / paste / url)
+- New-application language suggestions when CV/letter models do not already imply PT
+
+It does **not** change an open application’s `Application.lang`. That remains the one language for briefing, generate, and revise.
 
 ---
 
@@ -82,7 +94,7 @@ Application detail (`/app/applications/[id]`) is one desk, not a dashboard:
 1. **Shared top** — job label, outputs, fact counts, and **one** EN/PT language control (whole pipeline).
 2. **1 · Facts** — metadata chips + narrative approve/reject; Approve all only when narrative is proposed.
 3. **2 · Generate** — CV \| letter columns (`lg:grid-cols-2` when both outputs); model pickers + generate/regenerate per column.
-4. **3 · Edit & export** — same column layout; always visible. Missing drafts show a dashed empty state with **Generate … now** (same interrupt rules as regenerate). Export buttons appear only after that column has HTML.
+4. **3 · Edit & export** — same column layout; always visible. Missing drafts show a dashed empty state with **Generate … now** (same interrupt rules as regenerate). Export buttons appear only after that column has HTML. Soft **Length** note when a CV may exceed one page (heuristic from density — no truncation).
 
 Language and facts stay above the columns so neither CV nor letter owns process settings.
 

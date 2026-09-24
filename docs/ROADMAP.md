@@ -90,7 +90,7 @@ Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation
 
 ## Remaining / follow-ups
 
-Generate-quality track (language, content truth, model-derived chrome, **application desk UX**): [`backlog/generate-quality.md`](./backlog/generate-quality.md). Phases 1–4 close that backlog; OOS rows remain follow-ups.
+Generate-quality Phases 1–4 + OOS follow-ups (studio lang, soft one-page warn, deeper e2e): [`backlog/generate-quality.md`](./backlog/generate-quality.md). Permanent skips stay listed there / under **Skipped for v1+** above.
 
 Also see **Deferred — after Phases 1–4** above for older polish IDs.
 

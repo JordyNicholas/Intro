@@ -1,15 +1,17 @@
 # Generate quality backlog
 
-**Status:** Living plan after #45 (soft-wrap, `Company:` leak filter, two-column application UX).  
+**Status:** Phases 1–4 **done**. Actionable OOS follow-ups in this PR; permanent skips remain listed below.  
 **Companions:** [`ROADMAP.md`](./ROADMAP.md) · [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`howto/04-use-the-app.md`](./howto/04-use-the-app.md)
 
-This file tracks the remaining work from generate-quality feedback (unusable CV/letter formatting, wrong/misaligned content, EN–PT mixing, application desk UX). Prefer this over chat history when picking the next PR.
+This file tracked generate-quality feedback (formatting, misaligned content, EN–PT mixing, desk UX). Prefer ROADMAP + this file over chat history when picking the next PR.
 
 ---
 
 ## Product rule (locked)
 
 **One language per application.** `Application.lang` (`en` | `pt`) drives the whole application pipeline: wizard → company briefing → CV generate → letter generate → in-place revise. Not dual CV/letter chips.
+
+Studio-global language (`intro-studio-lang-v1`) is separate: it seeds **profile AI assist** and **new-application language suggestions** when models do not already imply PT. It does not override an open application’s `lang`.
 
 ---
 
@@ -37,8 +39,6 @@ This file tracks the remaining work from generate-quality feedback (unusable CV/
 
 ### Phase 3 — Document design _(derive from models)_ _(done — #48)_
 
-Document look must come from the **chosen CV / letter model** where the model already defines visual or structural parameters — not a one-size generic sheet.
-
 | ID | Item | Model fields to honor |
 | --- | --- | --- |
 | GQ-D1 | Shared paper chrome (margins, type scale, list rhythm) with **model overrides** | **Done** — `export/doc-chrome.ts` |
@@ -47,42 +47,47 @@ Document look must come from the **chosen CV / letter model** where the model al
 | GQ-D4 | DOCX structure follows the same model-derived blocks | **Done** — spacing from length/density |
 | GQ-D5 | Optional: extend models with explicit design tokens later | Deferred — density/headingStyle sufficient for now |
 
-**Rule for Phase 3:** If a model already expresses a design knob, builders and exporters must read it. Do not invent a parallel design system that ignores templates.
-
-### Phase 4 — Application desk UX _(this PR)_
+### Phase 4 — Application desk UX _(done — #49)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
-| GQ-U1 | Shared top = job + **one language** + facts; columns = CV \| letter | **Done** — hero language chips; facts → generate → edit; dual columns on `lg+` |
-| GQ-U2 | Per-column empty states / regenerate interrupts | **Done** — dashed empty panels + Generate now; confirm on regenerate, model change, language change |
-| GQ-U3 | HOWTO + UX conventions for two-column desk | **Done** — no screenshot asset required |
+| GQ-U1 | Shared top = job + **one language** + facts; columns = CV \| letter | **Done** |
+| GQ-U2 | Per-column empty states / regenerate interrupts | **Done** |
+| GQ-U3 | HOWTO + UX conventions for two-column desk | **Done** |
 
 ---
 
-## Out of scope (still needed elsewhere — backlog only)
+## Follow-ups from OOS _(this PR)_
 
-These stay **out of the generate-quality phases** but are tracked so they are not forgotten. They are not blockers for Phases 1–4 unless noted.
+| ID | Item | Notes |
+| --- | --- | --- |
+| **GQ-L6** (was OOS-7) | Studio-global language preference | **Done** — `intro-studio-lang-v1` + header toggle; profile assist + wizard seed |
+| **OOS-8** (soft half) | Soft one-page CV warn | **Done** — `cv/page-warn.ts`; no truncation |
+| **OOS-10** | Deeper generate/export e2e | **Done** — CV+letter generate + dual export chrome |
 
-| ID | Item | Why out of scope here | Needed when |
-| --- | --- | --- | --- |
-| **OOS-1** | Pixel-perfect clones of Harvard / Europass / BR PDF samples | Copyright + endless polish; models are structural references | Never as a v1 goal; optional “inspiration” only |
-| **OOS-2** | Mixed-language packs (EN CV + PT letter in one application) | Conflicts with whole-process `lang` rule | Only if product later adds explicit multi-pack applications |
-| **OOS-3** | Editable PDF round-trip | Stack lock: TipTap HTML → export; no PDF editing | Post-v1 if users demand |
-| **OOS-4** | Replacing TipTap / pdf-lib | Stack decision | Only with a new ADR |
-| **OOS-5** | Career-coach chat / multi-agent / RAG LinkedIn scrape | Product spine is generate→edit, not chat | Explicitly skipped |
-| **OOS-6** | Auto-send / apply-on-user’s-behalf | Trust + compliance | Not planned |
-| **OOS-7** | Studio-global language preference independent of applications | Phase 1 scopes lang to the application; profile ingest may still default EN | Follow-up after Phase 1 if PT-first users need profile assist in PT without an open app (**GQ-L6** candidate) |
-| **OOS-8** | One-page hard enforcement / automatic truncation | Guidance + optional warn only in Phase 3 | Soft warn OK; hard crop invents omissions |
-| **OOS-9** | Signed installers / release secrets | Release track on ROADMAP | Unrelated to generate quality |
-| **OOS-10** | Deeper generate/export e2e beyond current Playwright | P5 done for smoke; expand when Phase 3 chrome stabilizes | After GQ-D* |
+---
+
+## Permanent skips (do not implement)
+
+| ID | Item | Why |
+| --- | --- | --- |
+| **OOS-1** | Pixel-perfect Harvard / Europass / BR PDF clones | Copyright + endless polish; models are structural references |
+| **OOS-2** | Mixed-language packs (EN CV + PT letter) | Conflicts with whole-process `lang` rule |
+| **OOS-3** | Editable PDF round-trip | Stack lock: TipTap HTML → export |
+| **OOS-4** | Replacing TipTap / pdf-lib | Needs a new ADR |
+| **OOS-5** | Career-coach chat / multi-agent / RAG LinkedIn scrape | Product spine is generate→edit |
+| **OOS-6** | Auto-send / apply-on-user’s-behalf | Trust + compliance |
+| **OOS-8** (hard half) | One-page hard enforcement / automatic truncation | Invents omissions; soft warn only |
+| **OOS-9** | Signed installers / release secrets | Release track on ROADMAP — needs maintainer secrets |
 
 ---
 
 ## Suggested PR order
 
-1. **Phase 1** — `Application.lang` end-to-end — **done (#46)**  
-2. **Phase 2** — content truth + fixtures — **done (#47)**  
-3. **Phase 3** — model-derived document craft — **done (#48)**  
-4. **Phase 4** leftovers — desk polish — **this PR**  
+1. Phase 1 — **done (#46)**  
+2. Phase 2 — **done (#47)**  
+3. Phase 3 — **done (#48)**  
+4. Phase 4 — **done (#49)**  
+5. OOS follow-ups (GQ-L6, soft OOS-8, OOS-10) — **this PR**  
 
-Update status in this file when a phase ships. Generate-quality Phases 1–4 close this track; remaining work lives in Out of scope / ROADMAP.
+Generate-quality track is closed after this PR aside from permanent skips above.

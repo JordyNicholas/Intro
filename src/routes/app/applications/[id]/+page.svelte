@@ -23,6 +23,7 @@
 	import { debounce } from '$lib/ux/debounce';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 	import { formatMetadataFact, partitionCompanyFacts } from '$lib/text/claims';
+	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
@@ -62,6 +63,11 @@
 	);
 	const narrativeProposed = $derived(
 		factPartitions.narrative.filter((f) => f.status === 'proposed').length
+	);
+	const cvPageWarn = $derived(
+		app?.cvHtml
+			? cvOnePageWarn(app.cvHtml, getTemplate(app.templateId).density ?? 'balanced')
+			: null
 	);
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
@@ -776,6 +782,12 @@
 								{/if}
 							</div>
 							{#if app.cvHtml}
+								{#if cvPageWarn}
+									<p class="status-note" role="status">
+										<span class="status-note__label">Length</span>
+										{cvPageWarn}
+									</p>
+								{/if}
 								{#if LetterEditor}
 									<LetterEditor
 										html={app.cvHtml}

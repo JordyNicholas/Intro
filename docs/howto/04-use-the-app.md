@@ -31,19 +31,21 @@ Studio → **Applications** → new.
 
 1. Paste or fetch a **job** description.
 2. Optionally research the **company** (site / notes); approve proposed facts.
-3. Choose **application language** (EN or PT) — one language for briefing, CV, and letter. Suggested from BR models until you pick.
+3. Choose **application language** (EN or PT) — one language for briefing, CV, and letter. Suggested from BR models, else from the studio Lang preference in the header.
 4. Choose outputs: CV, letter, or both; pick models.
 5. On the application page (shared top → columns):
    - Review **facts** (job fields for context; approve narrative claims).
    - **Generate** CV and/or letter — models and generate buttons sit in parallel columns on wide screens (stacked on mobile).
-   - **Edit & export** stays visible for each output. Empty columns show a dashed panel with **Generate … now**; after a draft exists, edit in place and export **DOCX**, **PDF**, or print from that column.
+   - **Edit & export** stays visible for each output. Empty columns show a dashed panel with **Generate … now**; after a draft exists, edit in place and export **DOCX**, **PDF**, or print from that column. A soft **Length** note appears if the CV may run past one page (never auto-truncated).
 6. Regenerate (or change model / language when a draft exists) asks once before replacing work — see [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).
 
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
 Company facts start as **proposed**; generation uses **approved** facts (or an explicit approve-all when narrative claims are still proposed).
 
-Generate-quality Phases 1–4: [generate-quality backlog](../backlog/generate-quality.md).
+Studio header **Lang** sets the default for profile AI assist and new-application suggestions; it does not override an open application’s language.
+
+Generate-quality track: [generate-quality backlog](../backlog/generate-quality.md).
 
 ---
 
