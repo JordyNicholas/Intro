@@ -22,12 +22,13 @@ describe('new application task', () => {
 	it('keeps one step and puts the failure on the button that failed', () => {
 		expect(page).not.toContain('next screen');
 		expect(page).not.toContain('reviewable');
-		expect(page).toContain('Create opens that review');
+		expect(page).toContain('t.proposed');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens that review');
 		expect(page).toContain('goto(resolve(`/app/applications/${app.id}#facts`))');
 
 		for (const [start, end, action] of [
 			["step === 'job'", "step === 'company'", 'onclick={ingestJob}'],
-			["step === 'company'", 'Create opens that review', 'onclick={researchCompany}']
+			["step === 'company'", 't.proposed', 'onclick={researchCompany}']
 		] as const) {
 			const step = between(page, start, end);
 			expect(step.indexOf('wizard-action-error')).toBeGreaterThan(step.indexOf(action));
@@ -35,7 +36,7 @@ describe('new application task', () => {
 			expect(step.match(/<BusyBar/g)).toHaveLength(1);
 		}
 
-		const outputs = page.slice(page.indexOf('Create opens that review'));
+		const outputs = page.slice(page.indexOf('t.proposed'));
 		expect(outputs.match(/btn-primary/g)).toHaveLength(1);
 		expect(outputs).not.toContain('<BusyBar');
 	});
@@ -53,8 +54,9 @@ describe('other screens, one filled action', () => {
 		const test = between(page, "step === 'test'", "step === 'confirm'");
 		expect(test).toContain('aria-busy={testing}');
 		expect(test.match(/<BusyBar/g)).toHaveLength(1);
-		expect(test).toContain('Testing…');
-		expect(test).toContain('Cancel');
+		expect(test).toContain('s.testing');
+		expect(test).toContain('copy.cancel');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Testing…');
 		expect(test.indexOf('ai-test-error')).toBeGreaterThan(test.indexOf('onclick={runTest}'));
 		expect(test).toContain("testResult?.ok ? 'btn-secondary' : 'btn-primary'");
 		expect(test).toContain("testResult?.ok ? 'btn-primary' : 'btn-secondary'");
@@ -62,11 +64,12 @@ describe('other screens, one filled action', () => {
 
 	it('keeps studio home to one filled action and a hairline recent list', () => {
 		const page = read('src/routes/app/+page.svelte');
-		const actions = between(page, 'flex flex-wrap gap-3 pt-1', 'Recent');
+		const actions = between(page, 'flex flex-wrap gap-3 pt-1', 't.recent');
 		const [withProfile, withoutProfile] = actions.split('{:else}');
 		expect(withProfile.match(/btn-primary/g)).toHaveLength(1);
 		expect(withoutProfile.match(/btn-primary/g)).toHaveLength(1);
-		expect(page).toContain('No applications yet');
+		expect(page).toContain('t.empty');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('No applications yet');
 		expect(page).toContain('divide-y divide-rule/70');
 		expect(page).not.toContain('rounded');
 	});
@@ -74,7 +77,7 @@ describe('other screens, one filled action', () => {
 	it('keeps profile import and review, with one filled submit in each column', () => {
 		const page = read('src/routes/app/profile/+page.svelte');
 		expect(page).toContain('type="checkbox"');
-		expect(page).toContain('aria-label="Profile panels"');
+		expect(page).toContain('aria-label={t.panelsAria}');
 		expect(page).toContain("panel === 'import'");
 		expect(page).toContain("panel === 'review'");
 		const cv = between(page, 'import-cv-heading', 'import-li-heading');
@@ -82,16 +85,18 @@ describe('other screens, one filled action', () => {
 		expect(cv).toContain('class="btn-outline self-start"');
 		expect(cv).not.toContain('btn-primary');
 		expect(cv).toContain('aria-busy={cvBusy}');
-		expect(cv).toContain('Reading file…');
-		expect(cv).toContain('Structuring…');
-		const linkedin = between(page, 'import-li-heading', 'Load John Doe sample');
+		expect(cv).toContain('t.readingFile');
+		expect(cv).toContain('t.structuring');
+		const linkedin = between(page, 'import-li-heading', 't.loadSample');
 		expect(linkedin.match(/btn-primary/g)).toHaveLength(1);
-		expect(linkedin).toContain('Add from URL');
+		expect(linkedin).toContain('t.addFromUrl');
 		expect(linkedin).toContain('class="file-btn file-btn-outline"');
-		expect(linkedin).toContain('Choose LinkedIn PDF');
+		expect(linkedin).toContain('t.chooseLi');
 		expect(linkedin).toContain('class="btn-outline self-start"');
 		expect(linkedin).toContain('aria-busy={liBusy}');
-		expect(linkedin).toContain('Fetching…');
+		expect(linkedin).toContain('t.fetching');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Add from URL');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Choose LinkedIn PDF');
 		expect(page).toContain('class="btn-secondary no-underline"');
 		expect(page).not.toContain('Import in progress');
 		expect(page).not.toContain('skeleton');
@@ -101,8 +106,10 @@ describe('other screens, one filled action', () => {
 		const page = read('src/routes/app/templates/+page.svelte');
 		expect(page).toContain('<ul class="space-y-10">');
 		expect(page).not.toContain('grid-cols');
-		expect(page).toContain('Save blank order');
-		expect(page).toContain('Save uploaded model');
+		expect(page).toContain('t.saveBlank');
+		expect(page).toContain('t.saveUploaded');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Save blank order');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Save uploaded model');
 		const preview = read('src/lib/components/cv/TemplatePreview.svelte');
 		expect(preview).toContain('paper-sheet');
 		expect(preview).not.toContain('btn-primary');
@@ -118,14 +125,14 @@ describe('wait on the section that is waiting', () => {
 		expect(facts).not.toContain('BusyBar');
 		expect(facts).not.toContain('skeleton');
 
-		const cvWait = between(desk, '{:else if busyCv}', 'The CV draft will appear here');
+		const cvWait = between(desk, '{:else if busyCv}', 'd.cvEmptyTitle');
 		expect(cvWait.match(/<BusyBar/g)).toHaveLength(1);
-		expect(cvWait).toContain('Generating…');
+		expect(cvWait).toContain('d.generating');
 		expect(cvWait).not.toContain('<button');
 
-		const letterWait = between(desk, '{:else if busy}', 'The letter draft will appear here');
+		const letterWait = between(desk, '{:else if busy}', 'd.letterEmptyTitle');
 		expect(letterWait.match(/<BusyBar/g)).toHaveLength(1);
-		expect(letterWait).toContain('Generating…');
+		expect(letterWait).toContain('d.generating');
 		expect(letterWait).not.toContain('<button');
 
 		expect(desk).toContain('onclick={cancelCv}');
@@ -133,7 +140,9 @@ describe('wait on the section that is waiting', () => {
 		expect(desk).toContain('aria-busy={busyCv}');
 		expect(desk).toContain('aria-busy={busy}');
 		expect(desk).not.toContain('paper-sheet');
-		expect(desk).toContain('The CV draft will appear here');
-		expect(desk).toContain('The letter draft will appear here');
+		expect(desk).toContain('d.cvEmptyTitle');
+		expect(desk).toContain('d.letterEmptyTitle');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('The CV draft will appear here');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('The letter draft will appear here');
 	});
 });

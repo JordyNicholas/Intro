@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import {
 		createApplication,
 		type ApplicationLang,
@@ -40,12 +40,17 @@
 	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import BusyBar from '$lib/components/BusyBar.svelte';
-	import { loadStudioLang } from '$lib/ux/studio-lang';
+	import { loadStudioLang, STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
+
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
+	const t = $derived(copy.wizard);
 
 	const STEP_META = [
-		{ id: 'job' as const, label: 'Job' },
-		{ id: 'company' as const, label: 'Company' },
-		{ id: 'outputs' as const, label: 'Outputs' }
+		{ id: 'job' as const, key: 'job' as const },
+		{ id: 'company' as const, key: 'company' as const },
+		{ id: 'outputs' as const, key: 'outputs' as const }
 	];
 
 	let step = $state<'job' | 'company' | 'outputs'>('job');
@@ -273,11 +278,11 @@
 			facts = data.facts as CompanyFact[];
 			if (data.warning) warning = String(data.warning);
 			if (String(data.via ?? '').includes('paste_fallback')) {
-				warning = data.warning ?? 'URL failed — used pasted description.';
+				warning = data.warning ?? t.urlUsedPaste;
 			} else if (String(data.via ?? '').includes('llm')) {
-				warning = 'Job extract refined with AI assist (grounded claims only).';
+				warning = t.jobRefined;
 			} else if (assist) {
-				warning = 'AI assist unavailable or fell back — used deterministic job extract.';
+				warning = t.jobFallback;
 			} else {
 				warning = data.warning ? String(data.warning) : null;
 			}
@@ -320,12 +325,8 @@
 				const incoming = data.facts as CompanyFact[];
 				facts = [...facts, ...incoming];
 				const via = String(data.via ?? '');
-				if (via.includes('llm')) {
-					warning = `Company research used AI assist (${incoming.length} new proposed fact${incoming.length === 1 ? '' : 's'}).`;
-				} else if (incoming.length) {
-					warning = assist
-						? `Company research fell back to deterministic extract (${incoming.length} fact${incoming.length === 1 ? '' : 's'}).`
-						: `Company research added ${incoming.length} proposed fact${incoming.length === 1 ? '' : 's'}.`;
+				if (incoming.length) {
+					warning = via.includes('llm') ? t.factsAssist(incoming.length) : t.factsFallback;
 				}
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
@@ -363,10 +364,7 @@
 	}
 
 	function cancelWizard() {
-		if (
-			wizardHasProgress(snapshot()) &&
-			!confirmInterrupt('This application draft is not finished.')
-		) {
+		if (wizardHasProgress(snapshot()) && !confirmInterrupt(t.unfinished)) {
 			return;
 		}
 		clearWizardDraft();
@@ -375,27 +373,24 @@
 </script>
 
 <svelte:head>
-	<title>New application — Intro</title>
+	<title>{t.title}</title>
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	<div class="space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">New application</p>
-		<h1 class="font-display text-3xl font-semibold tracking-tight">Target the job</h1>
-		<p class="text-ink-muted leading-relaxed">
-			URL first; paste is the fallback when the board blocks fetch. Then optional company research —
-			facts stay <em>proposed</em> until you approve them.
-		</p>
+		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
+		<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
+		<p class="text-ink-muted leading-relaxed">{t.lead}</p>
 	</div>
 
-	<ol class="wizard-steps" aria-label="Steps">
+	<ol class="wizard-steps" aria-label={t.stepsAria}>
 		{#each STEP_META as s, i (s.id)}
 			<li
 				class="wizard-steps__item"
 				data-active={step === s.id}
 				data-done={STEP_META.findIndex((x) => x.id === step) > i}
 			>
-				<span class="wizard-steps__num">{i + 1}. {s.label}</span>
+				<span class="wizard-steps__num">{i + 1}. {t[s.key]}</span>
 				<span class="wizard-steps__bar" aria-hidden="true"></span>
 			</li>
 		{/each}
@@ -403,7 +398,7 @@
 
 	{#if warning}
 		<div class="status-note" role="status">
-			<span class="status-note__label">Note</span>
+			<span class="status-note__label">{t.note}</span>
 			{warning}
 		</div>
 	{/if}
@@ -411,40 +406,33 @@
 	{#if step === 'job'}
 		<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
 			{#if busy}
-				<BusyBar label="Fetching the job…" />
+				<BusyBar label={t.fetchingJob} />
 			{/if}
 			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">Job post URL</span>
+				<span class="text-sm font-medium">{t.jobUrl}</span>
 				<input class="field-input" type="url" placeholder="https://…" bind:value={jobUrl} />
 			</label>
 			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">Job title</span>
-				<input
-					class="field-input"
-					bind:value={manualTitle}
-					placeholder="Role you are applying for"
-				/>
-				<span class="block text-xs text-ink-muted">
-					A fetched posting does not lock the job title.
-				</span>
+				<span class="text-sm font-medium">{t.jobTitle}</span>
+				<input class="field-input" bind:value={manualTitle} placeholder={t.jobTitlePlaceholder} />
+				<span class="block text-xs text-ink-muted">{t.jobTitleHint}</span>
 			</label>
 			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">Job description (paste fallback)</span>
+				<span class="text-sm font-medium">{t.jobPaste}</span>
 				<textarea
 					class="field-input min-h-40 py-3"
-					placeholder="Paste the full posting if the URL fails or as the primary source…"
+					placeholder={t.jobPastePlaceholder}
 					bind:value={jobPaste}></textarea>
 			</label>
 			<label class="flex items-start gap-3 text-sm text-ink">
 				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
 				<span>
-					Use AI to refine job extract
+					{t.assistJob}
 					<span class="block text-ink-muted">
 						{#if canAssist}
-							Assist is <strong>on</strong> for this wizard when checked — including company research
-							next. Still starts from deterministic parse; LLM only keeps grounded claims.
+							{t.assistJobOn}
 						{:else}
-							Needs a ready AI connection (not Manual). Opt-in stays off until you connect.
+							{t.assistOff}
 						{/if}
 					</span>
 				</span>
@@ -457,16 +445,16 @@
 					disabled={busy || (!jobUrl.trim() && jobPaste.trim().length < 40)}
 					onclick={ingestJob}
 				>
-					{busy ? 'Fetching…' : 'Continue'}
+					{busy ? t.fetching : copy.continue}
 				</button>
-				<button type="button" class="btn-outline" onclick={cancelWizard}>Cancel</button>
+				<button type="button" class="btn-outline" onclick={cancelWizard}>{copy.cancel}</button>
 				{#if busy && stepSlow}
-					<button type="button" class="btn-outline" onclick={cancelStep}>Stop fetch</button>
+					<button type="button" class="btn-outline" onclick={cancelStep}>{t.stopFetch}</button>
 				{/if}
 			</div>
 			{#if error}
 				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">Issue</span>
+					<span class="status-note__label">{copy.issue}</span>
 					{error}
 				</p>
 			{/if}
@@ -474,12 +462,12 @@
 	{:else if step === 'company'}
 		<div class="space-y-5" aria-busy={busy}>
 			{#if busy}
-				<BusyBar label="Researching the company…" />
+				<BusyBar label={t.researching} />
 			{/if}
 			{#if job}
 				<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
 					<label class="block space-y-1.5">
-						<span class="text-sm font-medium">Job title</span>
+						<span class="text-sm font-medium">{t.jobTitle}</span>
 						<input
 							class="field-input"
 							bind:value={manualTitle}
@@ -488,12 +476,12 @@
 							}}
 						/>
 					</label>
-					<p class="text-ink-muted">{job.companyName ?? 'Company TBD'}</p>
+					<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
 				</div>
 			{/if}
 			<div class="space-y-5">
 				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">Company website (optional)</span>
+					<span class="text-sm font-medium">{t.companySite}</span>
 					<input
 						class="field-input"
 						type="url"
@@ -502,30 +490,31 @@
 					/>
 				</label>
 				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">Your notes about the company (optional)</span>
+					<span class="text-sm font-medium">{t.notes}</span>
 					<textarea
 						class="field-input min-h-28 py-3"
-						placeholder="Why this company, product one-liner, anything you already know…"
+						placeholder={t.notesPlaceholder}
 						bind:value={companyNotes}></textarea>
 				</label>
 				<label class="flex items-start gap-3 text-sm text-ink">
 					<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
 					<span>
-						Use AI to refine company facts
+						{t.assistFacts}
 						<span class="block text-ink-muted">
 							{#if canAssist}
-								Same assist setting as the job step. Heuristic facts first; LLM only adds grounded
-								claims.
+								{t.assistFactsOn}
 							{:else}
-								Needs a ready AI connection (not Manual).
+								{t.assistFactsOff}
 							{/if}
 						</span>
 					</span>
 				</label>
 				<div class="flex flex-wrap gap-3">
-					<button type="button" class="btn-secondary" onclick={() => (step = 'job')}>Back</button>
+					<button type="button" class="btn-secondary" onclick={() => (step = 'job')}
+						>{copy.back}</button
+					>
 					<button type="button" class="btn-secondary" disabled={busy} onclick={skipCompany}>
-						Skip research
+						{t.skip}
 					</button>
 					<button
 						type="button"
@@ -534,10 +523,10 @@
 						disabled={busy}
 						onclick={researchCompany}
 					>
-						{busy ? 'Researching…' : 'Gather facts'}
+						{busy ? t.researchingBtn : t.gather}
 					</button>
 					{#if busy && stepSlow}
-						<button type="button" class="btn-outline" onclick={cancelStep}>Stop research</button>
+						<button type="button" class="btn-outline" onclick={cancelStep}>{t.stopResearch}</button>
 					{/if}
 				</div>
 				{#if error}
@@ -548,7 +537,7 @@
 						data-tone="fail"
 						role="alert"
 					>
-						<span class="status-note__label">Issue</span>
+						<span class="status-note__label">{copy.issue}</span>
 						{error}
 					</p>
 				{/if}
@@ -556,18 +545,11 @@
 		</div>
 	{:else}
 		<div class="space-y-6">
-			<p class="text-sm text-ink-muted">
-				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} stay proposed until you approve or
-				reject each claim. Create opens that review. Choose language, outputs, and models. Language applies
-				to the whole application.
-			</p>
+			<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
 
 			<div class="space-y-2">
-				<p class="text-sm font-medium text-ink">Application language</p>
-				<p class="text-xs text-ink-muted">
-					One language for company briefing, CV, and cover letter. Suggested from BR models when you
-					have not chosen yet.
-				</p>
+				<p class="text-sm font-medium text-ink">{t.appLang}</p>
+				<p class="text-xs text-ink-muted">{t.appLangHint}</p>
 				<div class="flex flex-wrap gap-2">
 					<button
 						type="button"
@@ -575,7 +557,7 @@
 						aria-pressed={lang === 'en'}
 						onclick={() => setLang('en')}
 					>
-						English
+						{t.english}
 					</button>
 					<button
 						type="button"
@@ -583,13 +565,13 @@
 						aria-pressed={lang === 'pt'}
 						onclick={() => setLang('pt')}
 					>
-						Português
+						{t.portuguese}
 					</button>
 				</div>
 			</div>
 
 			<div class="flex flex-wrap gap-3">
-				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt (opt.id)}
+				{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
 					<button
 						type="button"
 						class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
@@ -617,20 +599,22 @@
 						selectedId={templateId}
 						onSelect={selectTemplate}
 						browseHref="/app/templates?return=/app/applications/new"
-						browseLabel="Browse templates"
+						browseLabel={t.browseTemplates}
 					/>
 				</div>
 			{/if}
 
 			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={() => (step = 'company')}>Back</button>
+				<button type="button" class="btn-secondary" onclick={() => (step = 'company')}
+					>{copy.back}</button
+				>
 				<button type="button" class="btn-primary" bind:this={actionButton} onclick={create}>
-					Create application
+					{t.create}
 				</button>
 			</div>
 			{#if error}
 				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">Issue</span>
+					<span class="status-note__label">{copy.issue}</span>
 					{error}
 				</p>
 			{/if}

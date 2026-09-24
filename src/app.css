@@ -9,9 +9,11 @@
 	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
 	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
 	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
+	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #f3efe6; /* On-primary. */
 	/* Soft washes via color-mix — Uno opacity modifiers break on CSS vars */
 	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
+	--caution-wash: color-mix(in srgb, var(--caution) 12%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
 
 	--font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -32,8 +34,10 @@
 	--accent-soft: #2a4558; /* A wash. Not a focus ring and not the only edge of a control. */
 	--rule: #3a424e; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
 	--danger: #d07070; /* Error. Text and icons on the surface. No error-container fill. */
+	--caution: #d2b48c; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #12161c; /* On-primary. */
 	--danger-wash: color-mix(in srgb, var(--danger) 14%, var(--surface));
+	--caution-wash: color-mix(in srgb, var(--caution) 16%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 14%, var(--surface));
 	color-scheme: dark;
 }
@@ -53,8 +57,10 @@
 	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
 	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
 	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
+	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #f3efe6; /* On-primary. */
 	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
+	--caution-wash: color-mix(in srgb, var(--caution) 12%, var(--surface));
 	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
 	color: var(--ink);
 	background-color: var(--surface);
@@ -265,6 +271,116 @@ label.file-btn:has(input:disabled) {
 
 .status-note[data-tone='ok'] .status-note__label {
 	color: var(--accent);
+}
+
+.status-note[data-tone='caution'] {
+	border-left-color: var(--caution);
+	color: var(--ink);
+	background: var(--caution-wash);
+	padding-top: 0.65rem;
+	padding-bottom: 0.65rem;
+	padding-right: 0.9rem;
+}
+
+.status-note[data-tone='caution'] .status-note__label {
+	color: var(--caution);
+}
+
+/* Result of an action, fixed in the viewport. Opacity only — no rise. */
+.notice-region {
+	position: fixed;
+	z-index: 30;
+	top: 4.75rem;
+	right: 1rem;
+	display: flex;
+	width: min(22rem, calc(100vw - 2rem));
+	flex-direction: column;
+	gap: 0.5rem;
+	pointer-events: none;
+}
+
+.notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	pointer-events: auto;
+	border: 1px solid var(--rule);
+	border-left: 2px solid var(--accent);
+	background: var(--ok-wash);
+	color: var(--ink);
+	padding: 0.7rem 0.85rem;
+	animation: notice-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
+}
+
+.notice[data-tone='caution'] {
+	border-left-color: var(--caution);
+	background: var(--caution-wash);
+}
+
+.notice[data-tone='fail'] {
+	border-left-color: var(--danger);
+	background: var(--danger-wash);
+}
+
+.notice__body {
+	min-width: 0;
+	flex: 1;
+}
+
+.notice__label {
+	display: block;
+	margin-bottom: 0.15rem;
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+
+.notice[data-tone='caution'] .notice__label {
+	color: var(--caution);
+}
+
+.notice[data-tone='fail'] .notice__label {
+	color: var(--danger);
+}
+
+.notice__message {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.45;
+}
+
+.notice__dismiss {
+	flex: none;
+	border: 0;
+	background: transparent;
+	padding: 0;
+	font-family: var(--font-serif);
+	font-size: 0.8rem;
+	color: var(--ink-muted);
+	text-decoration: underline;
+	text-underline-offset: 0.15rem;
+}
+
+.notice__dismiss:hover {
+	color: var(--ink);
+}
+
+@keyframes notice-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@media (max-width: 639px) {
+	.notice-region {
+		left: 1rem;
+		width: auto;
+	}
 }
 
 .paper-grain {
