@@ -3,8 +3,10 @@ import type { Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
 import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
+import { jobWithUrlHints } from '$lib/job/job-url';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
+import { clipAtWord } from '$lib/text/clip';
 
 function clean(s: string | undefined): string {
 	return (s ?? '').trim();
@@ -37,7 +39,7 @@ function wrapCvSheet(template: CvTemplate, inner: string): string {
 		`doc-cv--heading-${headingStyle}`,
 		`doc-cv--layout-${layout}`
 	].join(' ');
-	return `<div class="${classes}" data-cv-density="${density}" data-cv-heading="${headingStyle}" data-cv-layout="${layout}" style="${densityStyle(density)}">${inner}</div>`;
+	return `<div class="${classes}" data-template-id="${escapeHtml(template.id)}" data-cv-density="${density}" data-cv-heading="${headingStyle}" data-cv-layout="${layout}" style="${densityStyle(density)}">${inner}</div>`;
 }
 
 function scoreBullet(bullet: string, job: JobTarget | null): number {
@@ -67,21 +69,11 @@ export function emphasizeProfileForJob(profile: Profile, job: JobTarget | null):
  * Skills may be flat ("TypeScript") or categorized ("Linguagens: PHP, JS").
  * BR estratégico / Europass prefer category lines when present.
  */
-export function renderSkillsHtml(skills: string[], categorized: boolean): string {
-	if (!skills.length) return '';
-	const looksCategorized = skills.some((s) => /^[^:]{2,40}:\s*.+/.test(s));
-	if (categorized || looksCategorized) {
-		return skills
-			.map((s) => {
-				const m = s.match(/^([^:]{2,40}):\s*(.+)$/);
-				if (m) {
-					return `<p style="margin:0.2em 0;line-height:1.4"><strong>${escapeHtml(m[1]!)}:</strong> ${escapeHtml(m[2]!)}</p>`;
-				}
-				return `<p style="margin:0.2em 0;line-height:1.4">${escapeHtml(s)}</p>`;
-			})
-			.join('');
-	}
-	// Flat skills: wrap as a compact paragraph (print-friendly, no giant run-on).
+function isCategorySkill(skill: string): boolean {
+	return /^[^:]{2,40}:\s*.+/.test(skill);
+}
+
+function wrapFlatSkills(skills: string[]): string {
 	const chunks: string[] = [];
 	let row: string[] = [];
 	for (const s of skills) {
@@ -92,7 +84,35 @@ export function renderSkillsHtml(skills: string[], categorized: boolean): string
 		}
 	}
 	if (row.length) chunks.push(row.join(' · '));
-	return chunks.map((c) => `<p style="margin:0.15em 0;line-height:1.4">${escapeHtml(c)}</p>`).join('');
+	return chunks
+		.map((c) => `<p style="margin:0.15em 0;line-height:1.4">${escapeHtml(c)}</p>`)
+		.join('');
+}
+
+export function renderSkillsHtml(skills: string[], categorized: boolean): string {
+	if (!skills.length) return '';
+	const cats = skills.filter(isCategorySkill);
+	const flat = skills.filter((s) => !isCategorySkill(s));
+	if (categorized && cats.length) {
+		const catHtml = cats
+			.map((s) => {
+				const m = s.match(/^([^:]{2,40}):\s*(.+)$/);
+				if (!m) return '';
+				return `<p style="margin:0.2em 0;line-height:1.4"><strong>${escapeHtml(m[1]!)}:</strong> ${escapeHtml(m[2]!)}</p>`;
+			})
+			.join('');
+		return catHtml + (flat.length ? wrapFlatSkills(flat) : '');
+	}
+	return wrapFlatSkills(skills);
+}
+
+function roleBullets(exp: Profile['experience'][number], layout: CvTemplate['layout']): string[] {
+	let bullets = exp.bullets.map((b) => b.trim()).filter(Boolean);
+	if (layout === 'br-strategic') {
+		bullets = bullets.filter((b) => !/^tecnologias\s*:/i.test(b));
+		bullets = bullets.slice(0, 5);
+	}
+	return bullets;
 }
 
 function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate['layout']): string {
@@ -100,7 +120,9 @@ function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate[
 	const title = clean(exp.title);
 	const when = [clean(exp.start), clean(exp.end)].filter(Boolean).join(' – ');
 	const loc = clean(exp.location);
-	const bullets = exp.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+	const bullets = roleBullets(exp, layout)
+		.map((b) => `<li>${escapeHtml(b)}</li>`)
+		.join('');
 	const list = bullets
 		? `<ul style="margin:0.25em 0 0.7em;padding-left:1.25em;list-style:disc">${bullets}</ul>`
 		: '';
@@ -108,18 +130,20 @@ function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate[
 	if (layout === 'br-strategic') {
 		const parts = [
 			company ? `<strong>${escapeHtml(company)}</strong>` : '',
-			loc ? `<span style="color:#5a6574">${escapeHtml(loc)}</span>` : '',
+			loc ? escapeHtml(loc) : '',
 			title ? escapeHtml(title) : '',
-			when ? `<span style="color:#5a6574">${escapeHtml(when)}</span>` : ''
+			when ? escapeHtml(when) : ''
 		].filter(Boolean);
-		return `<p style="margin:0.7em 0 0.15em">${parts.join('<br>')}</p>${list}`;
+		return `<div class="doc-role"><p style="margin:0.7em 0 0.15em">${parts.join('<br>')}</p>${list}</div>`;
 	}
 
-	const headline = [title, company].filter(Boolean).join(' · ');
-	const meta = [when, loc].filter(Boolean).join(' · ');
-	return `<p style="margin:0.6em 0 0.15em"><strong>${escapeHtml(headline || 'Role')}</strong>${
-		meta ? `<br><span style="color:#5a6574">${escapeHtml(meta)}</span>` : ''
-	}</p>${list}`;
+	const left = [company || title, loc].filter(Boolean).join(' · ');
+	const dates = when ? `<span class="doc-dates">${escapeHtml(when)}</span>` : '';
+	const second = layout === 'uk-education' || layout === 'us-classic' ? title : '';
+	const showTitle = second && second !== left;
+	return `<div class="doc-role"><p style="margin:0.6em 0 0.15em"><strong>${escapeHtml(left || 'Role')}</strong>${dates}${
+		showTitle ? `<br>${escapeHtml(title)}` : ''
+	}</p>${list}</div>`;
 }
 
 function defaultLabels(lang: 'en' | 'pt'): Record<CvSectionId, string> {
@@ -167,8 +191,13 @@ function sectionHtml(
 
 	switch (id) {
 		case 'summary': {
-			const summary = clean(profile.summary);
+			let summary = clean(profile.summary);
 			if (!summary) return '';
+			if (layout === 'br-strategic') {
+				const sentences = summary.match(/[^.!?]+[.!?]+(?:\s|$)/g);
+				const pitch = sentences ? sentences.slice(0, 2).join(' ').trim() : summary;
+				summary = clipAtWord(pitch, 320);
+			}
 			return `${h(labels.summary)}<p>${escapeHtml(summary)}</p>`;
 		}
 		case 'experience': {
@@ -195,18 +224,21 @@ function sectionHtml(
 						const lines = [
 							school ? `<strong>${escapeHtml(school)}</strong>` : '',
 							degree ? escapeHtml(degree) : '',
-							when ? `<span style="color:#5a6574">${escapeHtml(when)}</span>` : ''
+							when ? escapeHtml(when) : ''
 						].filter(Boolean);
 						return `<p style="margin:0.6em 0 0.15em">${lines.join('<br>') || '<strong>Educação</strong>'}</p>${
 							details ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${details}</ul>` : ''
 						}`;
 					}
-					const title = [clean(ed.degree), clean(ed.school)].filter(Boolean).join(' · ');
+					const school = clean(ed.school);
+					const degree = clean(ed.degree);
 					const when = [clean(ed.start), clean(ed.end)].filter(Boolean).join(' – ');
 					const details = ed.details.map((d) => `<li>${escapeHtml(d)}</li>`).join('');
-					return `<p style="margin:0.6em 0 0.15em"><strong>${escapeHtml(title || 'Education')}</strong>${
-						when ? `<br><span style="color:#5a6574">${escapeHtml(when)}</span>` : ''
-					}</p>${details ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${details}</ul>` : ''}`;
+					const left = [school, degree].filter(Boolean).join(' · ') || 'Education';
+					const dates = when ? `<span class="doc-dates">${escapeHtml(when)}</span>` : '';
+					return `<div class="doc-role"><p style="margin:0.6em 0 0.15em"><strong>${escapeHtml(left)}</strong>${dates}</p>${
+						details ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${details}</ul>` : ''
+					}</div>`;
 				})
 				.join('');
 			return `${h(labels.education)}${blocks}`;
@@ -295,12 +327,16 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 } {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job);
-	const sectionOrder = input.sectionOrder?.length
-		? input.sectionOrder
-		: template.sections.length
+	const hintedJob = job ? jobWithUrlHints(job) : job;
+	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), hintedJob);
+	const sectionOrder =
+		template.kind === 'curated' && template.sections.length
 			? template.sections
-			: ALL_SECTIONS;
+			: input.sectionOrder?.length
+				? input.sectionOrder
+				: template.sections.length
+					? template.sections
+					: ALL_SECTIONS;
 	const labels = resolveLabels(template, lang);
 	const id = profile.identity;
 	const br = (template.layout ?? 'us-classic') === 'br-strategic';
@@ -337,12 +373,16 @@ function bodyPlainToHtml(body: string): string {
 			const bulletLines = lines.filter((l) => /^[-•*]\s+/.test(l));
 			const nonBullet = lines.filter((l) => !/^[-•*]\s+/.test(l));
 			// Mixed: role header lines + bullets
-			if (bulletLines.length > 0 && nonBullet.length > 0 && bulletLines.length + nonBullet.length === lines.length) {
+			if (
+				bulletLines.length > 0 &&
+				nonBullet.length > 0 &&
+				bulletLines.length + nonBullet.length === lines.length
+			) {
 				const header = nonBullet.map(escapeHtml).join('<br>');
 				const items = bulletLines
 					.map((l) => `<li>${escapeHtml(l.replace(/^[-•*]\s+/, ''))}</li>`)
 					.join('');
-				return `<p style="margin:0.6em 0 0.15em">${header}</p><ul style="margin:0.2em 0 0.6em;padding-left:1.25em">${items}</ul>`;
+				return `<div class="doc-role"><p style="margin:0.6em 0 0.15em">${header}</p><ul style="margin:0.2em 0 0.6em;padding-left:1.25em">${items}</ul></div>`;
 			}
 			if (bulletLines.length === lines.length && lines.length > 0) {
 				const items = lines
@@ -367,7 +407,14 @@ export function assembleCvHtmlFromTailored(input: {
 	const labels = input.labels ?? resolveLabels(input.template, input.lang);
 	const parts: string[] = [];
 	parts.push(`<p style="margin:0 0 0.8em">${input.headerLines.map(escapeHtml).join('<br>')}</p>`);
-	for (const section of input.sections) {
+	const modelOrder = input.template.sections;
+	const incoming = input.sections.filter((section) => section.body.trim());
+	const ordered = modelOrder.length
+		? modelOrder
+				.map((id) => incoming.find((section) => section.id === id))
+				.filter((section): section is (typeof incoming)[number] => Boolean(section))
+		: incoming;
+	for (const section of ordered) {
 		const body = section.body.trim();
 		if (!body) continue;
 		const id = section.id as CvSectionId;
@@ -385,12 +432,16 @@ export function assembleCvHtmlFromTailored(input: {
 export function buildCvHtml(input: BuildCvInput): string {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job);
-	const order = input.sectionOrder?.length
-		? input.sectionOrder
-		: template.sections.length
+	const hintedJob = job ? jobWithUrlHints(job) : job;
+	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), hintedJob);
+	const order =
+		template.kind === 'curated' && template.sections.length
 			? template.sections
-			: ALL_SECTIONS;
+			: input.sectionOrder?.length
+				? input.sectionOrder
+				: template.sections.length
+					? template.sections
+					: ALL_SECTIONS;
 
 	const labels = resolveLabels(template, lang);
 
@@ -410,7 +461,7 @@ export function buildCvHtml(input: BuildCvInput): string {
 			? `<h1 class="doc-name" style="font-size:15pt;font-weight:600;margin:0 0 0.2em;letter-spacing:0;text-transform:none;border:0">${escapeHtml(name)}</h1>`
 			: '',
 		meta.length
-			? `<p class="doc-meta" style="margin:0 0 0.8em;color:#5a6574">${meta.map(escapeHtml).join('<br>')}</p>`
+			? `<p class="doc-meta" style="margin:0 0 0.8em">${meta.map(escapeHtml).join(br ? ' · ' : '<br>')}</p>`
 			: ''
 	].join('');
 

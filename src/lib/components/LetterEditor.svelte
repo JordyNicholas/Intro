@@ -192,8 +192,11 @@
 		text-transform: none;
 		border: 0;
 	}
+	:global(.letter-editor) {
+		font-family: 'Times New Roman', Times, Georgia, serif;
+	}
 	:global(.letter-editor .doc-meta) {
-		color: var(--ink-muted);
+		color: inherit;
 		margin: 0 0 0.9em;
 	}
 	:global(.letter-editor .doc-salutation) {
@@ -227,11 +230,12 @@
 		padding-bottom: 0.15em;
 	}
 	:global(.letter-editor .doc-h--ruled) {
-		border-bottom: 1px solid var(--rule);
+		border-bottom: 1px solid #1a2330;
 	}
 	:global(.letter-editor .doc-h--accent) {
-		color: var(--accent);
-		border: 0;
+		color: inherit;
+		font-weight: 700;
+		border-bottom: 1px solid #1a2330;
 	}
 	:global(.letter-editor .doc-h--plain) {
 		border: 0;

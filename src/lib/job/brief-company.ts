@@ -3,7 +3,9 @@ import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/applic
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import type { Profile } from '$lib/domain/profile';
+import { jobWithUrlHints } from '$lib/job/job-url';
 import { isLabeledMetadataClaim } from '$lib/text/claims';
+import { clipAtWord } from '$lib/text/clip';
 
 const THEME_STOP = new Set([
 	'the',
@@ -16,16 +18,82 @@ const THEME_STOP = new Set([
 	'company',
 	'stated',
 	'role',
-	'location'
+	'location',
+	'para',
+	'somos',
+	'aqui',
+	'como',
+	'mais',
+	'essa',
+	'esse',
+	'esta',
+	'este',
+	'isso',
+	'nossa',
+	'nosso',
+	'nossos',
+	'nossas',
+	'pela',
+	'pelo',
+	'pelas',
+	'pelos',
+	'uma',
+	'uns',
+	'umas',
+	'que',
+	'nao',
+	'dos',
+	'das',
+	'com',
+	'sem',
+	'sobre',
+	'entre',
+	'quando',
+	'onde',
+	'muito',
+	'todos',
+	'todas',
+	'todo',
+	'toda',
+	'seus',
+	'suas',
+	'seu',
+	'sua',
+	'voce',
+	'voces',
+	'eles',
+	'elas',
+	'esta',
+	'estamos',
+	'estao',
+	'sao',
+	'foi',
+	'era',
+	'ser',
+	'tem',
+	'ter',
+	'num',
+	'numa',
+	'nos',
+	'nas',
+	'aos',
+	'pt',
+	'en'
 ]);
 
+function foldToken(word: string): string {
+	return word.normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 function usableClaims(facts: CompanyFact[]): string[] {
-	return facts
-		.filter((f) => f.status !== 'rejected')
-		.map((f) => f.claim.trim())
-		.filter((c) => c.length > 12)
-		// Keep labeled metadata out of the prose body — lead already names company/role.
-		.filter((c) => !isLabeledMetadataClaim(c));
+	return (
+		facts
+			.filter((f) => f.status !== 'rejected')
+			.map((f) => f.claim.trim())
+			.filter((c) => c.length > 12)
+			// Keep labeled metadata out of the prose body — lead already names company/role.
+			.filter((c) => !isLabeledMetadataClaim(c))
+	);
 }
 
 /** Deterministic briefing — concatenate grounded claims; no invention. */
@@ -54,10 +122,10 @@ export function buildCompanyBriefingDeterministic(input: {
 
 	const freq = new Map<string, number>();
 	for (const claim of claims) {
-		for (const w of claim
-			.toLowerCase()
+		for (const raw of foldToken(claim.toLowerCase())
 			.replace(/[^a-z0-9+#.\s-]/gi, ' ')
 			.split(/\s+/)) {
+			const w = foldToken(raw);
 			if (w.length < 4 || THEME_STOP.has(w)) continue;
 			freq.set(w, (freq.get(w) ?? 0) + 1);
 		}
@@ -68,7 +136,7 @@ export function buildCompanyBriefingDeterministic(input: {
 		.map(([w]) => w);
 
 	return {
-		summary: summary.slice(0, 600),
+		summary: clipAtWord(summary, 600),
 		themes,
 		toneNotes:
 			lang === 'pt'
@@ -102,8 +170,9 @@ export async function briefCompany(
 	provider: LlmProvider | null
 ): Promise<CompanyBriefing> {
 	const lang = input.lang ?? 'en';
-	const companyName = input.job?.companyName;
-	const jobTitle = input.job?.jobTitle;
+	const hinted = input.job ? jobWithUrlHints(input.job) : undefined;
+	const companyName = hinted?.companyName;
+	const jobTitle = hinted?.jobTitle;
 	const fallback = buildCompanyBriefingDeterministic({
 		facts: input.facts,
 		companyName,
@@ -119,7 +188,7 @@ export async function briefCompany(
 	const allowlist = input.profile
 		? allowlistFromProfileJobFacts({
 				profile: input.profile,
-				job: input.job ?? { source: 'paste', rawText: '', keywords: [] },
+				job: hinted ?? { source: 'paste', rawText: '', keywords: [] },
 				approvedFacts: input.facts.filter((f) => f.status !== 'rejected')
 			})
 		: ([...claims, companyName, jobTitle, input.userNotes].filter(Boolean) as string[]);
@@ -161,7 +230,7 @@ export async function briefCompany(
 		}
 
 		return {
-			summary: summary.slice(0, 800),
+			summary: clipAtWord(summary, 800),
 			themes: groundedThemes,
 			toneNotes: result.toneNotes?.trim() || fallback.toneNotes,
 			via: 'llm',

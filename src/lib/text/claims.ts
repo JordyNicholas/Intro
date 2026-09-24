@@ -33,6 +33,55 @@ export function factKind(fact: Pick<CompanyFact, 'claim'>): FactKind {
 	return isLabeledMetadataClaim(fact.claim) ? 'metadata' : 'narrative';
 }
 
+export type NarrativeGroup = {
+	source: CompanyFact['sourceType'] | 'other';
+	label: string;
+	facts: CompanyFact[];
+	/** LinkedIn chrome and long blurbs start collapsed. */
+	collapsed: boolean;
+};
+
+const NARRATIVE_SOURCE_ORDER: Array<CompanyFact['sourceType'] | 'other'> = [
+	'user_notes',
+	'company_site',
+	'about_page',
+	'job_post',
+	'linkedin',
+	'other'
+];
+
+const NARRATIVE_SOURCE_LABEL: Record<NarrativeGroup['source'], string> = {
+	user_notes: 'Your notes',
+	company_site: 'Company site',
+	about_page: 'About page',
+	job_post: 'Job post',
+	linkedin: 'LinkedIn',
+	other: 'Other'
+};
+
+/** Group narrative claims by source. User notes come first. */
+export function groupNarrativeBySource(facts: CompanyFact[]): NarrativeGroup[] {
+	const buckets = new Map<NarrativeGroup['source'], CompanyFact[]>();
+	for (const fact of facts) {
+		const key = NARRATIVE_SOURCE_ORDER.includes(fact.sourceType) ? fact.sourceType : 'other';
+		const list = buckets.get(key) ?? [];
+		list.push(fact);
+		buckets.set(key, list);
+	}
+	const groups: NarrativeGroup[] = [];
+	for (const source of NARRATIVE_SOURCE_ORDER) {
+		const list = buckets.get(source);
+		if (!list?.length) continue;
+		groups.push({
+			source,
+			label: NARRATIVE_SOURCE_LABEL[source],
+			facts: list,
+			collapsed: source === 'linkedin'
+		});
+	}
+	return groups;
+}
+
 /** Split facts for UI: job-field metadata vs narrative company claims. */
 export function partitionCompanyFacts(facts: CompanyFact[]): {
 	metadata: CompanyFact[];

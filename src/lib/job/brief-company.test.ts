@@ -41,6 +41,22 @@ describe('buildCompanyBriefingDeterministic', () => {
 		expect(briefing.summary).toMatch(/vaga:/i);
 	});
 
+	it('clips Portuguese notes on a word boundary and drops function-word themes', () => {
+		const word = 'tecnologia';
+		const notes = `${'Na Cielo, a tecnologia para pagamentos está aqui. Somos um time. '}${Array.from({ length: 40 }, () => word).join(' ')}`;
+		const briefing = buildCompanyBriefingDeterministic({
+			lang: 'pt',
+			facts: [fact(notes)]
+		});
+		expect(briefing.summary.length).toBeLessThanOrEqual(600);
+		expect(briefing.summary.endsWith(word)).toBe(true);
+		expect(briefing.themes).not.toContain('para');
+		expect(briefing.themes).not.toContain('somos');
+		expect(briefing.themes).not.toContain('aqui');
+		expect(briefing.themes).not.toContain('pt');
+		expect(briefing.themes).toContain('tecnologia');
+	});
+
 	it('ignores rejected facts', () => {
 		const briefing = buildCompanyBriefingDeterministic({
 			companyName: 'Acme',
@@ -55,9 +71,9 @@ describe('buildCompanyBriefingDeterministic', () => {
 
 describe('briefingMatchesLang', () => {
 	it('rejects cross-language reuse', () => {
-		expect(
-			briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'], lang: 'en' }, 'pt')
-		).toBe(false);
+		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'], lang: 'en' }, 'pt')).toBe(
+			false
+		);
 		expect(
 			briefingMatchesLang({ summary: 'Acme — vaga.', themes: ['acme'], lang: 'pt' }, 'pt')
 		).toBe(true);

@@ -1,6 +1,7 @@
-import { Document, Packer, Paragraph, TextRun } from 'docx';
+import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
 import { documentPrintCss, letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
-import { htmlToCvLines, htmlToLetterLines } from '$lib/export/html-lines';
+import { htmlToLetterLines } from '$lib/export/html-lines';
+import { docxPage, paperForTemplate, templateIdFromHtml } from '$lib/export/paper';
 import { downloadLetterPdf as downloadPdf } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
 
@@ -13,38 +14,45 @@ function detectLetterLength(html: string, explicit?: LetterLength): LetterLength
 	return 'standard';
 }
 
+export function createLetterDocument(html: string, length?: LetterLength): Document {
+	const resolved = detectLetterLength(html, length);
+	const chrome = letterLengthStyle(resolved);
+	const templateId = templateIdFromHtml(html);
+	const lines = htmlToLetterLines(html);
+	const children: FileChild[] = lines.map(({ text, title, heading, bold, right }) => {
+		const isTitle = Boolean(title);
+		const isHeading = Boolean(heading) && !isTitle;
+		const body = right ? `${text}    ${right}` : text;
+		return new Paragraph({
+			spacing: {
+				after: isTitle ? 120 : isHeading ? 100 : chrome.docxAfter
+			},
+			children: [
+				new TextRun({
+					text: body,
+					font: 'Times New Roman',
+					size: isTitle ? 28 : isHeading ? 22 : 22,
+					bold: isTitle || isHeading || bold
+				})
+			]
+		});
+	});
+	return new Document({
+		sections: [
+			{
+				properties: { page: docxPage('letter', templateId) },
+				children
+			}
+		]
+	});
+}
+
 export async function downloadLetterDocx(options: {
 	html: string;
 	filename: string;
 	length?: LetterLength;
 }): Promise<void> {
-	const length = detectLetterLength(options.html, options.length);
-	const chrome = letterLengthStyle(length);
-	const lines = htmlToLetterLines(options.html);
-	const doc = new Document({
-		sections: [
-			{
-				properties: {},
-				children: lines.map(({ text, title, heading, bold }) => {
-					const isTitle = Boolean(title);
-					const isHeading = Boolean(heading) && !isTitle;
-					return new Paragraph({
-						spacing: {
-							after: isTitle ? 120 : isHeading ? 100 : chrome.docxAfter
-						},
-						children: [
-							new TextRun({
-								text,
-								font: 'Calibri',
-								size: isTitle ? 28 : isHeading ? 22 : 22,
-								bold: isTitle || isHeading || bold
-							})
-						]
-					});
-				})
-			}
-		]
-	});
+	const doc = createLetterDocument(options.html, options.length);
 	const blob = await Packer.toBlob(doc);
 	await saveBlob(
 		blob,
@@ -67,9 +75,10 @@ export async function downloadLetterPdf(options: {
 export function printLetterHtml(html: string, title: string): void {
 	const w = window.open('', '_blank', 'noopener,noreferrer,width=800,height=900');
 	if (!w) return;
+	const page = paperForTemplate(templateIdFromHtml(html)).kind === 'a4' ? 'A4' : 'Letter';
 	w.document.write(`<!doctype html><html><head><title>${title}</title>
 <style>
-${documentPrintCss()}
+${documentPrintCss(page)}
 </style></head><body>${html}</body></html>`);
 	w.document.close();
 	w.focus();

@@ -103,6 +103,30 @@ describe('structureProfileFromText', () => {
 			true
 		);
 		expect(profile.skills.some((s) => /TypeScript/i.test(s))).toBe(true);
+		expect(profile.skills.some((s) => /^Tecnologias:/i.test(s))).toBe(true);
+		expect(profile.skills.some((s) => s === 'Tecnologias TypeScript')).toBe(false);
+		expect(profile.skills.some((s) => /^Bancos de Dados:/i.test(s))).toBe(true);
+	});
+
+	it('keeps parenthetical skill groups together and does not glue a category header', () => {
+		const profile = structureProfileFromText(
+			`
+Skills
+Tecnologias
+TypeScript, JavaScript
+AWS (Lambda, API Gateway, CloudFormation)
+SonarQube
+Metodologias
+Agile
+`,
+			{ source: { kind: 'paste', label: 'skills' } }
+		);
+		expect(profile.skills.some((s) => /^Tecnologias:\s*TypeScript, JavaScript$/i.test(s))).toBe(
+			true
+		);
+		expect(profile.skills).toContain('AWS (Lambda, API Gateway, CloudFormation)');
+		expect(profile.skills.some((s) => /SonarQube Metodologias/.test(s))).toBe(false);
+		expect(profile.skills.some((s) => /^Metodologias:\s*Agile$/i.test(s))).toBe(true);
 	});
 
 	it('rejoins soft-wrapped experience bullets from PDF-style paste', () => {

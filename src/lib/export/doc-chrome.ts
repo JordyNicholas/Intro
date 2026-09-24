@@ -78,16 +78,20 @@ export function cvDensityStyle(density: CvDensity): {
 }
 
 /** Heading chrome from CV model `headingStyle`. */
-export function cvHeadingHtml(label: string, style: CvHeadingStyle, escapeHtml: (s: string) => string): string {
+export function cvHeadingHtml(
+	label: string,
+	style: CvHeadingStyle,
+	escapeHtml: (s: string) => string
+): string {
 	const base =
 		'font-size:12pt;margin:1.1em 0 0.35em;letter-spacing:0.04em;text-transform:uppercase';
 	if (style === 'accent') {
-		return `<h2 class="doc-h doc-h--accent" style="color:#1e4d6b;${base}">${escapeHtml(label)}</h2>`;
+		return `<h2 class="doc-h doc-h--accent" style="font-weight:700;${base};border-bottom:1px solid #1a2330;padding-bottom:0.2em">${escapeHtml(label)}</h2>`;
 	}
 	if (style === 'ruled') {
-		return `<h2 class="doc-h doc-h--ruled" style="${base};border-bottom:1px solid #cfc6b6;padding-bottom:0.2em">${escapeHtml(label)}</h2>`;
+		return `<h2 class="doc-h doc-h--ruled" style="${base};border-bottom:1px solid #1a2330;padding-bottom:0.2em">${escapeHtml(label)}</h2>`;
 	}
-	return `<h2 class="doc-h doc-h--plain" style="${base}">${escapeHtml(label)}</h2>`;
+	return `<h2 class="doc-h doc-h--plain" style="${base};border:0">${escapeHtml(label)}</h2>`;
 }
 
 export function escapeDocHtml(s: string): string {
@@ -104,7 +108,10 @@ export function escapeDocHtml(s: string): string {
  */
 export function assembleLetterHtml(input: {
 	length: LetterLength;
+	templateId?: string;
 	headerLines: string[];
+	date?: string;
+	insideAddress?: string[];
 	salutation: string;
 	paragraphs: string[];
 	close: string;
@@ -114,21 +121,22 @@ export function assembleLetterHtml(input: {
 	const esc = escapeDocHtml;
 	const [nameLine, ...restHeader] = input.headerLines;
 	const name = nameLine ? esc(nameLine) : '';
-	const meta = restHeader.map(esc).join('<br>');
+	const meta = restHeader.map(esc).join(' · ');
 	const body = input.paragraphs
-		.map(
-			(p) =>
-				`<p class="doc-p" style="margin:${chrome.bodyMargin}">${esc(p)}</p>`
-		)
+		.map((p) => `<p class="doc-p" style="margin:${chrome.bodyMargin}">${esc(p)}</p>`)
 		.join('');
+	const inside = (input.insideAddress ?? []).filter(Boolean);
+	const templateAttr = input.templateId ? ` data-template-id="${esc(input.templateId)}"` : '';
 
 	return [
-		`<div class="doc-sheet doc-letter doc-letter--${input.length}" data-letter-length="${input.length}" style="${chrome.wrapper}">`,
+		`<div class="doc-sheet doc-letter doc-letter--${input.length}" data-letter-length="${input.length}"${templateAttr} style="${chrome.wrapper}">`,
 		name
 			? `<h1 class="doc-name" style="font-size:${chrome.nameSize};font-weight:600;margin:0 0 0.2em;letter-spacing:0;text-transform:none;border:0">${name}</h1>`
 			: '',
-		meta
-			? `<p class="doc-meta" style="margin:0 0 1.1em;color:#5a6574;font-size:0.95em">${meta}</p>`
+		meta ? `<p class="doc-meta" style="margin:0 0 0.8em">${meta}</p>` : '',
+		input.date ? `<p class="doc-date" style="margin:0 0 0.9em">${esc(input.date)}</p>` : '',
+		inside.length
+			? `<p class="doc-inside" style="margin:0 0 0.9em">${inside.map(esc).join('<br>')}</p>`
 			: '',
 		`<p class="doc-salutation" style="margin:0 0 0.9em">${esc(input.salutation)}</p>`,
 		`<div class="doc-body">${body}</div>`,
@@ -138,11 +146,11 @@ export function assembleLetterHtml(input: {
 }
 
 /** Print / preview CSS — honors model length + CV density/heading classes. */
-export function documentPrintCss(): string {
+export function documentPrintCss(page: 'A4' | 'Letter' = 'Letter'): string {
 	return `
-  @page { size: A4; margin: 18mm; }
+  @page { size: ${page}; margin: 19mm; }
   body {
-    font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+    font-family: 'Times New Roman', Times, Georgia, serif;
     font-size: 11pt;
     line-height: 1.45;
     color: #1a2330;
@@ -162,7 +170,7 @@ export function documentPrintCss(): string {
     letter-spacing: 0;
     border: 0;
   }
-  .doc-meta { color: #5a6574; margin: 0 0 1em; }
+  .doc-meta { margin: 0 0 1em; }
   .doc-salutation { margin: 0 0 0.9em; }
   .doc-close { margin: 1.15em 0 0; }
   .doc-p, p { margin: 0 0 0.75em; }
@@ -176,8 +184,8 @@ export function documentPrintCss(): string {
     margin: 1em 0 0.35em;
     padding-bottom: 0.15em;
   }
-  .doc-h--ruled, h2.doc-h--ruled { border-bottom: 1px solid #cfc6b6; }
-  .doc-h--accent, h2.doc-h--accent { color: #1e4d6b; border: 0; }
+  .doc-h--ruled, h2.doc-h--ruled { border-bottom: 1px solid #1a2330; }
+  .doc-h--accent, h2.doc-h--accent { color: #1a2330; font-weight: 700; border-bottom: 1px solid #1a2330; }
   .doc-h--plain, h2.doc-h--plain { border: 0; }
   ul {
     margin: 0.2em 0 0.7em;

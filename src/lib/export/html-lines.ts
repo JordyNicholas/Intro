@@ -7,6 +7,10 @@ export type PdfLine = {
 	title?: boolean;
 	bold?: boolean;
 	italic?: boolean;
+	/** Date (or other meta) drawn on the same line, at the right margin. */
+	right?: string;
+	/** Keep this line with the next so a role does not split across pages. */
+	keepWithNext?: boolean;
 };
 
 function decodeEntities(s: string): string {
@@ -67,26 +71,68 @@ export function htmlToLetterLines(html: string): PdfLine[] {
 	return htmlToPdfLines(html, { letterTitle: true });
 }
 
+function lineFromRaw(raw: string): PdfLine {
+	const tab = raw.indexOf('\t');
+	const leftRaw = tab >= 0 ? raw.slice(0, tab).trim() : raw;
+	const right = tab >= 0 ? raw.slice(tab + 1).trim() : '';
+	if (leftRaw.startsWith('# ')) {
+		return { text: leftRaw.slice(2).trim(), title: true, heading: true, bold: true };
+	}
+	if (leftRaw.startsWith('## ')) {
+		return { text: leftRaw.slice(3).trim(), heading: true, bold: true };
+	}
+	const emp = parseEmphasis(leftRaw);
+	return {
+		text: emp.text,
+		bold: emp.bold || (right ? true : undefined),
+		italic: emp.italic || undefined,
+		right: right || undefined
+	};
+}
+
 export function htmlToPdfLines(html: string, options: { letterTitle?: boolean } = {}): PdfLine[] {
-	const parts = decodeEntities(stripTagsKeepMarkers(html));
-	const lines = parts
+	const marked = html
+		.replace(/<div[^>]*class="[^"]*doc-role[^"]*"[^>]*>/gi, '\n@@ROLE@@\n')
+		.replace(/<span[^>]*class="[^"]*doc-dates[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '\t$1')
+		.replace(/<\/div>/gi, '\n@@/ROLE@@\n');
+	const parts = decodeEntities(stripTagsKeepMarkers(marked));
+	const rawLines = parts
 		.split(/\n+/)
 		.map((l) => l.trim())
-		.filter(Boolean)
-		.map((raw): PdfLine => {
-			if (raw.startsWith('# ')) {
-				return { text: raw.slice(2).trim(), title: true, heading: true, bold: true };
-			}
-			if (raw.startsWith('## ')) {
-				return { text: raw.slice(3).trim(), heading: true, bold: true };
-			}
-			const emp = parseEmphasis(raw);
-			return { text: emp.text, bold: emp.bold || undefined, italic: emp.italic || undefined };
-		});
+		.filter(Boolean);
+
+	const lines: PdfLine[] = [];
+	let roleBuf: PdfLine[] = [];
+	const flushRole = () => {
+		if (!roleBuf.length) return;
+		for (let i = 0; i < roleBuf.length; i++) {
+			roleBuf[i] = { ...roleBuf[i]!, keepWithNext: i < roleBuf.length - 1 };
+		}
+		lines.push(...roleBuf);
+		roleBuf = [];
+	};
+
+	let inRole = false;
+	for (const raw of rawLines) {
+		if (raw === '@@ROLE@@') {
+			flushRole();
+			inRole = true;
+			continue;
+		}
+		if (raw === '@@/ROLE@@') {
+			flushRole();
+			inRole = false;
+			continue;
+		}
+		const line = lineFromRaw(raw);
+		if (!line.text && !line.right) continue;
+		if (inRole) roleBuf.push(line);
+		else lines.push(line);
+	}
+	flushRole();
 
 	if (options.letterTitle && lines.length > 0 && !lines[0]!.title && !lines[0]!.heading) {
 		const first = lines[0]!;
-		// Promote a short bold lead-in (sender name) to title.
 		if (first.bold && first.text.length <= 80) {
 			lines[0] = { ...first, title: true, heading: true, bold: true };
 		}
