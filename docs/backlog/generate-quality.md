@@ -1,6 +1,6 @@
 # Generate quality backlog
 
-**Status:** Phases 1–4 **done**. Actionable OOS follow-ups in this PR; permanent skips remain listed below.  
+**Status:** Phases 1–4 and the three OOS follow-ups closed in #50. Permanent skips remain listed below.  
 **Companions:** [`ROADMAP.md`](./ROADMAP.md) · [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`howto/04-use-the-app.md`](./howto/04-use-the-app.md)
 
 This file tracked generate-quality feedback (formatting, misaligned content, EN–PT mixing, desk UX). Prefer ROADMAP + this file over chat history when picking the next PR.
@@ -57,7 +57,7 @@ Studio-global language (`intro-studio-lang-v1`) is separate: it seeds **profile 
 
 ---
 
-## Follow-ups from OOS _(this PR)_
+## Follow-ups from OOS _(done — #50)_
 
 | ID | Item | Notes |
 | --- | --- | --- |
@@ -88,6 +88,6 @@ Studio-global language (`intro-studio-lang-v1`) is separate: it seeds **profile 
 2. Phase 2 — **done (#47)**  
 3. Phase 3 — **done (#48)**  
 4. Phase 4 — **done (#49)**  
-5. OOS follow-ups (GQ-L6, soft OOS-8, OOS-10) — **this PR**  
+5. OOS follow-ups (GQ-L6, soft OOS-8, OOS-10) — **done (#50)**  
 
-Generate-quality track is closed after this PR aside from permanent skips above.
+Generate-quality track closed in #50 aside from permanent skips above. Job fetch, company facts, paper layout, and desk review shipped in #51.
