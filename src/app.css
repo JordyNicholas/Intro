@@ -145,6 +145,12 @@ a {
 	position: relative;
 }
 
+/* LinkedIn PDF stays an outline control. The column's filled action is Add from URL. */
+.file-btn.file-btn-outline {
+	background: transparent;
+	color: var(--ink);
+}
+
 .file-btn input[type='file'] {
 	position: absolute;
 	width: 1px;

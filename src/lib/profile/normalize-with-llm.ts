@@ -160,6 +160,7 @@ export async function normalizeProfileWithLlm(
 			skills: skills.length ? skills : heuristic.skills,
 			languages: languages.length ? languages : heuristic.languages,
 			links: links.length ? links : heuristic.links,
+			certifications: heuristic.certifications,
 			rawSources: heuristic.rawSources,
 			needsUserInput: needsUserInput.length ? needsUserInput : heuristic.needsUserInput
 		});

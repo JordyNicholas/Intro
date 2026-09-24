@@ -8,7 +8,7 @@ Day-to-day studio flow after [running](./02-run-the-app.md) and [configuring AI]
 
 Studio → **Profile**.
 
-1. Upload a PDF/DOCX, paste text, or try a profile URL (URLs often fail — keep a file backup).
+1. Upload a CV PDF/DOCX, or on the LinkedIn side upload the LinkedIn “Save to PDF” export (its own parser). A profile URL often fails; paste remains the fallback.
 2. Optionally enable **AI assist** to normalize structure (still grounded in your source text).
 3. Review identity, experience, skills; fill gaps the parser marked.
 
@@ -51,7 +51,7 @@ Generate-quality track: [generate-quality backlog](../backlog/generate-quality.m
 
 ## Tips for good results
 
-- Prefer a clean PDF/DOCX export of your CV over a scraped LinkedIn page.
+- Prefer a clean PDF/DOCX export of your CV, or LinkedIn’s own Save to PDF, over a scraped LinkedIn page.
 - Approve only company claims you believe; reject invented culture fluff.
 - Re-run generate after editing the profile or changing the template.
 - Manual mode still builds deterministic drafts when you do not want an LLM.
