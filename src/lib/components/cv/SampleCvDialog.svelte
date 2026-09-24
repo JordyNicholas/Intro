@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { fade } from 'svelte/transition';
 	import type { CvTemplate } from '$lib/domain/template';
 	import { buildCvHtml } from '$lib/cv/build';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
+	import { dialogFade } from '$lib/ux/motion';
 
 	type Props = {
 		template: CvTemplate;
@@ -31,6 +33,7 @@
 {#if open}
 	<div
 		class="sample-cv-dialog"
+		transition:fade={dialogFade()}
 		role="dialog"
 		aria-modal="true"
 		aria-label={`Sample CV — ${template.name}`}

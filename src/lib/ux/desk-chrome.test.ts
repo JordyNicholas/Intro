@@ -65,7 +65,7 @@ describe('desk chrome', () => {
 
 	it('leaves the landing as one title, one support line, and one filled action', () => {
 		expect(landing.match(/<h1\b/g)).toHaveLength(1);
-		const hero = block(landing, 'motion-rise-delay-2', 'id="how"');
+		const hero = block(landing, 'class="flex flex-wrap items-center gap-3"', 'id="how"');
 		const [configured, unconfigured] = hero.split('{:else}');
 		for (const branch of [configured, unconfigured]) {
 			expect(branch.match(/btn-primary/g)).toHaveLength(1);

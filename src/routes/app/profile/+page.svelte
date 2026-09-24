@@ -318,8 +318,7 @@
 				type="button"
 				role="tab"
 				aria-selected={panel === 'import'}
-				class="border-0 border-b-2 bg-transparent px-1 py-2 text-sm transition-colors {panel ===
-				'import'
+				class="border-0 border-b-2 bg-transparent px-1 py-2 text-sm {panel === 'import'
 					? 'border-b-accent font-medium text-ink'
 					: 'border-b-transparent text-ink-muted hover:text-ink'}"
 				onclick={() => (panel = 'import')}
@@ -330,8 +329,7 @@
 				type="button"
 				role="tab"
 				aria-selected={panel === 'review'}
-				class="border-0 border-b-2 bg-transparent px-1 py-2 text-sm transition-colors {panel ===
-				'review'
+				class="border-0 border-b-2 bg-transparent px-1 py-2 text-sm {panel === 'review'
 					? 'border-b-accent font-medium text-ink'
 					: 'border-b-transparent text-ink-muted hover:text-ink'}"
 				onclick={() => (panel = 'review')}

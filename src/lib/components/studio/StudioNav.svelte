@@ -97,10 +97,6 @@
 		color: var(--ink-muted);
 		border-bottom: 2px solid transparent;
 		white-space: nowrap;
-		transition:
-			color 0.15s ease,
-			border-color 0.15s ease,
-			background 0.15s ease;
 	}
 
 	.studio-nav--vertical .studio-nav__link {

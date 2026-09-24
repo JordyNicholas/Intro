@@ -20,6 +20,7 @@
 	import { warmSecretVault } from '$lib/ai/secret-vault';
 	import { hydrateFromMirrorIfEmpty } from '$lib/db/mirror-client';
 	import type { AiConnection } from '$lib/domain/ai-connection';
+	import { shouldFadeRoute } from '$lib/ux/motion';
 
 	let { children } = $props();
 
@@ -42,6 +43,16 @@
 	const showStudioChrome = $derived(
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
+
+	let previousPath: string | null = null;
+	let fadeRoute = $state(false);
+
+	$effect.pre(() => {
+		const path = page.url.pathname;
+		fadeRoute = shouldFadeRoute(previousPath, path);
+		previousPath = path;
+	});
+
 	const brandHref = $derived(studioHomeHref(connection));
 	const connected = $derived(hasConfiguredConnection(connection));
 </script>
@@ -114,7 +125,11 @@
 				<StudioNav orientation="vertical" />
 			</aside>
 			<main class="flex min-w-0 flex-1 flex-col bg-transparent">
-				{@render children()}
+				{#key page.url.pathname}
+					<div class="flex min-w-0 flex-1 flex-col" class:route-fade={fadeRoute}>
+						{@render children()}
+					</div>
+				{/key}
 			</main>
 		</div>
 	{:else}

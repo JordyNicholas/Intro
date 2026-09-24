@@ -86,9 +86,6 @@
 
 	.template-preview--interactive {
 		cursor: pointer;
-		transition:
-			border-color 0.15s ease,
-			box-shadow 0.15s ease;
 	}
 
 	.template-preview--interactive:hover {
