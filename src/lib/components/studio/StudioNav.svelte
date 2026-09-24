@@ -47,7 +47,7 @@
 
 <style>
 	.studio-nav {
-		border-bottom: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+		border-bottom: 1px solid var(--rule);
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
 		scrollbar-width: thin;
@@ -55,11 +55,11 @@
 
 	.studio-nav--vertical {
 		border-bottom: 0;
-		border-right: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+		border-right: 1px solid var(--rule);
 		overflow-x: visible;
 		height: 100%;
 		padding: 1.25rem 0.75rem 1.5rem;
-		background: color-mix(in srgb, var(--surface) 88%, transparent);
+		background: var(--surface);
 	}
 
 	.studio-nav__eyebrow {

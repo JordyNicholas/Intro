@@ -55,9 +55,14 @@
 	/>
 </svelte:head>
 
-<div class="paper-grain flex min-h-dvh flex-col bg-canvas">
+<svelte:body class:atmosphere={isMarketing} />
+
+<div
+	class="flex min-h-dvh flex-col {isMarketing ? 'bg-transparent' : 'bg-canvas'}"
+	class:paper-grain={isMarketing}
+>
 	{#if !isMarketing}
-		<header class="sticky top-0 z-10 border-b border-rule/70 bg-surface/90 backdrop-blur">
+		<header class="sticky top-0 z-10 border-b border-rule bg-surface">
 			<div
 				class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
 			>
@@ -103,7 +108,7 @@
 	{#if showStudioChrome}
 		<div class="relative flex flex-1">
 			<aside
-				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] w-56 shrink-0 md:block"
+				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] w-56 shrink-0 bg-surface md:block"
 				aria-label="Studio navigation"
 			>
 				<StudioNav orientation="vertical" />

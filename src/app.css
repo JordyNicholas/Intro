@@ -39,8 +39,8 @@
 }
 
 /*
- * Document surfaces stay light paper in both themes —
- * WYSIWYG for export (CV/letter miniature, TipTap draft).
+ * The file preview stays light paper in both themes.
+ * Template samples use this. The desk editor does not.
  */
 .paper-sheet {
 	font-family: 'Times New Roman', Times, Georgia, serif;
@@ -78,6 +78,14 @@ body {
 	font-optical-sizing: auto;
 	color: var(--ink);
 	background-color: var(--canvas);
+	background-image: none;
+	line-height: 1.55;
+	letter-spacing: 0.005em;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Landing only. Working routes stay a flat --canvas. */
+body.atmosphere {
 	background-attachment: fixed;
 	background-image:
 		radial-gradient(
@@ -90,9 +98,6 @@ body {
 			color-mix(in srgb, var(--ink) 6%, transparent),
 			transparent 50%
 		);
-	line-height: 1.55;
-	letter-spacing: 0.005em;
-	-webkit-font-smoothing: antialiased;
 }
 
 h1,
