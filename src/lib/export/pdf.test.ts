@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
-import { buildPdfBytes } from './pdf';
+import { buildPdfBytes, layoutPdfLines } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
@@ -28,6 +28,18 @@ describe('html lines', () => {
 		expect(lines[0]).toMatchObject({ text: 'Acme', right: '2022 – Present', keepWithNext: true });
 		expect(lines.at(-1)?.keepWithNext).toBe(false);
 		expect(lines.some((line) => line.keepWithNext)).toBe(true);
+	});
+
+	it('does not leave bold markers on a category skill line', () => {
+		const lines = htmlToCvLines('<p><strong>Bancos de Dados:</strong> PostgreSQL</p>');
+		expect(lines[0]?.text).toBe('Bancos de Dados: PostgreSQL');
+		expect(lines[0]?.text).not.toContain('**');
+	});
+
+	it('rejoins a summary cut inside a leftover token', () => {
+		const lines = htmlToCvLines('<p>Engenharia de Software. js) e o ecossistema AWS.</p>');
+		expect(lines[0]?.text).toBe('Engenharia de Software.js) e o ecossistema AWS.');
+		expect(lines[0]?.text).not.toMatch(/\.\s+js\)/);
 	});
 
 	it('keeps emphasis flags', () => {
@@ -82,5 +94,28 @@ describe('buildPdfBytes', () => {
 			.join('\n');
 		expect(fontNames).toMatch(/Times/);
 		expect(fontNames).not.toMatch(/Newsreader/);
+	});
+
+	it('keeps an education date on the same page as the course', async () => {
+		const margin = { top: 400, right: 54, bottom: 400, left: 54 };
+		const paint = await layoutPdfLines({
+			preset: 'cv',
+			templateId: 'br-estrategico',
+			headingStyle: 'ruled',
+			margin,
+			lines: [
+				{ text: 'Earlier course that fills the last open line.' },
+				{ text: 'Técnico em Informática', bold: true, keepWithNext: true },
+				{ text: '2015 - 2016' }
+			]
+		});
+		const pageOf = (text: string) =>
+			paint.pages.findIndex((sheet) => sheet.texts.some((run) => run.text.includes(text)));
+		const course = pageOf('Técnico em Informática');
+		const date = pageOf('2015 - 2016');
+		const earlier = pageOf('Earlier course');
+		expect(course).toBeGreaterThanOrEqual(0);
+		expect(date).toBe(course);
+		expect(course).not.toBe(earlier);
 	});
 });

@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import { cvDensityStyle, letterLengthStyle, type CvDensity, type LetterLength } from './doc-chrome';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
 import {
@@ -141,7 +141,32 @@ function blockHeight(
 	return wrapped.length * size * preset.lineHeight + ruleExtra + gapAfter;
 }
 
-export async function buildPdfDocument(options: {
+export type PaperText = {
+	x: number;
+	baseline: number;
+	top: number;
+	size: number;
+	text: string;
+	bold: boolean;
+	italic: boolean;
+};
+
+export type PaperRule = {
+	x: number;
+	y: number;
+	top: number;
+	width: number;
+	thickness: number;
+};
+
+/** One painted sheet. The preview and the PDF both draw this. */
+export type PaperPaint = {
+	pageWidth: number;
+	pageHeight: number;
+	pages: { texts: PaperText[]; rules: PaperRule[] }[];
+};
+
+export async function layoutPdfLines(options: {
 	lines: PdfLine[];
 	preset?: PdfPreset;
 	letterLength?: LetterLength;
@@ -149,7 +174,7 @@ export async function buildPdfDocument(options: {
 	templateId?: string;
 	headingStyle?: PdfHeadingStyle;
 	margin?: PaperMargins;
-}): Promise<{ bytes: Uint8Array }> {
+}): Promise<PaperPaint> {
 	const presetName = options.preset ?? 'letter';
 	const preset = resolvePreset(presetName, {
 		letterLength: options.letterLength,
@@ -159,20 +184,33 @@ export async function buildPdfDocument(options: {
 	const margin =
 		options.margin ?? marginsFor(presetName === 'cv' ? 'cv' : 'letter', options.templateId);
 	const headingStyle = options.headingStyle ?? 'plain';
-	const doc = await PDFDocument.create();
-	const fonts = await embedTextFonts(doc);
+	const measureDoc = await PDFDocument.create();
+	const fonts = await embedTextFonts(measureDoc);
 	const maxWidth = paper.width - margin.left - margin.right;
 	const usable = paper.height - margin.top - margin.bottom;
-	let page: PDFPage = doc.addPage([paper.width, paper.height]);
+	const sheets: PaperPaint['pages'] = [{ texts: [], rules: [] }];
 	let y = paper.height - margin.top;
 
 	const newPage = () => {
-		page = doc.addPage([paper.width, paper.height]);
+		sheets.push({ texts: [], rules: [] });
 		y = paper.height - margin.top;
 	};
 
 	const ensureSpace = (needed: number) => {
 		if (y - needed < margin.bottom) newPage();
+	};
+
+	const placeText = (text: string, x: number, baseline: number, size: number, line: PdfLine) => {
+		if (!text) return;
+		sheets[sheets.length - 1]!.texts.push({
+			x,
+			baseline,
+			top: paper.height - baseline - size,
+			size,
+			text,
+			bold: Boolean(line.bold || line.heading || line.title),
+			italic: Boolean(line.italic) && !line.bold && !line.heading && !line.title
+		});
 	};
 
 	const lines = options.lines;
@@ -204,33 +242,23 @@ export async function buildPdfDocument(options: {
 		for (let i = 0; i < wrapped.length; i++) {
 			const segment = wrapped[i]!;
 			const x = margin.left + (i === 0 ? 0 : hang);
-			page.drawText(segment, {
-				x,
-				y: y - size,
-				size,
-				font: usedFont,
-				color: INK
-			});
+			placeText(segment, x, y - size, size, line);
 			if (i === 0 && line.right) {
 				const rw = usedFont.widthOfTextAtSize(line.right, size);
-				page.drawText(line.right, {
-					x: margin.left + maxWidth - rw,
-					y: y - size,
-					size,
-					font: usedFont,
-					color: INK
-				});
+				placeText(line.right, margin.left + maxWidth - rw, y - size, size, line);
 			}
 			y -= size * preset.lineHeight;
 		}
 
 		if (line.heading && !line.title && headingStyle !== 'plain') {
 			y -= 3;
-			page.drawLine({
-				start: { x: margin.left, y },
-				end: { x: margin.left + maxWidth, y },
-				thickness: headingStyle === 'accent' ? 1.1 : 0.6,
-				color: INK
+			const thickness = headingStyle === 'accent' ? 1.1 : 0.6;
+			sheets[sheets.length - 1]!.rules.push({
+				x: margin.left,
+				y,
+				top: paper.height - y,
+				width: maxWidth,
+				thickness
 			});
 			y -= 5;
 		}
@@ -238,7 +266,56 @@ export async function buildPdfDocument(options: {
 		y -= gapAfter;
 	}
 
-	return { bytes: await doc.save() };
+	return { pageWidth: paper.width, pageHeight: paper.height, pages: sheets };
+}
+
+async function drawPaint(paint: PaperPaint): Promise<Uint8Array> {
+	const doc = await PDFDocument.create();
+	const fonts = await embedTextFonts(doc);
+	const pages = paint.pages.map(() => doc.addPage([paint.pageWidth, paint.pageHeight]));
+	for (let i = 0; i < paint.pages.length; i++) {
+		const page = pages[i]!;
+		const sheet = paint.pages[i]!;
+		for (const text of sheet.texts) {
+			const font =
+				text.bold && text.italic
+					? fonts.boldItalic
+					: text.bold
+						? fonts.bold
+						: text.italic
+							? fonts.italic
+							: fonts.regular;
+			page.drawText(text.text, {
+				x: text.x,
+				y: text.baseline,
+				size: text.size,
+				font,
+				color: INK
+			});
+		}
+		for (const rule of sheet.rules) {
+			page.drawLine({
+				start: { x: rule.x, y: rule.y },
+				end: { x: rule.x + rule.width, y: rule.y },
+				thickness: rule.thickness,
+				color: INK
+			});
+		}
+	}
+	return doc.save();
+}
+
+export async function buildPdfDocument(options: {
+	lines: PdfLine[];
+	preset?: PdfPreset;
+	letterLength?: LetterLength;
+	cvDensity?: CvDensity;
+	templateId?: string;
+	headingStyle?: PdfHeadingStyle;
+	margin?: PaperMargins;
+}): Promise<{ bytes: Uint8Array }> {
+	const paint = await layoutPdfLines(options);
+	return { bytes: await drawPaint(paint) };
 }
 
 export async function buildPdfBytes(options: {
@@ -304,4 +381,75 @@ export async function downloadCvPdf(options: {
 	});
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
+}
+
+export async function layoutCvHtml(html: string, cvDensity?: CvDensity): Promise<PaperPaint> {
+	return layoutPdfLines({
+		lines: htmlToCvLines(html),
+		preset: 'cv',
+		cvDensity: detectCvDensity(html, cvDensity),
+		templateId: templateIdFromHtml(html),
+		headingStyle: headingStyleFromHtml(html)
+	});
+}
+
+export async function layoutLetterHtml(
+	html: string,
+	letterLength?: LetterLength
+): Promise<PaperPaint> {
+	return layoutPdfLines({
+		lines: htmlToLetterLines(html),
+		preset: 'letter',
+		letterLength: detectLetterLength(html, letterLength),
+		templateId: templateIdFromHtml(html)
+	});
+}
+
+function escapePaintText(value: string): string {
+	return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Same coordinates the PDF draws, as a printable sheet. */
+export function paintToHtml(paint: PaperPaint): string {
+	return paint.pages
+		.map((sheet) => {
+			const texts = sheet.texts
+				.map((text) => {
+					const weight = text.bold ? '700' : '400';
+					const style = text.italic ? 'italic' : 'normal';
+					return `<span style="position:absolute;left:${text.x}pt;top:${text.top}pt;font-size:${text.size}pt;line-height:${text.size}pt;font-weight:${weight};font-style:${style};font-family:'Times New Roman',Times,'Liberation Serif',serif;color:#111;white-space:pre">${escapePaintText(text.text)}</span>`;
+				})
+				.join('');
+			const rules = sheet.rules
+				.map(
+					(rule) =>
+						`<span style="position:absolute;left:${rule.x}pt;top:${rule.top}pt;width:${rule.width}pt;height:${rule.thickness}pt;background:#111"></span>`
+				)
+				.join('');
+			return `<article style="position:relative;width:${paint.pageWidth}pt;height:${paint.pageHeight}pt;background:#fff;overflow:hidden">${texts}${rules}</article>`;
+		})
+		.join('');
+}
+
+/** Open the browser print dialog on the same sheet the preview shows. */
+export async function printLaidOutHtml(options: {
+	html: string;
+	title: string;
+	kind: 'cv' | 'letter';
+}): Promise<void> {
+	if (typeof window === 'undefined') return;
+	const paint =
+		options.kind === 'cv' ? await layoutCvHtml(options.html) : await layoutLetterHtml(options.html);
+	const w = window.open('', '_blank', 'noopener,noreferrer,width=900,height=1100');
+	if (!w) return;
+	const pageName = paint.pageWidth > 600 ? 'Letter' : 'A4';
+	const title = options.title.replace(/[<>&"]/g, '');
+	w.document.write(`<!doctype html><html><head><title>${title}</title><style>
+    @page { size: ${pageName}; margin: 0; }
+    html, body { margin: 0; background: #fff; }
+    article { page-break-after: always; }
+  </style></head><body>${paintToHtml(paint)}</body></html>`);
+	w.document.close();
+	w.focus();
+	w.print();
 }

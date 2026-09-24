@@ -1,5 +1,6 @@
 import { cryptoRandomId, emptyProfile, type Profile, type RawSource } from '$lib/domain/profile';
 import { pushOrJoinBullet } from '$lib/text/bullets';
+import { SKILL_CATEGORY_LABELS, unglueSkillCategories } from '$lib/text/skills';
 
 /** English + Portuguese CV section headings (exact line match). */
 const SECTION_HEADERS =
@@ -275,20 +276,6 @@ function parseExperienceBlocks(lines: string[]) {
 	return items.filter((i) => i.title || i.company || i.bullets.length);
 }
 
-const SKILL_CATEGORY_LABELS = [
-	'ferramentas e plataformas',
-	'frameworks e bibliotecas',
-	'bancos de dados',
-	'banco de dados',
-	'tecnologias',
-	'metodologias',
-	'linguagens',
-	'frameworks',
-	'ferramentas',
-	'aws sdk',
-	'cloud'
-].sort((a, b) => b.length - a.length);
-
 /** Split on commas that are not inside parentheses. */
 function splitSkillDelimiters(text: string): string[] {
 	const parts: string[] = [];
@@ -350,7 +337,7 @@ function splitCsvSkills(lines: string[]): string[] {
 			if (part.length > 1 && part.length < 120) out.push(part);
 		}
 	}
-	return out;
+	return unglueSkillCategories(out);
 }
 
 function parseCertifications(lines: string[]): string[] {

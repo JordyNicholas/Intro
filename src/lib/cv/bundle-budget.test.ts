@@ -15,6 +15,11 @@ describe('application detail bundle budget (source)', () => {
 		);
 	});
 
+	it('lazy-imports the paper preview instead of the PDF painter', () => {
+		expect(source).toMatch(/import\('\$lib\/components\/PaperPreview\.svelte'\)/);
+		expect(source).not.toMatch(/from\s+'\$lib\/export\/pdf'/);
+	});
+
 	it('lazy-imports letter and CV export modules on demand', () => {
 		expect(source).toMatch(/import\('\$lib\/letter\/export'\)/);
 		expect(source).toMatch(/import\('\$lib\/cv\/export'\)/);

@@ -31,6 +31,7 @@
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
+	import { paperForTemplate } from '$lib/export/paper';
 	import type { Component } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
@@ -40,6 +41,13 @@
 		onChange?: (html: string) => void;
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
+	};
+
+	type PreviewProps = {
+		html: string;
+		kind: 'cv' | 'letter';
+		label: string;
+		page: 'a4' | 'letter';
 	};
 
 	let app = $state<Application | null>(null);
@@ -56,9 +64,12 @@
 	let lang = $state<ApplicationLang>('en');
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
-	/** Lazy TipTap editor — loaded only when a draft exists (P1). */
+	/** Lazy TipTap editor — loaded only when the user edits prose (P1). */
 	let LetterEditor = $state<Component<EditorProps> | null>(null);
 	let editorLoading = $state(false);
+	let PaperPreview = $state<Component<PreviewProps> | null>(null);
+	let editCv = $state(false);
+	let editLetter = $state(false);
 	let reviseEnabled = $state(false);
 
 	const persistDraft = debounce((next: Application) => {
@@ -81,6 +92,10 @@
 		app?.cvHtml
 			? cvOnePageWarn(app.cvHtml, getTemplate(app.templateId).density ?? 'balanced', app.templateId)
 			: null
+	);
+	const cvPaperKind = $derived(paperForTemplate(app?.templateId).kind);
+	const letterPaperKind = $derived(
+		paperForTemplate(app?.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID).kind
 	);
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
@@ -131,9 +146,8 @@
 		if (!nextApp) notice = 'Application not found.';
 	});
 
-	$effect(() => {
-		if (!browser || !app || LetterEditor || editorLoading) return;
-		if (!app.cvHtml && !app.letterHtml) return;
+	function ensureEditor() {
+		if (!browser || LetterEditor || editorLoading) return;
 		editorLoading = true;
 		void import('$lib/components/LetterEditor.svelte')
 			.then((mod) => {
@@ -142,6 +156,14 @@
 			.finally(() => {
 				editorLoading = false;
 			});
+	}
+
+	$effect(() => {
+		if (!browser || !app || PaperPreview) return;
+		if (!app.cvHtml && !app.letterHtml) return;
+		void import('$lib/components/PaperPreview.svelte').then((mod) => {
+			PaperPreview = mod.default;
+		});
 	});
 
 	onDestroy(() => {
@@ -479,7 +501,7 @@
 	async function printLetter() {
 		if (!app?.letterHtml) return;
 		const { printLetterHtml } = await import('$lib/letter/export');
-		printLetterHtml(app.letterHtml, app.label || 'Cover letter');
+		await printLetterHtml(app.letterHtml, app.label || 'Cover letter');
 	}
 
 	async function exportCvDocx() {
@@ -499,7 +521,7 @@
 	async function printCv() {
 		if (!app?.cvHtml) return;
 		const { printCvHtml } = await import('$lib/cv/export');
-		printCvHtml(app.cvHtml, app.label || 'CV');
+		await printCvHtml(app.cvHtml, app.label || 'CV');
 	}
 
 	function remove() {
@@ -834,10 +856,10 @@
 					<h2 class="font-display text-xl font-semibold">Refine and download</h2>
 					<p class="text-sm text-ink-muted">
 						{#if hasAnyDraft}
-							Edits save in this browser. Select text to rewrite when AI is connected. Regenerate
-							replaces a column’s draft if you confirm.
+							The sheet is the print preview. PDF download uses that page. Edit prose when you need
+							to change a sentence.
 						{:else}
-							Generate a draft above to unlock the editor and export for that column.
+							Generate a draft above to unlock the preview and export for that column.
 						{/if}
 					</p>
 				</div>
@@ -870,15 +892,40 @@
 										{cvPageWarn}
 									</p>
 								{/if}
-								{#if LetterEditor}
-									<LetterEditor
+								{#if PaperPreview}
+									<PaperPreview
 										html={app.cvHtml}
-										onChange={onCvChange}
-										{reviseEnabled}
-										onReviseSelection={reviseCvSelection}
+										kind="cv"
+										label="CV print preview"
+										page={cvPaperKind}
 									/>
 								{:else}
-									<p class="text-sm text-ink-muted">Loading editor…</p>
+									<div class="paper-desk" data-paper={cvPaperKind} aria-label="CV print preview">
+										<div class="paper-sheet-frame"></div>
+									</div>
+								{/if}
+								<button
+									type="button"
+									class="btn-outline text-xs"
+									aria-expanded={editCv}
+									onclick={() => {
+										editCv = !editCv;
+										if (editCv) ensureEditor();
+									}}
+								>
+									{editCv ? 'Close editor' : 'Edit prose'}
+								</button>
+								{#if editCv}
+									{#if LetterEditor}
+										<LetterEditor
+											html={app.cvHtml}
+											onChange={onCvChange}
+											{reviseEnabled}
+											onReviseSelection={reviseCvSelection}
+										/>
+									{:else}
+										<p class="text-sm text-ink-muted">Loading editor…</p>
+									{/if}
 								{/if}
 							{:else if busyCv}
 								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm" aria-busy="true">
@@ -929,15 +976,44 @@
 								{/if}
 							</div>
 							{#if app.letterHtml}
-								{#if LetterEditor}
-									<LetterEditor
+								{#if PaperPreview}
+									<PaperPreview
 										html={app.letterHtml}
-										onChange={onLetterChange}
-										{reviseEnabled}
-										onReviseSelection={reviseLetterSelection}
+										kind="letter"
+										label="Letter print preview"
+										page={letterPaperKind}
 									/>
 								{:else}
-									<p class="text-sm text-ink-muted">Loading editor…</p>
+									<div
+										class="paper-desk"
+										data-paper={letterPaperKind}
+										aria-label="Letter print preview"
+									>
+										<div class="paper-sheet-frame"></div>
+									</div>
+								{/if}
+								<button
+									type="button"
+									class="btn-outline text-xs"
+									aria-expanded={editLetter}
+									onclick={() => {
+										editLetter = !editLetter;
+										if (editLetter) ensureEditor();
+									}}
+								>
+									{editLetter ? 'Close editor' : 'Edit prose'}
+								</button>
+								{#if editLetter}
+									{#if LetterEditor}
+										<LetterEditor
+											html={app.letterHtml}
+											onChange={onLetterChange}
+											{reviseEnabled}
+											onReviseSelection={reviseLetterSelection}
+										/>
+									{:else}
+										<p class="text-sm text-ink-muted">Loading editor…</p>
+									{/if}
 								{/if}
 							{:else if busy}
 								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm" aria-busy="true">

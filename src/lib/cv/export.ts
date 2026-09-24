@@ -4,7 +4,6 @@ import { htmlToCvLines } from '$lib/export/html-lines';
 import { docxPage, templateIdFromHtml } from '$lib/export/paper';
 import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
-import { printLetterHtml } from '$lib/letter/export';
 
 function detectCvDensity(html: string, explicit?: CvDensity): CvDensity {
 	if (explicit) return explicit;
@@ -33,9 +32,10 @@ export async function downloadCvPdf(options: {
 	});
 }
 
-/** Browser print dialog — fallback / preview path. */
-export function printCvHtml(html: string, title: string): void {
-	printLetterHtml(html, title);
+/** Browser print dialog for the same sheet the preview draws. */
+export async function printCvHtml(html: string, title: string): Promise<void> {
+	const { printLaidOutHtml } = await import('$lib/export/pdf');
+	await printLaidOutHtml({ html, title, kind: 'cv' });
 }
 
 export function createCvDocument(html: string, density?: CvDensity): Document {

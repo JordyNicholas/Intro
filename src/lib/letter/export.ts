@@ -1,8 +1,8 @@
 import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
-import { documentPrintCss, letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
+import { letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
 import { htmlToLetterLines } from '$lib/export/html-lines';
-import { docxPage, paperForTemplate, templateIdFromHtml } from '$lib/export/paper';
-import { downloadLetterPdf as downloadPdf } from '$lib/export/pdf';
+import { docxPage, templateIdFromHtml } from '$lib/export/paper';
+import { downloadLetterPdf as downloadPdf, printLaidOutHtml } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
 
 function detectLetterLength(html: string, explicit?: LetterLength): LetterLength {
@@ -71,16 +71,7 @@ export async function downloadLetterPdf(options: {
 	});
 }
 
-/** Browser print dialog — fallback / preview path. */
-export function printLetterHtml(html: string, title: string): void {
-	const w = window.open('', '_blank', 'noopener,noreferrer,width=800,height=900');
-	if (!w) return;
-	const page = paperForTemplate(templateIdFromHtml(html)).kind === 'a4' ? 'A4' : 'Letter';
-	w.document.write(`<!doctype html><html><head><title>${title}</title>
-<style>
-${documentPrintCss(page)}
-</style></head><body>${html}</body></html>`);
-	w.document.close();
-	w.focus();
-	w.print();
+/** Browser print dialog for the same sheet the preview draws. */
+export async function printLetterHtml(html: string, title: string): Promise<void> {
+	await printLaidOutHtml({ html, title, kind: 'letter' });
 }
