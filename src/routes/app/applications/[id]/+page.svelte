@@ -23,16 +23,18 @@
 	import { debounce } from '$lib/ux/debounce';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 	import {
+		claimClampsUntilWide,
 		formatMetadataFact,
 		groupNarrativeBySource,
 		partitionCompanyFacts
 	} from '$lib/text/claims';
+	import { deskCopy, deskFailure } from '$lib/ux/desk-copy';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
 
 	type EditorProps = {
@@ -67,8 +69,12 @@
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
 	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
 	let pane = $state<'draft' | 'facts'>('facts');
+	/** Generate and the editors stay closed until the person leaves the review task. */
+	let advanced = $state(false);
+	let openedAppId = '';
 	let jobTitleDraft = $state('');
 	let jobTitleAppId = '';
+	const copy = $derived(deskCopy(lang));
 
 	const persistDraft = debounce((next: Application) => {
 		saveApplication(next);
@@ -186,6 +192,34 @@
 		jobTitleDraft = app.job.jobTitle ?? '';
 	});
 
+	$effect(() => {
+		if (!app) return;
+		if (app.id === openedAppId) return;
+		openedAppId = app.id;
+		const hasDraft = Boolean(app.cvHtml || app.letterHtml);
+		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
+		advanced = hasDraft || pastReview;
+		pane = advanced ? 'draft' : 'facts';
+	});
+
+	async function focusHeading(id: string) {
+		await tick();
+		document.getElementById(id)?.focus();
+	}
+
+	function continueToGenerate() {
+		if (!reviewDone) return;
+		advanced = true;
+		pane = 'draft';
+		void focusHeading('generate-heading');
+	}
+
+	function toggleDeskPane() {
+		const next = pane === 'draft' ? 'facts' : 'draft';
+		pane = next;
+		void focusHeading(next === 'draft' ? 'generate-heading' : 'facts-heading');
+	}
+
 	function commitJobTitle(value: string) {
 		if (!app) return;
 		const jobTitle = value.trim() || undefined;
@@ -280,15 +314,11 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			reportError('letter', 'Import a profile first (Studio → Profile).', letterGenerateButton);
+			reportError('letter', copy.importProfile, letterGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('letter')) {
-			reportError(
-				'letter',
-				'This application does not include a cover letter. Create one with letter selected.',
-				letterGenerateButton
-			);
+			reportError('letter', copy.noLetter, letterGenerateButton);
 			return;
 		}
 		if (
@@ -298,7 +328,7 @@
 			return;
 		}
 		if (!reviewDone) {
-			reportError('letter', 'Finish the fact review before generating.', letterGenerateButton);
+			reportError('letter', copy.finishReview, letterGenerateButton);
 			return;
 		}
 		busy = true;
@@ -318,7 +348,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				reportError('letter', data.message ?? 'Generate failed.', letterGenerateButton);
+				reportError('letter', deskFailure(copy.letterFailed, data.message), letterGenerateButton);
 				return;
 			}
 			persist({
@@ -342,7 +372,7 @@
 			);
 		} catch (err) {
 			if (!isAbortError(err)) {
-				reportError('letter', 'Could not reach generate endpoint.', letterGenerateButton);
+				reportError('letter', copy.letterUnreachable, letterGenerateButton);
 			}
 		} finally {
 			letterWait?.finish();
@@ -359,18 +389,18 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			reportError('cv', 'Import a profile first (Studio → Profile).', cvGenerateButton);
+			reportError('cv', copy.importProfile, cvGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('cv')) {
-			reportError('cv', 'This application does not include a CV output.', cvGenerateButton);
+			reportError('cv', copy.noCv, cvGenerateButton);
 			return;
 		}
 		if (app.cvHtml && !confirmInterrupt('Regenerate replaces the current CV draft.')) {
 			return;
 		}
 		if (!reviewDone) {
-			reportError('cv', 'Finish the fact review before generating.', cvGenerateButton);
+			reportError('cv', copy.finishReview, cvGenerateButton);
 			return;
 		}
 		busyCv = true;
@@ -397,7 +427,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				reportError('cv', data.message ?? 'CV generate failed.', cvGenerateButton);
+				reportError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
 				return;
 			}
 			persist({
@@ -420,7 +450,7 @@
 			);
 		} catch (err) {
 			if (!isAbortError(err)) {
-				reportError('cv', 'Could not reach CV generate endpoint.', cvGenerateButton);
+				reportError('cv', copy.cvUnreachable, cvGenerateButton);
 			}
 		} finally {
 			cvWait?.finish();
@@ -482,11 +512,7 @@
 		if (!app) return null;
 		const profile = loadProfile();
 		if (!profile) {
-			reportError(
-				kind === 'cv' ? 'revise-cv' : 'revise-letter',
-				'Import a profile first (Studio → Profile).',
-				null
-			);
+			reportError(kind === 'cv' ? 'revise-cv' : 'revise-letter', copy.importProfile, null);
 			return null;
 		}
 		clearError();
@@ -509,7 +535,7 @@
 			if (!data.ok) {
 				reportError(
 					kind === 'cv' ? 'revise-cv' : 'revise-letter',
-					data.message ?? 'Rewrite failed.',
+					deskFailure(copy.rewriteFailed, data.message),
 					null
 				);
 				return null;
@@ -521,11 +547,7 @@
 			);
 			return data.via === 'llm' ? String(data.text ?? '') : null;
 		} catch {
-			reportError(
-				kind === 'cv' ? 'revise-cv' : 'revise-letter',
-				'Could not reach revise endpoint.',
-				null
-			);
+			reportError(kind === 'cv' ? 'revise-cv' : 'revise-letter', copy.rewriteUnreachable, null);
 			return null;
 		}
 	}
@@ -620,27 +642,27 @@
 						</p>
 						<nav aria-label="Application steps">
 							<ol class="wizard-steps">
-								<li class="wizard-steps__item" aria-current={!reviewDone ? 'step' : undefined}>
+								<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
 									<span class="wizard-steps__num">1. Facts</span>
 								</li>
 								<li
 									class="wizard-steps__item"
-									aria-current={reviewDone && !hasAnyDraft ? 'step' : undefined}
+									aria-current={advanced && !hasAnyDraft ? 'step' : undefined}
 								>
 									<span class="wizard-steps__num">2. Generate</span>
 								</li>
 								<li
 									class="wizard-steps__item"
-									aria-current={reviewDone && hasAnyDraft ? 'step' : undefined}
+									aria-current={advanced && hasAnyDraft ? 'step' : undefined}
 								>
 									<span class="wizard-steps__num">3. Edit and export</span>
 								</li>
 							</ol>
 						</nav>
 					</div>
-					<div class="shrink-0 space-y-1.5">
+					<div class="desk-lang shrink-0 space-y-1.5">
 						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Language</p>
-						<div class="flex flex-wrap gap-2" role="group" aria-label="Application language">
+						<div class="desk-lang__choices" role="group" aria-label="Application language">
 							<button
 								type="button"
 								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
@@ -674,26 +696,11 @@
 				</p>
 			{/if}
 
-			<div class="desk-panes" data-pane={reviewDone ? pane : 'facts'}>
-				{#if reviewDone}
-					<div class="desk-switch" role="tablist" aria-label="Desk panes">
-						<button
-							type="button"
-							class={pane === 'draft' ? 'chip-btn-active' : 'chip-btn'}
-							aria-pressed={pane === 'draft'}
-							onclick={() => (pane = 'draft')}
-						>
-							Draft
-						</button>
-						<button
-							type="button"
-							class={pane === 'facts' ? 'chip-btn-active' : 'chip-btn'}
-							aria-pressed={pane === 'facts'}
-							onclick={() => (pane = 'facts')}
-						>
-							Facts
-						</button>
-					</div>
+			<div class="desk-panes" data-pane={advanced ? pane : 'facts'}>
+				{#if advanced}
+					<button type="button" class="btn-outline desk-switch" onclick={toggleDeskPane}>
+						{pane === 'draft' ? copy.showFacts : copy.showDraft}
+					</button>
 				{/if}
 
 				<section
@@ -703,7 +710,9 @@
 				>
 					<div class="space-y-1">
 						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
-						<h2 id="facts-heading" class="font-display text-xl font-semibold">Company facts</h2>
+						<h2 id="facts-heading" tabindex="-1" class="font-display text-xl font-semibold">
+							Company facts
+						</h2>
 						<p class="text-sm text-ink-muted">
 							Review narrative claims before generate. Job fields are shown for context only.
 							Generation uses <strong>approved</strong> narrative facts plus your profile.
@@ -731,26 +740,9 @@
 							Type the role here. A fetched posting does not lock the job title.
 						</span>
 					</label>
-					<div class="flex flex-wrap items-center gap-3">
-						{#if reviewDone}
-							<a
-								class="btn-primary continue-narrow no-underline"
-								href="#generate"
-								onclick={() => (pane = 'draft')}
-							>
-								Continue to generate
-							</a>
-						{:else}
-							<button type="button" class="btn-primary" disabled>Continue to generate</button>
-							<p class="text-sm text-ink-muted">
-								Approve or reject each claim. Generate stays closed until this review is done.
-							</p>
-						{/if}
-					</div>
 					{#if !app.companyFacts.length}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
-							No facts yet — drafts will rely on profile + job title/company. You can still
-							generate.
+							No facts yet. Drafts will use your profile and the job title.
 						</p>
 					{:else}
 						{#if factPartitions.metadata.length}
@@ -787,18 +779,19 @@
 								{/if}
 								<div class="space-y-4">
 									{#each narrativeGroups as group (group.source)}
-										<details class="border-y border-rule/70" open={!group.collapsed}>
-											<summary class="cursor-pointer py-3 text-sm font-semibold text-ink">
+										<div class="border-y border-rule/70">
+											<h3 class="py-3 font-display text-base font-semibold text-ink">
 												{group.label}
 												<span class="font-normal text-ink-muted">({group.facts.length})</span>
-											</summary>
+											</h3>
 											<ul class="divide-y divide-rule/70">
 												{#each group.facts as fact (fact.id)}
-													<li
-														class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
-													>
+													<li class="claim-row">
 														<div class="min-w-0 space-y-2">
-															<p class="claim-clamp text-sm leading-relaxed text-ink">
+															<p
+																class="text-sm leading-relaxed text-ink"
+																class:claim-clamp={claimClampsUntilWide(fact)}
+															>
 																{fact.claim}
 															</p>
 															<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
@@ -818,38 +811,53 @@
 																</span>
 															</p>
 														</div>
-														<div class="flex shrink-0 flex-wrap gap-2">
+														<div class="claim-actions">
 															<button
 																type="button"
-																class="chip-btn-active"
+																class="btn-outline"
 																aria-pressed={fact.status === 'approved'}
 																onclick={() => setFactStatus(fact.id, 'approved')}
 															>
-																{fact.status === 'approved' ? 'Approved' : 'Approve claim'}
+																{copy.approveClaim}
 															</button>
 															<button
 																type="button"
 																class={fact.status === 'rejected'
-																	? 'chip-btn border-danger text-danger'
-																	: 'chip-btn'}
+																	? 'btn-secondary text-danger'
+																	: 'btn-secondary'}
 																aria-pressed={fact.status === 'rejected'}
 																onclick={() => setFactStatus(fact.id, 'rejected')}
 															>
-																Reject claim
+																{copy.rejectClaim}
 															</button>
 														</div>
 													</li>
 												{/each}
 											</ul>
-										</details>
+										</div>
 									{/each}
 								</div>
 							</div>
 						{:else if factPartitions.metadata.length}
 							<p class="pt-3 text-sm text-ink-muted">
-								No narrative company claims yet — drafts will rely on profile + job title/company.
+								No narrative company claims yet. Drafts will use your profile and the job title.
 							</p>
 						{/if}
+					{/if}
+					{#if !advanced}
+						<div class="flex flex-wrap items-center gap-3">
+							<button
+								type="button"
+								class="btn-primary"
+								disabled={!reviewDone}
+								onclick={continueToGenerate}
+							>
+								{copy.continueToGenerate}
+							</button>
+							{#if !reviewDone}
+								<p class="text-sm text-ink-muted">{copy.reviewHint}</p>
+							{/if}
+						</div>
 					{/if}
 					{#if app.companyBriefing?.summary}
 						<div class="space-y-2 border-t border-rule/50 pt-4">
@@ -864,7 +872,7 @@
 					{/if}
 				</section>
 
-				{#if reviewDone}
+				{#if advanced}
 					<div class="desk-panes__primary space-y-8">
 						<section
 							id="generate"
@@ -885,18 +893,18 @@
 								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 									2 · Generate
 								</p>
-								<h2 id="generate-heading" class="font-display text-xl font-semibold">
+								<h2 id="generate-heading" tabindex="-1" class="font-display text-xl font-semibold">
 									Build drafts
 								</h2>
 								<p class="text-sm text-ink-muted">
-									Pick a model per column, then generate in {lang.toUpperCase()}.
+									Pick a model, then generate in {lang.toUpperCase()}.
 									{#if dualOutputs}
-										Columns stay side by side on wide screens.
+										CV and letter share a row on a wide window after both drafts exist.
 									{/if}
 								</p>
 							</div>
 
-							<div class={dualOutputs ? 'pane-columns' : 'space-y-6'}>
+							<div class="space-y-6">
 								{#if showCv}
 									<div class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0">
 										<div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -997,14 +1005,14 @@
 								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 									3 · Edit and export
 								</p>
-								<h2 id="edit-heading" class="font-display text-xl font-semibold">
+								<h2 id="edit-heading" tabindex="-1" class="font-display text-xl font-semibold">
 									Refine and download
 								</h2>
 								<p class="text-sm text-ink-muted">
 									{#if hasAnyDraft}
 										Edit the draft here. PDF and Print use the same page layout.
 									{:else}
-										Generate a draft above. Export appears after the first draft.
+										The draft will appear in this pane after you generate it.
 									{/if}
 								</p>
 							</div>
@@ -1077,9 +1085,10 @@
 											<div
 												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
 											>
-												<p class="font-medium text-ink">No CV draft yet</p>
+												<p class="font-medium text-ink">The CV draft will appear here</p>
 												<p class="mt-1 leading-relaxed">
-													Choose a model in the CV column above, then generate the CV.
+													It shows up after you generate the CV above. This panel stays empty until
+													then.
 												</p>
 											</div>
 										{/if}
@@ -1149,9 +1158,10 @@
 											<div
 												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
 											>
-												<p class="font-medium text-ink">No letter draft yet</p>
+												<p class="font-medium text-ink">The letter draft will appear here</p>
 												<p class="mt-1 leading-relaxed">
-													Choose a model in the letter column above, then generate the letter.
+													It shows up after you generate the letter above. This panel stays empty
+													until then.
 												</p>
 											</div>
 										{/if}

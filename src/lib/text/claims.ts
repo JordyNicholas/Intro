@@ -33,50 +33,67 @@ export function factKind(fact: Pick<CompanyFact, 'claim'>): FactKind {
 	return isLabeledMetadataClaim(fact.claim) ? 'metadata' : 'narrative';
 }
 
+export type NarrativeSection = 'user_notes' | 'company_site' | 'job_post' | 'linkedin' | 'other';
+
 export type NarrativeGroup = {
-	source: CompanyFact['sourceType'] | 'other';
+	source: NarrativeSection;
 	label: string;
 	facts: CompanyFact[];
-	/** LinkedIn chrome and long blurbs start collapsed. */
-	collapsed: boolean;
 };
 
-const NARRATIVE_SOURCE_ORDER: Array<CompanyFact['sourceType'] | 'other'> = [
+const NARRATIVE_SECTION_ORDER: NarrativeSection[] = [
 	'user_notes',
 	'company_site',
-	'about_page',
 	'job_post',
 	'linkedin',
 	'other'
 ];
 
-const NARRATIVE_SOURCE_LABEL: Record<NarrativeGroup['source'], string> = {
+const NARRATIVE_SECTION_LABEL: Record<NarrativeSection, string> = {
 	user_notes: 'Your notes',
 	company_site: 'Company site',
-	about_page: 'About page',
 	job_post: 'Job post',
 	linkedin: 'LinkedIn',
 	other: 'Other'
 };
 
-/** Group narrative claims by source. User notes come first. */
+function narrativeSection(source: CompanyFact['sourceType']): NarrativeSection {
+	if (source === 'user_notes') return 'user_notes';
+	if (source === 'company_site' || source === 'about_page') return 'company_site';
+	if (source === 'job_post') return 'job_post';
+	if (source === 'linkedin') return 'linkedin';
+	return 'other';
+}
+
+/**
+ * Long LinkedIn Activity and Experience blurbs clamp on compact and medium panes.
+ * The person's own note never clamps.
+ */
+const LONG_LINKEDIN_CLAIM = 140;
+
+export function claimClampsUntilWide(fact: Pick<CompanyFact, 'claim' | 'sourceType'>): boolean {
+	if (fact.sourceType === 'user_notes') return false;
+	if (fact.sourceType !== 'linkedin') return false;
+	return fact.claim.trim().length >= LONG_LINKEDIN_CLAIM;
+}
+
+/** Group narrative claims by source. Notes, then the company site, then LinkedIn. */
 export function groupNarrativeBySource(facts: CompanyFact[]): NarrativeGroup[] {
-	const buckets = new Map<NarrativeGroup['source'], CompanyFact[]>();
+	const buckets = new Map<NarrativeSection, CompanyFact[]>();
 	for (const fact of facts) {
-		const key = NARRATIVE_SOURCE_ORDER.includes(fact.sourceType) ? fact.sourceType : 'other';
+		const key = narrativeSection(fact.sourceType);
 		const list = buckets.get(key) ?? [];
 		list.push(fact);
 		buckets.set(key, list);
 	}
 	const groups: NarrativeGroup[] = [];
-	for (const source of NARRATIVE_SOURCE_ORDER) {
+	for (const source of NARRATIVE_SECTION_ORDER) {
 		const list = buckets.get(source);
 		if (!list?.length) continue;
 		groups.push({
 			source,
-			label: NARRATIVE_SOURCE_LABEL[source],
-			facts: list,
-			collapsed: source === 'linkedin'
+			label: NARRATIVE_SECTION_LABEL[source],
+			facts: list
 		});
 	}
 	return groups;
