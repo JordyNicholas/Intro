@@ -14,7 +14,7 @@
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
 	import { cryptoRandomId } from '$lib/domain/profile';
 
-	type BusyAction = 'file' | 'url' | 'paste-cv' | 'paste-li' | null;
+	type BusyAction = 'file' | 'file-li' | 'url' | 'paste-cv' | 'paste-li' | null;
 	type Panel = 'import' | 'review';
 
 	let profile = $state<Profile | null>(null);
@@ -23,6 +23,7 @@
 	let errorOn = $state<BusyAction>(null);
 	let info = $state<string | null>(null);
 	let fileInput = $state<HTMLInputElement | null>(null);
+	let liFileInput = $state<HTMLInputElement | null>(null);
 	let cvPasteButton = $state<HTMLButtonElement | null>(null);
 	let urlButton = $state<HTMLButtonElement | null>(null);
 	let liPasteButton = $state<HTMLButtonElement | null>(null);
@@ -30,6 +31,7 @@
 	let pasteLiText = $state('');
 	let url = $state('');
 	let fileName = $state<string | null>(null);
+	let liFileName = $state<string | null>(null);
 	let assist = $state(false);
 	let canAssist = $state(false);
 	let panel = $state<Panel>('import');
@@ -39,19 +41,23 @@
 	const returnTo = $derived(page.url.searchParams.get('return'));
 	const busy = $derived(busyAction !== null);
 	const cvBusy = $derived(busyAction === 'file' || busyAction === 'paste-cv');
-	const liBusy = $derived(busyAction === 'url' || busyAction === 'paste-li');
+	const liBusy = $derived(
+		busyAction === 'file-li' || busyAction === 'url' || busyAction === 'paste-li'
+	);
 
 	function focusImportControl(action: BusyAction) {
 		const target =
 			action === 'file'
 				? fileInput
-				: action === 'paste-cv'
-					? cvPasteButton
-					: action === 'url'
-						? urlButton
-						: action === 'paste-li'
-							? liPasteButton
-							: null;
+				: action === 'file-li'
+					? liFileInput
+					: action === 'paste-cv'
+						? cvPasteButton
+						: action === 'url'
+							? urlButton
+							: action === 'paste-li'
+								? liPasteButton
+								: null;
 		queueMicrotask(() => target?.focus());
 	}
 
@@ -108,15 +114,18 @@
 		importWait?.cancel();
 	}
 
-	async function ingestFile(file: File) {
-		busyAction = 'file';
-		dismissImportError('file');
+	async function ingestFile(file: File, source: 'cv' | 'linkedin') {
+		const action = source === 'linkedin' ? 'file-li' : 'file';
+		busyAction = action;
+		dismissImportError(action);
 		info = null;
-		fileName = file.name;
+		if (source === 'linkedin') liFileName = file.name;
+		else fileName = file.name;
 		const signal = beginImport();
 		try {
 			const body = new FormData();
 			body.set('file', file);
+			body.set('source', source);
 			if (assist) {
 				body.set('assist', 'true');
 				body.set('lang', loadStudioLang());
@@ -126,28 +135,35 @@
 			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body, signal });
 			const data = await res.json();
 			if (!data.ok) {
-				failImport('file', data.message ?? 'Upload failed.');
+				failImport(action, data.message ?? 'Upload failed.');
 				return;
 			}
 			const viaNote = data.via === 'llm' ? ' AI refined structure.' : '';
-			applyIncoming(
-				data.profile as Profile,
-				profile
-					? `Merged facts from ${file.name} into your profile.${viaNote}`
-					: `Imported from ${file.name}. Add LinkedIn next if it fills gaps — sources merge.${viaNote}`
-			);
+			const linkedInPdf = data.parser === 'linkedin-pdf';
+			const message = linkedInPdf
+				? profile
+					? `Merged the LinkedIn PDF export into your profile.${viaNote}`
+					: `Imported the LinkedIn PDF export. Add a CV next if it fills gaps.${viaNote}`
+				: source === 'linkedin'
+					? profile
+						? `Merged ${file.name} into your profile with the general parser.${viaNote}`
+						: `Read ${file.name} with the general parser and saved it on the LinkedIn source.${viaNote}`
+					: profile
+						? `Merged facts from ${file.name} into your profile.${viaNote}`
+						: `Imported from ${file.name}. Add LinkedIn next if it fills gaps — sources merge.${viaNote}`;
+			applyIncoming(data.profile as Profile, message);
 		} catch (err) {
-			if (!isAbortError(err)) failImport('file', 'Could not reach the ingest endpoint.');
+			if (!isAbortError(err)) failImport(action, 'Could not reach the ingest endpoint.');
 		} finally {
 			endImport();
 			busyAction = null;
 		}
 	}
 
-	async function onFileChange(event: Event) {
+	async function onFileChange(event: Event, source: 'cv' | 'linkedin') {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		if (file) await ingestFile(file);
+		if (file) await ingestFile(file, source);
 		input.value = '';
 	}
 
@@ -398,7 +414,7 @@
 									bind:this={fileInput}
 									type="file"
 									accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-									onchange={onFileChange}
+									onchange={(event) => onFileChange(event, 'cv')}
 									disabled={busy}
 								/>
 							</label>
@@ -461,7 +477,13 @@
 					aria-busy={liBusy}
 				>
 					{#if liBusy}
-						<BusyBar label={busyAction === 'url' ? 'Fetching…' : 'Structuring…'} />
+						<BusyBar
+							label={busyAction === 'url'
+								? 'Fetching…'
+								: busyAction === 'file-li'
+									? 'Reading file…'
+									: 'Structuring…'}
+						/>
 						{#if importSlow}
 							<button type="button" class="btn-outline self-start" onclick={cancelImport}
 								>Cancel</button
@@ -474,7 +496,8 @@
 							LinkedIn / web
 						</h2>
 						<p class="text-sm text-ink-muted leading-relaxed">
-							Profile URL or pasted LinkedIn text. Works alone, or merge after a CV import.
+							Profile URL, a LinkedIn PDF export, or pasted text. Works alone, or merge after a CV
+							import.
 						</p>
 					</div>
 
@@ -503,6 +526,40 @@
 							{busyAction === 'url' ? 'Fetching…' : 'Add from URL'}
 						</button>
 						{#if error && errorOn === 'url'}
+							<p
+								id="import-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">Import issue</span>
+								{error}
+							</p>
+						{/if}
+					</div>
+
+					<div class="space-y-3 border-t border-rule/50 pt-5">
+						<h3 class="text-sm font-semibold text-ink">Upload LinkedIn PDF</h3>
+						<p class="text-sm text-ink-muted">
+							Save to PDF on LinkedIn. That export has its own parser.
+						</p>
+						<div class="flex flex-wrap items-center gap-3">
+							<label class="file-btn file-btn-outline">
+								{busyAction === 'file-li' ? 'Reading file…' : 'Choose LinkedIn PDF'}
+								<input
+									bind:this={liFileInput}
+									type="file"
+									accept=".pdf,application/pdf"
+									onchange={(event) => onFileChange(event, 'linkedin')}
+									disabled={busy}
+								/>
+							</label>
+							{#if liFileName}
+								<span class="text-sm text-ink-muted">{liFileName}</span>
+							{/if}
+						</div>
+						{#if error && errorOn === 'file-li'}
 							<p
 								id="import-action-error"
 								tabindex="-1"

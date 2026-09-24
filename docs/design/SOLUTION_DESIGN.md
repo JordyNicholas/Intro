@@ -120,10 +120,11 @@ AiConnection  // see ai-connection.md
 
 ### Profile
 
-1. **PDF/DOCX export** → parse → structure
-2. **LinkedIn / profile URL** → fetch if possible → structure
-3. **Paste** → structure
-4. Manual form always available
+1. **PDF/DOCX export** → general CV parser → structure
+2. **LinkedIn PDF export** → dedicated parser (known layout) → same Profile, labeled as the LinkedIn source
+3. **LinkedIn / profile URL** → fetch if possible → structure
+4. **Paste** → structure
+5. Manual form always available
 
 Each path uses heuristic parsers, then optional shared `normalize_profile` when `assist` is on.
 

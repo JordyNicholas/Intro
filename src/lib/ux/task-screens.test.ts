@@ -87,6 +87,8 @@ describe('other screens, one filled action', () => {
 		const linkedin = between(page, 'import-li-heading', 'Load John Doe sample');
 		expect(linkedin.match(/btn-primary/g)).toHaveLength(1);
 		expect(linkedin).toContain('Add from URL');
+		expect(linkedin).toContain('class="file-btn file-btn-outline"');
+		expect(linkedin).toContain('Choose LinkedIn PDF');
 		expect(linkedin).toContain('class="btn-outline self-start"');
 		expect(linkedin).toContain('aria-busy={liBusy}');
 		expect(linkedin).toContain('Fetching…');
