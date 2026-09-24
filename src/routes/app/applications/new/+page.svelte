@@ -558,8 +558,8 @@
 		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
 				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} stay proposed until you approve or
-				reject each claim on the next screen. Choose language, outputs, and models. Language applies to
-				the whole application.
+				reject each claim. Create opens that review. Choose language, outputs, and models. Language applies
+				to the whole application.
 			</p>
 
 			<div class="space-y-2">

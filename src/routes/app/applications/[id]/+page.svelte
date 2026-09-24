@@ -878,17 +878,7 @@
 							id="generate"
 							class="scroll-mt-24 space-y-6 border-t border-rule/70 pt-8"
 							aria-labelledby="generate-heading"
-							aria-busy={busy || busyCv}
 						>
-							{#if busy || busyCv}
-								<BusyBar
-									label={busy && busyCv
-										? 'Generating…'
-										: busy
-											? 'Generating the letter…'
-											: 'Generating the CV…'}
-								/>
-							{/if}
 							<div class="space-y-1">
 								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 									2 · Generate
@@ -1021,7 +1011,7 @@
 								class={dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns' : 'space-y-6'}
 							>
 								{#if showCv}
-									<div class="min-w-0 space-y-3">
+									<div class="min-w-0 space-y-3" aria-busy={busyCv}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
 											<h3 class="font-display text-lg font-semibold">CV draft</h3>
 											{#if app.cvHtml}
@@ -1039,6 +1029,9 @@
 											{/if}
 										</div>
 										{#if app.cvHtml}
+											{#if busyCv}
+												<BusyBar label="Generating the CV…" />
+											{/if}
 											{#if cvPageWarn}
 												<p class="status-note" role="status">
 													<span class="status-note__label">Length</span>
@@ -1068,18 +1061,12 @@
 												</p>
 											{/if}
 										{:else if busyCv}
-											<div
-												class="border border-dashed border-rule/80 px-4 py-8 text-sm"
-												aria-busy="true"
-											>
+											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
 												<BusyBar label="Generating the CV…" />
-												<p class="mt-3 font-medium text-ink">Generating the CV…</p>
-												<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
-												{#if cvSlow}
-													<button type="button" class="btn-outline mt-4" onclick={cancelCv}
-														>Cancel</button
-													>
-												{/if}
+												<p class="mt-3 font-medium text-ink">Generating…</p>
+												<p class="mt-1 text-ink-muted">
+													This stays here until the CV draft is ready.
+												</p>
 											</div>
 										{:else}
 											<div
@@ -1096,7 +1083,7 @@
 								{/if}
 
 								{#if showLetter}
-									<div class="min-w-0 space-y-3">
+									<div class="min-w-0 space-y-3" aria-busy={busy}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
 											<h3 class="font-display text-lg font-semibold">Letter draft</h3>
 											{#if app.letterHtml}
@@ -1118,6 +1105,9 @@
 											{/if}
 										</div>
 										{#if app.letterHtml}
+											{#if busy}
+												<BusyBar label="Generating the letter…" />
+											{/if}
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.letterHtml}
@@ -1141,18 +1131,12 @@
 												</p>
 											{/if}
 										{:else if busy}
-											<div
-												class="border border-dashed border-rule/80 px-4 py-8 text-sm"
-												aria-busy="true"
-											>
+											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
 												<BusyBar label="Generating the letter…" />
-												<p class="mt-3 font-medium text-ink">Generating the letter…</p>
-												<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
-												{#if letterSlow}
-													<button type="button" class="btn-outline mt-4" onclick={cancelLetter}
-														>Cancel</button
-													>
-												{/if}
+												<p class="mt-3 font-medium text-ink">Generating…</p>
+												<p class="mt-1 text-ink-muted">
+													This stays here until the letter draft is ready.
+												</p>
 											</div>
 										{:else}
 											<div
