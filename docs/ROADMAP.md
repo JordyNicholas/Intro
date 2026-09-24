@@ -90,7 +90,7 @@ Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation
 
 ## Remaining / follow-ups
 
-Generate-quality Phases 1–4 + OOS follow-ups (studio lang, soft one-page warn, deeper e2e): [`backlog/generate-quality.md`](./backlog/generate-quality.md). Permanent skips stay listed there / under **Skipped for v1+** above.
+Generate-quality Phases 1–4 and the three OOS follow-ups (studio lang, soft one-page warn, deeper e2e) closed in #50; see [`backlog/generate-quality.md`](./backlog/generate-quality.md). Job fetch, company facts, paper layout, and desk review shipped in #51. Permanent skips stay listed there / under **Skipped for v1+** above.
 
 Also see **Deferred — after Phases 1–4** above for older polish IDs.
 
