@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Generate → edit → export (Manual)', () => {
-	test('deterministic letter generate shows edit and export', async ({ page }) => {
+	test('deterministic CV + letter generate shows edit and export chrome', async ({ page }) => {
 		await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 		await page.getByRole('button', { name: /Manual only/i }).click();
 		await page.getByRole('button', { name: 'Enter studio' }).click();
@@ -61,8 +61,10 @@ test.describe('Generate → edit → export (Manual)', () => {
 									via: 'deterministic'
 								}
 							],
-							outputs: ['letter'],
+							outputs: ['cv', 'letter'],
 							status: 'ready_to_generate',
+							lang: 'en',
+							templateId: 'harvard-college',
 							letterTemplateId: 'harvard-mcs'
 						}
 					])
@@ -73,16 +75,26 @@ test.describe('Generate → edit → export (Manual)', () => {
 
 		await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: /Platform Engineer/i })).toBeVisible();
+		await expect(page.getByRole('group', { name: /Application language/i })).toBeVisible();
 
-		await page.getByRole('button', { name: /Generate letter/i }).click();
-		await expect(page.locator('.status-note[data-tone="ok"]')).toContainText(/deterministic/i, {
+		await page.getByRole('button', { name: /^Generate CV$/i }).click();
+		await expect(page.locator('.status-note[data-tone="ok"]').first()).toBeVisible({
 			timeout: 30_000
 		});
 
-		await expect(page.getByRole('heading', { name: /Refine in place/i })).toBeVisible();
-		await expect(page.getByRole('heading', { name: /Download or print/i })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'DOCX' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'PDF' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+		await page.getByRole('button', { name: /^Generate letter$/i }).click();
+		await expect(page.locator('.status-note[data-tone="ok"]').first()).toContainText(
+			/deterministic|ready|generated/i,
+			{ timeout: 30_000 }
+		);
+
+		await expect(page.getByRole('heading', { name: /Refine and download/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /^CV draft$/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /^Letter draft$/i })).toBeVisible();
+
+		// Dual-column export chrome (3 DOCX/PDF/Print pairs would be 6 buttons)
+		await expect(page.getByRole('button', { name: 'DOCX' })).toHaveCount(2);
+		await expect(page.getByRole('button', { name: 'PDF' })).toHaveCount(2);
+		await expect(page.getByRole('button', { name: 'Print' })).toHaveCount(2);
 	});
 });

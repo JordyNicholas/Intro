@@ -7,6 +7,7 @@
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { loadStudioLang } from '$lib/ux/studio-lang';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
 	import { cryptoRandomId } from '$lib/domain/profile';
@@ -61,6 +62,7 @@
 			body.set('file', file);
 			if (assist) {
 				body.set('assist', 'true');
+				body.set('lang', loadStudioLang());
 				const connection = loadConnection();
 				if (connection) body.set('connection', JSON.stringify(connection));
 			}
@@ -103,6 +105,7 @@
 				body: JSON.stringify({
 					text,
 					assist,
+					lang: loadStudioLang(),
 					connection: assist ? loadConnection() : null
 				})
 			});
@@ -137,6 +140,7 @@
 				body: JSON.stringify({
 					url,
 					assist,
+					lang: loadStudioLang(),
 					connection: assist ? loadConnection() : null
 				})
 			});
