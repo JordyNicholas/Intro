@@ -183,6 +183,36 @@ describe('buildCvHtml', () => {
 		expect(degreeIdx).toBeGreaterThan(schoolIdx);
 		expect(html).toContain('<strong>Linguagens:</strong>');
 		expect(html).not.toContain('Invented Corp');
+		const education = html.slice(html.indexOf('Educação'));
+		expect(education).toContain('class="doc-role"');
+		expect(education).toContain('02/2023 – 06/2025');
+		expect(education).toContain('Análise e Desenvolvimento de Sistemas');
+	});
+
+	it('repairs a summary that starts the next sentence inside a leftover token', () => {
+		const html = buildCvHtml({
+			profile: {
+				...profile,
+				summary:
+					'Formação em Engenharia de Software. js) e o ecossistema AWS Serverless para produtos internos.'
+			},
+			template: getTemplate('br-estrategico'),
+			lang: 'pt'
+		});
+		expect(html).toContain('Software.js)');
+		expect(html).not.toMatch(/Software\.\s+js\)/);
+	});
+
+	it('prints role and company when both are known', () => {
+		const html = buildCvHtml({
+			profile,
+			template: getTemplate('yale-ocs'),
+			lang: 'en'
+		});
+		const roleStart = html.indexOf('class="doc-role"');
+		const role = html.slice(roleStart, html.indexOf('</div>', roleStart));
+		expect(role).toContain('Platform Engineer');
+		expect(role).toContain('Acme Cloud');
 	});
 
 	it('emphasizes job-overlapping bullets without rewriting them', () => {

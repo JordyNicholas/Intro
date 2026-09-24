@@ -7,6 +7,8 @@ import { jobWithUrlHints } from '$lib/job/job-url';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
+import { unglueSkillCategories } from '$lib/text/skills';
+import { repairSplitSummary, splitSentences } from '$lib/text/summary';
 
 function clean(s: string | undefined): string {
 	return (s ?? '').trim();
@@ -90,6 +92,7 @@ function wrapFlatSkills(skills: string[]): string {
 }
 
 export function renderSkillsHtml(skills: string[], categorized: boolean): string {
+	skills = unglueSkillCategories(skills);
 	if (!skills.length) return '';
 	const cats = skills.filter(isCategorySkill);
 	const flat = skills.filter((s) => !isCategorySkill(s));
@@ -191,11 +194,11 @@ function sectionHtml(
 
 	switch (id) {
 		case 'summary': {
-			let summary = clean(profile.summary);
+			let summary = repairSplitSummary(clean(profile.summary));
 			if (!summary) return '';
 			if (layout === 'br-strategic') {
-				const sentences = summary.match(/[^.!?]+[.!?]+(?:\s|$)/g);
-				const pitch = sentences ? sentences.slice(0, 2).join(' ').trim() : summary;
+				const sentences = splitSentences(summary);
+				const pitch = sentences.length ? sentences.slice(0, 2).join(' ') : summary;
 				summary = clipAtWord(pitch, 320);
 			}
 			return `${h(labels.summary)}<p>${escapeHtml(summary)}</p>`;
@@ -226,9 +229,9 @@ function sectionHtml(
 							degree ? escapeHtml(degree) : '',
 							when ? escapeHtml(when) : ''
 						].filter(Boolean);
-						return `<p style="margin:0.6em 0 0.15em">${lines.join('<br>') || '<strong>Educação</strong>'}</p>${
+						return `<div class="doc-role"><p style="margin:0.6em 0 0.15em">${lines.join('<br>') || '<strong>Educação</strong>'}</p>${
 							details ? `<ul style="margin:0.2em 0 0.6em;padding-left:1.2em">${details}</ul>` : ''
-						}`;
+						}</div>`;
 					}
 					const school = clean(ed.school);
 					const degree = clean(ed.degree);
@@ -419,8 +422,13 @@ export function assembleCvHtmlFromTailored(input: {
 		if (!body) continue;
 		const id = section.id as CvSectionId;
 		const label = labels[id] ?? section.id;
+		const prose = id === 'summary' || id === 'skills' ? repairSplitSummary(body) : body;
 		parts.push(heading(label, input.template.headingStyle));
-		parts.push(bodyPlainToHtml(body));
+		parts.push(
+			id === 'skills'
+				? renderSkillsHtml(unglueSkillCategories(prose.split('\n')), true)
+				: bodyPlainToHtml(prose)
+		);
 	}
 	return wrapCvSheet(input.template, parts.join(''));
 }

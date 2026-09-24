@@ -1,5 +1,7 @@
 /** Shared HTML → typed lines for DOCX / PDF adapters. */
 
+import { repairSplitSummary } from '$lib/text/summary';
+
 export type PdfLine = {
 	text: string;
 	heading?: boolean;
@@ -83,7 +85,7 @@ function lineFromRaw(raw: string): PdfLine {
 	}
 	const emp = parseEmphasis(leftRaw);
 	return {
-		text: emp.text,
+		text: repairSplitSummary(emp.text.replace(/\*\*([^*]+)\*\*/g, '$1')),
 		bold: emp.bold || (right ? true : undefined),
 		italic: emp.italic || undefined,
 		right: right || undefined
