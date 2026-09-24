@@ -155,10 +155,7 @@
 			{/if}
 		</div>
 	{/if}
-	<div
-		class="rounded-md border border-rule bg-surface px-4 py-3 paper-sheet"
-		bind:this={element}
-	></div>
+	<div class="letter-editor-surface" bind:this={element}></div>
 	{#if reviseEnabled}
 		<p class="mt-2 text-xs text-ink-muted">
 			Select a sentence or paragraph, then <strong>Rewrite</strong> for a one-shot grounded edit (no chat).
@@ -245,5 +242,12 @@
 	}
 	.revise-toolbar {
 		display: none;
+	}
+	.letter-editor-surface {
+		background-color: var(--surface);
+		color: var(--ink);
+		padding: 0.75rem 1rem;
+		border-radius: 0;
+		box-shadow: none;
 	}
 </style>
