@@ -3,6 +3,7 @@
 	import 'virtual:uno.css';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
+	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -10,6 +11,16 @@
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
 	import StudioLangToggle from '$lib/components/studio/StudioLangToggle.svelte';
 	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
+	import NoticeRegion from '$lib/components/NoticeRegion.svelte';
+	import { setContext } from 'svelte';
+	import {
+		loadStudioLang,
+		saveStudioLang,
+		STUDIO_LANG_CONTEXT,
+		type StudioLangContext
+	} from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
+	import type { ApplicationLang } from '$lib/domain/application';
 	import {
 		connectionLabel,
 		connectionMissingApiKey,
@@ -24,6 +35,20 @@
 
 	let { children } = $props();
 
+	let lang = $state<ApplicationLang>('en');
+	const studioLangContext: StudioLangContext = {
+		get current() {
+			return lang;
+		},
+		set current(value) {
+			lang = value;
+			saveStudioLang(value);
+			if (browser) document.documentElement.lang = value === 'pt' ? 'pt-BR' : 'en';
+		}
+	};
+	setContext(STUDIO_LANG_CONTEXT, studioLangContext);
+	const copy = $derived(studioCopy(lang));
+
 	let connection = $state<AiConnection | null>(null);
 
 	$effect(() => {
@@ -32,6 +57,7 @@
 	});
 
 	onMount(() => {
+		studioLangContext.current = loadStudioLang();
 		void (async () => {
 			await warmSecretVault();
 			await hydrateFromMirrorIfEmpty();
@@ -68,6 +94,8 @@
 
 <svelte:body class:atmosphere={isMarketing} />
 
+<NoticeRegion />
+
 <div
 	class="flex min-h-dvh flex-col {isMarketing ? 'bg-transparent' : 'bg-canvas'}"
 	class:paper-grain={isMarketing}
@@ -80,7 +108,7 @@
 				<a
 					href={resolve(brandHref as '/' | '/app')}
 					class="inline-flex min-h-11 items-center no-underline"
-					aria-label="Intro studio home"
+					aria-label={copy.chrome.studioHome}
 				>
 					<BrandLockup size="sm" />
 				</a>
@@ -93,16 +121,18 @@
 						<a
 							href={resolve('/setup/ai')}
 							class="inline-flex min-h-11 max-w-[9.5rem] items-center truncate text-sm text-accent underline-offset-4 hover:underline sm:max-w-none"
-							title={connectionLabel(connection)}
+							title={connectionLabel(connection, lang)}
 						>
 							<span class="sm:hidden">AI</span>
 							<span class="hidden sm:inline"
-								>{connectionMissingApiKey(connection) ? 'Re-enter key' : 'Change connection'}</span
+								>{connectionMissingApiKey(connection)
+									? copy.chrome.reenterKey
+									: copy.chrome.changeConnection}</span
 							>
 						</a>
 					{:else}
-						<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection)}>
-							{connectionLabel(connection)}
+						<p class="truncate text-sm text-ink-muted" title={connectionLabel(connection, lang)}>
+							{connectionLabel(connection, lang)}
 						</p>
 					{/if}
 				</div>
@@ -120,7 +150,7 @@
 		<div class="relative flex flex-1">
 			<aside
 				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] w-56 shrink-0 bg-surface md:block"
-				aria-label="Studio navigation"
+				aria-label={copy.chrome.navAria}
 			>
 				<StudioNav orientation="vertical" />
 			</aside>

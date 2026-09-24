@@ -1,35 +1,32 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	import type { ApplicationLang } from '$lib/domain/application';
-	import { loadStudioLang, saveStudioLang } from '$lib/ux/studio-lang';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 
-	let lang = $state<ApplicationLang>('en');
-
-	onMount(() => {
-		lang = loadStudioLang();
-	});
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
 
 	function setLang(next: ApplicationLang) {
-		if (next === lang) return;
-		lang = next;
-		saveStudioLang(next);
+		if (next === studioLang.current) return;
+		studioLang.current = next;
 	}
 </script>
 
-<div class="studio-lang" role="group" aria-label="Studio language">
-	<span class="studio-lang__label">Lang</span>
+<div class="studio-lang" role="group" aria-label={copy.chrome.langAria}>
+	<span class="studio-lang__label">{copy.chrome.lang}</span>
 	<button
 		type="button"
-		class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-		aria-pressed={lang === 'en'}
+		class={studioLang.current === 'en' ? 'chip-btn-active' : 'chip-btn'}
+		aria-pressed={studioLang.current === 'en'}
 		onclick={() => setLang('en')}
 	>
 		EN
 	</button>
 	<button
 		type="button"
-		class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-		aria-pressed={lang === 'pt'}
+		class={studioLang.current === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+		aria-pressed={studioLang.current === 'pt'}
 		onclick={() => setLang('pt')}
 	>
 		PT

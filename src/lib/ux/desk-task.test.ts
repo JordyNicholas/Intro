@@ -23,7 +23,8 @@ describe('application desk tasks', () => {
 	it('keeps Generate off the page until the person continues', () => {
 		expect(desk).not.toContain('Approve all');
 		expect(desk).not.toContain('paper-sheet');
-		expect(desk).toContain('aria-label="Application steps"');
+		expect(desk).toContain('aria-label={d.stepsAria}');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Application steps');
 		expect(desk).not.toContain('aria-hidden');
 		expect(desk.match(/<h1\b/g)).toHaveLength(1);
 
@@ -39,7 +40,7 @@ describe('application desk tasks', () => {
 
 		const primaryAt = desk.indexOf('desk-panes__primary');
 		expect(desk.slice(primaryAt - 40, primaryAt)).toContain('{#if advanced}');
-		const primary = between(desk, 'desk-panes__primary', 'Back to studio');
+		const primary = between(desk, 'desk-panes__primary', 'ui.backToStudio');
 		expect(facts).toContain('{#if !advanced}');
 		expect(primary).toContain('id="action-error-cv"');
 		expect(primary).toContain('id="action-error-letter"');
@@ -51,8 +52,8 @@ describe('application desk tasks', () => {
 	});
 
 	it('leaves the empty editor without a second Generate', () => {
-		const cvEmpty = between(desk, 'The CV draft will appear here', 'Letter draft');
-		const letterEmpty = between(desk, 'The letter draft will appear here', 'Back to studio');
+		const cvEmpty = between(desk, 'd.cvEmptyTitle', 'd.letterDraft');
+		const letterEmpty = between(desk, 'd.letterEmptyTitle', 'ui.backToStudio');
 		expect(cvEmpty).not.toContain('<button');
 		expect(letterEmpty).not.toContain('<button');
 		expect(desk).toContain("dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns'");

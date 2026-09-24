@@ -47,12 +47,22 @@ Message shape: short reason + “Continue and leave this progress behind?”
 
 ## Studio language preference
 
-Header **Lang EN/PT** (`intro-studio-lang-v1`) is the studio default for:
+Header **Lang EN/PT** (`intro-studio-lang-v1`) switches the studio interface (nav, profile, templates, new-application wizard, AI setup, and the application desk chrome) and is the default for:
 
 - Profile AI assist (`lang` on ingest-file / paste / url)
 - New-application language suggestions when CV/letter models do not already imply PT
 
 It does **not** change an open application’s `Application.lang`. That remains the one language for briefing, generate, and revise.
+
+---
+
+## Notices
+
+A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms, opacity only, and a confirmation dismisses itself. Caution and failure stay until dismissed.
+
+Failures the person must fix stay on the control that failed. “Needs review” stays on the profile fields as a caution note.
+
+**Save profile** continues to the new-application wizard when the visit arrived with `?return=/app/applications/new`. Otherwise it stays on the review and shows the confirmation notice.
 
 ---
 

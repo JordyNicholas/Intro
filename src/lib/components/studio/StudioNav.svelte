@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 
 	type Props = {
 		/** vertical = desktop left rail; horizontal = mobile top strip */
@@ -9,24 +12,31 @@
 
 	let { orientation = 'horizontal' }: Props = $props();
 
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
+
 	const links = [
-		{ href: '/app', label: 'Applications', match: (p: string) => p === '/app' },
+		{ href: '/app', key: 'applications', match: (p: string) => p === '/app' },
 		{
 			href: '/app/profile',
-			label: 'Profile',
+			key: 'profile',
 			match: (p: string) => p.startsWith('/app/profile')
 		},
 		{
 			href: '/app/templates',
-			label: 'Templates',
+			key: 'templates',
 			match: (p: string) => p.startsWith('/app/templates')
 		}
 	] as const;
 </script>
 
-<nav class="studio-nav" class:studio-nav--vertical={orientation === 'vertical'} aria-label="Studio">
+<nav
+	class="studio-nav"
+	class:studio-nav--vertical={orientation === 'vertical'}
+	aria-label={copy.chrome.navAria}
+>
 	{#if orientation === 'vertical'}
-		<p class="studio-nav__eyebrow">Studio</p>
+		<p class="studio-nav__eyebrow">{copy.chrome.studio}</p>
 	{/if}
 	<ul class="studio-nav__list">
 		{#each links as link (link.href)}
@@ -38,7 +48,7 @@
 						: ''}"
 					aria-current={link.match(page.url.pathname) ? 'page' : undefined}
 				>
-					{link.label}
+					{copy.chrome[link.key]}
 				</a>
 			</li>
 		{/each}

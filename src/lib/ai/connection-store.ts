@@ -59,13 +59,20 @@ export function studioHomeHref(connection: AiConnection | null): string {
 	return hasConfiguredConnection(connection) ? '/app' : '/';
 }
 
-export function connectionLabel(connection: AiConnection | null): string {
-	if (!connection || connection.status === 'needs_setup') return 'Needs setup';
-	if (connection.kind === 'manual' || connection.status === 'manual') return 'Manual only';
+export function connectionLabel(connection: AiConnection | null, lang: 'en' | 'pt' = 'en'): string {
+	const pt = lang === 'pt';
+	if (!connection || connection.status === 'needs_setup') {
+		return pt ? 'Precisa de configuração' : 'Needs setup';
+	}
+	if (connection.kind === 'manual' || connection.status === 'manual') {
+		return pt ? 'Somente manual' : 'Manual only';
+	}
 	const model = connection.model ? ` · ${connection.model}` : '';
-	const base = `Connected · ${connection.provider}${model}`;
+	const base = pt
+		? `Conectado · ${connection.provider}${model}`
+		: `Connected · ${connection.provider}${model}`;
 	if (connectionMissingApiKey(connection)) {
-		return `${base} · re-enter key`;
+		return pt ? `${base} · informe a chave de novo` : `${base} · re-enter key`;
 	}
 	return base;
 }

@@ -91,6 +91,8 @@ Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
 --rule:          hairline border
 --danger:        ink for failure labels
 --danger-wash:   soft mix for status notes (not solid bars)
+--caution:       warm ink for a caution (not a traffic-light amber)
+--caution-wash:  soft mix for caution notes and notices
 ```
 
 Dark (`html[data-theme="dark"]`): slate night desk + lighter accent; `--on-accent` flips for contrast. `.paper-sheet` re-applies light paper tokens for CV/letter surfaces.

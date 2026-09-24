@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { getContext } from 'svelte';
 	import type { Application, ApplicationLang, CompanyFact } from '$lib/domain/application';
 	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
@@ -29,6 +30,8 @@
 		partitionCompanyFacts
 	} from '$lib/text/claims';
 	import { deskCopy, deskFailure } from '$lib/ux/desk-copy';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
@@ -75,7 +78,10 @@
 	let openedAppId = '';
 	let jobTitleDraft = $state('');
 	let jobTitleAppId = '';
-	const copy = $derived(deskCopy(lang));
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const ui = $derived(studioCopy(studioLang.current));
+	const d = $derived(ui.desk);
+	const copy = $derived(deskCopy(studioLang.current));
 
 	const persistDraft = debounce((next: Application) => {
 		saveApplication(next);
@@ -261,10 +267,7 @@
 	function setTemplate(id: string) {
 		if (!app) return;
 		if (id === app.templateId) return;
-		if (
-			app.cvHtml &&
-			!confirmInterrupt('Changing the CV model keeps the current draft until you regenerate.')
-		) {
+		if (app.cvHtml && !confirmInterrupt(d.changeCv)) {
 			return;
 		}
 		persist({ ...app, templateId: id });
@@ -276,28 +279,18 @@
 	function setLetterTemplate(id: string) {
 		if (!app) return;
 		if (id === (app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID)) return;
-		if (
-			app.letterHtml &&
-			!confirmInterrupt('Changing the letter model keeps the current draft until you regenerate.')
-		) {
+		if (app.letterHtml && !confirmInterrupt(d.changeLetter)) {
 			return;
 		}
 		persist({ ...app, letterTemplateId: id });
 		savePreferredLetterTemplateId(id);
-		notice = app.letterHtml
-			? 'Letter model updated. Regenerate the letter column to apply the new structure.'
-			: null;
+		notice = app.letterHtml ? d.letterModelUpdated : null;
 	}
 
 	function setAppLang(next: ApplicationLang) {
 		if (!app || next === lang) return;
 		const hasDrafts = Boolean(app.cvHtml || app.letterHtml || app.companyBriefing);
-		if (
-			hasDrafts &&
-			!confirmInterrupt(
-				'Changing language clears the company briefing. Regenerate CV and letter drafts in the new language.'
-			)
-		) {
+		if (hasDrafts && !confirmInterrupt(d.changeLang)) {
 			return;
 		}
 		lang = next;
@@ -308,10 +301,7 @@
 			letterLang: next,
 			companyBriefing: undefined
 		});
-		notice =
-			'Language set to ' +
-			next.toUpperCase() +
-			'. Briefing will rebuild on next generate; regenerate drafts to rewrite in this language.';
+		notice = d.langSet(next.toUpperCase());
 	}
 
 	async function generateLetter() {
@@ -325,10 +315,7 @@
 			reportError('letter', copy.noLetter, letterGenerateButton);
 			return;
 		}
-		if (
-			app.letterHtml &&
-			!confirmInterrupt('Regenerate replaces the current cover letter draft.')
-		) {
+		if (app.letterHtml && !confirmInterrupt(d.regenerateLetterReason)) {
 			return;
 		}
 		if (!reviewDone) {
@@ -400,7 +387,7 @@
 			reportError('cv', copy.noCv, cvGenerateButton);
 			return;
 		}
-		if (app.cvHtml && !confirmInterrupt('Regenerate replaces the current CV draft.')) {
+		if (app.cvHtml && !confirmInterrupt(d.regenerateCvReason)) {
 			return;
 		}
 		if (!reviewDone) {
@@ -606,11 +593,7 @@
 
 	function remove() {
 		if (!app) return;
-		if (
-			!confirmInterrupt(
-				'Deleting this application removes its drafts and exports from this browser.'
-			)
-		) {
+		if (!confirmInterrupt(d.deleteReason)) {
 			return;
 		}
 		persistDraft.cancel();
@@ -620,74 +603,78 @@
 </script>
 
 <svelte:head>
-	<title>{app?.label ?? 'Application'} — Intro</title>
+	<title>{app?.label ?? d.missing} — Intro</title>
 </svelte:head>
 
 {#if ready}
 	<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 		{#if !app}
 			<p class="text-ink-muted">{notice}</p>
-			<a href={resolve('/app')} class="btn-secondary self-start no-underline">Back to studio</a>
+			<a href={resolve('/app')} class="btn-secondary self-start no-underline">{ui.backToStudio}</a>
 		{:else}
 			<div class="space-y-3">
 				<div class="flex flex-wrap items-start justify-between gap-4">
 					<div class="min-w-0 space-y-2">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Application</p>
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+							{d.application}
+						</p>
 						<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
 							{app.outputs.join(' · ')}
 							{#if app.job.jobTitle || app.job.companyName}
-								· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(' at ')}
+								· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)}
 							{/if}
-							· {approvedFacts(app).length} approved facts
+							· {d.approvedFacts(approvedFacts(app).length)}
 							{#if narrativeProposed}
-								· {narrativeProposed} narrative to review
+								· {d.narrativeToReview(narrativeProposed)}
 							{/if}
 						</p>
-						<nav aria-label="Application steps">
+						<nav aria-label={d.stepsAria}>
 							<ol class="wizard-steps">
 								<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
-									<span class="wizard-steps__num">1. Facts</span>
+									<span class="wizard-steps__num">{d.factsStep}</span>
 								</li>
 								<li
 									class="wizard-steps__item"
 									aria-current={advanced && !hasAnyDraft ? 'step' : undefined}
 								>
-									<span class="wizard-steps__num">2. Generate</span>
+									<span class="wizard-steps__num">{d.generateStep}</span>
 								</li>
 								<li
 									class="wizard-steps__item"
 									aria-current={advanced && hasAnyDraft ? 'step' : undefined}
 								>
-									<span class="wizard-steps__num">3. Edit and export</span>
+									<span class="wizard-steps__num">{d.editStep}</span>
 								</li>
 							</ol>
 						</nav>
 					</div>
 					<div class="desk-lang shrink-0 space-y-1.5">
-						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Language</p>
-						<div class="desk-lang__choices" role="group" aria-label="Application language">
+						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+							{d.language}
+						</p>
+						<div class="desk-lang__choices" role="group" aria-label={d.languageGroup}>
 							<button
 								type="button"
 								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-								aria-label="English"
+								aria-label={d.englishAria}
 								aria-pressed={lang === 'en'}
 								onclick={() => setAppLang('en')}
 							>
-								English
+								{d.english}
 							</button>
 							<button
 								type="button"
 								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-								aria-label="Português"
+								aria-label={d.portugueseAria}
 								aria-pressed={lang === 'pt'}
 								onclick={() => setAppLang('pt')}
 							>
-								Português
+								{d.portuguese}
 							</button>
 						</div>
 						<p class="max-w-[14rem] text-xs text-ink-muted leading-snug">
-							Applies to briefing, CV, letter, and rewrite.
+							{d.languageHint}
 						</p>
 					</div>
 				</div>
@@ -695,7 +682,7 @@
 
 			{#if notice}
 				<p class="status-note" data-tone="ok" role="status">
-					<span class="status-note__label">Note</span>
+					<span class="status-note__label">{d.note}</span>
 					{notice}
 				</p>
 			{/if}
@@ -717,9 +704,11 @@
 					aria-labelledby="facts-heading"
 				>
 					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+							{d.factsEyebrow}
+						</p>
 						<h2 id="facts-heading" tabindex="-1" class="font-display text-xl font-semibold">
-							Company facts
+							{d.companyFacts}
 						</h2>
 						<p class="text-sm text-ink-muted">
 							Review narrative claims before generate. Job fields are shown for context only.
@@ -925,7 +914,7 @@
 											disabled={busyCv || !reviewDone}
 											onclick={generateCv}
 										>
-											{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
+											{busyCv ? d.generating : app.cvHtml ? d.regenerateCv : d.generateCv}
 										</button>
 										{#if error && errorScope === 'cv'}
 											<p
@@ -970,11 +959,7 @@
 											disabled={busy || !reviewDone}
 											onclick={generateLetter}
 										>
-											{busy
-												? 'Generating…'
-												: app.letterHtml
-													? 'Regenerate letter'
-													: 'Generate letter'}
+											{busy ? d.generating : app.letterHtml ? d.regenerateLetter : d.generateLetter}
 										</button>
 										{#if error && errorScope === 'letter'}
 											<p
@@ -1021,7 +1006,7 @@
 								{#if showCv}
 									<div class="min-w-0 space-y-3" aria-busy={busyCv}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">CV draft</h3>
+											<h3 class="font-display text-lg font-semibold">{d.cvDraft}</h3>
 											{#if app.cvHtml}
 												<div class="flex flex-wrap gap-2">
 													<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
@@ -1071,7 +1056,7 @@
 										{:else if busyCv}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
 												<BusyBar label="Generating the CV…" />
-												<p class="mt-3 font-medium text-ink">Generating…</p>
+												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the CV draft is ready.
 												</p>
@@ -1080,7 +1065,7 @@
 											<div
 												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
 											>
-												<p class="font-medium text-ink">The CV draft will appear here</p>
+												<p class="font-medium text-ink">{d.cvEmptyTitle}</p>
 												<p class="mt-1 leading-relaxed">
 													It shows up after you generate the CV above. This panel stays empty until
 													then.
@@ -1093,7 +1078,7 @@
 								{#if showLetter}
 									<div class="min-w-0 space-y-3" aria-busy={busy}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+											<h3 class="font-display text-lg font-semibold">{d.letterDraft}</h3>
 											{#if app.letterHtml}
 												<div class="flex flex-wrap gap-2">
 													<button
@@ -1141,7 +1126,7 @@
 										{:else if busy}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
 												<BusyBar label="Generating the letter…" />
-												<p class="mt-3 font-medium text-ink">Generating…</p>
+												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the letter draft is ready.
 												</p>
@@ -1150,7 +1135,7 @@
 											<div
 												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
 											>
-												<p class="font-medium text-ink">The letter draft will appear here</p>
+												<p class="font-medium text-ink">{d.letterEmptyTitle}</p>
 												<p class="mt-1 leading-relaxed">
 													It shows up after you generate the letter above. This panel stays empty
 													until then.
@@ -1166,8 +1151,8 @@
 			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
-				<button type="button" class="btn-outline text-danger" onclick={remove}>Delete</button>
+				<a href={resolve('/app')} class="btn-outline no-underline">{ui.backToStudio}</a>
+				<button type="button" class="btn-outline text-danger" onclick={remove}>{d.delete}</button>
 			</div>
 		{/if}
 	</div>

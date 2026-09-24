@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 	import {
@@ -23,21 +23,17 @@
 	import TemplatePreview from '$lib/components/cv/TemplatePreview.svelte';
 	import SampleCvDialog from '$lib/components/cv/SampleCvDialog.svelte';
 	import { loadWizardDraft } from '$lib/job/wizard-draft';
+	import { showNotice } from '$lib/ux/notice';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 
-	const SECTION_LABELS: Record<CvSectionId, string> = {
-		summary: 'Summary / Objective',
-		experience: 'Experience',
-		education: 'Education',
-		skills: 'Skills',
-		languages: 'Languages',
-		links: 'Links',
-		leadership: 'Leadership'
-	};
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
+	const t = $derived(copy.templates);
 
 	let templates = $state<CvTemplate[]>([]);
 	let preferredId = $state('harvard-college');
 	let blankOrder = $state<CvSectionId[]>([]);
-	let notice = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let ready = $state(false);
 	let hasWizardDraft = $state(false);
@@ -87,10 +83,15 @@
 		uploadedPreview = loadUploadedTemplate();
 	}
 
-	function selectPreferred(id: string) {
+	function selectPreferred(id: string, quiet = false) {
 		preferredId = id;
 		savePreferredTemplateId(id);
-		notice = `Default template set to ${templates.find((t) => t.id === id)?.name ?? id}.`;
+		if (quiet) return;
+		showNotice({
+			tone: 'ok',
+			label: copy.updated,
+			message: t.defaultSet(templates.find((item) => item.id === id)?.name ?? id)
+		});
 	}
 
 	function toggleBlankSection(id: CvSectionId) {
@@ -115,13 +116,13 @@
 
 	function saveBlank() {
 		if (!blankOrder.length) {
-			notice = 'Pick at least one section before saving.';
+			showNotice({ tone: 'caution', label: copy.caution, message: t.pickSection });
 			return;
 		}
 		saveCustomBlank(blankOrder);
 		refreshTemplates();
-		selectPreferred('blank');
-		notice = 'Blank section order saved.';
+		selectPreferred('blank', true);
+		showNotice({ tone: 'ok', label: copy.updated, message: t.blankSaved });
 	}
 
 	function toggleUploadSection(id: CvSectionId) {
@@ -151,7 +152,6 @@
 		if (!file) return;
 		uploading = true;
 		error = null;
-		notice = null;
 		try {
 			const form = new FormData();
 			form.set('file', file);
@@ -161,18 +161,20 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Could not infer a template from that file.';
+				error = data.message ?? t.inferFailed;
 				return;
 			}
 			inferred = data.inferred as InferredTemplateSchema;
 			uploadName = inferred.suggestedName;
 			uploadOrder = [...inferred.sections];
-			notice =
-				inferred.matchedHeadings.length > 0
-					? `Inferred ${inferred.sections.length} sections from headings. Review and save.`
-					: 'No clear headings found — started from a classic order. Edit and save.';
+			showNotice({
+				tone: 'ok',
+				label: copy.updated,
+				message:
+					inferred.matchedHeadings.length > 0 ? t.inferred(inferred.sections.length) : t.noHeadings
+			});
 		} catch {
-			error = 'Could not reach the template infer endpoint.';
+			error = t.inferUnreachable;
 		} finally {
 			uploading = false;
 		}
@@ -180,11 +182,11 @@
 
 	function saveUploaded() {
 		if (!inferred && !uploadedPreview) {
-			error = 'Upload a CV first.';
+			error = t.uploadFirst;
 			return;
 		}
 		if (!uploadOrder.length) {
-			error = 'Pick at least one section before saving.';
+			error = t.pickSection;
 			return;
 		}
 		const base =
@@ -204,8 +206,8 @@
 		);
 		inferred = null;
 		refreshTemplates();
-		selectPreferred('uploaded');
-		notice = `Uploaded model saved as “${saved.name}”.`;
+		selectPreferred('uploaded', true);
+		showNotice({ tone: 'ok', label: copy.updated, message: t.uploadedSaved(saved.name) });
 	}
 
 	function removeUploaded() {
@@ -214,42 +216,33 @@
 		uploadOrder = [];
 		uploadName = '';
 		refreshTemplates();
-		if (preferredId === 'uploaded') selectPreferred('harvard-college');
-		notice = 'Uploaded model removed.';
+		if (preferredId === 'uploaded') selectPreferred('harvard-college', true);
+		showNotice({ tone: 'ok', label: copy.updated, message: t.uploadedRemoved });
 	}
 </script>
 
 <svelte:head>
-	<title>Templates — Intro</title>
+	<title>{t.title}</title>
 </svelte:head>
 
 {#if ready}
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
 		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
-			<p class="max-w-2xl text-ink-muted leading-relaxed">
-				Pick a curated model for most applications. Build a blank order or upload a CV only when you
-				need a custom section map — clicks open a John Doe sample.
-			</p>
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
+			<p class="max-w-2xl text-ink-muted leading-relaxed">{t.lead}</p>
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
 				<p class="status-note" data-tone="ok" role="status">
-					<span class="status-note__label">Draft saved</span>
-					Your job-target progress is waiting.
-					<a class="text-accent" href={resolve('/app/applications/new')}>Return to application</a>
+					<span class="status-note__label">{t.draftSaved}</span>
+					{t.draftWaiting}
+					<a class="text-accent" href={resolve('/app/applications/new')}>{t.returnToApplication}</a>
 				</p>
 			{/if}
 		</div>
 
-		{#if notice}
-			<p class="status-note" data-tone="ok" role="status">
-				<span class="status-note__label">Updated</span>
-				{notice}
-			</p>
-		{/if}
 		{#if error}
 			<p class="status-note" data-tone="fail" role="alert">
-				<span class="status-note__label">Couldn’t upload</span>
+				<span class="status-note__label">{t.couldNotUpload}</span>
 				{error}
 			</p>
 		{/if}
@@ -264,7 +257,7 @@
 								size="md"
 								onOpenSample={() => (sampleTemplate = tpl)}
 							/>
-							<p class="text-xs text-ink-muted">Click for sample</p>
+							<p class="text-xs text-ink-muted">{t.clickSample}</p>
 						</div>
 						<div class="min-w-0 flex-1 space-y-3">
 							<div class="flex flex-wrap items-start justify-between gap-3">
@@ -277,16 +270,18 @@
 									class={preferredId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
 									onclick={() => selectPreferred(tpl.id)}
 								>
-									{preferredId === tpl.id ? 'Default' : 'Use as default'}
+									{preferredId === tpl.id ? t.default : t.useDefault}
 								</button>
 							</div>
 							<p class="text-xs text-ink-muted">
-								{tpl.sections.join(' → ') || '(empty)'} · density {tpl.density} · {tpl.headingStyle}
-								headings
+								{tpl.sections.join(' → ') || t.emptySections} · {t.density(
+									tpl.density,
+									tpl.headingStyle
+								)}
 							</p>
 							{#if tpl.source}
 								<p class="text-xs text-ink-muted leading-relaxed">
-									Source: {tpl.source.name} — {tpl.source.org}.
+									{t.source(tpl.source.name, tpl.source.org)}
 									<a
 										class="text-accent"
 										href={tpl.source.url}
@@ -312,9 +307,9 @@
 			<summary
 				class="cursor-pointer list-none font-display text-xl font-semibold text-ink marker:content-none [&::-webkit-details-marker]:hidden"
 			>
-				<span class="border-b border-transparent group-open:border-accent">Build your own</span>
+				<span class="border-b border-transparent group-open:border-accent">{t.buildOwn}</span>
 				<span class="mt-1 block text-sm font-serif font-normal text-ink-muted">
-					Blank section order or upload a CV to infer a model (structure only — not a layout clone).
+					{t.buildOwnHint}
 				</span>
 			</summary>
 
@@ -328,15 +323,15 @@
 									size="md"
 									onOpenSample={() => (sampleTemplate = blankPreview)}
 								/>
-								<p class="text-xs text-ink-muted">Click for sample</p>
+								<p class="text-xs text-ink-muted">{t.clickSample}</p>
 							</div>
 						{/if}
 						<div class="min-w-0 flex-1 space-y-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="space-y-1">
-									<h2 class="font-display text-lg font-semibold">Blank</h2>
+									<h2 class="font-display text-lg font-semibold">{t.blank}</h2>
 									<p class="text-sm text-ink-muted">
-										Toggle sections to build an order, then save. Use as the application default.
+										{t.blankHint}
 									</p>
 								</div>
 								<button
@@ -344,11 +339,11 @@
 									class={preferredId === 'blank' ? 'chip-btn-active' : 'chip-btn'}
 									onclick={() => selectPreferred('blank')}
 								>
-									{preferredId === 'blank' ? 'Default' : 'Use as default'}
+									{preferredId === 'blank' ? t.default : t.useDefault}
 								</button>
 							</div>
 
-							<div class="flex flex-wrap gap-2" role="group" aria-label="Blank CV sections">
+							<div class="flex flex-wrap gap-2" role="group" aria-label={t.blankSections}>
 								{#each ALL_SECTIONS as sid (sid)}
 									<button
 										type="button"
@@ -356,7 +351,7 @@
 										aria-pressed={blankOrder.includes(sid)}
 										onclick={() => toggleBlankSection(sid)}
 									>
-										{SECTION_LABELS[sid]}
+										{t.sections[sid]}
 									</button>
 								{/each}
 							</div>
@@ -367,13 +362,13 @@
 										<li
 											class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
 										>
-											<span>{i + 1}. {SECTION_LABELS[sid]}</span>
+											<span>{i + 1}. {t.sections[sid]}</span>
 											<span class="flex gap-2">
 												<button type="button" class="btn-outline" onclick={() => moveBlank(sid, -1)}
-													>Up</button
+													>{t.up}</button
 												>
 												<button type="button" class="btn-outline" onclick={() => moveBlank(sid, 1)}
-													>Down</button
+													>{t.down}</button
 												>
 											</span>
 										</li>
@@ -381,11 +376,11 @@
 								</ol>
 							{:else}
 								<p class="text-sm text-ink-muted">
-									No sections yet — toggle above to build an order.
+									{t.noSections}
 								</p>
 							{/if}
 
-							<button type="button" class="btn-primary" onclick={saveBlank}>Save blank order</button
+							<button type="button" class="btn-primary" onclick={saveBlank}>{t.saveBlank}</button>
 							>
 						</div>
 					</div>
@@ -400,15 +395,15 @@
 									size="md"
 									onOpenSample={() => (sampleTemplate = draftUploadPreview)}
 								/>
-								<p class="text-xs text-ink-muted">Click for sample</p>
+								<p class="text-xs text-ink-muted">{t.clickSample}</p>
 							</div>
 						{/if}
 						<div class="min-w-0 flex-1 space-y-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="space-y-1">
-									<h2 class="font-display text-lg font-semibold">From file</h2>
+									<h2 class="font-display text-lg font-semibold">{t.fromFile}</h2>
 									<p class="text-sm text-ink-muted">
-										Upload a PDF or DOCX. Intro maps headings to a section order — inspiration only.
+										{t.fromFileHint}
 									</p>
 								</div>
 								<button
@@ -417,7 +412,7 @@
 									onclick={() => selectPreferred('uploaded')}
 									disabled={!uploadedPreview && !inferred}
 								>
-									{preferredId === 'uploaded' ? 'Default' : 'Use as default'}
+									{preferredId === 'uploaded' ? t.default : t.useDefault}
 								</button>
 							</div>
 
@@ -429,16 +424,16 @@
 									onchange={onUploadFile}
 									disabled={uploading}
 								/>
-								<span>{uploading ? 'Reading…' : 'Upload PDF or DOCX'}</span>
+								<span>{uploading ? t.reading : t.uploadFile}</span>
 							</label>
 
 							{#if inferred || uploadedPreview}
 								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">Model name</span>
+									<span class="text-sm font-medium text-ink">{t.modelName}</span>
 									<input class="field-input" type="text" bind:value={uploadName} />
 								</label>
 
-								<div class="flex flex-wrap gap-2" role="group" aria-label="Uploaded CV sections">
+								<div class="flex flex-wrap gap-2" role="group" aria-label={t.uploadedSections}>
 									{#each ALL_SECTIONS as sid (sid)}
 										<button
 											type="button"
@@ -446,7 +441,7 @@
 											aria-pressed={uploadOrder.includes(sid)}
 											onclick={() => toggleUploadSection(sid)}
 										>
-											{SECTION_LABELS[sid]}
+											{t.sections[sid]}
 										</button>
 									{/each}
 								</div>
@@ -457,17 +452,17 @@
 											<li
 												class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
 											>
-												<span>{i + 1}. {SECTION_LABELS[sid]}</span>
+												<span>{i + 1}. {t.sections[sid]}</span>
 												<span class="flex gap-2">
 													<button
 														type="button"
 														class="btn-outline"
-														onclick={() => moveUpload(sid, -1)}>Up</button
+														onclick={() => moveUpload(sid, -1)}>{t.up}</button
 													>
 													<button
 														type="button"
 														class="btn-outline"
-														onclick={() => moveUpload(sid, 1)}>Down</button
+														onclick={() => moveUpload(sid, 1)}>{t.down}</button
 													>
 												</span>
 											</li>
@@ -477,11 +472,11 @@
 
 								<div class="flex flex-wrap gap-3">
 									<button type="button" class="btn-primary" onclick={saveUploaded}
-										>Save uploaded model</button
+										>{t.saveUploaded}</button
 									>
 									{#if uploadedPreview}
 										<button type="button" class="btn-outline" onclick={removeUploaded}
-											>Remove</button
+											>{t.remove}</button
 										>
 									{/if}
 								</div>
@@ -498,14 +493,14 @@
 					>Return to application</a
 				>
 			{/if}
-			<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
+			<a href={resolve('/app')} class="btn-outline no-underline">{copy.backToStudio}</a>
 		</div>
 	</div>
 {:else}
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
 		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
+			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
+			<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
 		</div>
 		<div class="list-skeleton" aria-busy="true">
 			<span class="list-skeleton__row" aria-hidden="true"></span>

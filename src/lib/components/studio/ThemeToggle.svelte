@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
+	import { studioCopy } from '$lib/ux/studio-copy';
 	import {
 		applyResolvedTheme,
 		cycleThemePreference,
 		loadThemePreference,
-		preferenceLabel,
 		resolveTheme,
 		saveThemePreference,
 		systemPrefersDark,
@@ -13,6 +14,13 @@
 
 	let preference = $state<ThemePreference>('system');
 	let resolved = $state<'light' | 'dark'>('light');
+
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(studioCopy(studioLang.current));
+
+	function label(value: ThemePreference): string {
+		return copy.theme[value];
+	}
 
 	function sync(next: ThemePreference) {
 		preference = next;
@@ -38,11 +46,15 @@
 		return () => mq.removeEventListener('change', onChange);
 	});
 
-	const nextLabel = $derived(preferenceLabel(cycleThemePreference(preference)));
+	const nextLabel = $derived(label(cycleThemePreference(preference)));
 	const aria = $derived(
-		`Theme: ${preferenceLabel(preference)}${
-			preference === 'system' ? ` (${systemPrefersDark() ? 'dark' : 'light'})` : ''
-		}. Click for ${nextLabel}.`
+		copy.chrome.theme(
+			label(preference),
+			preference === 'system'
+				? ` (${systemPrefersDark() ? copy.theme.dark : copy.theme.light})`
+				: '',
+			nextLabel
+		)
 	);
 </script>
 
@@ -96,7 +108,7 @@
 			/>
 		</svg>
 	{/if}
-	<span class="theme-toggle__label">{preferenceLabel(preference)}</span>
+	<span class="theme-toggle__label">{label(preference)}</span>
 </button>
 
 <style>
