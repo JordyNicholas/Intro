@@ -105,23 +105,66 @@ export function looksLikeJsShell(text: string): boolean {
 	return t.length < 80 && /javascript/i.test(t);
 }
 
-/** Fill a missing title or company from the job URL. Does not overwrite a real extract. */
-export function jobWithUrlHints(job: JobTarget): JobTarget {
-	const jobTitle = job.jobTitle?.trim() || titleFromJobUrl(job.url);
-	const companyName = job.companyName?.trim() || companyFromJobUrl(job.url);
-	if (jobTitle === job.jobTitle && companyName === job.companyName) return job;
+function looksLikePlace(value: string): boolean {
+	const text = value.trim();
+	if (text.length < 3 || text.length > 80) return false;
+	return (
+		/(remote|hybrid|onsite|são paulo|sao paulo|london|new york|brazil|brasil)/i.test(text) ||
+		/,/.test(text)
+	);
+}
+
+/**
+ * A LinkedIn document title stores `LINA — São Paulo, São Paulo, Brazil` as the company.
+ * Keep the name and put the place in location.
+ */
+export function repairGluedCompany(job: JobTarget): JobTarget {
+	const company = job.companyName?.trim();
+	if (!company) return job;
+	const parts = company.split(/\s+[—–]\s+/);
+	if (parts.length < 2) return job;
+	const name = parts[0]?.trim() ?? '';
+	const place = parts
+		.slice(1)
+		.join(' — ')
+		.replace(/\s*\|\s*LinkedIn.*$/i, '')
+		.trim();
+	if (!name || name.length > 48 || !looksLikePlace(place)) return job;
+	if (name === job.companyName && (job.location?.trim() || '') === place) return job;
 	return {
 		...job,
-		jobTitle: jobTitle || undefined,
-		companyName: companyName || undefined
+		companyName: name,
+		location: job.location?.trim() || place
 	};
+}
+
+/** Fill a missing title or company from the job URL. Does not overwrite a real extract. */
+export function jobWithUrlHints(job: JobTarget): JobTarget {
+	const hinted: JobTarget = {
+		...job,
+		jobTitle: job.jobTitle?.trim() || titleFromJobUrl(job.url) || undefined,
+		companyName: job.companyName?.trim() || companyFromJobUrl(job.url) || undefined
+	};
+	const repaired = repairGluedCompany(hinted);
+	if (
+		repaired.jobTitle === job.jobTitle &&
+		repaired.companyName === job.companyName &&
+		repaired.location === job.location
+	) {
+		return job;
+	}
+	return repaired;
 }
 
 /** Repair a stored application whose board URL never yielded a title. */
 export function applicationWithJobHints(app: Application): Application {
 	const job = jobWithUrlHints(app.job);
 	if (job === app.job) return app;
+	const previous = [app.job.companyName, app.job.jobTitle].filter(Boolean).join(' · ');
 	const rebuilt = [job.companyName, job.jobTitle].filter(Boolean).join(' · ');
-	const label = app.label === 'Untitled application' && rebuilt ? rebuilt : app.label;
+	const label =
+		(app.label === previous || app.label === 'Untitled application') && rebuilt
+			? rebuilt
+			: app.label;
 	return { ...app, job, label, updatedAt: new Date().toISOString() };
 }

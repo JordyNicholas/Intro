@@ -101,6 +101,76 @@ function looksLikeTitle(line: string): boolean {
 	return true;
 }
 
+/** Document titles are too long to be a role and must not be parsed as `at <company>`. */
+function isDocumentTitle(line: string): boolean {
+	const t = line.trim();
+	return t.length > 80 || /\|/.test(t) || /linkedin jobs/i.test(t);
+}
+
+function looksLikeLocation(line: string): boolean {
+	const t = line.trim();
+	if (t.length < 3 || t.length > 80 || /[.!?]$/.test(t)) return false;
+	return (
+		/(remote|hybrid|onsite|on-site|são paulo|sao paulo|london|new york|brazil|brasil)/i.test(t) ||
+		(/,\s*\S+/.test(t) && t.split(/\s+/).length <= 10)
+	);
+}
+
+function looksLikeCompanyLine(line: string): boolean {
+	const t = line.trim();
+	if (!t || t.length > 60 || JUNK_FACT.test(t) || looksLikeLocation(t)) return false;
+	if (/[.!?|]$/.test(t)) return false;
+	return t.split(/\s+/).length <= 6;
+}
+
+/**
+ * LinkedIn guest document title:
+ * `Role at Company — City, State, Country | LinkedIn Jobs`
+ */
+function parseLinkedInTitle(line: string): {
+	jobTitle?: string;
+	companyName?: string;
+	location?: string;
+} | null {
+	if (!/linkedin/i.test(line) && !/\s(?:at|@)\s.+\|/i.test(line)) return null;
+	const stripped = line.replace(/\s*\|\s*LinkedIn.*$/i, '').trim();
+	const match = stripped.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+	if (!match) return null;
+	const jobTitle = match[1]?.trim();
+	if (!jobTitle || jobTitle.length > 80) return null;
+	let companyName = match[2]?.trim() ?? '';
+	let location: string | undefined;
+	const parts = companyName.split(/\s+[—–]\s+/);
+	if (parts.length >= 2) {
+		companyName = parts[0]?.trim() ?? '';
+		const place = parts.slice(1).join(' — ').trim();
+		if (looksLikeLocation(place)) location = place;
+	}
+	if (!companyName) return null;
+	return { jobTitle, companyName, location };
+}
+
+/** Role, company, and location sit on their own lines later in a LinkedIn guest page. */
+function linkedInBodyFields(
+	lines: string[],
+	hintTitle?: string
+): { jobTitle?: string; companyName?: string; location?: string } {
+	let index = -1;
+	if (hintTitle) {
+		index = lines.findIndex((line, i) => i > 0 && line === hintTitle);
+	}
+	if (index < 0) {
+		index = lines.findIndex((line, i) => i > 0 && looksLikeTitle(line) && !isDocumentTitle(line));
+	}
+	if (index < 0) return {};
+	const jobTitle = lines[index];
+	const companyName =
+		lines[index + 1] && looksLikeCompanyLine(lines[index + 1]!) ? lines[index + 1] : undefined;
+	const location =
+		lines[index + 2] && looksLikeLocation(lines[index + 2]!) ? lines[index + 2] : undefined;
+	return { jobTitle, companyName, location };
+}
+
 function isUsefulClaim(text: string): boolean {
 	const t = text.trim();
 	if (t.length < 24 || t.length > 220) return false;
@@ -140,17 +210,44 @@ export function extractJobFromText(
 	}
 
 	// A real title line beats the URL slug. A JavaScript shell does not.
-	if (!jobTitle && !looksLikeJsShell(text) && lines[0] && looksLikeTitle(lines[0])) {
+	if (
+		!jobTitle &&
+		!looksLikeJsShell(text) &&
+		lines[0] &&
+		looksLikeTitle(lines[0]) &&
+		!isDocumentTitle(lines[0])
+	) {
 		jobTitle = lines[0];
 	}
 
-	for (const line of lines.slice(0, 12)) {
+	const linkedInPage =
+		lines.some((line) => /linkedin/i.test(line)) ||
+		Boolean(options.url && /linkedin\.com\/jobs/i.test(options.url));
+	if (linkedInPage) {
+		const fromTitle =
+			lines.map((line) => parseLinkedInTitle(line)).find((parsed) => parsed) ?? null;
+		const fromBody = linkedInBodyFields(lines, fromTitle?.jobTitle);
+		jobTitle = jobTitle || fromBody.jobTitle || fromTitle?.jobTitle;
+		companyName = companyName || fromBody.companyName || fromTitle?.companyName;
+		location = location || fromBody.location || fromTitle?.location;
+	}
+
+	for (const line of lines.slice(0, 40)) {
+		if (isDocumentTitle(line)) continue;
 		if (!companyName && / at | @ /i.test(line) && line.length < 120) {
 			const m = line.match(/\s(?:at|@)\s+(.+)$/i);
-			if (m) companyName = m[1].replace(/\s+[|·].*$/, '').trim();
+			if (m) {
+				let captured = m[1].replace(/\s+[|·].*$/, '').trim();
+				const parts = captured.split(/\s+[—–]\s+/);
+				if (parts.length >= 2 && looksLikeLocation(parts.slice(1).join(' — '))) {
+					captured = parts[0]?.trim() ?? captured;
+					location = location || parts.slice(1).join(' — ').trim();
+				}
+				companyName = captured;
+			}
 		}
-		if (!location && /(remote|hybrid|onsite|são paulo|sao paulo|london|new york)/i.test(line)) {
-			location = line.length < 80 ? line : undefined;
+		if (!location && looksLikeLocation(line)) {
+			location = line;
 		}
 	}
 
@@ -163,6 +260,14 @@ export function extractJobFromText(
 		if (parts.length >= 2) {
 			companyName = parts[0];
 			jobTitle = parts.slice(1).join(' — ');
+		}
+	}
+
+	if (companyName) {
+		const parts = companyName.split(/\s+[—–]\s+/);
+		if (parts.length >= 2 && looksLikeLocation(parts.slice(1).join(' — '))) {
+			location = location || parts.slice(1).join(' — ').trim();
+			companyName = parts[0]?.trim();
 		}
 	}
 
@@ -256,16 +361,106 @@ export function factsFromCompanySiteText(
 	}));
 }
 
+const ICON_LABEL = /^(?:ícone|icone|icon)\b/i;
+
+function rejoinNoteLines(lines: string[]): string[] {
+	const out: string[] = [];
+	let buf = '';
+	const flush = () => {
+		const text = buf.trim();
+		if (text) out.push(text);
+		buf = '';
+	};
+	for (const raw of lines) {
+		const line = raw.trim();
+		if (!line || ICON_LABEL.test(line)) continue;
+		if (!buf) {
+			buf = line;
+			if (/[.!?…]$/.test(line)) flush();
+			continue;
+		}
+		const joined = `${buf} ${line}`.trim();
+		const open = !/[.!?…:]$/.test(buf);
+		if (open && buf.length < 90 && line.length < 90 && joined.length <= 280) {
+			buf = joined;
+			if (/[.!?…]$/.test(line)) flush();
+		} else {
+			flush();
+			buf = line;
+			if (/[.!?…]$/.test(line)) flush();
+		}
+	}
+	flush();
+	return out;
+}
+
 export function factsFromUserNotes(notes: string): CompanyFact[] {
-	const lines = notes
-		.split(/\n/)
-		.map((l) => l.trim())
-		.filter((l) => l.length > 8 && isUsefulClaim(l.slice(0, 220)));
-	return lines.slice(0, 8).map((claim) => ({
+	const claims = rejoinNoteLines(notes.split(/\n/))
+		.map((line) => clipAtWord(line, 200))
+		.filter((line) => isUsefulClaim(line));
+	return claims.slice(0, 40).map((claim) => ({
 		id: cryptoRandomId(),
 		claim,
 		sourceType: 'user_notes' as const,
 		status: 'proposed' as const,
 		via: 'deterministic' as const
 	}));
+}
+
+export type EmbeddedOrg = {
+	name?: string;
+	description?: string;
+	locality?: string;
+};
+
+export function factsFromEmbeddedOrg(
+	org: EmbeddedOrg,
+	sourceUrl: string,
+	sourceType: CompanyFact['sourceType'] = 'company_site'
+): CompanyFact[] {
+	const facts: CompanyFact[] = [];
+	if (org.description?.trim()) {
+		facts.push(...factsFromCompanySiteText(org.description, sourceUrl, sourceType));
+	}
+	if (org.name?.trim() && !JUNK_FACT.test(org.name)) {
+		facts.push({
+			id: cryptoRandomId(),
+			claim: `Company: ${org.name.trim()}`,
+			sourceType,
+			sourceUrl,
+			status: 'proposed',
+			via: 'deterministic'
+		});
+	}
+	if (org.locality?.trim()) {
+		facts.push({
+			id: cryptoRandomId(),
+			claim: `Location: ${org.locality.trim()}`,
+			sourceType,
+			sourceUrl,
+			status: 'proposed',
+			via: 'deterministic'
+		});
+	}
+	return facts;
+}
+
+/**
+ * A title the person typed wins over a fetch.
+ * A successful fetch with an empty title still takes a title from the paste.
+ */
+export function applyManualJobTitle(
+	job: JobTarget,
+	manual: { jobTitle?: string; paste?: string }
+): JobTarget {
+	const explicit = manual.jobTitle?.trim();
+	if (explicit) {
+		return explicit === job.jobTitle ? job : { ...job, jobTitle: explicit };
+	}
+	if (job.jobTitle?.trim()) return job;
+	const paste = manual.paste?.trim();
+	if (!paste) return job;
+	const fromPaste = extractJobFromText(paste, { source: 'paste', url: job.url });
+	if (!fromPaste.jobTitle) return job;
+	return { ...job, jobTitle: fromPaste.jobTitle };
 }

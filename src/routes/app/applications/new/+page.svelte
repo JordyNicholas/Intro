@@ -51,6 +51,7 @@
 	let step = $state<'job' | 'company' | 'outputs'>('job');
 	let jobUrl = $state('');
 	let jobPaste = $state('');
+	let manualTitle = $state('');
 	let companyWebsite = $state('');
 	let companyNotes = $state('');
 	let job = $state<JobTarget | null>(null);
@@ -71,6 +72,7 @@
 	let stepWait: ReturnType<typeof openWait> | null = null;
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
+	let actionButton = $state<HTMLButtonElement | null>(null);
 	let hydrated = $state(false);
 
 	function suggestLangFromModels(
@@ -91,6 +93,7 @@
 			step,
 			jobUrl,
 			jobPaste,
+			jobTitle: manualTitle,
 			companyWebsite,
 			companyNotes,
 			job,
@@ -111,6 +114,7 @@
 		step = draft.step;
 		jobUrl = draft.jobUrl;
 		jobPaste = draft.jobPaste;
+		manualTitle = draft.jobTitle ?? draft.job?.jobTitle ?? '';
 		companyWebsite = draft.companyWebsite;
 		companyNotes = draft.companyNotes;
 		job = draft.job;
@@ -165,6 +169,7 @@
 		void step;
 		void jobUrl;
 		void jobPaste;
+		void manualTitle;
 		void companyWebsite;
 		void companyNotes;
 		void job;
@@ -226,9 +231,23 @@
 		stepWait?.cancel();
 	}
 
+	function fail(message: string) {
+		error = message;
+		queueMicrotask(() => document.getElementById('wizard-action-error')?.focus());
+	}
+
+	function dismissError() {
+		if (!error) return;
+		error = null;
+		const button = actionButton;
+		queueMicrotask(() => {
+			if (button?.isConnected) button.focus();
+		});
+	}
+
 	async function ingestJob() {
 		busy = true;
-		error = null;
+		dismissError();
 		warning = null;
 		const signal = beginStep();
 		try {
@@ -239,16 +258,18 @@
 				body: JSON.stringify({
 					url: jobUrl.trim() || undefined,
 					text: jobPaste.trim() || undefined,
+					jobTitle: manualTitle.trim() || undefined,
 					assist,
 					connection: assist ? loadConnection() : null
 				})
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Job ingest failed.';
+				fail(data.message ?? 'Job ingest failed.');
 				return;
 			}
 			job = data.job as JobTarget;
+			if (job.jobTitle) manualTitle = job.jobTitle;
 			facts = data.facts as CompanyFact[];
 			if (data.warning) warning = String(data.warning);
 			if (String(data.via ?? '').includes('paste_fallback')) {
@@ -262,7 +283,7 @@
 			}
 			step = 'company';
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach job ingest.';
+			if (!isAbortError(err)) fail('Could not reach job ingest.');
 		} finally {
 			endStep();
 			busy = false;
@@ -275,7 +296,7 @@
 			return;
 		}
 		busy = true;
-		error = null;
+		dismissError();
 		const signal = beginStep();
 		try {
 			const res = await fetch('/api/company/research', {
@@ -292,7 +313,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok && data.code !== 'no_facts') {
-				error = data.message ?? 'Company research failed.';
+				fail(data.message ?? 'Company research failed.');
 				return;
 			}
 			if (data.ok && Array.isArray(data.facts)) {
@@ -310,7 +331,7 @@
 			if (data.warnings?.length) warning = data.warnings.join(' ');
 			step = 'outputs';
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach company research.';
+			if (!isAbortError(err)) fail('Could not reach company research.');
 		} finally {
 			endStep();
 			busy = false;
@@ -323,6 +344,7 @@
 
 	function create() {
 		if (!job) return;
+		if (manualTitle.trim()) job = { ...job, jobTitle: manualTitle.trim() };
 		const profile = loadProfile();
 		const app = createApplication({
 			job,
@@ -379,12 +401,6 @@
 		{/each}
 	</ol>
 
-	{#if error}
-		<div class="status-note" data-tone="fail" role="alert">
-			<span class="status-note__label">Could not continue</span>
-			{error}
-		</div>
-	{/if}
 	{#if warning}
 		<div class="status-note" role="status">
 			<span class="status-note__label">Note</span>
@@ -400,6 +416,17 @@
 			<label class="block space-y-1.5">
 				<span class="text-sm font-medium">Job post URL</span>
 				<input class="field-input" type="url" placeholder="https://…" bind:value={jobUrl} />
+			</label>
+			<label class="block space-y-1.5">
+				<span class="text-sm font-medium">Job title</span>
+				<input
+					class="field-input"
+					bind:value={manualTitle}
+					placeholder="Role you are applying for"
+				/>
+				<span class="block text-xs text-ink-muted">
+					A fetched posting does not lock the job title.
+				</span>
 			</label>
 			<label class="block space-y-1.5">
 				<span class="text-sm font-medium">Job description (paste fallback)</span>
@@ -426,6 +453,7 @@
 				<button
 					type="button"
 					class="btn-primary"
+					bind:this={actionButton}
 					disabled={busy || (!jobUrl.trim() && jobPaste.trim().length < 40)}
 					onclick={ingestJob}
 				>
@@ -436,6 +464,12 @@
 					<button type="button" class="btn-outline" onclick={cancelStep}>Stop fetch</button>
 				{/if}
 			</div>
+			{#if error}
+				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
+					<span class="status-note__label">Issue</span>
+					{error}
+				</p>
+			{/if}
 		</div>
 	{:else if step === 'company'}
 		<div class="space-y-5" aria-busy={busy}>
@@ -443,8 +477,17 @@
 				<BusyBar label="Researching the company…" />
 			{/if}
 			{#if job}
-				<div class="border-y border-rule/70 py-3 text-sm">
-					<p class="font-semibold text-ink">{job.jobTitle ?? 'Role TBD'}</p>
+				<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium">Job title</span>
+						<input
+							class="field-input"
+							bind:value={manualTitle}
+							oninput={() => {
+								if (job) job = { ...job, jobTitle: manualTitle.trim() || undefined };
+							}}
+						/>
+					</label>
 					<p class="text-ink-muted">{job.companyName ?? 'Company TBD'}</p>
 				</div>
 			{/if}
@@ -484,20 +527,39 @@
 					<button type="button" class="btn-secondary" disabled={busy} onclick={skipCompany}>
 						Skip research
 					</button>
-					<button type="button" class="btn-primary" disabled={busy} onclick={researchCompany}>
+					<button
+						type="button"
+						class="btn-primary"
+						bind:this={actionButton}
+						disabled={busy}
+						onclick={researchCompany}
+					>
 						{busy ? 'Researching…' : 'Gather facts'}
 					</button>
 					{#if busy && stepSlow}
 						<button type="button" class="btn-outline" onclick={cancelStep}>Stop research</button>
 					{/if}
 				</div>
+				{#if error}
+					<p
+						id="wizard-action-error"
+						tabindex="-1"
+						class="status-note"
+						data-tone="fail"
+						role="alert"
+					>
+						<span class="status-note__label">Issue</span>
+						{error}
+					</p>
+				{/if}
 			</div>
 		</div>
 	{:else}
 		<div class="space-y-6">
 			<p class="text-sm text-ink-muted">
-				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} will be reviewable on the next screen.
-				Choose language, outputs, and models — language applies to the whole application.
+				{facts.length} proposed fact{facts.length === 1 ? '' : 's'} stay proposed until you approve or
+				reject each claim on the next screen. Choose language, outputs, and models. Language applies to
+				the whole application.
 			</p>
 
 			<div class="space-y-2">
@@ -510,16 +572,18 @@
 					<button
 						type="button"
 						class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+						aria-pressed={lang === 'en'}
 						onclick={() => setLang('en')}
 					>
-						EN
+						English
 					</button>
 					<button
 						type="button"
 						class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+						aria-pressed={lang === 'pt'}
 						onclick={() => setLang('pt')}
 					>
-						PT
+						Português
 					</button>
 				</div>
 			</div>
@@ -528,9 +592,7 @@
 				{#each [{ id: 'letter' as const, label: 'Cover letter' }, { id: 'cv' as const, label: 'CV' }] as opt (opt.id)}
 					<button
 						type="button"
-						class={outputs.includes(opt.id)
-							? 'chip-btn-active min-h-11 px-4'
-							: 'chip-btn min-h-11 px-4'}
+						class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
 						onclick={() => toggleOutput(opt.id)}
 					>
 						{opt.label}
@@ -562,8 +624,16 @@
 
 			<div class="flex flex-wrap gap-3">
 				<button type="button" class="btn-secondary" onclick={() => (step = 'company')}>Back</button>
-				<button type="button" class="btn-primary" onclick={create}>Create application</button>
+				<button type="button" class="btn-primary" bind:this={actionButton} onclick={create}>
+					Create application
+				</button>
 			</div>
+			{#if error}
+				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
+					<span class="status-note__label">Issue</span>
+					{error}
+				</p>
+			{/if}
 		</div>
 	{/if}
 </div>

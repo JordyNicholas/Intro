@@ -1,8 +1,13 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
-import { factsFromCompanySiteText, factsFromUserNotes } from '$lib/job/extract';
+import {
+	factsFromCompanySiteText,
+	factsFromEmbeddedOrg,
+	factsFromUserNotes
+} from '$lib/job/extract';
 import { extractCompanyWithLlm } from '$lib/job/extract-company-with-llm';
-import { discoverAboutLinks, fetchPageText } from '$lib/job/fetch-page';
+import { discoverAboutLinks, fetchPageText, isSocialProfileUrl } from '$lib/job/fetch-page';
+import type { CompanyFact } from '$lib/domain/application';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 /**
@@ -32,15 +37,28 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const website = body.website?.trim();
 	const notes = body.notes?.trim();
-	const facts = [];
+	const facts: CompanyFact[] = [];
 	const warnings: string[] = [];
 	let pageCorpus = '';
 
-	if (website) {
+	function pushFacts(incoming: CompanyFact[]) {
+		const seen = new Set(facts.map((fact) => fact.claim.trim().toLowerCase()));
+		for (const fact of incoming) {
+			const key = fact.claim.trim().toLowerCase();
+			if (!key || seen.has(key)) continue;
+			seen.add(key);
+			facts.push(fact);
+		}
+	}
+
+	if (website && isSocialProfileUrl(website)) {
+		warnings.push('A LinkedIn company URL is not used as an about page.');
+	} else if (website) {
 		const home = await fetchPageText(website);
 		if (home.ok) {
 			pageCorpus += `\n${home.text}`;
-			facts.push(...factsFromCompanySiteText(home.text, home.finalUrl, 'company_site'));
+			pushFacts(factsFromCompanySiteText(home.text, home.finalUrl, 'company_site'));
+			if (home.embedded) pushFacts(factsFromEmbeddedOrg(home.embedded, home.finalUrl));
 
 			try {
 				const htmlRes = await fetch(home.finalUrl, {
@@ -54,7 +72,10 @@ export const POST: RequestHandler = async ({ request }) => {
 					for (const page of pages) {
 						if (page.ok) {
 							pageCorpus += `\n${page.text}`;
-							facts.push(...factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));
+							pushFacts(factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));
+							if (page.embedded) {
+								pushFacts(factsFromEmbeddedOrg(page.embedded, page.finalUrl, 'about_page'));
+							}
 						}
 					}
 				}
@@ -67,7 +88,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (notes) {
-		facts.push(...factsFromUserNotes(notes));
+		pushFacts(factsFromUserNotes(notes));
 	}
 
 	if (!website && !notes) {

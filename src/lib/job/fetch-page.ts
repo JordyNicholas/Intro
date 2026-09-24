@@ -1,3 +1,5 @@
+import type { EmbeddedOrg } from '$lib/job/extract';
+
 function stripHtml(html: string): string {
 	return html
 		.replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -12,11 +14,118 @@ function stripHtml(html: string): string {
 		.trim();
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+	return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function collectOrg(node: unknown, into: EmbeddedOrg): void {
+	if (Array.isArray(node)) {
+		for (const item of node) collectOrg(item, into);
+		return;
+	}
+	const record = asRecord(node);
+	if (!record) return;
+	if (Array.isArray(record['@graph'])) collectOrg(record['@graph'], into);
+	const type = String(record['@type'] ?? '');
+	const name = typeof record.name === 'string' ? record.name.trim() : '';
+	const description =
+		typeof record.description === 'string'
+			? stripHtml(record.description).replace(/\s+/g, ' ').trim()
+			: '';
+	const address = asRecord(record.address);
+	const locality =
+		address && typeof address.addressLocality === 'string' ? address.addressLocality.trim() : '';
+	const orgLike = /organization|localbusiness|corporation|ngo/i.test(type);
+	if (orgLike || (name && description)) {
+		if (name && !into.name) into.name = name;
+		if (description && !into.description) into.description = description;
+		if (locality && !into.locality) into.locality = locality;
+	} else if (locality && !into.locality && name) {
+		into.name = into.name || name;
+		into.locality = locality;
+	}
+}
+
+export function embeddedOrgFromHtml(html: string): EmbeddedOrg | undefined {
+	const blocks = [
+		...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
+	];
+	const into: EmbeddedOrg = {};
+	for (const block of blocks) {
+		const raw = block[1]?.trim();
+		if (!raw) continue;
+		try {
+			collectOrg(JSON.parse(raw), into);
+		} catch {
+			/* ignore broken JSON-LD */
+		}
+	}
+	if (!into.name && !into.description && !into.locality) return undefined;
+	return into;
+}
+
+/** Readable sentences embedded in a client bundle, when the HTML body is only a shell. */
+export function proseFromModule(source: string): string {
+	const found: string[] = [];
+	const re = /(['"`])((?:\\.|(?!\1).){24,320}?)\1/g;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(source)) && found.length < 24) {
+		const text = match[2]!
+			.replace(/\\n/g, ' ')
+			.replace(/\\"/g, '"')
+			.replace(/\\'/g, "'")
+			.replace(/\s+/g, ' ')
+			.trim();
+		if (!/[a-zà-ÿ]/i.test(text) || !text.includes(' ')) continue;
+		if (/[{}<>]|=>|function\b|https?:|webpack|\/assets\//i.test(text)) continue;
+		if (found.includes(text)) continue;
+		found.push(text);
+	}
+	return found.join('\n');
+}
+
+export function readableFromHtml(html: string): { text: string; embedded?: EmbeddedOrg } {
+	const embedded = embeddedOrgFromHtml(html);
+	const visible = stripHtml(html);
+	const inline = proseFromModule(
+		[...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+			.map((match) => match[1] ?? '')
+			.join('\n')
+	);
+	const parts = [visible, embedded?.description, embedded?.name, embedded?.locality, inline].filter(
+		(part): part is string => Boolean(part?.trim())
+	);
+	return { text: parts.join('\n\n').trim(), embedded };
+}
+
+function localScriptSrcs(html: string, base: string): string[] {
+	const srcs = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map((match) => match[1]!);
+	const out: string[] = [];
+	let origin: string;
+	try {
+		origin = new URL(base).origin;
+	} catch {
+		return [];
+	}
+	for (const src of srcs) {
+		try {
+			const url = new URL(src, base);
+			if (url.origin !== origin || !/\.m?js(?:$|\?)/i.test(url.pathname)) continue;
+			if (!out.includes(url.toString())) out.push(url.toString());
+		} catch {
+			/* ignore */
+		}
+		if (out.length >= 2) break;
+	}
+	return out;
+}
+
 export async function fetchPageText(
 	url: string,
 	timeoutMs = 12_000
 ): Promise<
-	{ ok: true; text: string; finalUrl: string } | { ok: false; code: string; message: string }
+	| { ok: true; text: string; finalUrl: string; embedded?: EmbeddedOrg }
+	| { ok: false; code: string; message: string }
 > {
 	if (!/^https?:\/\//i.test(url)) {
 		return { ok: false, code: 'invalid_url', message: 'Provide an http(s) URL.' };
@@ -33,9 +142,9 @@ export async function fetchPageText(
 				accept: 'text/html,application/xhtml+xml,text/plain'
 			}
 		});
-		clearTimeout(timer);
 
 		if (!response.ok) {
+			clearTimeout(timer);
 			return {
 				ok: false,
 				code: 'fetch_failed',
@@ -44,8 +153,30 @@ export async function fetchPageText(
 		}
 
 		const html = await response.text();
-		const text = stripHtml(html);
+		const readable = readableFromHtml(html);
+		let text = readable.text;
+		const finalUrl = response.url || url;
 		if (text.length < 80) {
+			for (const src of localScriptSrcs(html, finalUrl)) {
+				try {
+					const script = await fetch(src, {
+						signal: controller.signal,
+						headers: { 'user-agent': 'IntroJobIngest/0.1', accept: 'text/javascript,*/*' }
+					});
+					if (!script.ok) continue;
+					const prose = proseFromModule((await script.text()).slice(0, 400_000));
+					if (prose) text = `${text}\n${prose}`.trim();
+				} catch {
+					/* a shell without a readable bundle stays on JSON-LD */
+				}
+				if (text.length >= 80) break;
+			}
+		}
+		clearTimeout(timer);
+		const embedded = readable.embedded;
+		const useful =
+			text.length >= 80 || Boolean(embedded?.name || embedded?.description || embedded?.locality);
+		if (!useful) {
 			return {
 				ok: false,
 				code: 'empty_text',
@@ -53,7 +184,7 @@ export async function fetchPageText(
 			};
 		}
 
-		return { ok: true, text, finalUrl: response.url || url };
+		return { ok: true, text, finalUrl, embedded };
 	} catch {
 		return {
 			ok: false,

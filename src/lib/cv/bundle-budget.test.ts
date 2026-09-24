@@ -15,8 +15,8 @@ describe('application detail bundle budget (source)', () => {
 		);
 	});
 
-	it('lazy-imports the paper preview instead of the PDF painter', () => {
-		expect(source).toMatch(/import\('\$lib\/components\/PaperPreview\.svelte'\)/);
+	it('keeps TipTap lazy and does not mount an on-page paper sheet', () => {
+		expect(source).not.toMatch(/PaperPreview/);
 		expect(source).not.toMatch(/from\s+'\$lib\/export\/pdf'/);
 	});
 

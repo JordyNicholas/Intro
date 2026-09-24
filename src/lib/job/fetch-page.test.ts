@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { discoverAboutLinks } from './fetch-page';
+import {
+	discoverAboutLinks,
+	isSocialProfileUrl,
+	proseFromModule,
+	readableFromHtml
+} from './fetch-page';
 
 describe('discoverAboutLinks', () => {
 	it('resolves about/careers hrefs against the base URL', () => {
@@ -34,5 +39,33 @@ describe('discoverAboutLinks', () => {
 		const links = discoverAboutLinks(html, 'https://acme.example/');
 		expect(links).toHaveLength(4);
 		expect(new Set(links).size).toBe(4);
+	});
+});
+
+describe('readableFromHtml', () => {
+	it('reads organization JSON-LD when the body is a JavaScript shell', () => {
+		const html = `<!doctype html><html><head>
+			<title>Lina: Infraestrutura Completa para Open Finance e Pagamentos</title>
+			<script type="application/ld+json">
+				{"@type":"Organization","name":"Lina OpenX","description":"Somos a ponte que conecta empresas ao universo de oportunidades do Open Finance.","address":{"addressLocality":"São Paulo"}}
+			</script>
+		</head><body><div id="root"></div></body></html>`;
+		const readable = readableFromHtml(html);
+		expect(readable.embedded?.name).toBe('Lina OpenX');
+		expect(readable.embedded?.locality).toBe('São Paulo');
+		expect(readable.text).toMatch(/Open Finance/);
+		expect(readable.text.length).toBeGreaterThan(80);
+	});
+
+	it('pulls a sentence out of a client bundle', () => {
+		const source = `const x="Somos a ponte que conecta empresas ao universo de oportunidades do Open Finance.";`;
+		expect(proseFromModule(source)).toMatch(/Open Finance/);
+	});
+});
+
+describe('isSocialProfileUrl', () => {
+	it('treats a LinkedIn company URL as a social profile', () => {
+		expect(isSocialProfileUrl('https://www.linkedin.com/company/lina')).toBe(true);
+		expect(isSocialProfileUrl('https://linaopenx.com.br/quem-somos')).toBe(false);
 	});
 });

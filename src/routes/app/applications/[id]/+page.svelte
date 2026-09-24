@@ -31,7 +31,6 @@
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
-	import { paperForTemplate } from '$lib/export/paper';
 	import type { Component } from 'svelte';
 	import { onDestroy } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
@@ -43,12 +42,7 @@
 		reviseEnabled?: boolean;
 	};
 
-	type PreviewProps = {
-		html: string;
-		kind: 'cv' | 'letter';
-		label: string;
-		page: 'a4' | 'letter';
-	};
+	type ActionError = 'cv' | 'letter' | 'revise-cv' | 'revise-letter';
 
 	let app = $state<Application | null>(null);
 	let ready = $state(false);
@@ -64,13 +58,17 @@
 	let lang = $state<ApplicationLang>('en');
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
-	/** Lazy TipTap editor — loaded only when the user edits prose (P1). */
+	/** Lazy TipTap editor — prose and rewrite only. PDF and print paint the draft. */
 	let LetterEditor = $state<Component<EditorProps> | null>(null);
 	let editorLoading = $state(false);
-	let PaperPreview = $state<Component<PreviewProps> | null>(null);
-	let editCv = $state(false);
-	let editLetter = $state(false);
 	let reviseEnabled = $state(false);
+	let errorScope = $state<ActionError | null>(null);
+	let errorReturn = $state<HTMLButtonElement | null>(null);
+	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
+	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
+	let pane = $state<'draft' | 'facts'>('facts');
+	let jobTitleDraft = $state('');
+	let jobTitleAppId = '';
 
 	const persistDraft = debounce((next: Application) => {
 		saveApplication(next);
@@ -92,10 +90,6 @@
 		app?.cvHtml
 			? cvOnePageWarn(app.cvHtml, getTemplate(app.templateId).density ?? 'balanced', app.templateId)
 			: null
-	);
-	const cvPaperKind = $derived(paperForTemplate(app?.templateId).kind);
-	const letterPaperKind = $derived(
-		paperForTemplate(app?.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID).kind
 	);
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
@@ -159,12 +153,52 @@
 	}
 
 	$effect(() => {
-		if (!browser || !app || PaperPreview) return;
-		if (!app.cvHtml && !app.letterHtml) return;
-		void import('$lib/components/PaperPreview.svelte').then((mod) => {
-			PaperPreview = mod.default;
-		});
+		if (!browser || !app) return;
+		if (app.cvHtml || app.letterHtml) ensureEditor();
 	});
+
+	function reportError(scope: ActionError, message: string, button: HTMLButtonElement | null) {
+		errorReturn = button;
+		errorScope = scope;
+		error = message;
+	}
+
+	function clearError() {
+		if (!error) return;
+		const back = errorReturn;
+		error = null;
+		errorScope = null;
+		errorReturn = null;
+		queueMicrotask(() => back?.focus());
+	}
+
+	$effect(() => {
+		const message = error;
+		const scope = errorScope;
+		if (!message || !scope) return;
+		queueMicrotask(() => document.getElementById(`action-error-${scope}`)?.focus());
+	});
+
+	$effect(() => {
+		if (!app) return;
+		if (app.id === jobTitleAppId) return;
+		jobTitleAppId = app.id;
+		jobTitleDraft = app.job.jobTitle ?? '';
+	});
+
+	function commitJobTitle(value: string) {
+		if (!app) return;
+		const jobTitle = value.trim() || undefined;
+		if (jobTitle === app.job.jobTitle) return;
+		const job = { ...app.job, jobTitle };
+		const previous = [app.job.companyName, app.job.jobTitle].filter(Boolean).join(' · ');
+		const rebuilt = [job.companyName, job.jobTitle].filter(Boolean).join(' · ');
+		const label =
+			app.label === previous || app.label === 'Untitled application'
+				? rebuilt || app.label
+				: app.label;
+		persist({ ...app, job, label });
+	}
 
 	onDestroy(() => {
 		persistDraft.flush();
@@ -246,11 +280,15 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			error = 'Import a profile first (Studio → Profile).';
+			reportError('letter', 'Import a profile first (Studio → Profile).', letterGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('letter')) {
-			error = 'This application does not include a cover letter. Create one with letter selected.';
+			reportError(
+				'letter',
+				'This application does not include a cover letter. Create one with letter selected.',
+				letterGenerateButton
+			);
 			return;
 		}
 		if (
@@ -260,11 +298,11 @@
 			return;
 		}
 		if (!reviewDone) {
-			error = 'Finish the fact review before generating.';
+			reportError('letter', 'Finish the fact review before generating.', letterGenerateButton);
 			return;
 		}
 		busy = true;
-		error = null;
+		clearError();
 		notice = null;
 		letterWait?.finish();
 		letterWait = openWait((slow) => {
@@ -280,7 +318,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Generate failed.';
+				reportError('letter', data.message ?? 'Generate failed.', letterGenerateButton);
 				return;
 			}
 			persist({
@@ -303,7 +341,9 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach generate endpoint.';
+			if (!isAbortError(err)) {
+				reportError('letter', 'Could not reach generate endpoint.', letterGenerateButton);
+			}
 		} finally {
 			letterWait?.finish();
 			letterWait = null;
@@ -319,22 +359,22 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			error = 'Import a profile first (Studio → Profile).';
+			reportError('cv', 'Import a profile first (Studio → Profile).', cvGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('cv')) {
-			error = 'This application does not include a CV output.';
+			reportError('cv', 'This application does not include a CV output.', cvGenerateButton);
 			return;
 		}
 		if (app.cvHtml && !confirmInterrupt('Regenerate replaces the current CV draft.')) {
 			return;
 		}
 		if (!reviewDone) {
-			error = 'Finish the fact review before generating.';
+			reportError('cv', 'Finish the fact review before generating.', cvGenerateButton);
 			return;
 		}
 		busyCv = true;
-		error = null;
+		clearError();
 		notice = null;
 		cvWait?.finish();
 		cvWait = openWait((slow) => {
@@ -357,7 +397,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'CV generate failed.';
+				reportError('cv', data.message ?? 'CV generate failed.', cvGenerateButton);
 				return;
 			}
 			persist({
@@ -379,7 +419,9 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) error = 'Could not reach CV generate endpoint.';
+			if (!isAbortError(err)) {
+				reportError('cv', 'Could not reach CV generate endpoint.', cvGenerateButton);
+			}
 		} finally {
 			cvWait?.finish();
 			cvWait = null;
@@ -440,10 +482,14 @@
 		if (!app) return null;
 		const profile = loadProfile();
 		if (!profile) {
-			error = 'Import a profile first (Studio → Profile).';
+			reportError(
+				kind === 'cv' ? 'revise-cv' : 'revise-letter',
+				'Import a profile first (Studio → Profile).',
+				null
+			);
 			return null;
 		}
-		error = null;
+		clearError();
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/revise', {
@@ -461,7 +507,11 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				error = data.message ?? 'Rewrite failed.';
+				reportError(
+					kind === 'cv' ? 'revise-cv' : 'revise-letter',
+					data.message ?? 'Rewrite failed.',
+					null
+				);
 				return null;
 			}
 			reviseNotice(
@@ -471,7 +521,11 @@
 			);
 			return data.via === 'llm' ? String(data.text ?? '') : null;
 		} catch {
-			error = 'Could not reach revise endpoint.';
+			reportError(
+				kind === 'cv' ? 'revise-cv' : 'revise-letter',
+				'Could not reach revise endpoint.',
+				null
+			);
 			return null;
 		}
 	}
@@ -564,9 +618,25 @@
 								· {narrativeProposed} narrative to review
 							{/if}
 						</p>
-						<p class="text-xs text-ink-muted" aria-hidden="true">
-							1 Facts → 2 Generate → 3 Edit & export
-						</p>
+						<nav aria-label="Application steps">
+							<ol class="wizard-steps">
+								<li class="wizard-steps__item" aria-current={!reviewDone ? 'step' : undefined}>
+									<span class="wizard-steps__num">1. Facts</span>
+								</li>
+								<li
+									class="wizard-steps__item"
+									aria-current={reviewDone && !hasAnyDraft ? 'step' : undefined}
+								>
+									<span class="wizard-steps__num">2. Generate</span>
+								</li>
+								<li
+									class="wizard-steps__item"
+									aria-current={reviewDone && hasAnyDraft ? 'step' : undefined}
+								>
+									<span class="wizard-steps__num">3. Edit and export</span>
+								</li>
+							</ol>
+						</nav>
 					</div>
 					<div class="shrink-0 space-y-1.5">
 						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Language</p>
@@ -574,16 +644,20 @@
 							<button
 								type="button"
 								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+								aria-label="English"
+								aria-pressed={lang === 'en'}
 								onclick={() => setAppLang('en')}
 							>
-								EN
+								English
 							</button>
 							<button
 								type="button"
 								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+								aria-label="Português"
+								aria-pressed={lang === 'pt'}
 								onclick={() => setAppLang('pt')}
 							>
-								PT
+								Português
 							</button>
 						</div>
 						<p class="max-w-[14rem] text-xs text-ink-muted leading-snug">
@@ -599,454 +673,495 @@
 					{notice}
 				</p>
 			{/if}
-			{#if error}
-				<p class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">Issue</span>
-					{error}
-				</p>
-			{/if}
 
-			<section id="facts" class="scroll-mt-24 space-y-3 border-t border-rule/70 pt-8">
-				<div class="space-y-1">
-					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
-					<h2 class="font-display text-xl font-semibold">Company facts</h2>
-					<p class="text-sm text-ink-muted">
-						Review narrative claims before generate. Job fields are shown for context only.
-						Generation uses <strong>approved</strong> narrative facts plus your profile.
-					</p>
-				</div>
-				{#if app.job.url || app.job.source}
-					<p class="text-xs text-ink-muted">
-						Job source: {app.job.source}{#if app.job.url}
-							·
-							<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
-								>{app.job.url}</a
-							>
-						{/if}
-					</p>
+			<div class="desk-panes" data-pane={reviewDone ? pane : 'facts'}>
+				{#if reviewDone}
+					<div class="desk-switch" role="tablist" aria-label="Desk panes">
+						<button
+							type="button"
+							class={pane === 'draft' ? 'chip-btn-active' : 'chip-btn'}
+							aria-pressed={pane === 'draft'}
+							onclick={() => (pane = 'draft')}
+						>
+							Draft
+						</button>
+						<button
+							type="button"
+							class={pane === 'facts' ? 'chip-btn-active' : 'chip-btn'}
+							aria-pressed={pane === 'facts'}
+							onclick={() => (pane = 'facts')}
+						>
+							Facts
+						</button>
+					</div>
 				{/if}
-				<div class="flex flex-wrap items-center gap-3">
-					{#if reviewDone}
-						<a class="btn-primary no-underline" href="#generate">Continue to generate</a>
-					{:else}
-						<button type="button" class="btn-primary" disabled>Continue to generate</button>
+
+				<section
+					id="facts"
+					class="desk-panes__support scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
+					aria-labelledby="facts-heading"
+				>
+					<div class="space-y-1">
+						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">1 · Facts</p>
+						<h2 id="facts-heading" class="font-display text-xl font-semibold">Company facts</h2>
 						<p class="text-sm text-ink-muted">
-							Approve or reject each claim first. Generate stays closed until this review is done.
+							Review narrative claims before generate. Job fields are shown for context only.
+							Generation uses <strong>approved</strong> narrative facts plus your profile.
 						</p>
-					{/if}
-				</div>
-				{#if !app.companyFacts.length}
-					<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
-						No facts yet — drafts will rely on profile + job title/company. You can still generate.
-					</p>
-				{:else}
-					{#if factPartitions.metadata.length}
-						<div class="space-y-2">
-							<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-								Job fields
-							</p>
-							<p class="text-xs text-ink-muted">
-								Extracted labels for context — not pasted into letter prose.
-							</p>
-							<ul class="flex flex-wrap gap-2">
-								{#each factPartitions.metadata as fact (fact.id)}
-									{@const meta = formatMetadataFact(fact.claim)}
-									<li
-										class="border border-rule/70 px-3 py-1.5 text-sm text-ink"
-										title={fact.status}
-									>
-										<span class="text-ink-muted">{meta.label}:</span>
-										{meta.value}
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-					{#if factPartitions.narrative.length}
-						<div class="space-y-2 {factPartitions.metadata.length ? 'pt-4' : ''}">
-							{#if factPartitions.metadata.length}
-								<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-									Company narrative
-								</p>
-								<p class="text-xs text-ink-muted">
-									Approve claims you trust for “why this company” and briefing.
-								</p>
+					</div>
+					{#if app.job.url || app.job.source}
+						<p class="text-xs text-ink-muted">
+							Job source: {app.job.source}{#if app.job.url}
+								·
+								<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
+									>{app.job.url}</a
+								>
 							{/if}
-							<div class="space-y-4">
-								{#each narrativeGroups as group (group.source)}
-									<details class="border-y border-rule/70" open={!group.collapsed}>
-										<summary class="cursor-pointer py-3 text-sm font-semibold text-ink">
-											{group.label}
-											<span class="font-normal text-ink-muted">({group.facts.length})</span>
-										</summary>
-										<ul class="divide-y divide-rule/70">
-											{#each group.facts as fact (fact.id)}
-												<li
-													class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
-												>
-													<div class="min-w-0 space-y-2">
-														{#if fact.claim.length > 320 && fact.sourceType !== 'user_notes'}
-															<details>
-																<summary class="cursor-pointer text-sm leading-relaxed text-ink">
-																	{fact.claim.slice(0, 140)}...
-																</summary>
-																<p class="mt-2 text-sm leading-relaxed text-ink">{fact.claim}</p>
-															</details>
-														{:else}
-															<p class="text-sm leading-relaxed text-ink">{fact.claim}</p>
-														{/if}
-														<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
-															{fact.sourceType.replace(/_/g, ' ')}
-															{#if fact.via}
-																· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
-															{/if}
-															·
-															<span
-																class={fact.status === 'approved'
-																	? 'text-accent'
-																	: fact.status === 'rejected'
-																		? 'text-danger'
-																		: ''}
-															>
-																{fact.status}
-															</span>
-														</p>
-													</div>
-													<div class="flex shrink-0 flex-wrap gap-2">
-														<button
-															type="button"
-															class={fact.status === 'approved' ? 'chip-btn-active' : 'chip-btn'}
-															onclick={() => setFactStatus(fact.id, 'approved')}
-														>
-															Approve
-														</button>
-														<button
-															type="button"
-															class={fact.status === 'rejected'
-																? 'chip-btn border-danger text-danger'
-																: 'chip-btn'}
-															onclick={() => setFactStatus(fact.id, 'rejected')}
-														>
-															Reject
-														</button>
-													</div>
-												</li>
-											{/each}
-										</ul>
-									</details>
-								{/each}
-							</div>
-						</div>
-					{:else if factPartitions.metadata.length}
-						<p class="pt-3 text-sm text-ink-muted">
-							No narrative company claims yet — drafts will rely on profile + job title/company.
 						</p>
 					{/if}
-				{/if}
-				{#if app.companyBriefing?.summary}
-					<div class="space-y-2 border-t border-rule/50 pt-4">
-						<h3 class="font-display text-base font-semibold">Company briefing</h3>
-						<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
-						{#if app.companyBriefing.themes.length}
-							<p class="text-xs text-ink-muted">
-								Themes: {app.companyBriefing.themes.join(' · ')}
+					<label class="block space-y-1.5">
+						<span class="text-sm font-medium">Job title</span>
+						<input
+							class="field-input"
+							name="jobTitle"
+							bind:value={jobTitleDraft}
+							oninput={() => commitJobTitle(jobTitleDraft)}
+						/>
+						<span class="block text-xs text-ink-muted">
+							Type the role here. A fetched posting does not lock the job title.
+						</span>
+					</label>
+					<div class="flex flex-wrap items-center gap-3">
+						{#if reviewDone}
+							<a
+								class="btn-primary continue-narrow no-underline"
+								href="#generate"
+								onclick={() => (pane = 'draft')}
+							>
+								Continue to generate
+							</a>
+						{:else}
+							<button type="button" class="btn-primary" disabled>Continue to generate</button>
+							<p class="text-sm text-ink-muted">
+								Approve or reject each claim. Generate stays closed until this review is done.
 							</p>
 						{/if}
 					</div>
-				{/if}
-			</section>
-
-			<section
-				id="generate"
-				class="scroll-mt-24 space-y-6 border-t border-rule/70 pt-8"
-				aria-busy={busy || busyCv}
-				inert={!reviewDone}
-			>
-				{#if busy || busyCv}
-					<BusyBar
-						label={busy && busyCv
-							? 'Generating…'
-							: busy
-								? 'Generating the letter…'
-								: 'Generating the CV…'}
-					/>
-				{/if}
-				<div class="space-y-1">
-					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">2 · Generate</p>
-					<h2 class="font-display text-xl font-semibold">Build drafts</h2>
-					<p class="text-sm text-ink-muted">
-						Pick a model per column, then generate in {lang.toUpperCase()}.
-						{#if dualOutputs}
-							Columns stay side by side on wide screens.
-						{/if}
-					</p>
-				</div>
-
-				<div
-					class={dualOutputs ? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start' : 'space-y-6'}
-				>
-					{#if showCv}
-						<div class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0">
-							<div class="flex flex-wrap items-baseline justify-between gap-2">
-								<h3 class="font-display text-lg font-semibold">CV</h3>
-								<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
-									{app.cvHtml ? 'Draft ready' : 'Not generated'}
+					{#if !app.companyFacts.length}
+						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
+							No facts yet — drafts will rely on profile + job title/company. You can still
+							generate.
+						</p>
+					{:else}
+						{#if factPartitions.metadata.length}
+							<div class="space-y-2">
+								<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+									Job fields
 								</p>
+								<p class="text-xs text-ink-muted">
+									Extracted labels for context — not pasted into letter prose.
+								</p>
+								<ul class="flex flex-wrap gap-2">
+									{#each factPartitions.metadata as fact (fact.id)}
+										{@const meta = formatMetadataFact(fact.claim)}
+										<li
+											class="border border-rule/70 px-3 py-1.5 text-sm text-ink"
+											title={fact.status}
+										>
+											<span class="text-ink-muted">{meta.label}:</span>
+											{meta.value}
+										</li>
+									{/each}
+								</ul>
 							</div>
-							<TemplatePicker
-								{templates}
-								selectedId={app.templateId ?? 'harvard-college'}
-								onSelect={setTemplate}
-								browseHref="/app/templates"
-								browseLabel="Browse templates"
-							/>
-							<button
-								type="button"
-								class="btn-primary"
-								disabled={busyCv || !reviewDone}
-								onclick={generateCv}
-							>
-								{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
-							</button>
-							{#if busyCv && cvSlow}
-								<button type="button" class="btn-outline" onclick={cancelCv}>Cancel</button>
+						{/if}
+						{#if factPartitions.narrative.length}
+							<div class="space-y-2 {factPartitions.metadata.length ? 'pt-4' : ''}">
+								{#if factPartitions.metadata.length}
+									<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+										Company narrative
+									</p>
+									<p class="text-xs text-ink-muted">
+										Approve claims you trust for “why this company” and briefing.
+									</p>
+								{/if}
+								<div class="space-y-4">
+									{#each narrativeGroups as group (group.source)}
+										<details class="border-y border-rule/70" open={!group.collapsed}>
+											<summary class="cursor-pointer py-3 text-sm font-semibold text-ink">
+												{group.label}
+												<span class="font-normal text-ink-muted">({group.facts.length})</span>
+											</summary>
+											<ul class="divide-y divide-rule/70">
+												{#each group.facts as fact (fact.id)}
+													<li
+														class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+													>
+														<div class="min-w-0 space-y-2">
+															<p class="claim-clamp text-sm leading-relaxed text-ink">
+																{fact.claim}
+															</p>
+															<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
+																{fact.sourceType.replace(/_/g, ' ')}
+																{#if fact.via}
+																	· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
+																{/if}
+																·
+																<span
+																	class={fact.status === 'approved'
+																		? 'text-accent'
+																		: fact.status === 'rejected'
+																			? 'text-danger'
+																			: ''}
+																>
+																	{fact.status}
+																</span>
+															</p>
+														</div>
+														<div class="flex shrink-0 flex-wrap gap-2">
+															<button
+																type="button"
+																class="chip-btn-active"
+																aria-pressed={fact.status === 'approved'}
+																onclick={() => setFactStatus(fact.id, 'approved')}
+															>
+																{fact.status === 'approved' ? 'Approved' : 'Approve claim'}
+															</button>
+															<button
+																type="button"
+																class={fact.status === 'rejected'
+																	? 'chip-btn border-danger text-danger'
+																	: 'chip-btn'}
+																aria-pressed={fact.status === 'rejected'}
+																onclick={() => setFactStatus(fact.id, 'rejected')}
+															>
+																Reject claim
+															</button>
+														</div>
+													</li>
+												{/each}
+											</ul>
+										</details>
+									{/each}
+								</div>
+							</div>
+						{:else if factPartitions.metadata.length}
+							<p class="pt-3 text-sm text-ink-muted">
+								No narrative company claims yet — drafts will rely on profile + job title/company.
+							</p>
+						{/if}
+					{/if}
+					{#if app.companyBriefing?.summary}
+						<div class="space-y-2 border-t border-rule/50 pt-4">
+							<h3 class="font-display text-base font-semibold">Company briefing</h3>
+							<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
+							{#if app.companyBriefing.themes.length}
+								<p class="text-xs text-ink-muted">
+									Themes: {app.companyBriefing.themes.join(' · ')}
+								</p>
 							{/if}
 						</div>
 					{/if}
+				</section>
 
-					{#if showLetter}
-						<div
-							class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0 {showCv &&
-							!dualOutputs
-								? 'border-t border-rule/50 pt-6'
-								: ''}"
+				{#if reviewDone}
+					<div class="desk-panes__primary space-y-8">
+						<section
+							id="generate"
+							class="scroll-mt-24 space-y-6 border-t border-rule/70 pt-8"
+							aria-labelledby="generate-heading"
+							aria-busy={busy || busyCv}
 						>
-							<div class="flex flex-wrap items-baseline justify-between gap-2">
-								<h3 class="font-display text-lg font-semibold">Cover letter</h3>
-								<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
-									{app.letterHtml ? 'Draft ready' : 'Not generated'}
+							{#if busy || busyCv}
+								<BusyBar
+									label={busy && busyCv
+										? 'Generating…'
+										: busy
+											? 'Generating the letter…'
+											: 'Generating the CV…'}
+								/>
+							{/if}
+							<div class="space-y-1">
+								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+									2 · Generate
+								</p>
+								<h2 id="generate-heading" class="font-display text-xl font-semibold">
+									Build drafts
+								</h2>
+								<p class="text-sm text-ink-muted">
+									Pick a model per column, then generate in {lang.toUpperCase()}.
+									{#if dualOutputs}
+										Columns stay side by side on wide screens.
+									{/if}
 								</p>
 							</div>
-							<LetterTemplatePicker
-								templates={letterTemplates}
-								selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
-								onSelect={setLetterTemplate}
-							/>
-							<button
-								type="button"
-								class="btn-primary"
-								disabled={busy || !reviewDone}
-								onclick={generateLetter}
-							>
-								{busy ? 'Generating…' : app.letterHtml ? 'Regenerate letter' : 'Generate letter'}
-							</button>
-							{#if busy && letterSlow}
-								<button type="button" class="btn-outline" onclick={cancelLetter}>Cancel</button>
-							{/if}
-						</div>
-					{/if}
-				</div>
-			</section>
 
-			<section class="space-y-4 border-t border-rule/70 pt-8">
-				<div class="space-y-1">
-					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-						3 · Edit & export
-					</p>
-					<h2 class="font-display text-xl font-semibold">Refine and download</h2>
-					<p class="text-sm text-ink-muted">
-						{#if hasAnyDraft}
-							The sheet is the print preview. PDF download uses that page. Edit prose when you need
-							to change a sentence.
-						{:else}
-							Generate a draft above to unlock the preview and export for that column.
-						{/if}
-					</p>
-				</div>
-
-				<div
-					class={dualOutputs ? 'grid gap-8 lg:grid-cols-2 lg:gap-10 lg:items-start' : 'space-y-6'}
-				>
-					{#if showCv}
-						<div class="min-w-0 space-y-3">
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<h3 class="font-display text-lg font-semibold">CV draft</h3>
-								{#if app.cvHtml}
-									<div class="flex flex-wrap gap-2">
-										<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
-											>DOCX</button
-										>
-										<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}
-											>PDF</button
-										>
-										<button type="button" class="btn-outline text-xs" onclick={printCv}
-											>Print</button
-										>
-									</div>
-								{/if}
-							</div>
-							{#if app.cvHtml}
-								{#if cvPageWarn}
-									<p class="status-note" role="status">
-										<span class="status-note__label">Length</span>
-										{cvPageWarn}
-									</p>
-								{/if}
-								{#if PaperPreview}
-									<PaperPreview
-										html={app.cvHtml}
-										kind="cv"
-										label="CV print preview"
-										page={cvPaperKind}
-									/>
-								{:else}
-									<div class="paper-desk" data-paper={cvPaperKind} aria-label="CV print preview">
-										<div class="paper-sheet-frame"></div>
-									</div>
-								{/if}
-								<button
-									type="button"
-									class="btn-outline text-xs"
-									aria-expanded={editCv}
-									onclick={() => {
-										editCv = !editCv;
-										if (editCv) ensureEditor();
-									}}
-								>
-									{editCv ? 'Close editor' : 'Edit prose'}
-								</button>
-								{#if editCv}
-									{#if LetterEditor}
-										<LetterEditor
-											html={app.cvHtml}
-											onChange={onCvChange}
-											{reviseEnabled}
-											onReviseSelection={reviseCvSelection}
+							<div class={dualOutputs ? 'pane-columns' : 'space-y-6'}>
+								{#if showCv}
+									<div class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0">
+										<div class="flex flex-wrap items-baseline justify-between gap-2">
+											<h3 class="font-display text-lg font-semibold">CV</h3>
+											<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
+												{app.cvHtml ? 'Draft ready' : 'Not generated'}
+											</p>
+										</div>
+										<TemplatePicker
+											{templates}
+											selectedId={app.templateId ?? 'harvard-college'}
+											onSelect={setTemplate}
+											browseHref="/app/templates"
+											browseLabel="Browse templates"
 										/>
-									{:else}
-										<p class="text-sm text-ink-muted">Loading editor…</p>
-									{/if}
-								{/if}
-							{:else if busyCv}
-								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm" aria-busy="true">
-									<BusyBar label="Generating the CV…" />
-									<p class="mt-3 font-medium text-ink">Generating the CV…</p>
-									<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
-									{#if cvSlow}
-										<button type="button" class="btn-outline mt-4" onclick={cancelCv}>Cancel</button
+										<button
+											type="button"
+											class="btn-primary"
+											bind:this={cvGenerateButton}
+											disabled={busyCv || !reviewDone}
+											onclick={generateCv}
 										>
-									{/if}
-								</div>
-							{:else}
-								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted">
-									<p class="font-medium text-ink">No CV draft yet</p>
-									<p class="mt-1 leading-relaxed">
-										Choose a model in the CV column above, then Generate. Export appears here after
-										the first draft.
-									</p>
-									<button
-										type="button"
-										class="btn-outline mt-4"
-										disabled={busyCv || !reviewDone}
-										onclick={generateCv}
-									>
-										Generate CV now
-									</button>
-								</div>
-							{/if}
-						</div>
-					{/if}
-
-					{#if showLetter}
-						<div class="min-w-0 space-y-3">
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<h3 class="font-display text-lg font-semibold">Letter draft</h3>
-								{#if app.letterHtml}
-									<div class="flex flex-wrap gap-2">
-										<button type="button" class="btn-outline text-xs" onclick={exportLetterDocx}
-											>DOCX</button
-										>
-										<button type="button" class="btn-outline text-xs" onclick={exportLetterPdf}
-											>PDF</button
-										>
-										<button type="button" class="btn-outline text-xs" onclick={printLetter}
-											>Print</button
-										>
+											{busyCv ? 'Generating…' : app.cvHtml ? 'Regenerate CV' : 'Generate CV'}
+										</button>
+										{#if error && errorScope === 'cv'}
+											<p
+												id="action-error-cv"
+												tabindex="-1"
+												class="status-note"
+												data-tone="fail"
+												role="alert"
+											>
+												<span class="status-note__label">Issue</span>
+												{error}
+											</p>
+										{/if}
+										{#if busyCv && cvSlow}
+											<button type="button" class="btn-outline" onclick={cancelCv}>Cancel</button>
+										{/if}
 									</div>
 								{/if}
-							</div>
-							{#if app.letterHtml}
-								{#if PaperPreview}
-									<PaperPreview
-										html={app.letterHtml}
-										kind="letter"
-										label="Letter print preview"
-										page={letterPaperKind}
-									/>
-								{:else}
+
+								{#if showLetter}
 									<div
-										class="paper-desk"
-										data-paper={letterPaperKind}
-										aria-label="Letter print preview"
+										class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0 {showCv &&
+										!dualOutputs
+											? 'border-t border-rule/50 pt-6'
+											: ''}"
 									>
-										<div class="paper-sheet-frame"></div>
+										<div class="flex flex-wrap items-baseline justify-between gap-2">
+											<h3 class="font-display text-lg font-semibold">Cover letter</h3>
+											<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
+												{app.letterHtml ? 'Draft ready' : 'Not generated'}
+											</p>
+										</div>
+										<LetterTemplatePicker
+											templates={letterTemplates}
+											selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
+											onSelect={setLetterTemplate}
+										/>
+										<button
+											type="button"
+											class="btn-primary"
+											bind:this={letterGenerateButton}
+											disabled={busy || !reviewDone}
+											onclick={generateLetter}
+										>
+											{busy
+												? 'Generating…'
+												: app.letterHtml
+													? 'Regenerate letter'
+													: 'Generate letter'}
+										</button>
+										{#if error && errorScope === 'letter'}
+											<p
+												id="action-error-letter"
+												tabindex="-1"
+												class="status-note"
+												data-tone="fail"
+												role="alert"
+											>
+												<span class="status-note__label">Issue</span>
+												{error}
+											</p>
+										{/if}
+										{#if busy && letterSlow}
+											<button type="button" class="btn-outline" onclick={cancelLetter}
+												>Cancel</button
+											>
+										{/if}
 									</div>
 								{/if}
-								<button
-									type="button"
-									class="btn-outline text-xs"
-									aria-expanded={editLetter}
-									onclick={() => {
-										editLetter = !editLetter;
-										if (editLetter) ensureEditor();
-									}}
-								>
-									{editLetter ? 'Close editor' : 'Edit prose'}
-								</button>
-								{#if editLetter}
-									{#if LetterEditor}
-										<LetterEditor
-											html={app.letterHtml}
-											onChange={onLetterChange}
-											{reviseEnabled}
-											onReviseSelection={reviseLetterSelection}
-										/>
+							</div>
+						</section>
+
+						<section class="space-y-4 border-t border-rule/70 pt-8" aria-labelledby="edit-heading">
+							<div class="space-y-1">
+								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+									3 · Edit and export
+								</p>
+								<h2 id="edit-heading" class="font-display text-xl font-semibold">
+									Refine and download
+								</h2>
+								<p class="text-sm text-ink-muted">
+									{#if hasAnyDraft}
+										Edit the draft here. PDF and Print use the same page layout.
 									{:else}
-										<p class="text-sm text-ink-muted">Loading editor…</p>
+										Generate a draft above. Export appears after the first draft.
 									{/if}
+								</p>
+							</div>
+
+							<div
+								class={dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns' : 'space-y-6'}
+							>
+								{#if showCv}
+									<div class="min-w-0 space-y-3">
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<h3 class="font-display text-lg font-semibold">CV draft</h3>
+											{#if app.cvHtml}
+												<div class="flex flex-wrap gap-2">
+													<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
+														>DOCX</button
+													>
+													<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}
+														>PDF</button
+													>
+													<button type="button" class="btn-outline text-xs" onclick={printCv}
+														>Print</button
+													>
+												</div>
+											{/if}
+										</div>
+										{#if app.cvHtml}
+											{#if cvPageWarn}
+												<p class="status-note" role="status">
+													<span class="status-note__label">Length</span>
+													{cvPageWarn}
+												</p>
+											{/if}
+											{#if LetterEditor}
+												<LetterEditor
+													html={app.cvHtml}
+													onChange={onCvChange}
+													{reviseEnabled}
+													onReviseSelection={reviseCvSelection}
+												/>
+											{:else}
+												<p class="text-sm text-ink-muted">Loading editor…</p>
+											{/if}
+											{#if error && errorScope === 'revise-cv'}
+												<p
+													id="action-error-revise-cv"
+													tabindex="-1"
+													class="status-note"
+													data-tone="fail"
+													role="alert"
+												>
+													<span class="status-note__label">Issue</span>
+													{error}
+												</p>
+											{/if}
+										{:else if busyCv}
+											<div
+												class="border border-dashed border-rule/80 px-4 py-8 text-sm"
+												aria-busy="true"
+											>
+												<BusyBar label="Generating the CV…" />
+												<p class="mt-3 font-medium text-ink">Generating the CV…</p>
+												<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
+												{#if cvSlow}
+													<button type="button" class="btn-outline mt-4" onclick={cancelCv}
+														>Cancel</button
+													>
+												{/if}
+											</div>
+										{:else}
+											<div
+												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
+											>
+												<p class="font-medium text-ink">No CV draft yet</p>
+												<p class="mt-1 leading-relaxed">
+													Choose a model in the CV column above, then generate the CV.
+												</p>
+											</div>
+										{/if}
+									</div>
 								{/if}
-							{:else if busy}
-								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm" aria-busy="true">
-									<BusyBar label="Generating the letter…" />
-									<p class="mt-3 font-medium text-ink">Generating the letter…</p>
-									<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
-									{#if letterSlow}
-										<button type="button" class="btn-outline mt-4" onclick={cancelLetter}
-											>Cancel</button
-										>
-									{/if}
-								</div>
-							{:else}
-								<div class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted">
-									<p class="font-medium text-ink">No letter draft yet</p>
-									<p class="mt-1 leading-relaxed">
-										Choose a model in the letter column above, then Generate. Export appears here
-										after the first draft.
-									</p>
-									<button
-										type="button"
-										class="btn-outline mt-4"
-										disabled={busy || !reviewDone}
-										onclick={generateLetter}
-									>
-										Generate letter now
-									</button>
-								</div>
-							{/if}
-						</div>
-					{/if}
-				</div>
-			</section>
+
+								{#if showLetter}
+									<div class="min-w-0 space-y-3">
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<h3 class="font-display text-lg font-semibold">Letter draft</h3>
+											{#if app.letterHtml}
+												<div class="flex flex-wrap gap-2">
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														onclick={exportLetterDocx}>DOCX</button
+													>
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														onclick={exportLetterPdf}>PDF</button
+													>
+													<button type="button" class="btn-outline text-xs" onclick={printLetter}
+														>Print</button
+													>
+												</div>
+											{/if}
+										</div>
+										{#if app.letterHtml}
+											{#if LetterEditor}
+												<LetterEditor
+													html={app.letterHtml}
+													onChange={onLetterChange}
+													{reviseEnabled}
+													onReviseSelection={reviseLetterSelection}
+												/>
+											{:else}
+												<p class="text-sm text-ink-muted">Loading editor…</p>
+											{/if}
+											{#if error && errorScope === 'revise-letter'}
+												<p
+													id="action-error-revise-letter"
+													tabindex="-1"
+													class="status-note"
+													data-tone="fail"
+													role="alert"
+												>
+													<span class="status-note__label">Issue</span>
+													{error}
+												</p>
+											{/if}
+										{:else if busy}
+											<div
+												class="border border-dashed border-rule/80 px-4 py-8 text-sm"
+												aria-busy="true"
+											>
+												<BusyBar label="Generating the letter…" />
+												<p class="mt-3 font-medium text-ink">Generating the letter…</p>
+												<p class="mt-1 text-ink-muted">This stays here until the draft is ready.</p>
+												{#if letterSlow}
+													<button type="button" class="btn-outline mt-4" onclick={cancelLetter}
+														>Cancel</button
+													>
+												{/if}
+											</div>
+										{:else}
+											<div
+												class="border border-dashed border-rule/80 px-4 py-8 text-sm text-ink-muted"
+											>
+												<p class="font-medium text-ink">No letter draft yet</p>
+												<p class="mt-1 leading-relaxed">
+													Choose a model in the letter column above, then generate the letter.
+												</p>
+											</div>
+										{/if}
+									</div>
+								{/if}
+							</div>
+						</section>
+					</div>
+				{/if}
+			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
 				<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
