@@ -1,9 +1,10 @@
-import { Document, Packer, Paragraph, TextRun } from 'docx';
+import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
 import { cvDensityStyle, type CvDensity } from '$lib/export/doc-chrome';
 import { htmlToCvLines } from '$lib/export/html-lines';
+import { docxPage, templateIdFromHtml } from '$lib/export/paper';
 import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
-import { downloadLetterDocx, printLetterHtml } from '$lib/letter/export';
+import { printLetterHtml } from '$lib/letter/export';
 
 function detectCvDensity(html: string, explicit?: CvDensity): CvDensity {
 	if (explicit) return explicit;
@@ -12,14 +13,12 @@ function detectCvDensity(html: string, explicit?: CvDensity): CvDensity {
 	return 'balanced';
 }
 
-/** Reuse letter DOCX adapter for CV HTML. */
 export async function downloadCvDocx(options: {
 	html: string;
 	filename: string;
 	density?: CvDensity;
 }): Promise<void> {
-	const name = options.filename.endsWith('.docx') ? options.filename : `${options.filename}.docx`;
-	await downloadLetterDocx({ html: options.html, filename: name });
+	await downloadCvDocxWithHeadings(options);
 }
 
 export async function downloadCvPdf(options: {
@@ -39,45 +38,47 @@ export function printCvHtml(html: string, title: string): void {
 	printLetterHtml(html, title);
 }
 
+export function createCvDocument(html: string, density?: CvDensity): Document {
+	const resolved = detectCvDensity(html, density);
+	const chrome = cvDensityStyle(resolved);
+	const templateId = templateIdFromHtml(html);
+	const lines = htmlToCvLines(html);
+	const children: FileChild[] = lines.map(({ text, heading, title, bold, right }) => {
+		const isTitle = Boolean(title);
+		const isHeading = Boolean(heading) && !isTitle;
+		const body = right ? `${text}    ${right}` : text;
+		return new Paragraph({
+			spacing: {
+				after: isTitle ? 120 : isHeading ? chrome.docxHeadingAfter : chrome.docxBodyAfter
+			},
+			children: [
+				new TextRun({
+					text: body,
+					font: 'Times New Roman',
+					size: isTitle ? 28 : isHeading ? 22 : 21,
+					bold: isTitle || isHeading || bold,
+					allCaps: isHeading
+				})
+			]
+		});
+	});
+	return new Document({
+		sections: [
+			{
+				properties: { page: docxPage('cv', templateId) },
+				children
+			}
+		]
+	});
+}
+
 /** Richer DOCX that preserves headings from CV HTML, spaced by model density. */
 export async function downloadCvDocxWithHeadings(options: {
 	html: string;
 	filename: string;
 	density?: CvDensity;
 }): Promise<void> {
-	const density = detectCvDensity(options.html, options.density);
-	const chrome = cvDensityStyle(density);
-	const lines = htmlToCvLines(options.html);
-
-	const doc = new Document({
-		sections: [
-			{
-				properties: {},
-				children: lines.map(({ text, heading, title, bold }) => {
-					const isTitle = Boolean(title);
-					const isHeading = Boolean(heading) && !isTitle;
-					return new Paragraph({
-						spacing: {
-							after: isTitle
-								? 120
-								: isHeading
-									? chrome.docxHeadingAfter
-									: chrome.docxBodyAfter
-						},
-						children: [
-							new TextRun({
-								text,
-								font: 'Calibri',
-								size: isTitle ? 28 : isHeading ? 22 : 20,
-								bold: isTitle || isHeading || bold,
-								allCaps: isHeading
-							})
-						]
-					});
-				})
-			}
-		]
-	});
+	const doc = createCvDocument(options.html, options.density);
 	const blob = await Packer.toBlob(doc);
 	const filename = options.filename.endsWith('.docx')
 		? options.filename

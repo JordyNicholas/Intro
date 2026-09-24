@@ -2,11 +2,19 @@ import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
-import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
-import { buildLetterDeterministic, type LetterBuildInput, type BuiltLetter } from './build';
+import { getLetterTemplate } from '$lib/domain/letter-template';
+import {
+	buildLetterDeterministic,
+	isBulletWallParagraph,
+	isSkillsInventoryParagraph,
+	letterNamesJobTitle,
+	renderLetterDocument,
+	type LetterBuildInput,
+	type BuiltLetter
+} from './build';
+import { jobWithUrlHints } from '$lib/job/job-url';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
-import { assembleLetterHtml } from '$lib/export/doc-chrome';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 
 export type TailorLetterInput = LetterBuildInput & {
@@ -30,8 +38,12 @@ export async function tailorLetter(
 	provider: LlmProvider | null
 ): Promise<TailorLetterResult> {
 	const template: LetterTemplate = input.template ?? getLetterTemplate(input.templateId);
-	const withTemplate: LetterBuildInput = { ...input, template };
+	const job = jobWithUrlHints(input.job);
+	const withTemplate: LetterBuildInput = { ...input, template, job };
 	const base = buildLetterDeterministic(withTemplate);
+	if (base.blockedReason === 'missing_job_title') {
+		return { ...base, via: 'deterministic', fallbackReason: 'incomplete' };
+	}
 
 	const facts = input.companyFacts?.length
 		? input.companyFacts
@@ -46,7 +58,7 @@ export async function tailorLetter(
 		(await briefCompany(
 			{
 				facts,
-				job: input.job,
+				job,
 				profile: input.profile,
 				userNotes: input.userNotes,
 				lang: input.lang
@@ -60,7 +72,7 @@ export async function tailorLetter(
 
 	const allowlist = allowlistFromProfileJobFacts({
 		profile: input.profile,
-		job: input.job,
+		job,
 		approvedFacts: input.approvedFacts
 	});
 	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
@@ -79,9 +91,9 @@ export async function tailorLetter(
 			targetParagraphs: template.targetParagraphs,
 			candidateName: input.profile.identity.fullName,
 			candidateHeadline: input.profile.identity.headline,
-			jobTitle: input.job.jobTitle,
-			companyName: input.job.companyName,
-			jobKeywords: input.job.keywords,
+			jobTitle: job.jobTitle,
+			companyName: job.companyName,
+			jobKeywords: job.keywords,
 			companyBriefing: {
 				summary: companyBriefing.summary,
 				themes: companyBriefing.themes,
@@ -100,9 +112,11 @@ export async function tailorLetter(
 		const paragraphs = (result.paragraphs ?? [])
 			.map((p) => p.trim())
 			.filter((p) => p.length > 20)
+			.filter((p) => !isSkillsInventoryParagraph(p) && !isBulletWallParagraph(p))
 			.slice(0, max);
 
-		if (paragraphs.length < min) {
+		const role = job.jobTitle?.trim() ?? '';
+		if (paragraphs.length < min || !letterNamesJobTitle(paragraphs, role)) {
 			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'incomplete' };
 		}
 
@@ -111,38 +125,17 @@ export async function tailorLetter(
 			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'ungrounded' };
 		}
 
-		const name =
-			input.profile.identity.fullName?.trim() ||
-			(input.lang === 'pt' ? 'Candidato' : 'Candidate');
-		const hello = letterSalutation(template, input.lang);
-		const signoff = letterClose(template, input.lang);
-		const header = [
-			input.profile.identity.fullName,
-			input.profile.identity.headline,
-			[input.profile.identity.phone, input.profile.identity.email].filter(Boolean).join(' · ')
-		].filter(Boolean) as string[];
-
-		const plainText = [
-			...header,
-			'',
-			hello,
-			'',
-			...safe.flatMap((p) => [p, '']),
-			signoff,
-			name
-		].join('\n');
-		const html = assembleLetterHtml({
-			length: template.length,
-			headerLines: header,
-			salutation: hello,
-			paragraphs: safe,
-			close: signoff,
-			signName: name
+		const rendered = renderLetterDocument({
+			template,
+			lang: input.lang,
+			profile: input.profile,
+			company: job.companyName?.trim() ?? '',
+			paragraphs: safe
 		});
 
 		return {
-			html,
-			plainText,
+			html: rendered.html,
+			plainText: rendered.plainText,
 			paragraphs: safe,
 			templateId: template.id,
 			via: 'llm',

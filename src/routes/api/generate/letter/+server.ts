@@ -74,6 +74,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		provider
 	);
 
+	if (letter.blockedReason === 'missing_job_title' || !letter.html) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'missing_job_title',
+				message:
+					'Add a job title before generating the letter. The first sentence has to name the role.'
+			},
+			{ status: 422 }
+		);
+	}
+
 	return Response.json({
 		ok: true,
 		html: letter.html,

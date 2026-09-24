@@ -44,6 +44,7 @@
  * WYSIWYG for export (CV/letter miniature, TipTap draft).
  */
 .paper-sheet {
+	font-family: 'Times New Roman', Times, Georgia, serif;
 	--canvas: #f3efe6;
 	--canvas-muted: #e8e2d6;
 	--surface: #faf7f1;
@@ -296,7 +297,41 @@ a {
 }
 
 .motion-rise {
-	animation: rise 0.7s ease-out both;
+	animation: rise 0.32s ease-out both;
+}
+
+.busy-bar {
+	position: relative;
+	height: 3px;
+	width: 100%;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.busy-bar::after {
+	content: '';
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 40%;
+	background: var(--accent);
+	animation: busy-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes busy-slide {
+	from {
+		transform: translateX(-120%);
+	}
+	to {
+		transform: translateX(280%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.busy-bar::after {
+		animation-name: none !important;
+		transform: none !important;
+		width: 100%;
+	}
 }
 
 .motion-rise-delay-1 {

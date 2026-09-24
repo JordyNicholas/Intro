@@ -83,7 +83,8 @@ describe('buildLetterDeterministic', () => {
 		expect(letter.plainText).toMatch(/Dear Sir or Madam/i);
 		expect(letter.plainText).toMatch(/wish to apply/i);
 		expect(letter.plainText).toMatch(/Yours faithfully/i);
-		expect(letter.plainText).toMatch(/Education:/i);
+		expect(letter.plainText).toMatch(/studied/i);
+		expect(letter.plainText).toMatch(/State University/i);
 	});
 
 	it('skips labeled Company/Role facts in the why-company opener', () => {

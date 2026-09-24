@@ -3,6 +3,7 @@ import type { AiConnection } from '$lib/domain/ai-connection';
 import { extractJobFromText, factsFromJob } from '$lib/job/extract';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
 import { fetchPageText } from '$lib/job/fetch-page';
+import { titleFromJobUrl } from '$lib/job/job-url';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -56,6 +57,19 @@ export const POST: RequestHandler = async ({ request }) => {
 				job,
 				facts,
 				via: via === 'llm' ? 'paste_fallback+llm' : 'paste_fallback',
+				warning: fetched.message
+			});
+		}
+
+		// JavaScript shells (InHire and similar) still name the role in the URL slug.
+		if (titleFromJobUrl(url)) {
+			const heuristic = extractJobFromText('', { source: 'url', url });
+			const { job, facts, via } = await maybeAssist(heuristic, 'url', url);
+			return Response.json({
+				ok: true,
+				job,
+				facts,
+				via: via === 'llm' ? 'url_slug+llm' : 'url_slug',
 				warning: fetched.message
 			});
 		}

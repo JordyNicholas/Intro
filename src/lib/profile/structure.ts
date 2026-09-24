@@ -57,7 +57,11 @@ function parseEducationBlocks(lines: string[]) {
 	for (const line of lines) {
 		const parenYears = line.match(PAREN_YEAR_RANGE_RE);
 		if (parenYears) {
-			const before = line.slice(0, parenYears.index).trim().replace(/[–—-]\s*$/, '').trim();
+			const before = line
+				.slice(0, parenYears.index)
+				.trim()
+				.replace(/[–—-]\s*$/, '')
+				.trim();
 			if (before) {
 				flush();
 				const { degree, school } = splitDegreeSchool(before);
@@ -78,7 +82,11 @@ function parseEducationBlocks(lines: string[]) {
 
 		const singleYear = line.match(PAREN_SINGLE_YEAR_RE);
 		if (singleYear) {
-			const before = line.slice(0, singleYear.index).trim().replace(/[–—-]\s*$/, '').trim();
+			const before = line
+				.slice(0, singleYear.index)
+				.trim()
+				.replace(/[–—-]\s*$/, '')
+				.trim();
 			if (before) {
 				flush();
 				const { degree, school } = splitDegreeSchool(before);
@@ -135,17 +143,17 @@ function normalizeLines(text: string): string[] {
 	return text
 		.replace(/\r\n/g, '\n')
 		.split('\n')
-		.map((l) => l.replace(/\t+/g, '  ').replace(/\s{2,}/g, ' ').trim())
+		.map((l) =>
+			l
+				.replace(/\t+/g, '  ')
+				.replace(/\s{2,}/g, ' ')
+				.trim()
+		)
 		.filter((l) => l.length > 0 && !/^--\s*\d+\s+of\s+\d+\s*--$/i.test(l));
 }
 
 function normalizeSectionKey(line: string): string {
-	return line
-		.replace(/:$/, '')
-		.trim()
-		.toLowerCase()
-		.normalize('NFD')
-		.replace(/\p{M}/gu, '');
+	return line.replace(/:$/, '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
 function splitSections(lines: string[]): Map<string, string[]> {
@@ -267,12 +275,82 @@ function parseExperienceBlocks(lines: string[]) {
 	return items.filter((i) => i.title || i.company || i.bullets.length);
 }
 
+const SKILL_CATEGORY_LABELS = [
+	'ferramentas e plataformas',
+	'frameworks e bibliotecas',
+	'bancos de dados',
+	'banco de dados',
+	'tecnologias',
+	'metodologias',
+	'linguagens',
+	'frameworks',
+	'ferramentas',
+	'aws sdk',
+	'cloud'
+].sort((a, b) => b.length - a.length);
+
+/** Split on commas that are not inside parentheses. */
+function splitSkillDelimiters(text: string): string[] {
+	const parts: string[] = [];
+	let current = '';
+	let depth = 0;
+	for (const ch of text) {
+		if (ch === '(') depth++;
+		else if (ch === ')' && depth > 0) depth--;
+		if (depth === 0 && /[,;|•·]/.test(ch)) {
+			const trimmed = current.trim();
+			if (trimmed) parts.push(trimmed);
+			current = '';
+			continue;
+		}
+		current += ch;
+	}
+	const tail = current.trim();
+	if (tail) parts.push(tail);
+	return parts;
+}
+
+function categoryPrefix(line: string): string | null {
+	if (line.includes(':')) return null;
+	const lower = line.toLowerCase();
+	for (const label of SKILL_CATEGORY_LABELS) {
+		if (lower === label) return line;
+		if (lower.startsWith(`${label} `)) {
+			const rest = line.slice(label.length).trim();
+			const pretty = line.slice(0, label.length);
+			return `${pretty}: ${rest}`;
+		}
+	}
+	return null;
+}
+
 function splitCsvSkills(lines: string[]): string[] {
-	const joined = lines.join(' ');
-	return joined
-		.split(/[,;|•·]/)
-		.map((s) => s.trim())
-		.filter((s) => s.length > 1 && s.length < 80);
+	const out: string[] = [];
+	let pending: string | null = null;
+	for (const raw of lines) {
+		const line = raw.trim();
+		if (!line) continue;
+		const header = categoryPrefix(line);
+		if (header && !header.includes(':') && !/[,;|•·]/.test(line)) {
+			pending = header;
+			continue;
+		}
+		const body =
+			pending && header?.includes(':')
+				? header
+				: pending
+					? `${pending}: ${line}`
+					: (header ?? line);
+		pending = null;
+		if (body.includes(':')) {
+			if (body.length > 1 && body.length < 160) out.push(body);
+			continue;
+		}
+		for (const part of splitSkillDelimiters(body)) {
+			if (part.length > 1 && part.length < 120) out.push(part);
+		}
+	}
+	return out;
 }
 
 function parseCertifications(lines: string[]): string[] {
@@ -301,16 +379,19 @@ function extractLinks(text: string): string[] {
 }
 
 function extractPhone(text: string): string | undefined {
-	const matches = text.match(
-		new RegExp(PHONE_RE.source, 'g')
-	);
+	const matches = text.match(new RegExp(PHONE_RE.source, 'g'));
 	if (!matches?.length) return undefined;
 	// Prefer the longest match that looks like a real phone (digit count).
 	const scored = matches
 		.map((m) => ({ m, digits: m.replace(/\D/g, '').length }))
 		.filter((x) => x.digits >= 10)
 		.sort((a, b) => b.digits - a.digits);
-	return (scored[0] ?? matches.map((m) => ({ m, digits: m.replace(/\D/g, '').length })).sort((a, b) => b.digits - a.digits)[0])?.m;
+	return (
+		scored[0] ??
+		matches
+			.map((m) => ({ m, digits: m.replace(/\D/g, '').length }))
+			.sort((a, b) => b.digits - a.digits)[0]
+	)?.m;
 }
 
 function extractLocationFromHeader(header: string[]): string | undefined {
@@ -363,12 +444,7 @@ export function structureProfileFromText(text: string, options: StructureOptions
 		'educação',
 		'escolaridade'
 	]);
-	const skillLines = pickSection(sections, [
-		'skill',
-		'competenc',
-		'habilidade',
-		'ferramenta'
-	]);
+	const skillLines = pickSection(sections, ['skill', 'competenc', 'habilidade', 'ferramenta']);
 	const languageLines = pickSection(sections, ['language', 'idioma', 'lingua']);
 	const summaryLines = pickSection(sections, ['summary', 'profile', 'about', 'resumo', 'objetivo']);
 	const certLines = pickSection(sections, ['certif']);
@@ -384,7 +460,12 @@ export function structureProfileFromText(text: string, options: StructureOptions
 	if (header[0] && header[0].length < 80 && !EMAIL_RE.test(header[0])) {
 		fullName = header[0];
 	}
-	if (header[1] && header[1].length < 120 && !EMAIL_RE.test(header[1]) && !PHONE_RE.test(header[1])) {
+	if (
+		header[1] &&
+		header[1].length < 120 &&
+		!EMAIL_RE.test(header[1]) &&
+		!PHONE_RE.test(header[1])
+	) {
 		headline = header[1];
 	}
 	const location = extractLocationFromHeader(header);

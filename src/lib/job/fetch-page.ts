@@ -63,6 +63,17 @@ export async function fetchPageText(
 	}
 }
 
+const SOCIAL_HOST = /(^|\.)(?:linkedin|facebook|instagram|twitter|x|tiktok|youtube)\.com$/i;
+
+/** A LinkedIn company URL is not an about page. Deliberate LinkedIn fetch stays out of scope. */
+export function isSocialProfileUrl(url: string): boolean {
+	try {
+		return SOCIAL_HOST.test(new URL(url).hostname);
+	} catch {
+		return /linkedin\.com/i.test(url);
+	}
+}
+
 /** Discover likely about/careers links from homepage HTML (simple heuristic). */
 export function discoverAboutLinks(html: string, baseUrl: string): string[] {
 	const hrefs = [...html.matchAll(/href=["']([^"']+)["']/gi)].map((m) => m[1]);
@@ -71,6 +82,7 @@ export function discoverAboutLinks(html: string, baseUrl: string): string[] {
 	for (const href of abouty) {
 		try {
 			const u = new URL(href, baseUrl).toString();
+			if (isSocialProfileUrl(u)) continue;
 			if (!resolved.includes(u)) resolved.push(u);
 		} catch {
 			/* ignore */

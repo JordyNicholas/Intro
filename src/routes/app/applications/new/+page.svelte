@@ -38,6 +38,8 @@
 	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
 	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
 	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
+	import { isAbortError, openWait } from '$lib/ux/wait-signal';
+	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { loadStudioLang } from '$lib/ux/studio-lang';
 
 	const STEP_META = [
@@ -65,16 +67,20 @@
 	/** Once the user picks EN/PT, template changes only suggest, never overwrite. */
 	let langTouched = $state(false);
 	let busy = $state(false);
+	let stepSlow = $state(false);
+	let stepWait: ReturnType<typeof openWait> | null = null;
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
 	let hydrated = $state(false);
 
-	function suggestLangFromModels(cvId: string, letterId: string, outs: ApplicationOutput[]): ApplicationLang {
-		const cvPt =
-			outs.includes('cv') && (getTemplate(cvId).defaultLang ?? 'en') === 'pt';
+	function suggestLangFromModels(
+		cvId: string,
+		letterId: string,
+		outs: ApplicationOutput[]
+	): ApplicationLang {
+		const cvPt = outs.includes('cv') && (getTemplate(cvId).defaultLang ?? 'en') === 'pt';
 		const letterPt =
-			outs.includes('letter') &&
-			(getLetterTemplate(letterId).defaultLang ?? 'en') === 'pt';
+			outs.includes('letter') && (getLetterTemplate(letterId).defaultLang ?? 'en') === 'pt';
 		// BR / PT models win; otherwise use studio preference (GQ-L6).
 		if (cvPt || letterPt) return 'pt';
 		return loadStudioLang();
@@ -203,14 +209,33 @@
 		langTouched = true;
 	}
 
+	function beginStep(): AbortSignal {
+		stepWait?.finish();
+		stepWait = openWait((slow) => {
+			stepSlow = slow;
+		});
+		return stepWait.signal;
+	}
+
+	function endStep() {
+		stepWait?.finish();
+		stepWait = null;
+	}
+
+	function cancelStep() {
+		stepWait?.cancel();
+	}
+
 	async function ingestJob() {
 		busy = true;
 		error = null;
 		warning = null;
+		const signal = beginStep();
 		try {
 			const res = await fetch('/api/job/ingest', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
+				signal,
 				body: JSON.stringify({
 					url: jobUrl.trim() || undefined,
 					text: jobPaste.trim() || undefined,
@@ -236,9 +261,10 @@
 				warning = data.warning ? String(data.warning) : null;
 			}
 			step = 'company';
-		} catch {
-			error = 'Could not reach job ingest.';
+		} catch (err) {
+			if (!isAbortError(err)) error = 'Could not reach job ingest.';
 		} finally {
+			endStep();
 			busy = false;
 		}
 	}
@@ -250,10 +276,12 @@
 		}
 		busy = true;
 		error = null;
+		const signal = beginStep();
 		try {
 			const res = await fetch('/api/company/research', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
+				signal,
 				body: JSON.stringify({
 					website: companyWebsite.trim() || undefined,
 					notes: companyNotes.trim() || undefined,
@@ -281,9 +309,10 @@
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
 			step = 'outputs';
-		} catch {
-			error = 'Could not reach company research.';
+		} catch (err) {
+			if (!isAbortError(err)) error = 'Could not reach company research.';
 		} finally {
+			endStep();
 			busy = false;
 		}
 	}
@@ -308,7 +337,7 @@
 		});
 		saveApplication(app);
 		clearWizardDraft();
-		goto(resolve(`/app/applications/${app.id}`));
+		goto(resolve(`/app/applications/${app.id}#facts`));
 	}
 
 	function cancelWizard() {
@@ -364,7 +393,10 @@
 	{/if}
 
 	{#if step === 'job'}
-		<div class="space-y-5 border-t border-rule/70 pt-6">
+		<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
+			{#if busy}
+				<BusyBar label="Fetching the job…" />
+			{/if}
 			<label class="block space-y-1.5">
 				<span class="text-sm font-medium">Job post URL</span>
 				<input class="field-input" type="url" placeholder="https://…" bind:value={jobUrl} />
@@ -400,10 +432,16 @@
 					{busy ? 'Fetching…' : 'Continue'}
 				</button>
 				<button type="button" class="btn-outline" onclick={cancelWizard}>Cancel</button>
+				{#if busy && stepSlow}
+					<button type="button" class="btn-outline" onclick={cancelStep}>Stop fetch</button>
+				{/if}
 			</div>
 		</div>
 	{:else if step === 'company'}
-		<div class="space-y-5">
+		<div class="space-y-5" aria-busy={busy}>
+			{#if busy}
+				<BusyBar label="Researching the company…" />
+			{/if}
 			{#if job}
 				<div class="border-y border-rule/70 py-3 text-sm">
 					<p class="font-semibold text-ink">{job.jobTitle ?? 'Role TBD'}</p>
@@ -449,6 +487,9 @@
 					<button type="button" class="btn-primary" disabled={busy} onclick={researchCompany}>
 						{busy ? 'Researching…' : 'Gather facts'}
 					</button>
+					{#if busy && stepSlow}
+						<button type="button" class="btn-outline" onclick={cancelStep}>Stop research</button>
+					{/if}
 				</div>
 			</div>
 		</div>

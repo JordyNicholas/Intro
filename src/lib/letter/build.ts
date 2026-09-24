@@ -1,10 +1,12 @@
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
-import type { LetterSlot, LetterTemplate } from '$lib/domain/letter-template';
+import type { LetterTemplate } from '$lib/domain/letter-template';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
 import { assembleLetterHtml } from '$lib/export/doc-chrome';
+import { jobWithUrlHints } from '$lib/job/job-url';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
+import { clipAtWord } from '$lib/text/clip';
 import { narrativeClaims } from '$lib/text/claims';
 
 export type LetterLang = 'en' | 'pt';
@@ -24,6 +26,8 @@ export type BuiltLetter = {
 	plainText: string;
 	paragraphs: string[];
 	templateId: string;
+	/** Set when the opening cannot name a real job title. Do not export that letter. */
+	blockedReason?: 'missing_job_title';
 };
 
 function clean(s: string | undefined): string {
@@ -67,28 +71,12 @@ function experienceLine(profile: Profile, lang: LetterLang): string {
 		: `Atuo mais recentemente como ${title}${when ? ` (${when})` : ''}.`;
 }
 
-function skillsLine(profile: Profile, job: JobTarget, lang: LetterLang): string {
-	const skills = profile.skills.slice(0, 8);
-	const overlap = skills.filter((s) =>
-		job.keywords.some((k) => s.toLowerCase().includes(k) || k.includes(s.toLowerCase()))
-	);
-	const list = (overlap.length ? overlap : skills).slice(0, 6);
-	if (!list.length) {
-		return lang === 'en'
-			? 'I am glad to walk through the skills and projects on my CV.'
-			: 'Fico à disposição para detalhar as competências e projetos do CV.';
-	}
-	if (lang === 'en') {
-		return `Skills I can put to work on this role include ${list.join(', ')}.`;
-	}
-	return `Competências que posso trazer para esta vaga incluem ${list.join(', ')}.`;
-}
-
+/** One grounded sentence. Never a mid-word slice and never a skills inventory. */
 function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): string {
-	// Skip labeled metadata (`Company: X`) — those leak into openers as "What draws me to Skeelo: Company: Skeelo."
 	const claim = narrativeClaims(facts.map((f) => f.claim))[0];
 	if (claim) {
-		const short = claim.length > 180 ? `${claim.slice(0, 177)}…` : claim;
+		const sentence = claim.split(/(?<=[.!?])\s+/)[0] ?? claim;
+		const short = clipAtWord(sentence, 220);
 		if (lang === 'en') {
 			return company ? `What draws me to ${company}: ${asSentence(short)}` : asSentence(short);
 		}
@@ -104,20 +92,58 @@ function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): st
 		: 'Fico à disposição para conversar sobre como posso contribuir.';
 }
 
-/**
- * Tight proof: role lead + at most one accomplishment sentence (not a bullet wall).
- * Brief models: lead only when no strong bullet.
- */
-function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
+/** Third-person CV verbs pasted into a letter read as a bullet wall. */
+function isThirdPersonBullet(bullet: string): boolean {
+	return /^(desenvolveu|criou|ministrou|implementou|arquitetou|gerenciou|realizou|participou|coordenou|liderou|foi responsável|she |he )\b/i.test(
+		bullet.trim()
+	);
+}
+
+function proofSentences(profile: Profile, lang: LetterLang, bulletLimit: number): string[] {
 	const lead = experienceLine(profile, lang);
-	if (bulletLimit <= 0) return lead;
-	const bullets = pickBullets(profile, Math.min(bulletLimit, 2));
-	if (!bullets.length) return lead;
-	// Prefer a single concrete proof sentence for letter readability.
-	const proof = asSentence(bullets[0]!);
-	if (bulletLimit === 1 || bullets.length === 1) return `${lead} ${proof}`;
-	const second = asSentence(bullets[1]!);
-	return `${lead} ${proof} ${second}`;
+	if (bulletLimit <= 0) return [lead];
+	const bullets = pickBullets(profile, 6)
+		.filter((b) => !isThirdPersonBullet(b))
+		.slice(0, Math.min(bulletLimit, 2))
+		.map(asSentence);
+	return [lead, ...bullets];
+}
+
+function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
+	return proofSentences(profile, lang, bulletLimit).join(' ');
+}
+
+function cleanSkillTokens(skills: string[]): string[] {
+	const tokens: string[] = [];
+	for (const raw of skills) {
+		const labeled = raw.match(/^([^:]{2,40}):\s*(.+)$/);
+		const values = labeled ? labeled[2]! : raw;
+		if (!labeled && /^(tecnologias|habilidades|skills|ferramentas)\b/i.test(raw)) continue;
+		for (const part of values.split(/[,;]/)) {
+			const token = part.trim();
+			if (token.length < 2 || token.length > 32) continue;
+			if (/^(tecnologias|habilidades|skills)$/i.test(token)) continue;
+			tokens.push(token);
+			if (tokens.length >= 3) return tokens;
+		}
+	}
+	return tokens;
+}
+
+/** Match paragraph: a sentence, not “skills I can bring include …”. */
+function matchSentence(profile: Profile, role: string, lang: LetterLang): string {
+	const tokens = cleanSkillTokens(profile.skills);
+	if (!tokens.length) return '';
+	const list =
+		tokens.length === 1
+			? tokens[0]!
+			: lang === 'pt'
+				? `${tokens.slice(0, -1).join(', ')} e ${tokens.at(-1)}`
+				: `${tokens.slice(0, -1).join(', ')} and ${tokens.at(-1)}`;
+	if (lang === 'pt') {
+		return `A vaga de ${role} se conecta ao trabalho que já faço com ${list}.`;
+	}
+	return `The ${role} role lines up with work I already do with ${list}.`;
 }
 
 /**
@@ -144,13 +170,55 @@ function summaryForLetter(profile: Profile, lang: LetterLang): string {
 	return '';
 }
 
-function educationLine(profile: Profile, lang: LetterLang): string {
+function educationProse(profile: Profile, lang: LetterLang): string {
 	const edu = profile.education[0];
 	if (!edu) return '';
-	const bits = [clean(edu.degree), clean(edu.school)].filter(Boolean);
-	if (!bits.length) return '';
-	if (lang === 'en') return `Education: ${bits.join(', ')}.`;
-	return `Formação: ${bits.join(', ')}.`;
+	const degree = clean(edu.degree);
+	const school = clean(edu.school);
+	if (!degree && !school) return '';
+	if (lang === 'en') {
+		if (degree && school) return `I studied ${degree} at ${school}.`;
+		return school ? `I studied at ${school}.` : `I studied ${degree}.`;
+	}
+	if (degree && school) return `Minha formação inclui ${degree} em ${school}.`;
+	return school ? `Minha formação inclui ${school}.` : `Minha formação inclui ${degree}.`;
+}
+
+const MONTHS_EN = [
+	'January',
+	'February',
+	'March',
+	'April',
+	'May',
+	'June',
+	'July',
+	'August',
+	'September',
+	'October',
+	'November',
+	'December'
+];
+const MONTHS_PT = [
+	'janeiro',
+	'fevereiro',
+	'março',
+	'abril',
+	'maio',
+	'junho',
+	'julho',
+	'agosto',
+	'setembro',
+	'outubro',
+	'novembro',
+	'dezembro'
+];
+
+function letterDate(lang: LetterLang, now = new Date()): string {
+	const day = now.getUTCDate();
+	const month = now.getUTCMonth();
+	const year = now.getUTCFullYear();
+	if (lang === 'pt') return `${day} de ${MONTHS_PT[month]} de ${year}`;
+	return `${MONTHS_EN[month]} ${day}, ${year}`;
 }
 
 function openingLine(
@@ -200,78 +268,160 @@ function resolveTemplate(input: LetterBuildInput): LetterTemplate {
 	return getLetterTemplate(input.templateId);
 }
 
-function slotText(
-	slot: LetterSlot,
-	ctx: {
-		profile: Profile;
-		job: JobTarget;
-		approvedFacts: CompanyFact[];
-		lang: LetterLang;
-		template: LetterTemplate;
-		company: string;
-		role: string;
+function joinParts(...parts: string[]): string {
+	return parts
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.join(' ');
+}
+
+/**
+ * Paragraph jobs for each model — prose, not one leftover field per slot.
+ * Skills inventories and third-person bullet walls stay out.
+ */
+function paragraphsForModel(ctx: {
+	profile: Profile;
+	approvedFacts: CompanyFact[];
+	lang: LetterLang;
+	template: LetterTemplate;
+	company: string;
+	role: string;
+}): string[] {
+	const { profile, lang, template, company, role, approvedFacts } = ctx;
+	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
+	const opening = openingLine(company, role, lang, template);
+	const why = whyCompany(approvedFacts, company, lang);
+	const proof = proofParagraph(profile, lang, bulletLimit);
+	const edu = educationProse(profile, lang);
+	const close = closeOffer(company, lang);
+	const match = matchSentence(profile, role, lang);
+	const pitch = summaryForLetter(profile, lang);
+
+	switch (template.id) {
+		case 'harvard-mcs':
+			return [opening, proof, joinParts(why, close)];
+		case 'stanford-career':
+			return [joinParts(opening, pitch), proof, joinParts(why, close)];
+		case 'oxford-traditional':
+			return [opening, why, joinParts(proof, edu), close];
+		case 'br-formal':
+			return [joinParts(opening, experienceLine(profile, lang)), match || proof, why, close];
+		case 'stanford-email':
+			return [opening, proofSentences(profile, lang, 1)[0] ?? proof, why];
+		case 'europass-motivation':
+			return [opening, proof, joinParts(why, close)];
+		default:
+			return [opening, proof, joinParts(why, close)];
 	}
-): string {
-	const bulletLimit =
-		ctx.template.length === 'brief' ? 0 : ctx.template.length === 'concise' ? 1 : 2;
-	switch (slot) {
-		case 'opening':
-			return openingLine(ctx.company, ctx.role, ctx.lang, ctx.template);
-		case 'summary':
-			return summaryForLetter(ctx.profile, ctx.lang);
-		case 'proof':
-			return proofParagraph(ctx.profile, ctx.lang, bulletLimit);
-		case 'skills':
-			return skillsLine(ctx.profile, ctx.job, ctx.lang);
-		case 'why_company':
-			return whyCompany(ctx.approvedFacts, ctx.company, ctx.lang);
-		case 'education':
-			return educationLine(ctx.profile, ctx.lang);
-		case 'close_offer':
-			return closeOffer(ctx.company, ctx.lang);
-	}
+}
+
+export function letterNamesJobTitle(paragraphs: string[], jobTitle: string): boolean {
+	const title = jobTitle.trim().toLowerCase();
+	if (!title) return false;
+	const first = paragraphs[0] ?? '';
+	const sentence = first.split(/(?<=[.!?])\s/)[0] ?? first;
+	return sentence.toLowerCase().includes(title);
+}
+
+export function isSkillsInventoryParagraph(paragraph: string): boolean {
+	return /skills i can put to work|compet[eê]ncias que posso trazer|i can bring to this role include/i.test(
+		paragraph
+	);
+}
+
+export function isBulletWallParagraph(paragraph: string): boolean {
+	const hits = paragraph.match(/\b(Desenvolveu|Criou|Ministrou|Implementou|Arquitetou)\b/g);
+	return (hits?.length ?? 0) >= 2;
+}
+
+/**
+ * Shared paper letter: sender, date, inside address when the company is known,
+ * salutation, paragraphs, close, typed name.
+ */
+export function renderLetterDocument(input: {
+	template: LetterTemplate;
+	lang: LetterLang;
+	profile: Profile;
+	company: string;
+	paragraphs: string[];
+}): { html: string; plainText: string } {
+	const name = clean(input.profile.identity.fullName) || candidateFallback(input.lang);
+	const hello = letterSalutation(input.template, input.lang);
+	const signoff = letterClose(input.template, input.lang);
+	const header = headerLines(input.profile, input.lang);
+	const date = letterDate(input.lang);
+	const inside = input.company ? [input.company] : [];
+	const plainText = [
+		...header,
+		'',
+		date,
+		...(inside.length ? ['', ...inside] : []),
+		'',
+		hello,
+		'',
+		...input.paragraphs.flatMap((p) => [p, '']),
+		signoff,
+		name
+	].join('\n');
+	const html = assembleLetterHtml({
+		length: input.template.length,
+		templateId: input.template.id,
+		headerLines: header,
+		date,
+		insideAddress: inside,
+		salutation: hello,
+		paragraphs: input.paragraphs,
+		close: signoff,
+		signName: name
+	});
+	return { html, plainText };
 }
 
 /**
  * Deterministic cover letter from Profile + Job + approved facts + letter model.
  * Does not invent employers, dates, or metrics.
+ * Refuses a letter whose first sentence has no job title.
  */
 export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 	const template = resolveTemplate(input);
 	const profile = sanitizeProfileForGenerate(input.profile);
-	const { job, approvedFacts } = input;
+	const job = jobWithUrlHints(input.job);
+	const approvedFacts = input.approvedFacts;
 	const lang = input.lang ?? template.defaultLang ?? 'en';
 	const company = clean(job.companyName);
-	const role = clean(job.jobTitle) || (lang === 'en' ? 'the open role' : 'a vaga em aberto');
+	const role = clean(job.jobTitle);
 
-	const ctx = { profile, job, approvedFacts, lang, template, company, role };
-	const paragraphs = template.slots.map((slot) => slotText(slot, ctx)).filter(Boolean);
+	if (!role) {
+		return {
+			html: '',
+			plainText: '',
+			paragraphs: [],
+			templateId: template.id,
+			blockedReason: 'missing_job_title'
+		};
+	}
 
-	const name = clean(profile.identity.fullName) || candidateFallback(lang);
-	const hello = letterSalutation(template, lang);
-	const signoff = letterClose(template, lang);
-	const header = headerLines(profile, lang);
+	const paragraphs = paragraphsForModel({
+		profile,
+		approvedFacts,
+		lang,
+		template,
+		company,
+		role
+	}).filter(Boolean);
 
-	const plainText = [
-		...header,
-		'',
-		hello,
-		'',
-		...paragraphs.flatMap((p) => [p, '']),
-		signoff,
-		name
-	].join('\n');
+	if (!letterNamesJobTitle(paragraphs, role)) {
+		return {
+			html: '',
+			plainText: '',
+			paragraphs: [],
+			templateId: template.id,
+			blockedReason: 'missing_job_title'
+		};
+	}
 
-	const html = assembleLetterHtml({
-		length: template.length,
-		headerLines: header,
-		salutation: hello,
-		paragraphs,
-		close: signoff,
-		signName: name
-	});
-
-	return { html, plainText, paragraphs, templateId: template.id };
+	const rendered = renderLetterDocument({ template, lang, profile, company, paragraphs });
+	return { ...rendered, paragraphs, templateId: template.id };
 }
 
 export function escapeHtml(s: string): string {

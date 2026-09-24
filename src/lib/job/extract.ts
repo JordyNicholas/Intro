@@ -1,6 +1,8 @@
 import { cryptoRandomId } from '$lib/domain/profile';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyJobTarget } from '$lib/domain/application';
+import { clipAtWord } from '$lib/text/clip';
+import { companyFromJobUrl, looksLikeJsShell, titleFromJobUrl } from '$lib/job/job-url';
 
 const TITLE_HINTS = /(?:job title|position|role)\s*[:\-–—]\s*(.+)/i;
 
@@ -28,12 +30,43 @@ const STOP = new Set([
 	'ability',
 	'strong',
 	'using',
-	'etc'
+	'etc',
+	'para',
+	'somos',
+	'aqui',
+	'como',
+	'mais',
+	'essa',
+	'esse',
+	'esta',
+	'este',
+	'isso',
+	'nossa',
+	'nosso',
+	'pela',
+	'pelo',
+	'uma',
+	'que'
 ]);
+
+/**
+ * Whole words only. Substring cues treated "followers" as "we".
+ * Portuguese cues so a PT about/ethics page can yield a real claim.
+ */
+const COMPANY_CUE =
+	/\b(we|our|company|mission|product|customers|founded|team|building|somos|nossa|nosso|nossos|nossas|empresa|miss[aã]o|produto|clientes|fundad[oa]|equipe|constru[ií]mos|oferecemos|atuamos|trabalhamos|compromisso|valores|integridade)\b/i;
 
 /** UI / chrome phrases that should never become company facts. */
 const JUNK_FACT =
-	/\b(this button|click here|cookie|sign in|log in|javascript|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader)\b/i;
+	/\b(this button|click here|cookie|sign in|log in|javascript|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader|followers|likes|comments|report this post|people reacted|#\w+)\b/i;
+
+/** Semicolon benefit menus are not a company narrative. */
+function isBenefitsBlob(text: string): boolean {
+	const semis = (text.match(/;/g) ?? []).length;
+	return (
+		semis >= 3 && /assist[eê]ncia|benef[ií]cio|seguro de vida|vale[- ]refei|odontol/i.test(text)
+	);
+}
 
 function firstNonEmpty(...vals: (string | undefined)[]): string | undefined {
 	for (const v of vals) {
@@ -57,13 +90,23 @@ function extractKeywords(text: string): string[] {
 		.map(([w]) => w);
 }
 
+function looksLikeTitle(line: string): boolean {
+	const t = line.trim();
+	if (t.length < 4 || t.length > 80) return false;
+	if (JUNK_FACT.test(t) || looksLikeJsShell(t)) return false;
+	if (/[.!?]$/.test(t)) return false;
+	const words = t.split(/\s+/);
+	if (words.length > 12) return false;
+	if (COMPANY_CUE.test(t) && words.length > 5) return false;
+	return true;
+}
+
 function isUsefulClaim(text: string): boolean {
 	const t = text.trim();
 	if (t.length < 24 || t.length > 220) return false;
-	if (JUNK_FACT.test(t)) return false;
+	if (JUNK_FACT.test(t) || isBenefitsBlob(t)) return false;
 	if (/^https?:\/\//i.test(t)) return false;
 	if ((t.match(/\|/g) ?? []).length >= 3) return false;
-	// Prefer sentences that look like statements about the company / role.
 	return /[a-z]/i.test(t);
 }
 
@@ -96,8 +139,8 @@ export function extractJobFromText(
 			.trim();
 	}
 
-	// Common boards: first substantial line = title, second mentions company
-	if (!jobTitle && lines[0] && lines[0].length < 100 && !JUNK_FACT.test(lines[0])) {
+	// A real title line beats the URL slug. A JavaScript shell does not.
+	if (!jobTitle && !looksLikeJsShell(text) && lines[0] && looksLikeTitle(lines[0])) {
 		jobTitle = lines[0];
 	}
 
@@ -110,6 +153,9 @@ export function extractJobFromText(
 			location = line.length < 80 ? line : undefined;
 		}
 	}
+
+	if (!jobTitle) jobTitle = titleFromJobUrl(options.url);
+	if (!companyName) companyName = companyFromJobUrl(options.url);
 
 	// meta "Company — Role"
 	if (!companyName && jobTitle && /[—|]/.test(jobTitle)) {
@@ -127,7 +173,11 @@ export function extractJobFromText(
 		jobTitle: firstNonEmpty(jobTitle),
 		companyName: firstNonEmpty(companyName),
 		location: firstNonEmpty(location),
-		keywords: extractKeywords(text)
+		keywords: (() => {
+			const fromText = extractKeywords(text);
+			if (fromText.length) return fromText;
+			return jobTitle ? extractKeywords(jobTitle) : [];
+		})()
 	});
 }
 
@@ -167,14 +217,11 @@ export function factsFromJob(job: JobTarget): CompanyFact[] {
 	const para = job.rawText
 		.split(/\n\s*\n/)
 		.map((p) => p.replace(/\s+/g, ' ').trim())
-		.find(
-			(p) =>
-				isUsefulClaim(p.slice(0, 220)) && /(we|our|company|mission|product|team|building)/i.test(p)
-		);
+		.find((p) => isUsefulClaim(p.slice(0, 220)) && COMPANY_CUE.test(p) && !isBenefitsBlob(p));
 	if (para) {
 		facts.push({
 			id: cryptoRandomId(),
-			claim: para.slice(0, 200) + (para.length > 200 ? '…' : ''),
+			claim: clipAtWord(para, 200),
 			sourceType: 'job_post',
 			sourceUrl: job.url,
 			status: 'proposed',
@@ -195,8 +242,8 @@ export function factsFromCompanySiteText(
 	const sentences = cleaned
 		.split(/(?<=[.!?])\s+/)
 		.map((s) => s.trim())
-		.filter(isUsefulClaim)
-		.filter((s) => /(we|our|company|mission|product|customers|founded|team|building)/i.test(s))
+		.filter((s) => isUsefulClaim(s) && !isBenefitsBlob(s))
+		.filter((s) => COMPANY_CUE.test(s))
 		.slice(0, 4);
 
 	return sentences.map((claim) => ({

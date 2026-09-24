@@ -225,7 +225,7 @@
 
 {#if ready}
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
-		<div class="motion-rise space-y-2">
+		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Templates</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight">CV models</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">

@@ -7,6 +7,8 @@
 	import { loadProfile, saveProfile, clearProfile, profileSummaryLabel } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
+	import { isAbortError, openWait } from '$lib/ux/wait-signal';
+	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { loadStudioLang } from '$lib/ux/studio-lang';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
@@ -26,6 +28,8 @@
 	let assist = $state(false);
 	let canAssist = $state(false);
 	let panel = $state<Panel>('import');
+	let importSlow = $state(false);
+	let importWait: ReturnType<typeof openWait> | null = null;
 
 	const returnTo = $derived(page.url.searchParams.get('return'));
 	const busy = $derived(busyAction !== null);
@@ -52,11 +56,29 @@
 		panel = 'review';
 	}
 
+	function beginImport(): AbortSignal {
+		importWait?.finish();
+		importWait = openWait((slow) => {
+			importSlow = slow;
+		});
+		return importWait.signal;
+	}
+
+	function endImport() {
+		importWait?.finish();
+		importWait = null;
+	}
+
+	function cancelImport() {
+		importWait?.cancel();
+	}
+
 	async function ingestFile(file: File) {
 		busyAction = 'file';
 		error = null;
 		info = null;
 		fileName = file.name;
+		const signal = beginImport();
 		try {
 			const body = new FormData();
 			body.set('file', file);
@@ -66,7 +88,7 @@
 				const connection = loadConnection();
 				if (connection) body.set('connection', JSON.stringify(connection));
 			}
-			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body });
+			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body, signal });
 			const data = await res.json();
 			if (!data.ok) {
 				error = data.message ?? 'Upload failed.';
@@ -79,9 +101,10 @@
 					? `Merged facts from ${file.name} into your profile.${viaNote}`
 					: `Imported from ${file.name}. Add LinkedIn next if it fills gaps — sources merge.${viaNote}`
 			);
-		} catch {
-			error = 'Could not reach the ingest endpoint.';
+		} catch (err) {
+			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
 		} finally {
+			endImport();
 			busyAction = null;
 		}
 	}
@@ -98,10 +121,12 @@
 		busyAction = kind === 'cv' ? 'paste-cv' : 'paste-li';
 		error = null;
 		info = null;
+		const signal = beginImport();
 		try {
 			const res = await fetch('/api/profile/ingest-paste', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
+				signal,
 				body: JSON.stringify({
 					text,
 					assist,
@@ -122,9 +147,10 @@
 					? `Merged ${label} into your profile.${viaNote}`
 					: `Structured from ${label}. Review fields — you can still add the other source.${viaNote}`
 			);
-		} catch {
-			error = 'Could not reach the ingest endpoint.';
+		} catch (err) {
+			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
 		} finally {
+			endImport();
 			busyAction = null;
 		}
 	}
@@ -133,10 +159,12 @@
 		busyAction = 'url';
 		error = null;
 		info = null;
+		const signal = beginImport();
 		try {
 			const res = await fetch('/api/profile/ingest-url', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
+				signal,
 				body: JSON.stringify({
 					url,
 					assist,
@@ -158,9 +186,10 @@
 						? `Merged LinkedIn / URL into your profile.${viaNote}`
 						: `Imported from URL. Review fields — add a CV export if gaps remain.${viaNote}`
 			);
-		} catch {
-			error = 'Could not reach the ingest endpoint.';
+		} catch (err) {
+			if (!isAbortError(err)) error = 'Could not reach the ingest endpoint.';
 		} finally {
+			endImport();
 			busyAction = null;
 		}
 	}
@@ -219,7 +248,7 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
-	<div class="motion-rise space-y-2">
+	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Profile</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight">
 			{profileSummaryLabel(profile)}
@@ -288,7 +317,13 @@
 	{/if}
 
 	{#if panel === 'import'}
-		<section class="space-y-6">
+		<section class="space-y-6" aria-busy={busy}>
+			{#if busy}
+				<BusyBar label="Import in progress" />
+			{/if}
+			{#if busy && importSlow}
+				<button type="button" class="btn-outline" onclick={cancelImport}>Cancel</button>
+			{/if}
 			<label class="flex items-start gap-3 text-sm text-ink">
 				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
 				<span>
@@ -453,7 +488,10 @@
 
 		<div class="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
 			<div class="space-y-8">
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-identity">
+				<section
+					class="space-y-4 border border-rule/70 p-5 sm:p-6"
+					aria-labelledby="review-identity"
+				>
 					<h2 id="review-identity" class="font-display text-xl font-semibold">Identity</h2>
 					<div class="grid gap-4 sm:grid-cols-2">
 						<label class="block space-y-1.5 sm:col-span-2">
@@ -483,7 +521,10 @@
 					</div>
 				</section>
 
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-experience">
+				<section
+					class="space-y-4 border border-rule/70 p-5 sm:p-6"
+					aria-labelledby="review-experience"
+				>
 					<h2 id="review-experience" class="font-display text-xl font-semibold">
 						Experience ({profile.experience.length})
 					</h2>
@@ -525,13 +566,18 @@
 							</label>
 						</article>
 					{:else}
-						<p class="text-sm text-ink-muted">No experience yet — import a CV or LinkedIn source.</p>
+						<p class="text-sm text-ink-muted">
+							No experience yet — import a CV or LinkedIn source.
+						</p>
 					{/each}
 				</section>
 			</div>
 
 			<div class="space-y-8">
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-education">
+				<section
+					class="space-y-4 border border-rule/70 p-5 sm:p-6"
+					aria-labelledby="review-education"
+				>
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h2 id="review-education" class="font-display text-xl font-semibold">
 							Education ({profile.education.length})
@@ -637,9 +683,13 @@
 		<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
 			<button type="button" class="btn-primary" onclick={persistEdits}>Save profile</button>
 			{#if returnTo === '/app/applications/new'}
-				<a href={resolve('/app/applications/new')} class="btn-primary no-underline">Continue to job</a>
+				<a href={resolve('/app/applications/new')} class="btn-primary no-underline"
+					>Continue to job</a
+				>
 			{/if}
-			<button type="button" class="btn-outline" onclick={() => (panel = 'import')}>Import more</button>
+			<button type="button" class="btn-outline" onclick={() => (panel = 'import')}
+				>Import more</button
+			>
 			<button type="button" class="btn-outline" onclick={resetProfile}>Clear</button>
 			<a href={resolve('/app')} class="btn-outline no-underline">Back to studio</a>
 		</div>

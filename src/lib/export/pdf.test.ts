@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
-import { buildPdfBytes, buildPdfDocument } from './pdf';
+import { buildPdfBytes } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
@@ -18,6 +19,15 @@ describe('html lines', () => {
 		const lines = htmlToLetterLines('<p><strong>Ada Lovelace</strong></p><p>Dear team,</p>');
 		expect(lines[0]).toMatchObject({ text: 'Ada Lovelace', title: true, bold: true });
 		expect(lines[1]?.text).toBe('Dear team,');
+	});
+
+	it('keeps a role together and dates on the right', () => {
+		const lines = htmlToCvLines(
+			'<div class="doc-role"><p><strong>Acme</strong><span class="doc-dates">2022 – Present</span><br>Engineer</p><ul><li>Shipped it</li></ul></div>'
+		);
+		expect(lines[0]).toMatchObject({ text: 'Acme', right: '2022 – Present', keepWithNext: true });
+		expect(lines.at(-1)?.keepWithNext).toBe(false);
+		expect(lines.some((line) => line.keepWithNext)).toBe(true);
 	});
 
 	it('keeps emphasis flags', () => {
@@ -42,12 +52,35 @@ describe('buildPdfBytes', () => {
 		expect(String.fromCharCode(bytes[0]!, bytes[1]!, bytes[2]!, bytes[3]!)).toBe('%PDF');
 	});
 
-	it('embeds Newsreader brand fonts when available', async () => {
-		const { branded, bytes } = await buildPdfDocument({
-			preset: 'letter',
-			lines: [{ text: 'Intro letter desk', title: true, bold: true }]
+	it('uses Times on the model page size, not Newsreader', async () => {
+		const us = await buildPdfBytes({
+			preset: 'cv',
+			templateId: 'harvard-college',
+			headingStyle: 'plain',
+			lines: [{ text: 'Ada Lovelace', title: true, bold: true }]
 		});
-		expect(branded).toBe(true);
-		expect(bytes.byteLength).toBeGreaterThan(1000);
+		const br = await buildPdfBytes({
+			preset: 'cv',
+			templateId: 'br-estrategico',
+			headingStyle: 'ruled',
+			lines: [
+				{ text: 'Ana', title: true, bold: true },
+				{ text: 'Experiência', heading: true, bold: true }
+			]
+		});
+		const usText = Buffer.from(us).toString('latin1');
+		const brText = Buffer.from(br).toString('latin1');
+		expect(usText).not.toContain('Newsreader');
+		expect(brText).not.toContain('Newsreader');
+		const usDoc = await PDFDocument.load(us);
+		const brDoc = await PDFDocument.load(br);
+		expect(usDoc.getPage(0).getSize()).toMatchObject({ width: 612, height: 792 });
+		expect(brDoc.getPage(0).getSize().width).toBeCloseTo(595.28, 1);
+		expect(brDoc.getPage(0).getSize().height).toBeCloseTo(841.89, 1);
+		const fontNames = [...usDoc.context.enumerateIndirectObjects()]
+			.map(([, obj]) => obj.toString())
+			.join('\n');
+		expect(fontNames).toMatch(/Times/);
+		expect(fontNames).not.toMatch(/Newsreader/);
 	});
 });

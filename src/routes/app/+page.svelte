@@ -44,7 +44,7 @@
 
 {#if ready && connection}
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
-		<div class="motion-rise space-y-3">
+		<div class="space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Studio</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
 				Your applications
@@ -66,7 +66,7 @@
 			</div>
 		</div>
 
-		<section class="motion-rise motion-rise-delay-1 space-y-4 border-t border-rule/70 pt-8">
+		<section class="space-y-4 border-t border-rule/70 pt-8">
 			<h2 class="font-display text-xl font-semibold">Recent</h2>
 			{#if !applications.length}
 				<div class="space-y-3 text-sm text-ink-muted">
