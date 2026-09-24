@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = resolve(import.meta.dirname, '../../..');
+
+function read(path: string): string {
+	return readFileSync(resolve(root, path), 'utf8');
+}
+
+function between(source: string, start: string, end: string): string {
+	const from = source.indexOf(start);
+	const to = source.indexOf(end, from + start.length);
+	expect(from).toBeGreaterThanOrEqual(0);
+	expect(to).toBeGreaterThan(from);
+	return source.slice(from, to);
+}
+
+describe('application desk tasks', () => {
+	const desk = read('src/routes/app/applications/[id]/+page.svelte');
+	const css = read('src/app.css');
+
+	it('keeps Generate off the page until the person continues', () => {
+		expect(desk).not.toContain('Approve all');
+		expect(desk).not.toContain('paper-sheet');
+		expect(desk).toContain('aria-label="Application steps"');
+		expect(desk).not.toContain('aria-hidden');
+		expect(desk.match(/<h1\b/g)).toHaveLength(1);
+
+		const facts = between(desk, 'id="facts"', 'desk-panes__primary');
+		expect(facts.match(/btn-primary/g)).toHaveLength(1);
+		expect(facts).toContain('copy.continueToGenerate');
+		expect(facts).toContain('copy.approveClaim');
+		expect(facts).toContain('copy.rejectClaim');
+		expect(facts).toContain('class="btn-outline"');
+		expect(facts).toContain('btn-secondary');
+		expect(facts).not.toContain('chip-btn-active');
+		expect(facts).not.toContain('<details');
+
+		const primaryAt = desk.indexOf('desk-panes__primary');
+		expect(desk.slice(primaryAt - 40, primaryAt)).toContain('{#if advanced}');
+		const primary = between(desk, 'desk-panes__primary', 'Back to studio');
+		expect(facts).toContain('{#if !advanced}');
+		expect(primary).toContain('id="action-error-cv"');
+		expect(primary).toContain('id="action-error-letter"');
+		expect(primary).toContain('id="generate-heading"');
+		expect(primary).toContain('id="edit-heading"');
+		expect(primary).toContain('aria-labelledby="generate-heading"');
+		expect(primary).toContain('aria-labelledby="edit-heading"');
+		expect(facts).toContain('aria-labelledby="facts-heading"');
+	});
+
+	it('leaves the empty editor without a second Generate', () => {
+		const cvEmpty = between(desk, 'The CV draft will appear here', 'Letter draft');
+		const letterEmpty = between(desk, 'The letter draft will appear here', 'Back to studio');
+		expect(cvEmpty).not.toContain('<button');
+		expect(letterEmpty).not.toContain('<button');
+		expect(desk).toContain("dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns'");
+		expect(desk).not.toContain('pane-columns');
+	});
+
+	it('uses one pane below 840px and a supporting pane from there up', () => {
+		expect(css).toContain('@media (min-width: 840px)');
+		expect(css).toContain('@media (max-width: 839px)');
+		expect(css).toContain(".desk-panes[data-pane='draft'] .desk-panes__support");
+		expect(css).toContain(".desk-panes[data-pane='facts'] .desk-panes__primary");
+		expect(css).toContain('button.desk-switch');
+		expect(css).toContain('margin-inline-start: auto');
+		expect(css).toContain('.claim-actions');
+		const actions = between(css, '.claim-actions {', '}');
+		expect(actions).toContain('gap: 8px');
+		expect(css).not.toContain('pane-columns');
+		const wide = between(css, '@media (min-width: 840px)', '@media (max-width: 839px)');
+		expect(wide).toContain('.draft-columns');
+		expect(wide).toContain('grid-template-columns: 1fr 1fr');
+	});
+});

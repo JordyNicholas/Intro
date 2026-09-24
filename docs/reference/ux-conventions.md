@@ -22,17 +22,17 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 
 Any action that **abandons in-progress work** asks once via `confirmInterrupt(reason)` (`src/lib/ux/confirm-interrupt.ts`).
 
-| Moment                                  | Example reason                                 |
-| --------------------------------------- | ---------------------------------------------- |
-| Leave new-application wizard with draft | “This application draft is not finished.”      |
-| Cancel wizard                           | Same                                           |
-| Clear / replace profile while editing   | “Clearing the profile removes imported facts.” |
-| Load John Doe sample over a profile     | “Loading the sample replaces your current…”    |
-| Overwrite generated CV / letter         | “Regenerate replaces the current draft.”       |
-| Change CV / letter model with a draft   | “Changing the model keeps the current draft…”  |
+| Moment                                  | Example reason                                   |
+| --------------------------------------- | ------------------------------------------------ |
+| Leave new-application wizard with draft | “This application draft is not finished.”        |
+| Cancel wizard                           | Same                                             |
+| Clear / replace profile while editing   | “Clearing the profile removes imported facts.”   |
+| Load John Doe sample over a profile     | “Loading the sample replaces your current…”      |
+| Overwrite generated CV / letter         | “Regenerate replaces the current draft.”         |
+| Change CV / letter model with a draft   | “Changing the model keeps the current draft…”    |
 | Change application language with drafts | “Changing language clears the company briefing…” |
-| Delete application                      | “Deleting this application removes its drafts…” |
-| Leave AI setup mid-wizard (optional)    | “AI setup is not finished.”                    |
+| Delete application                      | “Deleting this application removes its drafts…”  |
+| Leave AI setup mid-wizard (optional)    | “AI setup is not finished.”                      |
 
 Do **not** confirm:
 
@@ -87,16 +87,16 @@ Clicking a CV miniature opens a John Doe sample built with `buildCvHtml` for tha
 
 ---
 
-## Application desk (two-column)
+## Application desk (one task)
 
 Application detail (`/app/applications/[id]`) is one desk, not a dashboard:
 
-1. **Shared top** — job label, outputs, fact counts, and **one** EN/PT language control (whole pipeline).
-2. **1 · Facts** — metadata chips + narrative approve/reject; Approve all only when narrative is proposed.
-3. **2 · Generate** — CV \| letter columns (`lg:grid-cols-2` when both outputs); model pickers + generate/regenerate per column.
-4. **3 · Edit & export** — same column layout; always visible. Missing drafts show a dashed empty state with **Generate … now** (same interrupt rules as regenerate). Export buttons appear only after that column has HTML. Soft **Length** note when a CV may exceed one page (heuristic from density — no truncation).
+1. **Shared top** — job label, outputs, fact counts, and **one** EN/PT language control (whole pipeline). The step line is in the accessibility tree.
+2. **Facts, until review is finished** — a new application opens here. Job-field chips are context. Narrative claims are grouped: notes, then the company site, then LinkedIn. Each row has **Approve this claim** (outline) and **Reject this claim** (secondary). The only filled button is **Continue to generate**, and it stays disabled until every narrative claim is approved or rejected. Generate and the editors are not on this task.
+3. **After continue** — the draft is the primary pane and facts are the supporting pane. Below 840px, one pane is on screen and a control names the other. From 840px up, the facts pane sits beside the draft. CV and letter share a row only at that width, and only after both drafts exist. An empty editor says what will appear and does not contain a second Generate. A failed generate or rewrite sits on the button that failed.
+4. **Edit and export** — export buttons appear only after that column has HTML. Soft **Length** note when a CV may exceed one page (heuristic from density — no truncation). PDF and Print stay the document.
 
-Language and facts stay above the columns so neither CV nor letter owns process settings.
+Fact actions, the continue button, and the desk alert have English and Portuguese strings. Errors state the failure without an apology.
 
 ---
 
