@@ -365,15 +365,11 @@
 										>
 											<span>{i + 1}. {SECTION_LABELS[sid]}</span>
 											<span class="flex gap-2">
-												<button
-													type="button"
-													class="btn-outline min-h-8 px-2 text-sm"
-													onclick={() => moveBlank(sid, -1)}>Up</button
+												<button type="button" class="btn-outline" onclick={() => moveBlank(sid, -1)}
+													>Up</button
 												>
-												<button
-													type="button"
-													class="btn-outline min-h-8 px-2 text-sm"
-													onclick={() => moveBlank(sid, 1)}>Down</button
+												<button type="button" class="btn-outline" onclick={() => moveBlank(sid, 1)}
+													>Down</button
 												>
 											</span>
 										</li>
@@ -461,12 +457,12 @@
 												<span class="flex gap-2">
 													<button
 														type="button"
-														class="btn-outline min-h-8 px-2 text-sm"
+														class="btn-outline"
 														onclick={() => moveUpload(sid, -1)}>Up</button
 													>
 													<button
 														type="button"
-														class="btn-outline min-h-8 px-2 text-sm"
+														class="btn-outline"
 														onclick={() => moveUpload(sid, 1)}>Down</button
 													>
 												</span>
