@@ -94,6 +94,8 @@ Generate-quality Phases 1–4 and the three OOS follow-ups (studio lang, soft on
 
 Also see **Deferred — after Phases 1–4** above for older polish IDs.
 
+**Template Markdown contracts** (this track): locked schema + first-batch `INSTRUCTION.md` under `templates/` — see [`../templates/SCHEMA.md`](../templates/SCHEMA.md). JobSpec / extra grounding / fallback remains **on hold**. Next batch (Princeton / Cambridge / `stanford-email` / richer Oxford–Yale) needs sources; do not invent institutional rules.
+
 ---
 
 ## How to keep this file honest

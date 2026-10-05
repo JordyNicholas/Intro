@@ -2,6 +2,8 @@
 
 Local PDFs and exports are **structure references** for Intro’s curated templates. We map **section order, density, heading style, layout variants, and editorial `guidance`** — not sample person content.
 
+**Machine contracts** (what generate reads) live under [`../../templates/`](../../templates/) — see [`../../templates/SCHEMA.md`](../../templates/SCHEMA.md). Distill into `INSTRUCTION.md`; do not dump these PDFs into prompts.
+
 ## Files in this folder
 
 | File                                             | Maps to template id | Source                                          |

@@ -8,6 +8,8 @@ export type TailorCvContext = {
 	sectionOrder: CvSectionId[];
 	/** Editorial writing rules from the chosen CV model. */
 	templateGuidance?: string[];
+	/** Full Markdown contract body (templates/{cv}/<id>/v1/INSTRUCTION.md). */
+	templateInstruction?: string;
 	/** Explicit relationship: who is applying, to what, at which company */
 	candidateName?: string;
 	candidateHeadline?: string;
@@ -31,6 +33,7 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 	instructions: [
 		'STEP: Tailor a CV for this specific application.',
 		'You are relating three inputs: the candidate profile (draft + allowlist), the job, and the company briefing.',
+		'When templateInstruction is present, follow that Markdown contract (voice, layout rules, exemplars). templateGuidance is a short bullet fallback of the same rules.',
 		'Follow templateGuidance as editorial rules for this CV model (tone, density of bullets, section emphasis) — still never invent facts.',
 		'Emphasize experience and skills that overlap the job keywords and briefing themes — reorder and tighten; do not invent.',
 		'Write all headings and body text in lang (en or pt) only — do not mix languages.',
@@ -66,6 +69,7 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		templateName: input.templateName,
 		sectionOrder: input.sectionOrder,
 		templateGuidance: input.templateGuidance ?? [],
+		templateInstruction: input.templateInstruction ?? null,
 		relationship: {
 			candidateName: input.candidateName,
 			candidateHeadline: input.candidateHeadline,

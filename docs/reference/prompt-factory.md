@@ -77,7 +77,7 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | `revise_in_place`                                                                                                                                                                                     | yes    | `/api/revise` — TipTap selection rewrite on application edit (same allowlist grounding) |
 | Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks. |
 
-**CV model guidance:** each curated CV template carries `guidance[]` (editorial rules). `tailorCv` passes them as `templateGuidance` so the LLM follows the chosen model’s writing style — not only section order. Visual chrome (`density`, `headingStyle`) stays in HTML assembly.
+**CV / letter Markdown contracts:** curated models have `templates/{cv|letter}/<id>/v1/INSTRUCTION.md` (locked schema in `templates/SCHEMA.md`). `resolveInstruction` loads the file; tailor steps receive `templateInstruction` (Markdown body) and `templateGuidance` (bullets from `## Rules`, else TS `guidance[]`). Visual chrome (`density`, `headingStyle`) stays in HTML assembly — not in the Markdown.
 
 **Letter models:** reference-backed shapes in `src/lib/domain/letter-template.ts` (`harvard-mcs`, `stanford-career`, `oxford-traditional`, `br-formal`, `stanford-email`, `europass-motivation`). Each has `slots`, `length`, salutation/close, `targetParagraphs`, `guidance[]`, and a cited `source`. See `docs/models/letter-models.md`. Deterministic build and `tailorLetter` consume `Application.letterTemplateId`.
 

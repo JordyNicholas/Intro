@@ -21,4 +21,4 @@ Same rule as CV models: references are for **structure and editorial guidance on
 
 ## Code
 
-`src/lib/domain/letter-template.ts` · `LetterTemplatePicker` · `buildLetterDeterministic` / `tailorLetter` via `Application.letterTemplateId`.
+`src/lib/domain/letter-template.ts` · `LetterTemplatePicker` · `buildLetterDeterministic` / `tailorLetter` via `Application.letterTemplateId`. Markdown contracts: `templates/letter/<id>/v1/INSTRUCTION.md` ([SCHEMA.md](../../templates/SCHEMA.md)).

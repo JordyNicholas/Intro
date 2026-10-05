@@ -6,6 +6,8 @@ export type TailorLetterContext = {
 	templateName: string;
 	/** Editorial writing rules from the chosen letter model. */
 	templateGuidance: string[];
+	/** Full Markdown contract body (templates/{letter}/<id>/v1/INSTRUCTION.md). */
+	templateInstruction?: string;
 	length: 'standard' | 'concise' | 'brief';
 	slots: string[];
 	targetParagraphs: { min: number; max: number };
@@ -29,6 +31,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',
 		'Relate the candidate (draft + allowlist), the job, and the company briefing into a coherent formal letter body.',
+		'When templateInstruction is present, follow that Markdown contract (voice, layout rules, exemplars). templateGuidance is a short bullet fallback of the same rules.',
 		'Follow templateGuidance as editorial rules for this letter model (tone, length, emphasis) — still never invent facts.',
 		'Respect targetParagraphs min/max and the spirit of the slot order (slots) — tighten, do not invent new sections of fact.',
 		'When companyBriefing is present, use it for a grounded “why this company” angle — never invent culture or metrics beyond it.',
@@ -52,6 +55,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		templateId: input.templateId,
 		templateName: input.templateName,
 		templateGuidance: input.templateGuidance,
+		templateInstruction: input.templateInstruction ?? null,
 		length: input.length,
 		slots: input.slots,
 		targetParagraphs: input.targetParagraphs,

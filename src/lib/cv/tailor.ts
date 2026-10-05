@@ -11,6 +11,7 @@ import {
 	type BuildCvInput
 } from './build';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
+import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 
 export type TailorCvInput = BuildCvInput & {
 	approvedFacts?: CompanyFact[];
@@ -87,12 +88,14 @@ export async function tailorCv(
 	allowlist.push(...companyBriefing.themes);
 
 	try {
+		const instruction = resolveInstruction('cv', template.id);
 		const { messages, schema } = buildPrompt('tailor_cv', {
 			lang,
 			templateId: template.id,
 			templateName: template.name,
 			sectionOrder: draft.sectionOrder,
-			templateGuidance: template.guidance,
+			templateGuidance: guidanceFromInstruction('cv', template.id, template.guidance),
+			templateInstruction: instruction?.body,
 			candidateName: input.profile.identity.fullName,
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: job.jobTitle,

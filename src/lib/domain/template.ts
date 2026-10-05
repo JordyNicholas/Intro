@@ -78,6 +78,7 @@ export const ALL_SECTIONS: CvSectionId[] = [
 
 /**
  * Curated models inspired by institutional CV / resume guidance + BR market.
+ * Editorial Markdown contracts: templates/cv/<id>/v1/INSTRUCTION.md (see templates/SCHEMA.md).
  * See docs/models/README.md for copyright notes.
  */
 export const CURATED_TEMPLATES: CvTemplate[] = [
