@@ -55,12 +55,14 @@ describe('prompt factory', () => {
 			allowlist: string[];
 			templateId: string;
 			templateGuidance: string[];
+			templateInstruction: string | null;
 		};
 		expect(user.relationship.companyName).toBe('Acme');
 		expect(user.companyBriefing.summary).toMatch(/Acme/);
 		expect(user.allowlist).toContain('TypeScript');
 		expect(user.templateId).toBe('harvard-mcs');
 		expect(user.templateGuidance[0]).toMatch(/Harvard MCS/i);
+		expect(user.templateInstruction).toBeNull();
 		expect(built.schema.required).toContain('paragraphs');
 	});
 
@@ -110,12 +112,14 @@ describe('prompt factory', () => {
 			relationship: { candidateName: string };
 			companyBriefing: null;
 			templateGuidance: string[];
+			templateInstruction: string | null;
 		};
 		expect(user.templateId).toBe('harvard-college');
 		expect(user.draftSections).toHaveLength(2);
 		expect(user.relationship.candidateName).toBe('Jane Doe');
 		expect(user.companyBriefing).toBeNull();
 		expect(user.templateGuidance[0]).toMatch(/one-page/i);
+		expect(user.templateInstruction).toBeNull();
 	});
 
 	it('skips core guardrails for connection_test', () => {

@@ -172,7 +172,7 @@ src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
 
 **Wired today:** `brief_company` (inside tailor), `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
 
-**Models:** CV templates (`templateId` + `guidance[]`); letter models (`letterTemplateId` + slots/guidance) in `src/lib/domain/letter-template.ts`.
+**Models:** CV templates (`templateId` + Markdown `INSTRUCTION.md` / `guidance[]`); letter models (`letterTemplateId` + slots/guidance) in `src/lib/domain/letter-template.ts`. Contracts: `templates/SCHEMA.md`.
 
 **Post-validators (code, mandatory):** allowlist grounding checks in `briefCompany` / `tailorCv` / `tailorLetter`; deterministic fallback on failure.
 

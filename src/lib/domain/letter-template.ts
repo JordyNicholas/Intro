@@ -3,7 +3,8 @@ import * as v from 'valibot';
 /**
  * Cover-letter models — lighter twin of CV templates.
  * Editorial `guidance` + slot order + length; grounded in career-service references
- * (same institutional orbit as CV models where possible). See docs/models/letter-models.md.
+ * (same institutional orbit as CV models where possible). See docs/models/letter-models.md
+ * and templates/letter/<id>/v1/INSTRUCTION.md.
  */
 
 export const LetterSlotSchema = v.picklist([

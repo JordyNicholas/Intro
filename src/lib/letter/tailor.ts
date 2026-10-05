@@ -16,6 +16,7 @@ import { jobWithUrlHints } from '$lib/job/job-url';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
+import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 
 export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
@@ -81,11 +82,14 @@ export async function tailorLetter(
 	const { min, max } = template.targetParagraphs;
 
 	try {
+		const instruction = resolveInstruction('letter', template.id);
 		const { messages, schema } = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
 			templateName: template.name,
-			templateGuidance: template.guidance,
+			templateGuidance:
+				guidanceFromInstruction('letter', template.id, template.guidance) ?? template.guidance,
+			templateInstruction: instruction?.body,
 			length: template.length,
 			slots: template.slots,
 			targetParagraphs: template.targetParagraphs,

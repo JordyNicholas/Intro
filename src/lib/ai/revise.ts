@@ -4,6 +4,7 @@ import type { Profile } from '$lib/domain/profile';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
+import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 
 export type ReviseInPlaceInput = {
 	profile: Profile;
@@ -14,6 +15,8 @@ export type ReviseInPlaceInput = {
 	documentKind: 'letter' | 'cv';
 	selectedText: string;
 	surroundingText?: string;
+	templateId?: string;
+	letterTemplateId?: string;
 };
 
 export type ReviseInPlaceResult = {
@@ -47,11 +50,16 @@ export async function reviseInPlace(
 	allowlist.push(...(input.companyBriefing?.themes ?? []));
 
 	try {
+		const instructionKind = input.documentKind === 'cv' ? 'cv' : 'letter';
+		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
+		const instruction = resolveInstruction(instructionKind, instructionId);
 		const { messages, schema } = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
 			selectedText: selected,
 			surroundingText: input.surroundingText?.trim() || undefined,
+			templateGuidance: guidanceFromInstruction(instructionKind, instructionId),
+			templateInstruction: instruction?.body,
 			candidateName: input.profile.identity.fullName,
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: input.job.jobTitle,

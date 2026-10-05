@@ -17,6 +17,10 @@ export type ReviseInPlaceContext = {
 		toneNotes?: string;
 	};
 	allowlist: string[];
+	/** Editorial bullets from the chosen CV/letter model (optional). */
+	templateGuidance?: string[];
+	/** Full Markdown contract body when a curated INSTRUCTION.md exists. */
+	templateInstruction?: string;
 };
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
@@ -25,6 +29,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
 		'Improve clarity, formality, and fit to the job/company — do not invent facts.',
+		'When templateInstruction or templateGuidance is present, keep the rewrite in that model’s voice and layout rules.',
 		'Use only the allowlist and other fields in the user JSON. Prefer rephrasing selectedText.',
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
 		'Keep roughly the same length (±30%). Match lang (en or pt).',
@@ -53,6 +58,8 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		companyBriefing: input.companyBriefing ?? null,
 		allowlist: input.allowlist,
 		selectedText: input.selectedText,
-		surroundingText: input.surroundingText ?? null
+		surroundingText: input.surroundingText ?? null,
+		templateGuidance: input.templateGuidance ?? [],
+		templateInstruction: input.templateInstruction ?? null
 	})
 };

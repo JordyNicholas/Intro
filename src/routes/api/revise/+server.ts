@@ -70,7 +70,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			lang,
 			documentKind,
 			selectedText,
-			surroundingText: body.surroundingText
+			surroundingText: body.surroundingText,
+			templateId: application.templateId,
+			letterTemplateId: application.letterTemplateId
 		},
 		provider
 	);
