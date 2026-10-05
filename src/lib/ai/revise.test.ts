@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { reviseInPlace } from './revise';
@@ -55,7 +55,7 @@ describe('reviseInPlace', () => {
 		let userJson = '';
 		const provider: LlmProvider = {
 			id: 'noop',
-			async completeJson<T>(req) {
+			async completeJson<T>(req: CompleteJsonInput) {
 				userJson = req.messages.find((m) => m.role === 'user')?.content ?? '';
 				return {
 					text: 'At Acme Cloud I ship TypeScript systems on the billing API for Platform Engineer roles.'
