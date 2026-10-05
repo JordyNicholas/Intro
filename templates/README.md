@@ -40,7 +40,7 @@ Visual layout (paper size, margins, heading rules, CSS) is **not** specified her
 - Yale cover letter — no letter model yet
 - Richer Oxford / Yale — need a local PDF or a longer public-page distill
 
-JobSpec / grounding / fallback remains on hold.
+JobSpec is derived in application code (`src/lib/job/job-spec.ts`) and passed to tailor prompts beside `templateInstruction`. Do not add a JobSpec heading here. Extra grounding / wizard-default fallback remains on hold.
 
 ## Copyright
 

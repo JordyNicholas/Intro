@@ -133,6 +133,8 @@ describe('tailor prompts consume templateInstruction', () => {
 		};
 		expect(user.templateInstruction).toMatch(/## Voice \/ language/);
 		expect(user.templateGuidance[0]).toMatch(/Resumo/i);
+		expect(built.messages[0]?.content).toMatch(/jobSpec/i);
+		expect((JSON.parse(built.messages[1]!.content) as { jobSpec: unknown }).jobSpec).toBeNull();
 	});
 
 	it('includes the Markdown contract on tailor_letter', () => {

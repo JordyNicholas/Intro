@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { reviseInPlace } from './revise';
@@ -49,6 +49,40 @@ describe('reviseInPlace', () => {
 		);
 		expect(result.via).toBe('unchanged');
 		expect(result.fallbackReason).toBe('no_provider');
+	});
+
+	it('passes jobSpec into the prompt beside the allowlist', async () => {
+		let userJson = '';
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>(req: CompleteJsonInput) {
+				userJson = req.messages.find((m) => m.role === 'user')?.content ?? '';
+				return {
+					text: 'At Acme Cloud I ship TypeScript systems on the billing API for Platform Engineer roles.'
+				} as T;
+			}
+		};
+		await reviseInPlace(
+			{
+				profile,
+				job: {
+					...job,
+					rawText: 'Platform Engineer\nRequirements:\n- TypeScript\n- AWS\n'
+				},
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+			},
+			provider
+		);
+		const user = JSON.parse(userJson) as {
+			jobSpec: { keywords: string[]; mustHave: string[]; excerpt: string };
+			allowlist: string[];
+		};
+		expect(user.jobSpec.mustHave.some((item) => /typescript|aws/i.test(item))).toBe(true);
+		expect(user.jobSpec.excerpt).not.toMatch(/this button/i);
+		expect(user.allowlist.join('\n')).not.toMatch(/Invented Corp/);
 	});
 
 	it('rewrites when LLM output is grounded', async () => {

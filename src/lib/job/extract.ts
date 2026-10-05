@@ -1,53 +1,11 @@
 import { cryptoRandomId } from '$lib/domain/profile';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyJobTarget } from '$lib/domain/application';
+import { buildJobSpec } from '$lib/job/job-spec';
 import { clipAtWord } from '$lib/text/clip';
 import { companyFromJobUrl, looksLikeJsShell, titleFromJobUrl } from '$lib/job/job-url';
 
 const TITLE_HINTS = /(?:job title|position|role)\s*[:\-–—]\s*(.+)/i;
-
-const STOP = new Set([
-	'and',
-	'the',
-	'with',
-	'for',
-	'you',
-	'your',
-	'our',
-	'will',
-	'are',
-	'this',
-	'that',
-	'from',
-	'have',
-	'has',
-	'job',
-	'role',
-	'team',
-	'work',
-	'experience',
-	'years',
-	'ability',
-	'strong',
-	'using',
-	'etc',
-	'para',
-	'somos',
-	'aqui',
-	'como',
-	'mais',
-	'essa',
-	'esse',
-	'esta',
-	'este',
-	'isso',
-	'nossa',
-	'nosso',
-	'pela',
-	'pelo',
-	'uma',
-	'que'
-]);
 
 /**
  * Whole words only. Substring cues treated "followers" as "we".
@@ -74,20 +32,6 @@ function firstNonEmpty(...vals: (string | undefined)[]): string | undefined {
 		if (t) return t;
 	}
 	return undefined;
-}
-
-function extractKeywords(text: string): string[] {
-	const words = text
-		.toLowerCase()
-		.replace(/[^a-z0-9+#.\s-]/g, ' ')
-		.split(/\s+/)
-		.filter((w) => w.length > 2 && !STOP.has(w));
-	const freq = new Map<string, number>();
-	for (const w of words) freq.set(w, (freq.get(w) ?? 0) + 1);
-	return [...freq.entries()]
-		.sort((a, b) => b[1] - a[1])
-		.slice(0, 12)
-		.map(([w]) => w);
 }
 
 function looksLikeTitle(line: string): boolean {
@@ -271,19 +215,16 @@ export function extractJobFromText(
 		}
 	}
 
-	return emptyJobTarget({
+	const job = emptyJobTarget({
 		source: options.source,
 		url: options.url,
 		rawText: text,
 		jobTitle: firstNonEmpty(jobTitle),
 		companyName: firstNonEmpty(companyName),
 		location: firstNonEmpty(location),
-		keywords: (() => {
-			const fromText = extractKeywords(text);
-			if (fromText.length) return fromText;
-			return jobTitle ? extractKeywords(jobTitle) : [];
-		})()
+		keywords: []
 	});
+	return { ...job, keywords: buildJobSpec(job).keywords };
 }
 
 export function factsFromJob(job: JobTarget): CompanyFact[] {

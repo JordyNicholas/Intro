@@ -1,3 +1,4 @@
+import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
 export type TailorLetterContext = {
@@ -16,6 +17,8 @@ export type TailorLetterContext = {
 	jobTitle?: string;
 	companyName?: string;
 	jobKeywords?: string[];
+	/** Derived posting overlap — beside templateInstruction; not a candidate allowlist. */
+	jobSpec?: JobSpec;
 	companyBriefing?: {
 		summary: string;
 		themes: string[];
@@ -32,6 +35,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		'STEP: Tailor a cover letter for this specific application.',
 		'Relate the candidate (draft + allowlist), the job, and the company briefing into a coherent formal letter body.',
 		'When templateInstruction is present, follow that Markdown contract (voice, layout rules, exemplars). templateGuidance is a short bullet fallback of the same rules.',
+		'Use jobSpec for overlap with the posting (keywords, mustHave, excerpt). Use templateInstruction for voice and layout. Never treat mustHave as a fact about the candidate.',
 		'Follow templateGuidance as editorial rules for this letter model (tone, length, emphasis) — still never invent facts.',
 		'Respect targetParagraphs min/max and the spirit of the slot order (slots) — tighten, do not invent new sections of fact.',
 		'When companyBriefing is present, use it for a grounded “why this company” angle — never invent culture or metrics beyond it.',
@@ -56,6 +60,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		templateName: input.templateName,
 		templateGuidance: input.templateGuidance,
 		templateInstruction: input.templateInstruction ?? null,
+		jobSpec: input.jobSpec ?? null,
 		length: input.length,
 		slots: input.slots,
 		targetParagraphs: input.targetParagraphs,

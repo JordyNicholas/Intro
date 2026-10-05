@@ -1,3 +1,4 @@
+import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
 export type ReviseInPlaceContext = {
@@ -11,6 +12,8 @@ export type ReviseInPlaceContext = {
 	jobTitle?: string;
 	companyName?: string;
 	jobKeywords?: string[];
+	/** Derived posting overlap — beside templateInstruction; not a candidate allowlist. */
+	jobSpec?: JobSpec;
 	companyBriefing?: {
 		summary: string;
 		themes: string[];
@@ -30,6 +33,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
 		'Improve clarity, formality, and fit to the job/company — do not invent facts.',
 		'When templateInstruction or templateGuidance is present, keep the rewrite in that model’s voice and layout rules.',
+		'Use jobSpec for overlap with the posting (keywords, mustHave, excerpt). Use templateInstruction for voice and layout. Never treat mustHave as a fact about the candidate.',
 		'Use only the allowlist and other fields in the user JSON. Prefer rephrasing selectedText.',
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
 		'Keep roughly the same length (±30%). Match lang (en or pt).',
@@ -60,6 +64,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		selectedText: input.selectedText,
 		surroundingText: input.surroundingText ?? null,
 		templateGuidance: input.templateGuidance ?? [],
-		templateInstruction: input.templateInstruction ?? null
+		templateInstruction: input.templateInstruction ?? null,
+		jobSpec: input.jobSpec ?? null
 	})
 };
