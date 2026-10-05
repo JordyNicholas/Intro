@@ -56,6 +56,7 @@ describe('prompt factory', () => {
 			templateId: string;
 			templateGuidance: string[];
 			templateInstruction: string | null;
+			jobSpec: { keywords: string[]; mustHave: string[]; excerpt: string } | null;
 		};
 		expect(user.relationship.companyName).toBe('Acme');
 		expect(user.companyBriefing.summary).toMatch(/Acme/);
@@ -63,6 +64,7 @@ describe('prompt factory', () => {
 		expect(user.templateId).toBe('harvard-mcs');
 		expect(user.templateGuidance[0]).toMatch(/Harvard MCS/i);
 		expect(user.templateInstruction).toBeNull();
+		expect(user.jobSpec).toBeNull();
 		expect(built.schema.required).toContain('paragraphs');
 	});
 
@@ -106,6 +108,10 @@ describe('prompt factory', () => {
 		});
 		expect(built.step).toBe('tailor_cv');
 		expect(built.messages[0]?.content).toMatch(/templateGuidance/i);
+		expect(built.messages[0]?.content).toMatch(/jobSpec/i);
+		expect(built.messages[0]?.content).toMatch(
+			/Never treat mustHave as a fact about the candidate/i
+		);
 		const user = JSON.parse(built.messages[1]!.content) as {
 			templateId: string;
 			draftSections: unknown[];
@@ -113,6 +119,7 @@ describe('prompt factory', () => {
 			companyBriefing: null;
 			templateGuidance: string[];
 			templateInstruction: string | null;
+			jobSpec: { keywords: string[]; mustHave: string[]; excerpt: string } | null;
 		};
 		expect(user.templateId).toBe('harvard-college');
 		expect(user.draftSections).toHaveLength(2);
@@ -120,13 +127,14 @@ describe('prompt factory', () => {
 		expect(user.companyBriefing).toBeNull();
 		expect(user.templateGuidance[0]).toMatch(/one-page/i);
 		expect(user.templateInstruction).toBeNull();
+		expect(user.jobSpec).toBeNull();
 	});
 
 	it('skips core guardrails for connection_test', () => {
 		const built = buildPrompt('connection_test', {});
 		expect(built.messages[0]?.content).not.toContain('Never invent employers');
 		expect(built.messages[0]?.content).not.toContain(PRODUCT_PREFACE.slice(0, 30));
-		expect(built.messages[0]?.content).toMatch(/\{\"ok\":true\}/);
+		expect(built.messages[0]?.content).toMatch(/\{"ok":true\}/);
 		expect(built.messages[0]?.content).toMatch(/connection probe/i);
 	});
 
@@ -154,12 +162,77 @@ describe('prompt factory', () => {
 		expect(built.step).toBe('revise_in_place');
 		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
 		expect(built.messages[0]?.content).toMatch(/Rewrite ONLY/i);
+		expect(built.messages[0]?.content).toMatch(/jobSpec/i);
 		const user = JSON.parse(built.messages[1]!.content) as {
 			selectedText: string;
 			allowlist: string[];
+			jobSpec: unknown;
 		};
 		expect(user.selectedText).toMatch(/Acme/);
 		expect(user.allowlist).toContain('TypeScript');
+		expect(user.jobSpec).toBeNull();
 		expect(built.schema.required).toContain('text');
+	});
+
+	it('passes jobSpec beside templateInstruction on tailor and revise steps', () => {
+		const jobSpec = {
+			keywords: ['java', 'spring'],
+			mustHave: ['Java', 'Spring Boot'],
+			excerpt: 'Requirements: Java and Spring Boot.'
+		};
+		const cv = buildPrompt('tailor_cv', {
+			lang: 'pt' as const,
+			templateId: 'br-estrategico',
+			templateName: 'Currículo Estratégico (BR)',
+			sectionOrder: ['experience'] as const,
+			templateInstruction: '## Voice / language\nFormal.',
+			allowlist: ['PHP'],
+			headerLines: ['Jane Doe'],
+			draftSections: [{ id: 'experience' as const, heading: 'Experiência', body: 'PHP' }],
+			jobSpec
+		});
+		expect(cv.messages[0]?.content).toMatch(/templateInstruction/i);
+		expect(cv.messages[0]?.content).toMatch(/Never treat mustHave as a fact about the candidate/i);
+		const cvUser = JSON.parse(cv.messages[1]!.content) as {
+			templateInstruction: string;
+			jobSpec: typeof jobSpec;
+		};
+		expect(cvUser.templateInstruction).toMatch(/## Voice \/ language/);
+		expect(cvUser.jobSpec).toEqual(jobSpec);
+
+		const letter = buildPrompt('tailor_letter', {
+			lang: 'en' as const,
+			templateId: 'harvard-mcs',
+			templateName: 'Harvard MCS',
+			templateGuidance: ['concise'],
+			templateInstruction: '## Rules\n- avoid flowery language',
+			length: 'standard' as const,
+			slots: ['opening'],
+			targetParagraphs: { min: 3, max: 5 },
+			allowlist: ['Acme'],
+			draftParagraphs: ['I am writing to apply for Engineer at Acme.'],
+			jobSpec
+		});
+		const letterUser = JSON.parse(letter.messages[1]!.content) as {
+			templateInstruction: string;
+			jobSpec: typeof jobSpec;
+		};
+		expect(letterUser.templateInstruction).toMatch(/avoid flowery language/i);
+		expect(letterUser.jobSpec.mustHave).toContain('Spring Boot');
+
+		const revise = buildPrompt('revise_in_place', {
+			lang: 'en' as const,
+			documentKind: 'cv' as const,
+			selectedText: 'Built APIs at Acme.',
+			allowlist: ['Acme'],
+			templateInstruction: '## Rules\n- one-page',
+			jobSpec
+		});
+		const reviseUser = JSON.parse(revise.messages[1]!.content) as {
+			templateInstruction: string;
+			jobSpec: typeof jobSpec;
+		};
+		expect(reviseUser.templateInstruction).toMatch(/## Rules/);
+		expect(reviseUser.jobSpec.excerpt).toMatch(/Spring Boot/);
 	});
 });

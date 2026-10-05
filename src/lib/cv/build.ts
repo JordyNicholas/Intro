@@ -4,9 +4,11 @@ import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
 import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
 import { jobWithUrlHints } from '$lib/job/job-url';
+import { buildJobSpec } from '$lib/job/job-spec';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
+import { foldToken } from '$lib/text/fold';
 import { unglueSkillCategories } from '$lib/text/skills';
 import { repairSplitSummary, splitSentences } from '$lib/text/summary';
 
@@ -44,26 +46,29 @@ function wrapCvSheet(template: CvTemplate, inner: string): string {
 	return `<div class="${classes}" data-template-id="${escapeHtml(template.id)}" data-cv-density="${density}" data-cv-heading="${headingStyle}" data-cv-layout="${layout}" style="${densityStyle(density)}">${inner}</div>`;
 }
 
-function scoreBullet(bullet: string, job: JobTarget | null): number {
-	if (!job?.keywords.length) return 0;
-	const lower = bullet.toLowerCase();
-	return job.keywords.reduce((n, k) => (lower.includes(k.toLowerCase()) ? n + 1 : n), 0);
+function scoreBullet(bullet: string, terms: string[]): number {
+	if (!terms.length) return 0;
+	const hay = foldToken(bullet.toLowerCase());
+	return terms.reduce((n, k) => (hay.includes(foldToken(k.toLowerCase())) ? n + 1 : n), 0);
 }
 
-/** Reorder experience bullets / skills by job keyword overlap — never invents text. */
+/** Reorder experience bullets / skills by job keyword + mustHave overlap — never invents text. */
 export function emphasizeProfileForJob(profile: Profile, job: JobTarget | null): Profile {
 	if (!job) return profile;
+	const spec = buildJobSpec(job);
+	const terms = [...spec.keywords, ...spec.mustHave];
+	if (!terms.length) return profile;
 	return {
 		...profile,
 		experience: profile.experience.map((exp) => ({
 			...exp,
-			bullets: [...exp.bullets].sort((a, b) => scoreBullet(b, job) - scoreBullet(a, job))
+			bullets: [...exp.bullets].sort((a, b) => scoreBullet(b, terms) - scoreBullet(a, terms))
 		})),
 		leadership: (profile.leadership ?? []).map((exp) => ({
 			...exp,
-			bullets: [...exp.bullets].sort((a, b) => scoreBullet(b, job) - scoreBullet(a, job))
+			bullets: [...exp.bullets].sort((a, b) => scoreBullet(b, terms) - scoreBullet(a, terms))
 		})),
-		skills: [...profile.skills].sort((a, b) => scoreBullet(b, job) - scoreBullet(a, job))
+		skills: [...profile.skills].sort((a, b) => scoreBullet(b, terms) - scoreBullet(a, terms))
 	};
 }
 

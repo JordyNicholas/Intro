@@ -1,4 +1,5 @@
 import type { CvSectionId } from '$lib/domain/template';
+import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
 export type TailorCvContext = {
@@ -16,6 +17,8 @@ export type TailorCvContext = {
 	jobTitle?: string;
 	companyName?: string;
 	jobKeywords?: string[];
+	/** Derived posting overlap — beside templateInstruction; not a candidate allowlist. */
+	jobSpec?: JobSpec;
 	/** Intermediate briefing from brief_company (may be empty). */
 	companyBriefing?: {
 		summary: string;
@@ -34,8 +37,9 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		'STEP: Tailor a CV for this specific application.',
 		'You are relating three inputs: the candidate profile (draft + allowlist), the job, and the company briefing.',
 		'When templateInstruction is present, follow that Markdown contract (voice, layout rules, exemplars). templateGuidance is a short bullet fallback of the same rules.',
+		'Use jobSpec for overlap with the posting (keywords, mustHave, excerpt). Use templateInstruction for voice and layout. Never treat mustHave as a fact about the candidate.',
 		'Follow templateGuidance as editorial rules for this CV model (tone, density of bullets, section emphasis) — still never invent facts.',
-		'Emphasize experience and skills that overlap the job keywords and briefing themes — reorder and tighten; do not invent.',
+		'Emphasize experience and skills that overlap jobSpec.mustHave, job keywords, and briefing themes — reorder and tighten; do not invent.',
 		'Write all headings and body text in lang (en or pt) only — do not mix languages.',
 		'Keep each bullet as one complete sentence on a single "- " line; do not soft-wrap mid-bullet across lines.',
 		'Use formal professional wording. Keep the template section order.',
@@ -70,6 +74,7 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		sectionOrder: input.sectionOrder,
 		templateGuidance: input.templateGuidance ?? [],
 		templateInstruction: input.templateInstruction ?? null,
+		jobSpec: input.jobSpec ?? null,
 		relationship: {
 			candidateName: input.candidateName,
 			candidateHeadline: input.candidateHeadline,

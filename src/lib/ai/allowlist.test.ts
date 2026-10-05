@@ -47,6 +47,7 @@ describe('allowlistFromProfileJobFacts', () => {
 		expect(list).toContain('Shipped the billing API');
 		expect(list).toContain('Acme Cloud builds data platforms.');
 		expect(list).not.toContain('Mars colony');
+		expect(list.some((item) => item.includes(job.rawText) && item.length > 40)).toBe(false);
 	});
 });
 

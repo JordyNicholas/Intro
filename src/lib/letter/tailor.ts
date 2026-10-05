@@ -17,6 +17,7 @@ import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowli
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
+import { buildJobSpec } from '$lib/job/job-spec';
 
 export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
@@ -83,6 +84,7 @@ export async function tailorLetter(
 
 	try {
 		const instruction = resolveInstruction('letter', template.id);
+		const jobSpec = buildJobSpec(job);
 		const { messages, schema } = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
@@ -97,7 +99,8 @@ export async function tailorLetter(
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: job.jobTitle,
 			companyName: job.companyName,
-			jobKeywords: job.keywords,
+			jobKeywords: jobSpec.keywords,
+			jobSpec,
 			companyBriefing: {
 				summary: companyBriefing.summary,
 				themes: companyBriefing.themes,

@@ -58,7 +58,7 @@ extract_job + extract_company  →  proposed facts (user approves)
         ↓
 brief_company  →  CompanyBriefing (summary + themes)
         ↓
-tailor_cv  /  tailor_letter  (relationship + briefing + allowlist)
+tailor_cv  /  tailor_letter  (relationship + briefing + allowlist + jobSpec + templateInstruction)
 ```
 
 Each step feeds the next. Tailor steps consume the briefing; they do not invent a company story.
@@ -78,6 +78,8 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | Both tailor paths: **LLM when connection is ready**, else deterministic fallback. Allowlist from profile + job + approved facts (`src/lib/ai/allowlist.ts`). Briefing uses the same grounding checks. |
 
 **CV / letter Markdown contracts:** curated models have `templates/{cv|letter}/<id>/v1/INSTRUCTION.md` (locked schema in `templates/SCHEMA.md`). `resolveInstruction` loads the file; tailor steps receive `templateInstruction` (Markdown body) and `templateGuidance` (bullets from `## Rules`, else TS `guidance[]`). Visual chrome (`density`, `headingStyle`) stays in HTML assembly — not in the Markdown.
+
+**JobSpec (posting overlap):** `buildJobSpec(job)` (`src/lib/job/job-spec.ts`) derives `{ keywords, mustHave, excerpt }` from `JobTarget.rawText` (accent-folded keywords, PT/EN stopwords, ~1000-char excerpt). `tailor_cv`, `tailor_letter`, and `revise_in_place` receive `jobSpec` **beside** `templateInstruction`. Use JobSpec for overlap; never treat `mustHave` as a candidate fact; do not put JobSpec in `INSTRUCTION.md`. Claim allowlist is unchanged (profile + job fields/keywords + approved facts + briefing) — JD vocabulary as grounding is a later slice.
 
 **Letter models:** reference-backed shapes in `src/lib/domain/letter-template.ts` (`harvard-mcs`, `stanford-career`, `oxford-traditional`, `br-formal`, `stanford-email`, `europass-motivation`). Each has `slots`, `length`, salutation/close, `targetParagraphs`, `guidance[]`, and a cited `source`. See `docs/models/letter-models.md`. Deterministic build and `tailorLetter` consume `Application.letterTemplateId`.
 

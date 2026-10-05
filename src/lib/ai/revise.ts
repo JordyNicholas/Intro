@@ -5,6 +5,7 @@ import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
+import { buildJobSpec } from '$lib/job/job-spec';
 
 export type ReviseInPlaceInput = {
 	profile: Profile;
@@ -53,6 +54,7 @@ export async function reviseInPlace(
 		const instructionKind = input.documentKind === 'cv' ? 'cv' : 'letter';
 		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
 		const instruction = resolveInstruction(instructionKind, instructionId);
+		const jobSpec = buildJobSpec(input.job);
 		const { messages, schema } = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
@@ -64,7 +66,8 @@ export async function reviseInPlace(
 			candidateHeadline: input.profile.identity.headline,
 			jobTitle: input.job.jobTitle,
 			companyName: input.job.companyName,
-			jobKeywords: input.job.keywords,
+			jobKeywords: jobSpec.keywords,
+			jobSpec,
 			companyBriefing: input.companyBriefing
 				? {
 						summary: input.companyBriefing.summary,

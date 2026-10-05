@@ -6,6 +6,7 @@ import type { Profile } from '$lib/domain/profile';
 import { jobWithUrlHints } from '$lib/job/job-url';
 import { isLabeledMetadataClaim } from '$lib/text/claims';
 import { clipAtWord } from '$lib/text/clip';
+import { foldToken } from '$lib/text/fold';
 
 const THEME_STOP = new Set([
 	'the',
@@ -80,10 +81,6 @@ const THEME_STOP = new Set([
 	'pt',
 	'en'
 ]);
-
-function foldToken(word: string): string {
-	return word.normalize('NFD').replace(/\p{M}/gu, '');
-}
 
 function usableClaims(facts: CompanyFact[]): string[] {
 	return (

@@ -225,6 +225,37 @@ describe('buildCvHtml', () => {
 			])
 		);
 	});
+
+	it('reorders bullets that mention mustHave even when stored keywords are stopwords', () => {
+		const noisyJob: JobTarget = {
+			source: 'paste',
+			rawText: `Backend Engineer
+Requisitos:
+- Spring Boot
+- Kafka
+`,
+			jobTitle: 'Backend Engineer',
+			keywords: ['com', 'ncia']
+		};
+		const mixed: Profile = {
+			...profile,
+			experience: [
+				{
+					id: 'e1',
+					title: 'Engineer',
+					company: 'Acme Cloud',
+					start: '2022',
+					end: 'Present',
+					bullets: [
+						'Mentored weekend workshops for newcomers',
+						'Implemented Spring Boot APIs for partner integrations'
+					]
+				}
+			]
+		};
+		const emphasized = emphasizeProfileForJob(mixed, noisyJob);
+		expect(emphasized.experience[0]?.bullets[0]).toMatch(/Spring Boot/);
+	});
 });
 
 describe('renderSkillsHtml', () => {
