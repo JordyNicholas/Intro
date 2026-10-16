@@ -100,7 +100,7 @@ MIT — see [LICENSE](LICENSE).
 
 Issues and pull requests are welcome on this repository.
 
-Report security-sensitive findings privately via **GitHub Security Advisories** on this repository (Security → Advisories → Report a vulnerability). Do not open a public issue for vulnerabilities.
+Report security-sensitive findings privately via **GitHub Security Advisories** on this repository (Security → Advisories → Report a vulnerability). Do not open a public issue for vulnerabilities. Policy: [SECURITY.md](SECURITY.md).
 
 ---
 

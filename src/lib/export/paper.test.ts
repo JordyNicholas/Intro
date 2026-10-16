@@ -50,7 +50,7 @@ describe('DOCX page setup', () => {
 		expect(page.margin.left).toBe(1080);
 		const bytes = await Packer.toBuffer(
 			createCvDocument(
-				'<div data-template-id="br-estrategico" data-cv-density="balanced"><h1>Ana</h1><h2>Experiência</h2><p>Coforge</p></div>'
+				'<div data-template-id="br-estrategico" data-cv-density="balanced"><h1>Ana</h1><h2>Experiência</h2><p>Empresa Exemplo</p></div>'
 			)
 		);
 		const xml = documentXml(Buffer.from(bytes));

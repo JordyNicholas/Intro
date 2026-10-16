@@ -31,7 +31,7 @@ English, Portuguese
 const PT_CV = `
 Maria Exemplo
 Engenheira de Software Pleno
-+55 11 91234-5678 · maria.exemplo@example.com · Campinas, São Paulo, Brasil
++55 00 55500-0199 · maria.exemplo@example.com · Campinas, São Paulo, Brasil
 linkedin.com/in/maria-exemplo · github.com/maria-exemplo
 RESUMO
 Engenheira de Software orientada a resultados, com formação em Engenharia da Computação.
@@ -39,24 +39,24 @@ COMPETÊNCIAS TÉCNICAS
 Tecnologias TypeScript, JavaScript, Node.js, React, AWS SDK
 Bancos de Dados PostgreSQL, DynamoDB
 EXPERIÊNCIA PROFISSIONAL
-Northwind Labs jun/2026 – Atual
-Junior Associate – Engineering
+Empresa Exemplo jan/2023 – Atual
+Engenheira de Software
 Campinas, SP
 Desenvolveu um pipeline seguro de exportação de dados com AWS Lambda.
 Tecnologias: TypeScript, Node.js
-Acme Cloud set/2025 – jun/2026
-Software Development Specialist
+Labs Exemplo Ltda. mar/2020 – dez/2022
+Desenvolvedora Pleno
 Campinas, São Paulo, Brasil
 Arquitetou e manteve aplicações cloud distribuídas.
 FORMAÇÃO ACADÊMICA
-Pós-graduação Lato Sensu, Engenharia de Software – Example University (2024 – 2025)
+Pós-graduação Lato Sensu, Engenharia de Software – Universidade Exemplo (2022 – 2023)
 Bacharelado, Engenharia da Computação – Instituto Exemplo / Centro Universitário de Exemplo
-(2019 – 2023)
-General Standard Course (C1 English) – Example College, Liverpool (2023)
-Técnico em Informática – Escola Técnica de Exemplo (2015 – 2016)
+(2016 – 2020)
+Curso de Inglês C1 – Colégio Exemplo (2021)
+Técnico em Informática – Escola Técnica de Exemplo (2014 – 2015)
 CERTIFICAÇÕES
-AWS Certified Cloud Practitioner – AWS (2024)
-Gen AI Training Path – Coursera, em colaboração com Google e Amazon (2025)
+Certified Cloud Foundations – Example Cloud (2022)
+Trilha de Computação Aplicada – Plataforma Exemplo (2023)
 `;
 
 describe('structureProfileFromText', () => {
@@ -87,21 +87,19 @@ describe('structureProfileFromText', () => {
 
 		expect(profile.identity.fullName).toMatch(/Maria Exemplo/i);
 		expect(profile.identity.email).toMatch(/maria\.exemplo@example.com/i);
-		expect(profile.identity.phone).toMatch(/91234/);
-		expect(profile.identity.phone).not.toMatch(/^1234$/);
+		expect(profile.identity.phone).toMatch(/55500/);
+		expect(profile.identity.phone).not.toMatch(/^5500$/);
 		expect(profile.identity.location).toMatch(/Campinas/i);
 		expect(profile.summary).toMatch(/Engenheira de Software/i);
 		expect(profile.experience.length).toBeGreaterThanOrEqual(2);
-		expect(profile.experience[0]?.company).toMatch(/Northwind Labs/i);
-		expect(profile.experience[0]?.title).toMatch(/Junior Associate/i);
+		expect(profile.experience[0]?.company).toMatch(/Empresa Exemplo/i);
+		expect(profile.experience[0]?.title).toMatch(/Engenheira de Software/i);
 		expect(profile.education.length).toBeGreaterThanOrEqual(3);
-		expect(profile.education.some((e) => /Example University/i.test(e.school ?? ''))).toBe(true);
+		expect(profile.education.some((e) => /Universidade Exemplo/i.test(e.school ?? ''))).toBe(true);
 		expect(profile.education.every((e) => !(e.school ?? '').endsWith('('))).toBe(true);
 		expect(profile.links.some((l) => /linkedin\.com\/in\/maria-exemplo/i.test(l))).toBe(true);
 		expect(profile.links.some((l) => /github\.com\/maria-exemplo/i.test(l))).toBe(true);
-		expect(profile.certifications?.some((c) => /AWS Certified Cloud Practitioner/i.test(c))).toBe(
-			true
-		);
+		expect(profile.certifications?.some((c) => /Certified Cloud Foundations/i.test(c))).toBe(true);
 		expect(profile.skills.some((s) => /TypeScript/i.test(s))).toBe(true);
 		expect(profile.skills.some((s) => /^Tecnologias:/i.test(s))).toBe(true);
 		expect(profile.skills.some((s) => s === 'Tecnologias TypeScript')).toBe(false);
