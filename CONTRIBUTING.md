@@ -64,7 +64,7 @@ Use GitHub Issues with:
 - Steps to reproduce
 - OS / browser or desktop, and whether AI assist was enabled
 
-Security-sensitive findings: prefer email to the maintainer (see README contact) rather than a public issue.
+Security-sensitive findings: report privately via GitHub Security Advisories on this repository (see README). Do not open a public issue.
 
 ## Code of conduct
 

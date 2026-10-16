@@ -54,14 +54,14 @@ See **[docs/HOWTO.md](docs/HOWTO.md)** for a full walkthrough (users) and **[CON
 
 ## Documentation
 
-| Audience         | Start here                                                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Users**        | [How to use Intro](docs/HOWTO.md) · [CLI providers](docs/howto/cli-providers.md)                                                                            |
-| **Contributors** | [Contributing](CONTRIBUTING.md) · [docs index](docs/README.md)                                                                                              |
-| **Architecture** | [Solution design](docs/design/SOLUTION_DESIGN.md) · [Stack](docs/design/STACK.md)                                                                           |
+| Audience         | Start here                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Users**        | [How to use Intro](docs/HOWTO.md) · [CLI providers](docs/howto/cli-providers.md)                                                                                                                        |
+| **Contributors** | [Contributing](CONTRIBUTING.md) · [docs index](docs/README.md)                                                                                                                                          |
+| **Architecture** | [Solution design](docs/design/SOLUTION_DESIGN.md) · [Stack](docs/design/STACK.md)                                                                                                                       |
 | **AI**           | [Connection wizard](docs/reference/ai-connection.md) · [Integration](docs/reference/ai-integration.md) · [CLI how-to](docs/howto/cli-providers.md) · [Prompt factory](docs/reference/prompt-factory.md) |
-| **Desktop**      | [Packaging](docs/reference/desktop-packaging.md) · [src-tauri/README](src-tauri/README.md)                                                                  |
-| **Status**       | [Roadmap](docs/ROADMAP.md)                                                                                                                                  |
+| **Desktop**      | [Packaging](docs/reference/desktop-packaging.md) · [src-tauri/README](src-tauri/README.md)                                                                                                              |
+| **Status**       | [Roadmap](docs/ROADMAP.md)                                                                                                                                                                              |
 
 ---
 
@@ -96,17 +96,11 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-## Contact & maintainer
+## Contact & security
 
-Built and maintained by **Jordy Nicholas**.
+Issues and pull requests are welcome on this repository.
 
-|          |                                                                              |
-| -------- | ---------------------------------------------------------------------------- |
-| GitHub   | [github.com/JordyNicholas](https://github.com/JordyNicholas)                 |
-| LinkedIn | [linkedin.com/in/jordy-nicholas](https://www.linkedin.com/in/jordy-nicholas) |
-| Email    | [jordyncdasilva@live.com](mailto:jordyncdasilva@live.com)                    |
-
-Issues and pull requests are welcome on this repository. For private questions, LinkedIn or email is fine.
+Report security-sensitive findings privately via **GitHub Security Advisories** on this repository (Security → Advisories → Report a vulnerability). Do not open a public issue for vulnerabilities.
 
 ---
 
