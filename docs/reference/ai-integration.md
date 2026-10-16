@@ -9,15 +9,15 @@ Product UX for choosing a connection lives in `ai-connection.md`. This page is t
 
 ## What is wired today
 
-| Kind   | Provider   | Status                                                          |
-| ------ | ---------- | --------------------------------------------------------------- |
-| API    | Gemini     | Wired (`completeJson` + connection test)                        |
-| API    | OpenAI     | Wired (Chat Completions + `json_object`)                        |
-| API    | OpenRouter | Wired (OpenAI-compatible + attribution headers)                 |
-| Local  | Ollama     | Wired (`/api/tags` probe + `/api/chat` JSON)                    |
+| Kind   | Provider                      | Status                                                                                                                |
+| ------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| API    | Gemini                        | Wired (`completeJson` + connection test)                                                                              |
+| API    | OpenAI                        | Wired (Chat Completions + `json_object`)                                                                              |
+| API    | OpenRouter                    | Wired (OpenAI-compatible + attribution headers)                                                                       |
+| Local  | Ollama                        | Wired (`/api/tags` probe + `/api/chat` JSON)                                                                          |
 | CLI    | Cursor / Gemini / Claude Code | Desktop when `INTRO_DESKTOP=1` / Tauri; else `external_blocked`. Cursor can list models via `GET /api/ai/cli-models`. |
-| Manual | —          | Works; deterministic generate (no LLM)                          |
-| Test   | `noop`     | Fixtures / unit tests only                                      |
+| Manual | —                             | Works; deterministic generate (no LLM)                                                                                |
+| Test   | `noop`                        | Fixtures / unit tests only                                                                                            |
 
 Runtime path: wizard → `POST /api/ai/test` → `testConnection` → `resolveProvider` → adapter (`src/lib/ai/`).
 

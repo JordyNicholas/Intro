@@ -8,12 +8,12 @@ Open **Configure AI** in the app (`/setup/ai`).
 
 ## Modes
 
-| Mode       | When to use                                       | Environment                          |
-| ---------- | ------------------------------------------------- | ------------------------------------ |
-| **API**    | Gemini, OpenAI, or OpenRouter with your own key   | Browser or desktop                   |
-| **Local**  | Ollama on a machine the studio can reach          | Browser or desktop                   |
-| **CLI**    | Spawn a local agent CLI (Cursor, Gemini, Claude)  | **Desktop only** (`INTRO_DESKTOP=1`) |
-| **Manual** | No LLM; deterministic drafts only                 | Anywhere                             |
+| Mode       | When to use                                      | Environment                          |
+| ---------- | ------------------------------------------------ | ------------------------------------ |
+| **API**    | Gemini, OpenAI, or OpenRouter with your own key  | Browser or desktop                   |
+| **Local**  | Ollama on a machine the studio can reach         | Browser or desktop                   |
+| **CLI**    | Spawn a local agent CLI (Cursor, Gemini, Claude) | **Desktop only** (`INTRO_DESKTOP=1`) |
+| **Manual** | No LLM; deterministic drafts only                | Anywhere                             |
 
 Use **Test connection** before leaving the wizard. Confirm stays locked until the test passes (except Manual).
 
@@ -56,11 +56,11 @@ Choose **Manual only** to import, edit, and generate deterministic drafts with n
 
 ## Troubleshooting
 
-| Symptom              | Try                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------- |
+| Symptom               | Try                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------ |
 | Connection test fails | Key, model id, endpoint; see [failure codes](../reference/ai-integration.md)         |
-| `external_blocked`   | CLI in browser — use `tauri:dev` / `INTRO_DESKTOP=1`                                  |
-| CLI not found        | Binary on `PATH`, or set binary path; fully restart the IDE after installing the CLI |
+| `external_blocked`    | CLI in browser — use `tauri:dev` / `INTRO_DESKTOP=1`                                 |
+| CLI not found         | Binary on `PATH`, or set binary path; fully restart the IDE after installing the CLI |
 
 ---
 

@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { pushOrJoinBullet, rejoinSoftWrappedLines, sanitizeBullets, shouldJoinBulletContinuation } from './bullets';
-import { formatMetadataFact, isLabeledMetadataClaim, narrativeClaims, partitionCompanyFacts, stripClaimLabel } from './claims';
+import {
+	pushOrJoinBullet,
+	rejoinSoftWrappedLines,
+	sanitizeBullets,
+	shouldJoinBulletContinuation
+} from './bullets';
+import {
+	formatMetadataFact,
+	isLabeledMetadataClaim,
+	narrativeClaims,
+	partitionCompanyFacts,
+	stripClaimLabel
+} from './claims';
 
 describe('bullet soft-wrap rejoin', () => {
 	it('joins lowercase continuations onto the prior bullet', () => {
-		expect(shouldJoinBulletContinuation('Built a secure export pipeline with AWS', 'Lambda and S3.')).toBe(
-			true
-		);
-		expect(rejoinSoftWrappedLines(['- Shipped billing on AWS', 'Lambda for nightly jobs.'])).toEqual([
-			'- Shipped billing on AWS Lambda for nightly jobs.'
-		]);
+		expect(
+			shouldJoinBulletContinuation('Built a secure export pipeline with AWS', 'Lambda and S3.')
+		).toBe(true);
+		expect(
+			rejoinSoftWrappedLines(['- Shipped billing on AWS', 'Lambda for nightly jobs.'])
+		).toEqual(['- Shipped billing on AWS Lambda for nightly jobs.']);
 	});
 
 	it('does not join a fresh bullet or a date line', () => {
