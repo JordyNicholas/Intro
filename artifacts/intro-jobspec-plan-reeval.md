@@ -1,7 +1,7 @@
 # Reavaliação: JobSpec / job-fit após o schema `INSTRUCTION.md`
 
 **Status:** só plano — **não implementar** neste artefato.  
-**Base:** `main` em `5a4cd0b` (merge do [PR #65](https://github.com/JordyNicholas/Intro/pull/65), *template-instruction-schema*).  
+**Base:** `main` em `5a4cd0b` (merge do [PR #65](https://github.com/JordyNicholas/Intro/pull/65), _template-instruction-schema_).  
 **Língua:** pt-BR.  
 **Regra:** não inventar fatos de carreira; não alterar `templates/SCHEMA.md` neste track.
 
@@ -9,7 +9,7 @@
 
 ## 0. Plano antigo (o que estava em hold)
 
-Não há um doc de JobSpec no repositório. O hold está explícito em `templates/SCHEMA.md`, `templates/README.md` e `docs/ROADMAP.md`: *JobSpec / extra grounding / fallback remains on hold*. O diagnóstico de qualidade anterior (agora desbloqueado) tinha três faixas:
+Não há um doc de JobSpec no repositório. O hold está explícito em `templates/SCHEMA.md`, `templates/README.md` e `docs/ROADMAP.md`: _JobSpec / extra grounding / fallback remains on hold_. O diagnóstico de qualidade anterior (agora desbloqueado) tinha três faixas:
 
 1. **JobSpec mínimo no tailor** — stopwords PT, `mustHave[]`, excerpt da vaga no prompt.
 2. **Grounding** que aceita linguagem da JD e **não descarta experiência em silêncio**.
@@ -25,10 +25,10 @@ Este texto reavalia essas três faixas contra o `main` **depois** do contrato Ma
 
 Contrato travado em `templates/{cv|letter}/<id>/v1/INSTRUCTION.md`. Loader fino:
 
-| Campo no prompt | Origem |
-| --- | --- |
+| Campo no prompt       | Origem                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------- |
 | `templateInstruction` | corpo Markdown (5 H2s: Voice / CV layout / Cover-letter layout / Exemplars / Rules) |
-| `templateGuidance` | bullets de `## Rules`; senão `guidance[]` do TS |
+| `templateGuidance`    | bullets de `## Rules`; senão `guidance[]` do TS                                     |
 
 `resolveInstruction` alimenta **`tailor_cv`**, **`tailor_letter`** e **`revise_in_place`**. Cap do corpo: ~2500 tokens / 10 000 caracteres. Blank / uploaded / `stanford-email` continuam sem arquivo.
 
@@ -47,14 +47,14 @@ Misturar JobSpec dentro de `INSTRUCTION.md` seria um regresso: o schema está lo
 
 O user JSON do tailor agora carrega o contrato Markdown **inteiro** (dezenas de linhas) **além** de `draftSections` / `draftParagraphs`, allowlist, briefing e `templateGuidance`. O excerpt da vaga do plano antigo **ainda faz sentido**, mas tem de ser **curto e derivado**, não `rawText` completo (ingest já corta extract em 20 000 chars; isso não cabe de novo no tailor).
 
-### 1.4 O que o #65 *não* resolveu (os buracos do diagnóstico continuam)
+### 1.4 O que o #65 _não_ resolveu (os buracos do diagnóstico continuam)
 
 Confirmado no código atual:
 
 - Tailor/revise **não** recebem `job.rawText`.
 - Allowlist **não** inclui o texto da vaga — só `companyName`, `jobTitle`, `location`, `keywords[]`, perfil e fatos aprovados (+ summary/themes do briefing).
 - `keywords[]` ainda vem de frequência com stop list **mais pobre** que o `THEME_STOP` do briefing, **sem** `foldToken` de acentos.
-- Grounding do CV **filtra seções** que falham `textLooksGrounded` e monta o HTML só com as que passam — experiência pode sumir sem o usuário ver o motivo além do notice genérico de fallback (e só quando *todas* as seções caem; se *algumas* passam, as outras somem em silêncio).
+- Grounding do CV **filtra seções** que falham `textLooksGrounded` e monta o HTML só com as que passam — experiência pode sumir sem o usuário ver o motivo além do notice genérico de fallback (e só quando _todas_ as seções caem; se _algumas_ passam, as outras somem em silêncio).
 - Manual / determinístico continua independente de `templateInstruction` (usa chrome + `guidance[]` estrutural no TS, não o MD).
 
 ---
@@ -88,12 +88,12 @@ CV determinístico: `emphasizeProfileForJob` só reordena bullets/skills por ove
 
 Vaga curta de backend júnior (Java, Spring, REST, SQL, Kafka, Kubernetes). Top-12 atual:
 
-| Token | Por quê entra |
-| --- | --- |
-| `com` (4) | stop de função; **não** está no `STOP` de keywords (está no `THEME_STOP` do briefing) |
-| `ncia` (3) / `experi` (2) | `experiência` → `"experi ncia"` — sem NFD |
-| `backend` (2) | útil |
-| `sobre`, `vaga`, `empresa`, `open`, `nior` (`júnior` partido) | ruído / chrome da JD |
+| Token                                                         | Por quê entra                                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `com` (4)                                                     | stop de função; **não** está no `STOP` de keywords (está no `THEME_STOP` do briefing) |
+| `ncia` (3) / `experi` (2)                                     | `experiência` → `"experi ncia"` — sem NFD                                             |
+| `backend` (2)                                                 | útil                                                                                  |
+| `sobre`, `vaga`, `empresa`, `open`, `nior` (`júnior` partido) | ruído / chrome da JD                                                                  |
 
 Java, Spring, SQL, REST, Kafka, Kubernetes **nem entram** no top-12. O LLM de tailor é instruído a “emphasize … job keywords” com uma lista que não é a vaga.
 
@@ -107,31 +107,31 @@ O briefing (`src/lib/job/brief-company.ts`) **já** faz `foldToken` + `THEME_STO
 - Frase da allowlist **ou** ≥35% dos tokens do texto aparecem no blob da allowlist (prosa >100 chars).
 - Allowlist vazia → permissivo.
 
-Efeito prático: um tailor *bom* (reformula bullets do perfil com termos da JD: “Open Finance”, “Spring Boot”, “integrações”) **falha grounding**, porque esses termos não estão na allowlist a menos que já existam no perfil ou em `keywords[]` (que, em PT, costumam ser `com` / `ncia`).
+Efeito prático: um tailor _bom_ (reformula bullets do perfil com termos da JD: “Open Finance”, “Spring Boot”, “integrações”) **falha grounding**, porque esses termos não estão na allowlist a menos que já existam no perfil ou em `keywords[]` (que, em PT, costumam ser `com` / `ncia`).
 
 Dois modos de perda:
 
-| Caminho | O que acontece |
-| --- | --- |
-| CV `tailorCv` | `sections.filter(textLooksGrounded)` → seções de experiência reescritas com vocabulário da vaga **somem**; as que passam (header/skills genéricos) podem bastar para `length >= 1` e o HTML LLM segue **sem** o bloco de experiência. |
-| Carta `tailorLetter` | parágrafos ungrounded saem; se restam `< min`, **fallback total** para o builder determinístico. |
-| Revise | texto original é mantido (`unchanged`) — honesto, mas o rewrite “que usa a linguagem da vaga” é o que o grounding mata. |
+| Caminho              | O que acontece                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CV `tailorCv`        | `sections.filter(textLooksGrounded)` → seções de experiência reescritas com vocabulário da vaga **somem**; as que passam (header/skills genéricos) podem bastar para `length >= 1` e o HTML LLM segue **sem** o bloco de experiência. |
+| Carta `tailorLetter` | parágrafos ungrounded saem; se restam `< min`, **fallback total** para o builder determinístico.                                                                                                                                      |
+| Revise               | texto original é mantido (`unchanged`) — honesto, mas o rewrite “que usa a linguagem da vaga” é o que o grounding mata.                                                                                                               |
 
-**Não** misturar isso com o filtro *editorial* da carta determinística (`isThirdPersonBullet` / summary em 3ª pessoa). Esse filtro do #51 é intencional (evitar parede de CV na carta). O diagnóstico (2) é o **grounding do LLM** e o **drop de seções do CV**, não reabrir “colar o currículo na carta”.
+**Não** misturar isso com o filtro _editorial_ da carta determinística (`isThirdPersonBullet` / summary em 3ª pessoa). Esse filtro do #51 é intencional (evitar parede de CV na carta). O diagnóstico (2) é o **grounding do LLM** e o **drop de seções do CV**, não reabrir “colar o currículo na carta”.
 
 Risco se alguém “consertar” grounding jogando `rawText` na **mesma** allowlist de fatos: o modelo pode citar requisitos da vaga como se fossem experiência do candidato. Precisa haver **dois conjuntos**.
 
 ### 2.4 Fallback Manual e defaults
 
-| Superfície | Hoje |
-| --- | --- |
-| Sem provider / Manual | `via: 'deterministic'`, `fallbackReason: 'no_provider'`; carta/CV builders TS; **não** lêem `INSTRUCTION.md`. |
-| LLM incompleto / ungrounded / erro | mesmo builder; notice em `tailorFallbackNotice`. |
-| Wizard `outputs` | default `['letter']` (`emptyWizardDraft`, `createApplication`, `/app/applications/new`). |
-| CV default | `harvard-college` (`loadPreferredTemplateId`). |
-| Carta default | `harvard-mcs`. |
-| Lang do wizard | estado inicial `'en'`; no `onMount` sem draft, `suggestLangFromModels` (modelo PT vence; senão lang do studio). Com draft persistido, lang do draft ganha. |
-| Manual first-class | produto travado (wizard AI, e2e, HOWTO). |
+| Superfície                         | Hoje                                                                                                                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sem provider / Manual              | `via: 'deterministic'`, `fallbackReason: 'no_provider'`; carta/CV builders TS; **não** lêem `INSTRUCTION.md`.                                              |
+| LLM incompleto / ungrounded / erro | mesmo builder; notice em `tailorFallbackNotice`.                                                                                                           |
+| Wizard `outputs`                   | default `['letter']` (`emptyWizardDraft`, `createApplication`, `/app/applications/new`).                                                                   |
+| CV default                         | `harvard-college` (`loadPreferredTemplateId`).                                                                                                             |
+| Carta default                      | `harvard-mcs`.                                                                                                                                             |
+| Lang do wizard                     | estado inicial `'en'`; no `onMount` sem draft, `suggestLangFromModels` (modelo PT vence; senão lang do studio). Com draft persistido, lang do draft ganha. |
+| Manual first-class                 | produto travado (wizard AI, e2e, HOWTO).                                                                                                                   |
 
 O fallback **é honesto** (notice + draft determinístico). Não é **útil em job-fit**: a ênfase do CV depende das mesmas keywords ruins; a carta determinística prova 1–2 bullets (e descarta 3ª pessoa) **sem** `mustHave` da vaga.
 
@@ -143,39 +143,39 @@ O fallback **é honesto** (notice + draft determinístico). Não é **útil em j
 
 ### Ainda vale (não dropar)
 
-| Item do plano antigo | Por quê |
-| --- | --- |
-| JobSpec **mínimo** no tailor (não um pipeline RAG) | O buraco é o contexto da vaga no passo de generate, não falta de modelo institucional. |
-| Stopwords PT + fold de acentos nas **keywords da vaga** | Evidência directa; briefing já mostrou o padrão certo. |
-| `mustHave[]` | Requisitos/Desejável nunca são extraídos; frequência não os substitui. |
-| Excerpt curto no prompt | `jobKeywords` sozinho é insuficiente e, em PT, enganoso. |
-| Grounding que aceita **vocabulário** da JD | Sem isso, tailor alinhado à vaga é punido. |
-| Não descartar experiência em silêncio no CV | Filtro por seção em `tailorCv` continua. |
-| Manual continua first-class | Não tornar LLM obrigatório. |
-| Não inventar fatos / não copiar samples Harvard | #65 reforça isso nos exemplares; JobSpec não pode virar segunda allowlist de *claims*. |
+| Item do plano antigo                                    | Por quê                                                                                |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| JobSpec **mínimo** no tailor (não um pipeline RAG)      | O buraco é o contexto da vaga no passo de generate, não falta de modelo institucional. |
+| Stopwords PT + fold de acentos nas **keywords da vaga** | Evidência directa; briefing já mostrou o padrão certo.                                 |
+| `mustHave[]`                                            | Requisitos/Desejável nunca são extraídos; frequência não os substitui.                 |
+| Excerpt curto no prompt                                 | `jobKeywords` sozinho é insuficiente e, em PT, enganoso.                               |
+| Grounding que aceita **vocabulário** da JD              | Sem isso, tailor alinhado à vaga é punido.                                             |
+| Não descartar experiência em silêncio no CV             | Filtro por seção em `tailorCv` continua.                                               |
+| Manual continua first-class                             | Não tornar LLM obrigatório.                                                            |
+| Não inventar fatos / não copiar samples Harvard         | #65 reforça isso nos exemplares; JobSpec não pode virar segunda allowlist de _claims_. |
 
 ### Revisar (o #65 muda o desenho, não a necessidade)
 
-| Item antigo | Ajuste |
-| --- | --- |
-| “JobSpec no tailor” como lista solta no user JSON | Passar **ao lado** de `templateInstruction`, com nomes estáveis (`jobSpec.mustHave`, `jobSpec.excerpt`, `jobSpec.keywords`). Não duplicar regras de voz/layout. |
-| Excerpt “da vaga” sem tamanho | Cap duro (~800–1200 chars, `clipAtWord`). O MD do modelo já come orçamento. |
-| Grounding = “liberalizar `textLooksGrounded`” | **Não.** Separar *claim-allowlist* (perfil + fatos aprovados + briefing) de *vocab-allowlist* (keywords limpas + mustHave + tokens do excerpt). Vocab pode aparecer na prosa; **não** autoriza empregadores, datas, métricas, diplomas novos. |
-| “Fallback útil” = só copy do notice | Notices já existem. Útil = determinístico **também** usar JobSpec (`emphasizeProfileForJob` com mustHave/keywords limpos). |
+| Item antigo                                                 | Ajuste                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “JobSpec no tailor” como lista solta no user JSON           | Passar **ao lado** de `templateInstruction`, com nomes estáveis (`jobSpec.mustHave`, `jobSpec.excerpt`, `jobSpec.keywords`). Não duplicar regras de voz/layout.                                                                                                                  |
+| Excerpt “da vaga” sem tamanho                               | Cap duro (~800–1200 chars, `clipAtWord`). O MD do modelo já come orçamento.                                                                                                                                                                                                      |
+| Grounding = “liberalizar `textLooksGrounded`”               | **Não.** Separar _claim-allowlist_ (perfil + fatos aprovados + briefing) de _vocab-allowlist_ (keywords limpas + mustHave + tokens do excerpt). Vocab pode aparecer na prosa; **não** autoriza empregadores, datas, métricas, diplomas novos.                                    |
+| “Fallback útil” = só copy do notice                         | Notices já existem. Útil = determinístico **também** usar JobSpec (`emphasizeProfileForJob` com mustHave/keywords limpos).                                                                                                                                                       |
 | Defaults harvard + letter-only como “bug único” com JobSpec | São produto (spine: cv \| letter \| both). Só mexer defaults se o owner quiser; **não** no primeiro PR de JobSpec. Letter-only + Harvard EN continua coerente com studio lang `en`. Quando lang/studio é `pt` e ainda não há preferred template, sugerir BR é fatia **à parte**. |
-| Persistir `JobSpec` em `Application` | Primeiro PR: **derivar** na hora do extract/tailor a partir de `JobTarget.rawText`. `keywords[]` no JobTarget pode ser *atualizado* na extração (já persiste). `mustHave`/`excerpt` não precisam de coluna nova ainda. |
+| Persistir `JobSpec` em `Application`                        | Primeiro PR: **derivar** na hora do extract/tailor a partir de `JobTarget.rawText`. `keywords[]` no JobTarget pode ser _atualizado_ na extração (já persiste). `mustHave`/`excerpt` não precisam de coluna nova ainda.                                                           |
 
 ### Dropar / não fazer
 
-| Item | Motivo |
-| --- | --- |
-| Escrever requisitos da vaga em `INSTRUCTION.md` | Schema locked; JD ≠ modelo. |
-| Novo H2 no contrato Markdown | Fora de escopo do schema; #65 listou JobSpec como OOS. |
-| Passar `rawText` inteiro ao LLM de tailor | Estoura token; chrome de página (LinkedIn) polui. |
-| Relajar allowlist única com o posting | Alucinação de “eu tenho o requisito X”. |
-| Reabrir parede de bullets 3ª pessoa na carta | Já corrigido no #51; é higiene de *letter*, não JobSpec. |
-| Pixel-perfect / clones / fatos de carreira de PDFs | Skip permanente. |
-| Esperar batch 2 de templates (Princeton, Cambridge, `stanford-email`) | Não bloqueia JobSpec. |
+| Item                                                                  | Motivo                                                   |
+| --------------------------------------------------------------------- | -------------------------------------------------------- |
+| Escrever requisitos da vaga em `INSTRUCTION.md`                       | Schema locked; JD ≠ modelo.                              |
+| Novo H2 no contrato Markdown                                          | Fora de escopo do schema; #65 listou JobSpec como OOS.   |
+| Passar `rawText` inteiro ao LLM de tailor                             | Estoura token; chrome de página (LinkedIn) polui.        |
+| Relajar allowlist única com o posting                                 | Alucinação de “eu tenho o requisito X”.                  |
+| Reabrir parede de bullets 3ª pessoa na carta                          | Já corrigido no #51; é higiene de _letter_, não JobSpec. |
+| Pixel-perfect / clones / fatos de carreira de PDFs                    | Skip permanente.                                         |
+| Esperar batch 2 de templates (Princeton, Cambridge, `stanford-email`) | Não bloqueia JobSpec.                                    |
 
 ### Reordenar
 
@@ -209,16 +209,16 @@ Slice C  Defaults wizard (opcional)            S
 
 ```ts
 type JobSpec = {
-  keywords: string[];   // limpos, folded, top ~12
-  mustHave: string[];   // 4–8 frases/tokens de Requisitos / Requirements / Desejável
-  excerpt: string;      // clipAtWord(rawText útil, ~1000)
+	keywords: string[]; // limpos, folded, top ~12
+	mustHave: string[]; // 4–8 frases/tokens de Requisitos / Requirements / Desejável
+	excerpt: string; // clipAtWord(rawText útil, ~1000)
 };
 ```
 
 - Alinhar stop list da vaga ao espírito do `THEME_STOP` + stops de chrome de JD (`sobre`, `vaga`, `requisitos`, `responsabilidades`, `desejavel`, `conhecimentos`, `formacao`, `equipe`, `atuamos`, …) **depois** de `foldToken`.
 - `mustHave`: linhas sob headings `Requisitos` / `Requirements` / `Você precisa` / `Must have` / `Desejável` / `Nice to have`; senão, bullets curtos da vaga que parecem skill (não parágrafos “somos uma empresa…”).
 - Excerpt: primeiro bloco útil da vaga (pula chrome JS/LinkedIn já filtrado no extract); **nunca** inventar requisitos.
-- Prompts: `buildContext` de `tailor_cv`, `tailor_letter`, `revise_in_place` ganha `jobSpec` **junto** de `templateInstruction`. Uma linha de instrução: *use jobSpec para overlap; templateInstruction para voz/layout; nunca trate mustHave como fato do candidato*.
+- Prompts: `buildContext` de `tailor_cv`, `tailor_letter`, `revise_in_place` ganha `jobSpec` **junto** de `templateInstruction`. Uma linha de instrução: _use jobSpec para overlap; templateInstruction para voz/layout; nunca trate mustHave como fato do candidato_.
 - Testes unitários com **vaga anônima** PT (Open Finance / backend) e EN: keywords não são `com`/`ncia`; Java/Spring (ou equivalentes do fixture) entram; excerpt não inclui “this button”; `templateInstruction` continua presente nos testes do #65.
 
 **Dependência de `templateInstruction`:** só convivência no JSON. Não editar os MD. Se o user JSON crescer demais, **encurtar o excerpt**, não o contrato.
@@ -308,8 +308,8 @@ Generate com conexão ready + modelo curated: o user JSON (log de teste ou inspe
 
 ## 7. Decisão pedida ao owner
 
-1. **Go Slice A** como próximo PR de implementação (recomendado).  
-2. Se quiser **só** defaults (letter-only / Harvard / BR), isso é Slice C e **não** substitui JobSpec.  
+1. **Go Slice A** como próximo PR de implementação (recomendado).
+2. Se quiser **só** defaults (letter-only / Harvard / BR), isso é Slice C e **não** substitui JobSpec.
 3. Grounding (Slice B) só depois de A mergeado — senão não há vocabulário limitado da JD.
 
 Este artefato não implementa nada do acima.

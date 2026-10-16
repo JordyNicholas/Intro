@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isStudioLang, loadStudioLang, saveStudioLang, STUDIO_LANG_STORAGE_KEY } from './studio-lang';
+import {
+	isStudioLang,
+	loadStudioLang,
+	saveStudioLang,
+	STUDIO_LANG_STORAGE_KEY
+} from './studio-lang';
 
 describe('studio-lang', () => {
 	it('accepts en and pt only', () => {

@@ -3,9 +3,7 @@ import { createApplication, emptyJobTarget, resolveApplicationLang } from './app
 
 describe('resolveApplicationLang', () => {
 	it('prefers lang over legacy dual fields', () => {
-		expect(
-			resolveApplicationLang({ lang: 'pt', cvLang: 'en', letterLang: 'en' })
-		).toBe('pt');
+		expect(resolveApplicationLang({ lang: 'pt', cvLang: 'en', letterLang: 'en' })).toBe('pt');
 	});
 
 	it('falls back to cvLang then letterLang then en', () => {

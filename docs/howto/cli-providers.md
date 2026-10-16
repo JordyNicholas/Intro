@@ -25,11 +25,11 @@ Without that flag, `/api/ai/cli-complete` and `/api/ai/cli-models` refuse the re
 
 ### 2. Install the CLI and put it on PATH
 
-| Provider in Intro | Default binary     | Fallbacks        |
-| ----------------- | ------------------ | ---------------- |
-| Cursor CLI        | `agent`            | `cursor-agent`   |
-| Gemini CLI        | `gemini`           | —                |
-| Claude Code CLI   | `claude`           | —                |
+| Provider in Intro | Default binary | Fallbacks      |
+| ----------------- | -------------- | -------------- |
+| Cursor CLI        | `agent`        | `cursor-agent` |
+| Gemini CLI        | `gemini`       | —              |
+| Claude Code CLI   | `claude`       | —              |
 
 After install, **fully quit and reopen** Cursor / VS Code / your terminal app so `PATH` reloads (same gotcha as Bun on Windows).
 
@@ -63,11 +63,11 @@ Gemini CLI may stay local depending on how you configured it; still tick allow-e
 
 Intro builds a prompt that asks for **JSON only** matching a small schema, then spawns the binary non-interactively:
 
-| Provider    | Shape (simplified)                                      |
-| ----------- | ------------------------------------------------------- |
+| Provider    | Shape (simplified)                                                 |
+| ----------- | ------------------------------------------------------------------ |
 | Cursor      | `agent -p --output-format json --mode ask [--model id] "<prompt>"` |
-| Gemini CLI  | `gemini [-m id] -p "<prompt>"`                          |
-| Claude Code | `claude -p [--model id] "<prompt>"`                     |
+| Gemini CLI  | `gemini [-m id] -p "<prompt>"`                                     |
+| Claude Code | `claude -p [--model id] "<prompt>"`                                |
 
 Adapters: `src/lib/ai/cli-invoke.ts`, `cli-spawn.ts`, `cli-provider.ts`. Wizard **Test** / generate call `invokeCliComplete` in-process; `POST /api/ai/cli-complete` remains for direct HTTP use.
 
@@ -149,13 +149,13 @@ Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Ru
 
 ## Failure codes (CLI-specific)
 
-| `code`             | Typical cause                                      | What to do                                      |
-| ------------------ | -------------------------------------------------- | ----------------------------------------------- |
-| `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external               |
-| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal   |
-| `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                       |
-| `invalid_json`     | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model |
-| `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id      |
+| `code`             | Typical cause                                      | What to do                                                         |
+| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external                                  |
+| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal |
+| `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                                          |
+| `invalid_json`     | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model  |
+| `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id                         |
 
 ---
 

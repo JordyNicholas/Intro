@@ -50,8 +50,12 @@ const job: JobTarget = {
 
 describe('doc chrome from models', () => {
 	it('varies letter rhythm by length', () => {
-		expect(letterLengthStyle('brief').pdf.body).toBeLessThan(letterLengthStyle('standard').pdf.body);
-		expect(letterLengthStyle('concise').docxAfter).toBeLessThan(letterLengthStyle('standard').docxAfter);
+		expect(letterLengthStyle('brief').pdf.body).toBeLessThan(
+			letterLengthStyle('standard').pdf.body
+		);
+		expect(letterLengthStyle('concise').docxAfter).toBeLessThan(
+			letterLengthStyle('standard').docxAfter
+		);
 	});
 
 	it('varies CV rhythm by density', () => {

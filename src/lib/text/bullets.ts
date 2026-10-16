@@ -97,4 +97,3 @@ export function sanitizeBullets(bullets: string[]): string[] {
 		return true;
 	});
 }
-
