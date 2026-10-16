@@ -1,6 +1,7 @@
 {
   "path": "a",
   "url": "http://127.0.0.1:4371/",
+  "note": "Dialog closed; Snackbar not showing. Dark/forced-colors not exercised.",
   "violations": [],
   "seriousCount": 0,
   "incomplete": []

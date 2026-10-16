@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-10-16T19:31:27.279Z",
+  "bitsUi": {
+    "full_name": "huntabyte/bits-ui",
+    "stargazers_count": 3612,
+    "open_issues_count": 97,
+    "pushed_at": "2026-10-03T05:57:32Z",
+    "license": {
+      "key": "mit",
+      "name": "MIT License",
+      "spdx_id": "MIT",
+      "url": "https://api.github.com/licenses/mit",
+      "node_id": "MDc6TGljZW5zZTEz"
+    }
+  },
+  "m3Svelte": {
+    "full_name": "KTibow/m3-svelte",
+    "stargazers_count": 464,
+    "open_issues_count": 9,
+    "pushed_at": "2026-10-04T19:15:24Z",
+    "license": {
+      "key": "other",
+      "name": "Other",
+      "spdx_id": "NOASSERTION",
+      "url": null,
+      "node_id": "MDc6TGljZW5zZTA="
+    }
+  },
+  "bitsContributors": [
+    {
+      "login": "huntabyte",
+      "contributions": 977
+    },
+    {
+      "login": "github-actions[bot]",
+      "contributions": 355
+    },
+    {
+      "login": "AdrianGonz97",
+      "contributions": 25
+    },
+    {
+      "login": "pavelstianko",
+      "contributions": 18
+    },
+    {
+      "login": "ieedan",
+      "contributions": 14
+    }
+  ],
+  "m3Contributors": [
+    {
+      "login": "KTibow",
+      "contributions": 819
+    },
+    {
+      "login": "dependabot[bot]",
+      "contributions": 84
+    },
+    {
+      "login": "hubertmalkowski",
+      "contributions": 11
+    },
+    {
+      "login": "daimond113",
+      "contributions": 11
+    },
+    {
+      "login": "kwaa",
+      "contributions": 6
+    }
+  ]
+}

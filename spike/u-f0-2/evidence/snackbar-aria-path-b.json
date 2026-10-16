@@ -1,0 +1,14 @@
+{
+  "path": "b",
+  "hasRoleStatusOrAlert": false,
+  "hasAriaLive": false,
+  "nodes": [
+    {
+      "tag": "p",
+      "role": null,
+      "ariaLive": null,
+      "testid": null,
+      "text": "Rascunho salvo."
+    }
+  ]
+}

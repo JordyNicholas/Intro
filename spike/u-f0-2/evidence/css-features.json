@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-10-16T19:31:27.092Z",
+  "command": "scripts/collect-evidence.mjs",
+  "paths": {
+    "a": {
+      "client": "/workspace/spike/u-f0-2/path-a/.svelte-kit/output/client",
+      "totals": {
+        "linear(": 0,
+        "oklch(": 0,
+        "oklch(from": 0,
+        "calc(infinity": 0,
+        "light-dark(": 0,
+        "@starting-style": 0,
+        "anchor-name": 0,
+        "interpolate-size": 0
+      },
+      "files": [
+        {
+          "file": "_app/immutable/assets/0.Dux5alAv.css",
+          "bytes": 12134,
+          "counts": {
+            "linear(": 0,
+            "oklch(": 0,
+            "oklch(from": 0,
+            "calc(infinity": 0,
+            "light-dark(": 0,
+            "@starting-style": 0,
+            "anchor-name": 0,
+            "interpolate-size": 0
+          }
+        }
+      ]
+    },
+    "b": {
+      "client": "/workspace/spike/u-f0-2/path-b/.svelte-kit/output/client",
+      "totals": {
+        "linear(": 8,
+        "oklch(": 23,
+        "oklch(from": 23,
+        "calc(infinity": 1,
+        "light-dark(": 0,
+        "@starting-style": 0,
+        "anchor-name": 0,
+        "interpolate-size": 0
+      },
+      "files": [
+        {
+          "file": "_app/immutable/assets/2.YAmgWhFH.css",
+          "bytes": 17162,
+          "counts": {
+            "linear(": 0,
+            "oklch(": 12,
+            "oklch(from": 12,
+            "calc(infinity": 0,
+            "light-dark(": 0,
+            "@starting-style": 0,
+            "anchor-name": 0,
+            "interpolate-size": 0
+          }
+        },
+        {
+          "file": "_app/immutable/assets/0.KaMZ1A-q.css",
+          "bytes": 15674,
+          "counts": {
+            "linear(": 8,
+            "oklch(": 11,
+            "oklch(from": 11,
+            "calc(infinity": 1,
+            "light-dark(": 0,
+            "@starting-style": 0,
+            "anchor-name": 0,
+            "interpolate-size": 0
+          }
+        }
+      ]
+    }
+  },
+  "m3SveltePackage": {
+    "dir": "/workspace/spike/u-f0-2/path-b/node_modules/m3-svelte/package",
+    "fileCount": 68,
+    "totals": {
+      "linear(": 11,
+      "oklch(": 1,
+      "oklch(from": 1,
+      "calc(infinity": 1,
+      "light-dark(": 380,
+      "@starting-style": 2,
+      "anchor-name": 12,
+      "interpolate-size": 5
+    }
+  }
+}

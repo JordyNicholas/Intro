@@ -1,0 +1,28 @@
+{
+  "path": "a",
+  "hasRoleStatusOrAlert": true,
+  "hasAriaLive": true,
+  "nodes": [
+    {
+      "tag": "div",
+      "role": "status",
+      "ariaLive": "polite",
+      "testid": "snackbar",
+      "text": "Rascunho salvo.  Fechar"
+    },
+    {
+      "tag": "p",
+      "role": null,
+      "ariaLive": null,
+      "testid": "snackbar-message",
+      "text": "Rascunho salvo."
+    },
+    {
+      "tag": "button",
+      "role": null,
+      "ariaLive": null,
+      "testid": "snackbar-dismiss",
+      "text": "Fechar"
+    }
+  ]
+}

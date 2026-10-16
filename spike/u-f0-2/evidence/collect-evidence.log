@@ -1,0 +1,171 @@
+css-features {
+  "a": {
+    "client": "/workspace/spike/u-f0-2/path-a/.svelte-kit/output/client",
+    "totals": {
+      "linear(": 0,
+      "oklch(": 0,
+      "oklch(from": 0,
+      "calc(infinity": 0,
+      "light-dark(": 0,
+      "@starting-style": 0,
+      "anchor-name": 0,
+      "interpolate-size": 0
+    },
+    "files": [
+      {
+        "file": "_app/immutable/assets/0.Dux5alAv.css",
+        "bytes": 12134,
+        "counts": {
+          "linear(": 0,
+          "oklch(": 0,
+          "oklch(from": 0,
+          "calc(infinity": 0,
+          "light-dark(": 0,
+          "@starting-style": 0,
+          "anchor-name": 0,
+          "interpolate-size": 0
+        }
+      }
+    ]
+  },
+  "b": {
+    "client": "/workspace/spike/u-f0-2/path-b/.svelte-kit/output/client",
+    "totals": {
+      "linear(": 8,
+      "oklch(": 23,
+      "oklch(from": 23,
+      "calc(infinity": 1,
+      "light-dark(": 0,
+      "@starting-style": 0,
+      "anchor-name": 0,
+      "interpolate-size": 0
+    },
+    "files": [
+      {
+        "file": "_app/immutable/assets/2.YAmgWhFH.css",
+        "bytes": 17162,
+        "counts": {
+          "linear(": 0,
+          "oklch(": 12,
+          "oklch(from": 12,
+          "calc(infinity": 0,
+          "light-dark(": 0,
+          "@starting-style": 0,
+          "anchor-name": 0,
+          "interpolate-size": 0
+        }
+      },
+      {
+        "file": "_app/immutable/assets/0.KaMZ1A-q.css",
+        "bytes": 15674,
+        "counts": {
+          "linear(": 8,
+          "oklch(": 11,
+          "oklch(from": 11,
+          "calc(infinity": 1,
+          "light-dark(": 0,
+          "@starting-style": 0,
+          "anchor-name": 0,
+          "interpolate-size": 0
+        }
+      }
+    ]
+  }
+}
+m3-svelte package {
+  "linear(": 11,
+  "oklch(": 1,
+  "oklch(from": 1,
+  "calc(infinity": 1,
+  "light-dark(": 380,
+  "@starting-style": 2,
+  "anchor-name": 12,
+  "interpolate-size": 5,
+}
+vendoring {
+  generatedAt: "2026-10-16T19:31:27.095Z",
+  bitsUi: {
+    path: "path-a/node_modules/bits-ui",
+    du: "2033793\t/workspace/spike/u-f0-2/path-a/node_modules/bits-ui",
+    distFiles: 977,
+  },
+  m3Svelte: {
+    path: "path-b/node_modules/m3-svelte",
+    du: "1171738\t/workspace/spike/u-f0-2/path-b/node_modules/m3-svelte",
+    packageFiles: 146,
+    svelteFiles: 54,
+  },
+}
+github {
+  "generatedAt": "2026-10-16T19:31:27.279Z",
+  "bitsUi": {
+    "full_name": "huntabyte/bits-ui",
+    "stargazers_count": 3612,
+    "open_issues_count": 97,
+    "pushed_at": "2026-10-03T05:57:32Z",
+    "license": {
+      "key": "mit",
+      "name": "MIT License",
+      "spdx_id": "MIT",
+      "url": "https://api.github.com/licenses/mit",
+      "node_id": "MDc6TGljZW5zZTEz"
+    }
+  },
+  "m3Svelte": {
+    "full_name": "KTibow/m3-svelte",
+    "stargazers_count": 464,
+    "open_issues_count": 9,
+    "pushed_at": "2026-10-04T19:15:24Z",
+    "license": {
+      "key": "other",
+      "name": "Other",
+      "spdx_id": "NOASSERTION",
+      "url": null,
+      "node_id": "MDc6TGljZW5zZTA="
+    }
+  },
+  "bitsContributors": [
+    {
+      "login": "huntabyte",
+      "contributions": 977
+    },
+    {
+      "login": "github-actions[bot]",
+      "contributions": 355
+    },
+    {
+      "login": "AdrianGonz97",
+      "contributions": 25
+    },
+    {
+      "login": "pavelstianko",
+      "contributions": 18
+    },
+    {
+      "login": "ieedan",
+      "contributions": 14
+    }
+  ],
+  "m3Contributors": [
+    {
+      "login": "KTibow",
+      "contributions": 819
+    },
+    {
+      "login": "dependabot[bot]",
+      "contributions": 84
+    },
+    {
+      "login": "hubertmalkowski",
+      "contributions": 11
+    },
+    {
+      "login": "daimond113",
+      "contributions": 11
+    },
+    {
+      "login": "kwaa",
+      "contributions": 6
+    }
+  ]
+}

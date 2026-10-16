@@ -3,28 +3,28 @@
 
 Running 8 tests using 2 workers
 
-(node:6585) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:9066) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 
-(node:6586) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:9067) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 
-(node:6585) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:9066) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 
-(node:6586) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:9067) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
 
 
 [1/8] [webkit] › e2e/ssr-nojs.spec.ts:7:1 › SSR without JS still paints the harness (path-a)
-[2/8] [webkit] › e2e/harness.spec.ts:9:2 › U-F0-2 path-a harness › SSR marker is in the first HTML (no client wait)
-[3/8] [webkit] › e2e/harness.spec.ts:19:2 › U-F0-2 path-a harness › hydrates: button click increments
-[4/8] [webkit] › e2e/harness.spec.ts:26:2 › U-F0-2 path-a harness › TextField: label focuses input and keyboard types
-[5/8] [webkit] › e2e/harness.spec.ts:35:2 › U-F0-2 path-a harness › Tabs: keyboard arrows change selection
-[6/8] [webkit] › e2e/harness.spec.ts:51:2 › U-F0-2 path-a harness › Dialog: open, focus trap, Escape closes
-[7/8] [webkit] › e2e/harness.spec.ts:62:2 › U-F0-2 path-a harness › Snackbar: polite status appears after click
-[8/8] [webkit] › e2e/harness.spec.ts:68:2 › U-F0-2 path-a harness › axe: no serious/critical on the 5-component harness
-  8 passed (4.6s)
+[2/8] [webkit] › e2e/harness.spec.ts:10:2 › U-F0-2 path-a harness › SSR marker is in the first HTML (no client wait)
+[3/8] [webkit] › e2e/harness.spec.ts:20:2 › U-F0-2 path-a harness › hydrates: button click increments
+[4/8] [webkit] › e2e/harness.spec.ts:27:2 › U-F0-2 path-a harness › TextField: associated label exists and input accepts typing
+[5/8] [webkit] › e2e/harness.spec.ts:40:2 › U-F0-2 path-a harness › Tabs: APG role=tab and ArrowRight changes selection
+[6/8] [webkit] › e2e/harness.spec.ts:53:2 › U-F0-2 path-a harness › Dialog: open, Escape closes, focus returns to trigger
+[7/8] [webkit] › e2e/harness.spec.ts:64:2 › U-F0-2 path-a harness › Snackbar: message visible; record role/aria-live
+[8/8] [webkit] › e2e/harness.spec.ts:99:2 › U-F0-2 path-a harness › axe: no serious/critical on the 5-component harness (dialog closed)
+  8 passed (4.4s)

@@ -1,0 +1,23 @@
+$ vite dev --host 127.0.0.1 --port 4371
+7:31:36 PM [vite] (ssr) [optimizer] bundling dependencies...
+7:31:36 PM [vite] (client) [optimizer] bundling dependencies...
+error when starting dev server:
+Error: Error during dependency optimization:
+
+Build failed with 1 error:
+
+[31m[RESOLVE_ERROR] [0mCould not resolve 'node:module' in \0rolldown/runtime.js
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m \0rolldown/runtime.js:1:31 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m1 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249m{[0m[38;5;249m [0m[38;5;249mc[0m[38;5;249mr[0m[38;5;249me[0m[38;5;249ma[0m[38;5;249mt[0m[38;5;249me[0m[38;5;249mR[0m[38;5;249me[0m[38;5;249mq[0m[38;5;249mu[0m[38;5;249mi[0m[38;5;249mr[0m[38;5;249me[0m[38;5;249m [0m[38;5;249m}[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m'node:module'[38;5;249m;[0m
+ [38;5;240m  │[0m                               ──────┬──────  
+ [38;5;240m  │[0m                                     ╰──────── Tsconfig not found
+[38;5;246m───╯[0m
+
+    at aggregateBindingErrorsIntoJsError (file:///workspace/spike/u-f0-2/path-a/node_modules/rolldown/dist/shared/error-CBG33oNV.mjs:49:18)
+    at unwrapBindingResult (file:///workspace/spike/u-f0-2/path-a/node_modules/rolldown/dist/shared/error-CBG33oNV.mjs:19:128)
+    at #build (file:///workspace/spike/u-f0-2/path-a/node_modules/rolldown/dist/shared/rolldown-BYX6bV3R.mjs:146:34)
+    at async Object.build (file:///workspace/spike/u-f0-2/path-a/node_modules/vite/dist/node/chunks/node.js:28739:11) {
+  errors: [Getter/Setter]
+}
+error: script "dev" exited with code 1

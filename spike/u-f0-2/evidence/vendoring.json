@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-10-16T19:31:27.095Z",
+  "bitsUi": {
+    "path": "path-a/node_modules/bits-ui",
+    "du": "2033793\t/workspace/spike/u-f0-2/path-a/node_modules/bits-ui",
+    "distFiles": 977
+  },
+  "m3Svelte": {
+    "path": "path-b/node_modules/m3-svelte",
+    "du": "1171738\t/workspace/spike/u-f0-2/path-b/node_modules/m3-svelte",
+    "packageFiles": 146,
+    "svelteFiles": 54
+  }
+}
