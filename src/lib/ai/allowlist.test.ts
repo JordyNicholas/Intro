@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { allowlistFromProfileJobFacts, textLooksGrounded } from './allowlist';
+import {
+	allowlistFromProfileJobFacts,
+	keepDraftParagraphsWhenUngrounded,
+	keepDraftSectionsWhenUngrounded,
+	textLooksGrounded,
+	vocabAllowlistFromJobSpec
+} from './allowlist';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
+import { buildJobSpec } from '$lib/job/job-spec';
 
 const job: JobTarget = {
 	source: 'paste',
@@ -10,6 +17,32 @@ const job: JobTarget = {
 	jobTitle: 'Platform Engineer',
 	location: 'Remote',
 	keywords: ['platform', 'cloud']
+};
+
+const springJob: JobTarget = {
+	source: 'paste',
+	rawText: `
+Backend Engineer
+Northwind Labs — Remote
+
+About the role:
+We are hiring a backend engineer to build APIs.
+
+Requirements:
+- Java
+- Spring Boot
+- REST
+- SQL
+- Kafka
+- Kubernetes
+
+Nice to have:
+- Open Finance
+`.trim(),
+	companyName: 'Northwind Labs',
+	jobTitle: 'Backend Engineer',
+	location: 'Remote',
+	keywords: ['com', 'ncia']
 };
 
 describe('allowlistFromProfileJobFacts', () => {
@@ -51,20 +84,31 @@ describe('allowlistFromProfileJobFacts', () => {
 	});
 });
 
+describe('vocabAllowlistFromJobSpec', () => {
+	it('exposes folded JD skills from keywords, mustHave, and excerpt', () => {
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const blob = vocab.join(' ').toLowerCase();
+		expect(blob).toMatch(/spring/);
+		expect(blob).toMatch(/kafka|kubernetes/);
+		expect(vocab).not.toContain('com');
+		expect(vocab).not.toContain('ncia');
+	});
+});
+
 describe('textLooksGrounded', () => {
-	const allowlist = ['Acme Cloud', 'Platform Engineer', 'TypeScript', 'billing API'];
+	const claims = ['Acme Cloud', 'Platform Engineer', 'TypeScript', 'billing API'];
 
 	it('accepts text that reuses allowlist phrases', () => {
-		expect(
-			textLooksGrounded('I used TypeScript at Acme Cloud on the billing API.', allowlist)
-		).toBe(true);
+		expect(textLooksGrounded('I used TypeScript at Acme Cloud on the billing API.', claims)).toBe(
+			true
+		);
 	});
 
 	it('rejects long invented claims with years when nothing matches', () => {
 		expect(
 			textLooksGrounded(
 				'Led a confidential Mars colony program in 2019 with classified orbital metrics.',
-				allowlist
+				claims
 			)
 		).toBe(false);
 	});
@@ -73,12 +117,106 @@ describe('textLooksGrounded', () => {
 		expect(
 			textLooksGrounded(
 				'At Acme Cloud I single-handedly invented cold fusion reactors and quantum teleportation hubs across seventeen galaxies with unprecedented classified yields.',
-				allowlist
+				claims
 			)
 		).toBe(false);
 	});
 
 	it('is permissive when allowlist is empty', () => {
 		expect(textLooksGrounded('Anything goes without an allowlist.', [])).toBe(true);
+	});
+
+	it('accepts JD terms in a rewritten bullet when claims stay grounded', () => {
+		const profileClaims = ['Acme Cloud', 'Platform Engineer', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const bullet =
+			'Implemented partner integrations in Spring Boot for Open Finance operators using Kafka, Kubernetes, and REST APIs across partner institutions.';
+		expect(textLooksGrounded(bullet, profileClaims, vocab)).toBe(true);
+		expect(textLooksGrounded(bullet, profileClaims, [])).toBe(false);
+	});
+
+	it('rejects an invented employer even when JD vocab is present', () => {
+		const profileClaims = ['Acme Cloud', 'Platform Engineer', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		expect(
+			textLooksGrounded(
+				'Implemented partner integrations at Globex Industries using Spring Boot and Kafka.',
+				profileClaims,
+				vocab
+			)
+		).toBe(false);
+	});
+
+	it('rejects an invented metric even when JD vocab is present', () => {
+		const profileClaims = ['Acme Cloud', 'Platform Engineer', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		expect(
+			textLooksGrounded(
+				'Implemented partner integrations in Spring Boot and cut checkout conversion 47%.',
+				profileClaims,
+				vocab
+			)
+		).toBe(false);
+	});
+});
+
+describe('keepDraftSectionsWhenUngrounded', () => {
+	it('keeps the draft experience section instead of omitting an ungrounded rewrite', () => {
+		const claims = ['Acme Cloud', 'Contoso Health', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const draft = [
+			{
+				id: 'experience',
+				body: 'Platform Engineer · Acme Cloud\n- Implemented partner integrations\n\nEngineer · Contoso Health\n- Built REST APIs'
+			},
+			{ id: 'skills', body: 'TypeScript\nPostgreSQL' }
+		];
+		const llm = [
+			{
+				id: 'experience',
+				body: 'Engineer · Globex Industries\n2014 – Present\n- Invented cold fusion reactors in Spring Boot'
+			},
+			{ id: 'skills', body: 'TypeScript and PostgreSQL for backend APIs' }
+		];
+		const merged = keepDraftSectionsWhenUngrounded(draft, llm, claims, vocab);
+		const experience = merged.find((s) => s.id === 'experience');
+		expect(experience?.source).toBe('draft');
+		expect(experience?.body).toContain('Acme Cloud');
+		expect(experience?.body).toContain('Contoso Health');
+		expect(experience?.body).not.toContain('Globex');
+		expect(merged.some((s) => s.id === 'experience')).toBe(true);
+	});
+
+	it('keeps draft experience when the LLM omits that section', () => {
+		const claims = ['Acme Cloud', 'Contoso Health'];
+		const draft = [
+			{ id: 'experience', body: 'Engineer · Acme Cloud\nEngineer · Contoso Health' },
+			{ id: 'skills', body: 'TypeScript' }
+		];
+		const llm = [{ id: 'skills', body: 'TypeScript' }];
+		const merged = keepDraftSectionsWhenUngrounded(draft, llm, claims, []);
+		expect(merged.find((s) => s.id === 'experience')?.body).toContain('Acme Cloud');
+		expect(merged.find((s) => s.id === 'experience')?.source).toBe('draft');
+	});
+});
+
+describe('keepDraftParagraphsWhenUngrounded', () => {
+	it('substitutes the deterministic slot instead of dropping an ungrounded paragraph', () => {
+		const claims = ['Acme Cloud', 'billing API'];
+		const mixed = keepDraftParagraphsWhenUngrounded(
+			[
+				'At Acme Cloud I shipped the billing API using Spring Boot and Kafka.',
+				'At Globex Industries I invented cold fusion reactors across seventeen galaxies in 2014.'
+			],
+			[
+				'I am writing to apply for the Backend Engineer role at Northwind Labs.',
+				'At Acme Cloud I shipped the billing API.'
+			],
+			claims,
+			vocabAllowlistFromJobSpec(buildJobSpec(springJob))
+		);
+		expect(mixed[1]?.source).toBe('draft');
+		expect(mixed[1]?.text).toContain('Acme Cloud');
+		expect(mixed.some((p) => /Globex/.test(p.text))).toBe(false);
 	});
 });

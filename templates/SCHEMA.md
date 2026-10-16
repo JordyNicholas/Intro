@@ -1,7 +1,7 @@
 # Template instruction schema (locked)
 
 **Status:** Locked for all curated CV and letter models.  
-**Owner decision (Jordy):** one Markdown contract shape for Harvard / Oxford / Yale / Princeton / Cambridge + BR + existing curated templates. Only section **content** differs. JobSpec is derived in code (`src/lib/job/job-spec.ts`) and passed to tailor prompts beside `templateInstruction` — **do not put JobSpec in this Markdown**. Extra grounding / wizard-default fallback remains **on hold**.
+**Owner decision (Jordy):** one Markdown contract shape for Harvard / Oxford / Yale / Princeton / Cambridge + BR + existing curated templates. Only section **content** differs. JobSpec is derived in code (`src/lib/job/job-spec.ts`) and passed to tailor prompts beside `templateInstruction` — **do not put JobSpec in this Markdown**. Claim vs vocab grounding lives in tailor code (`src/lib/ai/allowlist.ts`). Wizard-default fallback remains **on hold**.
 
 PDF / human sources live under [`docs/models/`](../docs/models/). Markdown here is the **machine contract** fed to generate. Distill editorial rules; do not dump PDFs. Visual chrome (margins, type scale, CSS) stays in code (`src/lib/export/doc-chrome.ts`, `src/lib/export/paper.ts`). Optional `themeHints` may name those chrome keys — never CSS.
 
@@ -97,7 +97,7 @@ References are structure and editorial rules only. Do **not** redistribute Harva
 ## Out of scope (this track)
 
 - Putting JobSpec (keywords / mustHave / excerpt) in `INSTRUCTION.md` — that lives in `src/lib/job/job-spec.ts` and tailor prompt JSON
-- Extra grounding / fallback rewrite
+- Wizard-default fallback rewrite
 - Pixel-perfect PDF clones (permanent skip)
 - Putting CSS or TipTap HTML in `INSTRUCTION.md`
 - Inventing Princeton / Cambridge / other career-service rules without a source

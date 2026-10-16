@@ -13,7 +13,11 @@ import {
 	type BuiltLetter
 } from './build';
 import { jobWithUrlHints } from '$lib/job/job-url';
-import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import {
+	allowlistFromProfileJobFacts,
+	keepDraftParagraphsWhenUngrounded,
+	vocabAllowlistFromJobSpec
+} from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
@@ -72,19 +76,20 @@ export async function tailorLetter(
 		return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'no_provider' };
 	}
 
-	const allowlist = allowlistFromProfileJobFacts({
+	const claims = allowlistFromProfileJobFacts({
 		profile: input.profile,
 		job,
 		approvedFacts: input.approvedFacts
 	});
-	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
-	allowlist.push(...companyBriefing.themes);
+	if (companyBriefing.summary) claims.push(companyBriefing.summary);
+	claims.push(...companyBriefing.themes);
 
 	const { min, max } = template.targetParagraphs;
 
 	try {
 		const instruction = resolveInstruction('letter', template.id);
 		const jobSpec = buildJobSpec(job);
+		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const { messages, schema } = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
@@ -106,7 +111,7 @@ export async function tailorLetter(
 				themes: companyBriefing.themes,
 				toneNotes: companyBriefing.toneNotes
 			},
-			allowlist,
+			allowlist: claims,
 			draftParagraphs: base.paragraphs
 		});
 
@@ -127,8 +132,10 @@ export async function tailorLetter(
 			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'incomplete' };
 		}
 
-		const safe = paragraphs.filter((p) => textLooksGrounded(p, allowlist));
-		if (safe.length < min) {
+		const mixed = keepDraftParagraphsWhenUngrounded(paragraphs, base.paragraphs, claims, vocab);
+		const safe = mixed.map((p) => p.text);
+		const usedLlm = mixed.some((p) => p.source === 'llm');
+		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {
 			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'ungrounded' };
 		}
 

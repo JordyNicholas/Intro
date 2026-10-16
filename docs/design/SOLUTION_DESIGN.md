@@ -93,7 +93,7 @@ AiConnection  // see ai-connection.md
 
 **Language:** `Application.lang` is the single language for briefing, CV, letter, and revise. Legacy `cvLang` / `letterLang` are read aliases only.
 
-**Allowlist for generation:** Profile facts + **approved** CompanyFacts (+ job raw text for keyword alignment). Nothing else may appear as a hard claim.
+**Allowlist for generation:** Profile facts + **approved** CompanyFacts are **claims** (employers, dates, metrics). JobSpec (`keywords` / `mustHave` / excerpt) is **vocabulary** for overlap — JD wording may appear in rewrites; it must not invent career facts. Nothing else may appear as a hard claim.
 
 ---
 
@@ -174,7 +174,7 @@ src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
 
 **Models:** CV templates (`templateId` + Markdown `INSTRUCTION.md` / `guidance[]`); letter models (`letterTemplateId` + slots/guidance) in `src/lib/domain/letter-template.ts`. Contracts: `templates/SCHEMA.md`.
 
-**Post-validators (code, mandatory):** allowlist grounding checks in `briefCompany` / `tailorCv` / `tailorLetter`; deterministic fallback on failure.
+**Post-validators (code, mandatory):** claim vs JobSpec-vocab grounding in `briefCompany` / `tailorCv` / `tailorLetter`; keep prior section/paragraph content (or fall back) instead of omitting ungrounded experience.
 
 ---
 
