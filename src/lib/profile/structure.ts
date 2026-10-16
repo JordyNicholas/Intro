@@ -7,7 +7,7 @@ const SECTION_HEADERS =
 	/^(experience|work experience|employment|professional experience|experiência profissional|experiencia profissional|experiência|experiencia|education|formação acadêmica|formacao academica|formação|formacao|educação|educacao|escolaridade|skills|technical skills|competências técnicas|competencias tecnicas|competências|competencias|habilidades|languages|idiomas|línguas|linguas|projects|projetos|summary|profile|about|resumo|objetivo|certifications|certificados|certificações|certificacoes|links|contact|contatos)\s*:?\s*$/i;
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-/** Prefer longer BR/intl mobiles (+55 12 98208-8663) over short digit fragments. */
+/** Prefer longer BR/intl mobiles (e.g. +55 11 91234-5678) over short digit fragments. */
 const PHONE_RE =
 	/(?:\+\d{1,3}[\s.-]*)?(?:\(?\d{2,3}\)?[\s./-]*)?(?:\d{4,5}[\s.-]?\d{4}|\d{3,4}[\s.-]?\d{3,4})/;
 const BARE_LINK_RE =
