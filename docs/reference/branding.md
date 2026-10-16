@@ -1,6 +1,8 @@
 # Branding & marketing — Intro
 
-**Status:** Locked for v1 identity  
+**Status:** Em revisão — as regras abaixo ainda descrevem a identidade v1 em vigor na `main`; **não** foram reescritas neste PR.  
+**Proposta:** [ADR 003 — Adotar Material 3 padrão como sistema de design do Intro](../decisions/003-material-3-padrao.md) (U-F0-1). Visual M3 + tipografia da UI + semente: **Aceito no merge**. Biblioteca: Caminho A escolhido pelo Jordy (16/10/2026 ~16:51 PT); status **Proposto** até o gate Tauri/WebKit.
+
 **Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
 
 Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md) · [`ux-conventions.md`](./ux-conventions.md)
