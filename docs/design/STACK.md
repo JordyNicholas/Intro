@@ -65,7 +65,7 @@ SvelteKit is the app at the repo root. The former Next.js letter desk is archive
 
 ## UI layer (proposta)
 
-A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1): o visual M3 + fonte da UI + semente ficam **Aceitos no merge** desse ADR; a **biblioteca (caminho A) permanece Proposta** até o gate Tauri/WebKit. Este arquivo **não** declara a migração feita: as linhas _UI styling_ e _Fonts_ da tabela acima ainda descrevem o que está em vigor na `main` (CSS variables + UnoCSS; Newsreader).
+A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1): o visual M3 + fonte da UI + semente ficam **Aceitos no merge** desse ADR; o Jordy escolheu o **Caminho A** (16/10/2026 ~16:51 PT), que permanece **Proposto** até o gate Tauri/WebKit. Este arquivo **não** declara a migração feita: as linhas _UI styling_ e _Fonts_ da tabela acima ainda descrevem o que está em vigor na `main` (CSS variables + UnoCSS; Newsreader).
 
 ---
 

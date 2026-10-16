@@ -7,10 +7,10 @@
 
 Nada em `src/`, testes, CI ou dependências muda neste PR.
 
-| Decisão                                                                                                                                                                                             | Neste PR                                         | No merge deste ADR                                           | Depois do gate Tauri/WebKit                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| **Visual M3** (cantos arredondados, containers tonais, elevação, error container, cards e FAB quando fizerem sentido) + **tipografia da UI** (Roboto Flex, sem serifa) + **semente** (acento atual) | Proposto                                         | **Aceito** (ratificação do Jordy)                            | Aceito                                                                          |
-| **Biblioteca (caminho A):** Bits UI + componentes próprios + tokens `@material/material-color-utilities`                                                                                            | **Proposto — condicionado ao gate Tauri/WebKit** | permanece **Proposto** (o merge **não** aceita a biblioteca) | **Aceito** se o gate passar; senão o ADR registra “não verificado” num PR curto |
+| Decisão                                                                                                                                                                                                     | Neste PR                                         | No merge deste ADR                                           | Depois do gate Tauri/WebKit                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| **Visual M3** (cantos arredondados, containers tonais, elevação, error container, cards e FAB quando fizerem sentido) + **tipografia da UI** (Roboto Flex, sem serifa) + **semente** (acento atual)         | Proposto                                         | **Aceito** (ratificação do Jordy)                            | Aceito                                                                          |
+| **Biblioteca (caminho A):** Bits UI + componentes próprios + tokens `@material/material-color-utilities`. Jordy, 16/10/2026 ~16:51 PT: manter A, aceitando ≈ 8,2 d a mais, para evitar problemas de licença | **Proposto — condicionado ao gate Tauri/WebKit** | permanece **Proposto** (o merge **não** aceita a biblioteca) | **Aceito** se o gate passar; senão o ADR registra “não verificado” num PR curto |
 
 ---
 
@@ -35,15 +35,17 @@ Fica decidido (visual — **Aceito no merge**):
 - **Semente de cor:** o acento atual. [`branding.md`](../reference/branding.md) cita `#1e4d6b` no tema claro (“e.g.”). **Verificado** neste checkout: [`src/app.css`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/app.css) linha 8, `:root --accent: #1e4d6b`; `.paper-sheet` linha 56, o mesmo hex; tema escuro linha 33, `#7eb0cc`. O `primary` do esquema gerado **não** é igual ao hex da semente (esperado). Isso evita o roxo-padrão do M3 (`#6750A4`) e preserva a hard rule 1 (sem visual “roxo/IA”).
 - **Hard rules 1, 2, 3 e 5** de `branding.md` **permanecem**.
 
-**Biblioteca (caminho A) — Proposto até o gate Tauri:** Bits UI + componentes próprios + tokens `@material/material-color-utilities`. Ver [Resultado do spike U-F0-2](#resultado-do-spike-u-f0-2). O merge deste ADR **não** fecha essa escolha.
+**Biblioteca (caminho A) — Proposto até o gate Tauri:** Bits UI + componentes próprios + tokens `@material/material-color-utilities`. Ver [Resultado do spike U-F0-2](#resultado-do-spike-u-f0-2).
 
-**Ainda em aberto** (não decididos pelo Jordy; este ADR **não** inventa):
+**Decisão do Jordy em 16/10/2026 ~16:51 PT:** manter o **Caminho A**, aceitando ≈ **8,2 d** a mais em relação ao B', por querer **evitar problemas de licença**. O critério 4 (licença) **segue com parecer final dele pendente**. O merge deste ADR **não** promove a biblioteca a Aceito: o status permanece **Proposto** até o gate Tauri/WebKit passar.
 
-| Item                                               | Nota                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Wordmark “Intro”** e tile do favicon             | Segue serifado como arte (SVG) ou passa para Roboto Flex? Pergunta 4 do plano §7.2.   |
-| **Tipografia dos documentos** (CV/carta, PDF/DOCX) | Continuam com a tipografia dos modelos, independente da UI? Pergunta 5 do plano §7.2. |
-| **Parecer de licença**                             | Critério 4 do spike: textos lidos; parecer do Jordy **pendente**.                     |
+**Ainda em aberto** (não inventar decisão):
+
+| Item                                               | Nota                                                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Wordmark “Intro”** e tile do favicon             | Segue serifado como arte (SVG) ou passa para Roboto Flex? Pergunta 4 do plano §7.2.                                                                  |
+| **Tipografia dos documentos** (CV/carta, PDF/DOCX) | Continuam com a tipografia dos modelos, independente da UI? Pergunta 5 do plano §7.2.                                                                |
+| **Parecer de licença**                             | Critério 4 do spike: textos lidos; parecer **final** do Jordy **pendente** (a escolha do A para evitar problemas de licença não fecha esse parecer). |
 
 ---
 
@@ -55,7 +57,7 @@ Fica decidido (visual — **Aceito no merge**):
 | **B — Material 3 padrão** (esta decisão)        | Visual e tipografia M3 padrão; semente = acento atual                                                                                | Visual: **Aceito no merge**. Biblioteca: ver caminho A abaixo                                                                                                                                                                                                                                                                             |
 | Manter o kit v1 sem M3                          | Continuar ink-on-vellum / Newsreader como stack travado                                                                              | Superada pela decisão B                                                                                                                                                                                                                                                                                                                   |
 | SMUI / `@material/web` como base de componentes | SMUI é M2; `@material/web` em modo manutenção                                                                                        | Descartadas no plano §2.1 (antes do spike); não reabertas aqui                                                                                                                                                                                                                                                                            |
-| **B' — `m3-svelte`**                            | Biblioteca pronta M3                                                                                                                 | Não vence a regra de §2.1 (falha estrutural no critério 5). Ver spike                                                                                                                                                                                                                                                                     |
+| **B' — `m3-svelte`**                            | Biblioteca pronta M3                                                                                                                 | Não vence a regra de §2.1 (falha estrutural no critério 5). Jordy (16/10/2026 ~16:51 PT) manteve o A para evitar problemas de licença; critério 4 ainda pendente de parecer final                                                                                                                                                         |
 | **Híbrido**                                     | Visual `m3-svelte` vendorado + Bits/próprio onde o a11y faltar                                                                       | **Descartado.** Estimativa ≈ 15–18 d **[E]** = interpolação entre 13,8 e 22,0, **sem decomposição** item a item. Custa **4–7 d a menos** que o A (não “custo próximo do A”). Motivo do descarte: plugin `vite-plugin-functions-mixins` (peer Vite 7), um mantenedor, e Tabs/Snackbar do `m3-svelte` já falham o contrato de a11y do Intro |
 
 ---
@@ -69,7 +71,7 @@ Fica decidido (visual — **Aceito no merge**):
   - [`src/lib/ux/desk-chrome.test.ts`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/lib/ux/desk-chrome.test.ts) — `border-radius: 0`
   - [`src/lib/ux/shared-controls.test.ts`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/lib/ux/shared-controls.test.ts) — hex dos tokens e `min-height:48px` (alvo 48px **permanece** como contrato novo)
 - Código, tokens, fonte e `uno.config.ts` (`borderRadius.md = 2px`, verificado) mudam em PRs posteriores (U-F2-*). `ux-conventions.md` não foi relido para este ADR além do que já consta no plano **[N no plano]**; notices → snackbar etc. ficam para esses PRs.
-- **Tamanho do trabalho** — totais do plano v3.6 (não reestimados aqui): backlog UX/UI caminho A ≈ **197,3 d**; variante `m3-svelte` ≈ **189,1 d**. Fase 2 (tokens + componentes): ≈ **34,5 d** no A vs ≈ **26,3 d** com `m3-svelte` (diferença **8,2 d**). Programa UX+Eng+QA ≈ 288–323 d de esforço. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
+- **Tamanho do trabalho** — totais do plano **v3.8**: backlog UX caminho A **196,55 d**; variante `m3-svelte` (**B'**) **188,35 d**. A diferença A × B' nas linhas U-F2-4…18 (**22,0 × ≈ 13,8 d**, Δ **≈ 8,2 d**) vem do **relatório do spike** @ `5670c92`, não de uma soma refeita das linhas atuais da Fase 2 (essa soma é **23,0 d**). Portanto os **8,2 d são estimativa aproximada**. Totais de programa (UX+Eng+QA) da v3.6 **não conferidos** contra a v3.8 neste PR. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
 
 ### Custo U-F2-4…18 **[E]** (estimativa; sem base empírica deste spike)
 
@@ -79,7 +81,7 @@ Fonte: relatório do spike @ [`5670c92`](https://github.com/JordyNicholas/Intro/
 | ------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **A** (8–12 componentes próprios + Bits em Dialog/Tabs) | **22,0**     | U-F2-4…18: Button/IconButton/seleção, TextField, Chips, Dialog, Tabs, Progress, Snackbar, Stepper/Alert, Picker, Nav, Card/FAB/**Menu**/tabela, …                                                                                                                  |
 | **B'** (`m3-svelte` + próprios que o plano já exige)    | **≈ 13,8**   | integração ≈ 2 d + Stepper/Alert/Picker/tabela/Snackbar próprios                                                                                                                                                                                                   |
-| **Diferença A − B'**                                    | **8,2**      | bate com Fase 2 34,5 − 26,3 do plano v3.6                                                                                                                                                                                                                          |
+| **Diferença A − B'**                                    | **≈ 8,2**    | Do relatório do spike (22,0 − 13,8). **Estimativa aproximada:** a soma das linhas atuais da Fase 2 é **23,0 d**, não 22,0.                                                                                                                                         |
 | **Híbrido descartado**                                  | **≈ 15–18**  | **Interpolação** entre 13,8 e 22,0, **sem decomposição** item a item (o spike cita Tabs U-F2-8 = 1,0 + envelopar Dialog/ARIA + pin do plugin, sem partir os demais dias). **4–7 d a menos** que o A. Descartado por risco de dependência e a11y, **não** por custo |
 
 Proibições hoje cobertas por teste (sem `prefers-color-scheme` no CSS, sem `backdrop-blur`, gradientes só na landing): o plano §0.2 **propõe manter as três** `[I]`. Não é decisão do Jordy; fica como proposta até U-F2-2.
@@ -125,7 +127,7 @@ Evidência no mesmo commit: [`evidence/licenses/`](https://github.com/JordyNicho
 
 **Recomendação (caminho A), alinhada ao relatório @ `5670c92`:**
 
-> Caminho A escolhido. Motivo principal: as Tabs do `m3-svelte` não seguem o padrão APG (falha estrutural de teclado/ARIA, critério 5) e o piso de CSS do webkit2gtk não foi verificado para nenhuma opção (critério 3, pendente de teste manual). O B' passa no critério 1 (com pin no `overrides`; aviso de peer no Bun), no 2 e no 7. Os critérios 3, 4 (parecer do Jordy) e 9 (orçamento U-F2-15) ficam pendentes. Custo do A: 8–12 componentes próprios ≈ 22,0 d **[E]** (U-F2-4…18). Híbrido descartado: ≈ 15–18 d **[E]** (interpolação; ver tabela de custo).
+> Caminho A escolhido (Jordy, 16/10/2026 ~16:51 PT: manter A, aceitando ≈ 8,2 d a mais, para evitar problemas de licença; critério 4 com parecer final ainda pendente). Motivo técnico do spike: as Tabs do `m3-svelte` não seguem o padrão APG (falha estrutural de teclado/ARIA, critério 5) e o piso de CSS do webkit2gtk não foi verificado para nenhuma opção (critério 3, pendente de teste manual). O B' passa no critério 1 (com pin no `overrides`; aviso de peer no Bun), no 2 e no 7. Os critérios 3, 4 (parecer final do Jordy) e 9 (orçamento U-F2-15) ficam pendentes. Custo do A: 8–12 componentes próprios ≈ 22,0 d **[E]** (U-F2-4…18 do spike; soma atual da Fase 2 = 23,0 d — os 8,2 d são aproximados). Híbrido descartado: ≈ 15–18 d **[E]** (interpolação; ver tabela de custo). Status da biblioteca: **Proposto** até o gate Tauri.
 
 Não se adiciona `m3-svelte` nem `vite-plugin-functions-mixins` ao app. O repositório da lib pode servir de referência visual (Apache-2.0). Stepper, Alert/Banner e o Snackbar com as regras de a11y do Intro são próprios em qualquer caminho (plano §2.1). **Menu está no escopo do A** (U-F2-18) — teste obrigatório, não condicional.
 
@@ -181,11 +183,11 @@ Nenhum desses vieses inverte a recomendação A (a falha APG das Tabs do B' é r
 **Merge deste ADR (docs only):**
 
 1. Jordy confirma a decisão visual B (Material 3 padrão, Roboto Flex na UI, semente = acento atual). **No merge, só essa fatia passa a Aceito.**
-2. O caminho de **biblioteca A permanece Proposto**. O merge **não** o promove a Aceito.
+2. Jordy já escolheu o **Caminho A** (16/10/2026 ~16:51 PT, aceitando ≈ 8,2 d a mais para evitar problemas de licença). O status da biblioteca permanece **Proposto** até o gate Tauri. O merge **não** o promove a Aceito.
 3. A tabela de regras bate com `docs/reference/branding.md` (fonte). Hard rules 1, 2, 3 e 5 seguem mantidas.
 4. Wordmark e tipografia de PDF/DOCX continuam **em aberto**.
 5. O resumo do spike **não** trata o critério 1 do B' como falha.
-6. Critério 4 (licença) permanece **pendente** nos dois caminhos até o parecer do Jordy.
+6. Critério 4 (licença) permanece **pendente** nos dois caminhos até o **parecer final** do Jordy.
 
 **Gate de aceite da biblioteca (caminho A)** — condição **explícita** para o caminho A virar Aceito; **antes de congelar tokens / U-F2-2**; estimativa QA ≈ **0,5–1,0 d [E]**. Sem este gate o piso WebKit/Tauri permanece não verificado para A e para B'. Resultado entra num PR curto de atualização deste ADR (“verificado em …” ou “não verificado”).
 
