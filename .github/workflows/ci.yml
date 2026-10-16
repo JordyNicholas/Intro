@@ -4,21 +4,57 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  unit:
-    name: Unit + check
+  format:
+    name: format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.3'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Prettier
+        run: bunx prettier --check .
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: ESLint
+        run: bunx eslint . --max-warnings 0
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -26,21 +62,64 @@ jobs:
       - name: Check
         run: bun run check
 
-      - name: Unit tests
-        run: bun run test
-
-      - name: Format
-        run: bun run lint
-
-  e2e:
-    name: Playwright smoke
+  test:
+    name: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.3'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          bun run test -- --reporter=default --reporter=json --outputFile="${RUNNER_TEMP}/vitest.json"
+          bun --eval '
+            const report = await Bun.file(`${process.env.RUNNER_TEMP}/vitest.json`).json();
+            const tests = report.numTotalTests;
+            const files = Array.isArray(report.testResults) ? report.testResults.length : NaN;
+            const skipped = (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0);
+            if (typeof tests !== "number" || !Number.isFinite(files)) {
+              throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
+            }
+            if (tests < 293 || files < 64 || skipped !== 0) {
+              throw new Error(
+                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=64 files, >=293 tests, 0 skipped)`
+              );
+            }
+            console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
+          '
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Vite build
+        run: bun run build
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -52,3 +131,11 @@ jobs:
         run: bun run test:e2e
         env:
           CI: '1'
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
