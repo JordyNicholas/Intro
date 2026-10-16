@@ -1,0 +1,364 @@
+import { describe, expect, it } from 'vitest';
+import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
+import { emptyProfile } from '$lib/domain/profile';
+import {
+	buildLetterDeterministic,
+	isBulletWallParagraph,
+	isSkillsInventoryParagraph,
+	letterNamesJobTitle
+} from './build';
+import { tailorLetter, type TailorLetterInput } from './tailor';
+
+const job: JobTarget = {
+	source: 'paste',
+	rawText: `
+Backend Engineer
+Northwind Labs — Remote
+
+Requirements:
+- Java
+- Spring Boot
+- REST
+- SQL
+- Kafka
+- Kubernetes
+
+Nice to have:
+- Open Finance
+`.trim(),
+	companyName: 'Northwind Labs',
+	jobTitle: 'Backend Engineer',
+	location: 'Remote',
+	keywords: ['java', 'kafka']
+};
+
+const profile = emptyProfile({
+	identity: {
+		fullName: 'Jordan Example',
+		headline: 'Platform Engineer',
+		email: 'jordan@example.com'
+	},
+	experience: [
+		{
+			id: 'e1',
+			title: 'Platform Engineer',
+			company: 'Acme Cloud',
+			start: '2022',
+			end: 'Present',
+			bullets: ['Implemented partner integrations']
+		},
+		{
+			id: 'e2',
+			title: 'Software Engineer',
+			company: 'Contoso Health',
+			start: '2020',
+			end: '2022',
+			bullets: ['Built REST APIs for internal operators']
+		}
+	],
+	education: [{ id: 'ed1', school: 'State University', degree: 'B.Sc. CS', details: [] }],
+	skills: ['TypeScript', 'PostgreSQL']
+});
+
+const briefing: CompanyBriefing = {
+	summary: 'Northwind Labs builds APIs for operators who care about uptime.',
+	themes: ['APIs', 'uptime'],
+	via: 'deterministic',
+	updatedAt: new Date().toISOString(),
+	lang: 'en'
+};
+
+function letterInput(overrides: Partial<TailorLetterInput> = {}): TailorLetterInput {
+	return {
+		profile,
+		job,
+		approvedFacts: [],
+		lang: 'en',
+		templateId: 'harvard-mcs',
+		companyBriefing: briefing,
+		...overrides
+	};
+}
+
+function draftLetter(overrides: Partial<TailorLetterInput> = {}) {
+	const input = letterInput(overrides);
+	return buildLetterDeterministic(input);
+}
+
+function providerReturning(payload: unknown): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(_req: CompleteJsonInput) {
+			return payload as T;
+		}
+	};
+}
+
+function providerThrowing(error: unknown): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(_req: CompleteJsonInput): Promise<T> {
+			throw error;
+		}
+	};
+}
+
+const inventedEmployer =
+	'At Globex Industries I invented cold fusion reactors across seventeen galaxies in classified 2014 work.';
+
+describe('tailorLetter', () => {
+	it('falls back to deterministic when the provider is null', async () => {
+		const result = await tailorLetter(letterInput(), null);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('no_provider');
+	});
+
+	it('blocks a vacancy without jobTitle as incomplete', async () => {
+		const result = await tailorLetter(
+			letterInput({
+				job: { ...job, jobTitle: undefined }
+			}),
+			providerReturning({ paragraphs: ['x'] })
+		);
+		expect(result.blockedReason).toBe('missing_job_title');
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('incomplete');
+	});
+
+	it('keeps via llm when the model returns the grounded deterministic paragraphs', async () => {
+		const draft = draftLetter();
+		expect(draft.paragraphs.length).toBeGreaterThanOrEqual(3);
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({ paragraphs: draft.paragraphs })
+		);
+		expect(result.via).toBe('llm');
+		expect(result.fallbackReason).toBeUndefined();
+		expect(result.paragraphs).toEqual(draft.paragraphs);
+	});
+
+	it('does not leak an invented employer from a mixed LLM rewrite', async () => {
+		const draft = draftLetter();
+		const mixed = [draft.paragraphs[0]!, inventedEmployer, draft.paragraphs[2]!];
+		const result = await tailorLetter(letterInput(), providerReturning({ paragraphs: mixed }));
+		expect(result.html).not.toContain('Globex');
+		expect(result.plainText).not.toContain('Globex');
+		expect(result.plainText).not.toContain('Globex Industries');
+	});
+
+	it('falls back as ungrounded when every LLM paragraph is invented', async () => {
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [
+					'I am writing to apply for the Backend Engineer role at Globex Industries with lasting interest in their orbital program.',
+					inventedEmployer,
+					'I would welcome the chance to discuss Globex Industries and their unprecedented classified yields in more detail.'
+				]
+			})
+		);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('ungrounded');
+		expect(result.html).not.toContain('Globex');
+		expect(result.plainText).not.toContain('Globex');
+	});
+
+	it('falls back as incomplete when the LLM returns fewer paragraphs than the template minimum', async () => {
+		const draft = draftLetter();
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({ paragraphs: draft.paragraphs.slice(0, 2) })
+		);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('incomplete');
+	});
+
+	it('falls back as incomplete when paragraphs never name the job title', async () => {
+		const draft = draftLetter();
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [
+					'Most recently I have worked as Platform Engineer at Acme Cloud building APIs for internal operators.',
+					draft.paragraphs[1]!,
+					draft.paragraphs[2]!
+				]
+			})
+		);
+		expect(
+			letterNamesJobTitle(
+				[
+					'Most recently I have worked as Platform Engineer at Acme Cloud building APIs for internal operators.'
+				],
+				'Backend Engineer'
+			)
+		).toBe(false);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('incomplete');
+	});
+
+	it('discards skills-inventory and bullet-wall paragraphs before grounding', async () => {
+		const draft = draftLetter();
+		const skillsInventory =
+			'Skills I can put to work in this Backend Engineer role include TypeScript, PostgreSQL, and Kafka.';
+		const bulletWall =
+			'Desenvolveu APIs internas para operadores. Criou fluxos de recuperação. Implementou integrações com parceiros.';
+		expect(isSkillsInventoryParagraph(skillsInventory)).toBe(true);
+		expect(isBulletWallParagraph(bulletWall)).toBe(true);
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [
+					draft.paragraphs[0]!,
+					skillsInventory,
+					bulletWall,
+					draft.paragraphs[1]!,
+					draft.paragraphs[2]!
+				]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.html).not.toMatch(/skills i can put to work/i);
+		expect(result.plainText).not.toMatch(/skills i can put to work/i);
+		expect(result.plainText).not.toMatch(/\bDesenvolveu\b/);
+		expect(result.plainText).not.toMatch(/\bCriou\b/);
+		expect(result.paragraphs).toEqual(draft.paragraphs);
+	});
+
+	it('maps timeout, unauthorized, and 429 errors to fallbackReason error', async () => {
+		const cases = [
+			Object.assign(new Error('x'), { code: 'timeout' }),
+			Object.assign(new Error('x'), { code: 'unauthorized' }),
+			new Error('429')
+		];
+		for (const error of cases) {
+			const result = await tailorLetter(letterInput(), providerThrowing(error));
+			expect(result.via).toBe('deterministic');
+			expect(result.fallbackReason).toBe('error');
+			expect(result).not.toHaveProperty('errorCode');
+		}
+	});
+
+	it.fails(
+		'G5: errorCode distinto por classe de erro (timeout/unauthorized/rate limit)',
+		async () => {
+			// Hoje o catch final ignora o erro e só devolve fallbackReason: 'error', sem errorCode.
+			const timeout = await tailorLetter(
+				letterInput(),
+				providerThrowing(Object.assign(new Error('x'), { code: 'timeout' }))
+			);
+			const unauthorized = await tailorLetter(
+				letterInput(),
+				providerThrowing(Object.assign(new Error('x'), { code: 'unauthorized' }))
+			);
+			const rateLimit = await tailorLetter(letterInput(), providerThrowing(new Error('429')));
+			expect(timeout).toMatchObject({ fallbackReason: 'error', errorCode: 'timeout' });
+			expect(unauthorized).toMatchObject({
+				fallbackReason: 'error',
+				errorCode: 'unauthorized'
+			});
+			expect(rateLimit).toMatchObject({ fallbackReason: 'error', errorCode: 'rate_limit' });
+		}
+	);
+
+	it('merges swapped LLM paragraphs by index, so a reverted slot follows the array position', async () => {
+		const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
+		const draft = draftLetter({ job: platformJob });
+		expect(draft.paragraphs.length).toBe(3);
+		const swapped = [draft.paragraphs[1]!, inventedEmployer, draft.paragraphs[0]!];
+		const result = await tailorLetter(
+			letterInput({ job: platformJob }),
+			providerReturning({ paragraphs: swapped })
+		);
+		expect(result.via).toBe('llm');
+		expect(result.html).not.toContain('Globex');
+		expect(result.plainText).not.toContain('Globex');
+		// Ordem trocada: proof no slot 0; Globex e o opening (tratado como ungrounded) revertem por índice.
+		expect(result.paragraphs[0]).toBe(draft.paragraphs[1]);
+		expect(result.paragraphs[1]).toBe(draft.paragraphs[1]);
+		expect(result.paragraphs[2]).toBe(draft.paragraphs[2]);
+		expect(result.paragraphs[2]).not.toMatch(/I am writing to apply/i);
+	});
+
+	it.fails('G6: merge por índice troca o papel do parágrafo revertido', async () => {
+		// Merge por índice: opening no slot 2 é tratado como ungrounded e reverte para
+		// draft[2] (fecho), trocando o papel do parágrafo revertido. O desejado é
+		// preservar opening/proof/close mesmo com ordem ou quantidade diferentes.
+		const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
+		const draft = draftLetter({ job: platformJob });
+		const swapped = [draft.paragraphs[1]!, inventedEmployer, draft.paragraphs[0]!];
+		const result = await tailorLetter(
+			letterInput({ job: platformJob }),
+			providerReturning({ paragraphs: swapped })
+		);
+		expect(result.via).toBe('llm');
+		expect(result.html).not.toContain('Globex');
+		expect(result.paragraphs[0]).toMatch(/I am writing to apply/i);
+		expect(result.paragraphs[1]).toBe(draft.paragraphs[1]);
+		expect(result.paragraphs[2]).toBe(draft.paragraphs[2]);
+		expect(letterNamesJobTitle(result.paragraphs, 'Platform Engineer')).toBe(true);
+	});
+
+	it('falls back as incomplete when the opening omits a noisy job-title suffix', async () => {
+		const noisyJob: JobTarget = {
+			...job,
+			jobTitle: 'Backend Engineer (Platform) — Remote'
+		};
+		const cleanDraft = draftLetter();
+		const result = await tailorLetter(
+			letterInput({ job: noisyJob }),
+			providerReturning({ paragraphs: cleanDraft.paragraphs })
+		);
+		expect(letterNamesJobTitle(cleanDraft.paragraphs, noisyJob.jobTitle!)).toBe(false);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('incomplete');
+	});
+
+	it('falls back as incomplete when the opening translates the job title', async () => {
+		const draft = draftLetter();
+		const translated = [
+			'Candidato-me à vaga de Engenheiro de Backend em Northwind Labs com interesse em APIs estáveis.',
+			draft.paragraphs[1]!,
+			draft.paragraphs[2]!
+		];
+		const result = await tailorLetter(letterInput(), providerReturning({ paragraphs: translated }));
+		expect(letterNamesJobTitle(translated, 'Backend Engineer')).toBe(false);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('incomplete');
+	});
+
+	it.fails(
+		'G6: título da vaga ruidoso/traduzido ainda conta como letterNamesJobTitle',
+		async () => {
+			// letterNamesJobTitle exige substring exata do cargo; sufixo ruidoso ou tradução
+			// caem em fallbackReason incomplete mesmo quando o papel está nomeado.
+			const noisyJob: JobTarget = {
+				...job,
+				jobTitle: 'Backend Engineer (Platform) — Remote'
+			};
+			const cleanDraft = draftLetter();
+			const noisy = await tailorLetter(
+				letterInput({ job: noisyJob }),
+				providerReturning({ paragraphs: cleanDraft.paragraphs })
+			);
+			expect(noisy.via).toBe('llm');
+			expect(noisy.fallbackReason).toBeUndefined();
+			expect(noisy.plainText).toMatch(/Backend Engineer/);
+
+			const translated = await tailorLetter(
+				letterInput(),
+				providerReturning({
+					paragraphs: [
+						'Candidato-me à vaga de Engenheiro de Backend em Northwind Labs com interesse em APIs estáveis.',
+						cleanDraft.paragraphs[1]!,
+						cleanDraft.paragraphs[2]!
+					]
+				})
+			);
+			expect(translated.via).toBe('llm');
+			expect(translated.fallbackReason).toBeUndefined();
+			expect(translated.plainText).toMatch(/Engenheiro de Backend|Backend Engineer/);
+		}
+	);
+});
