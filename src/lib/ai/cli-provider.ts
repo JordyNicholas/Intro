@@ -40,7 +40,9 @@ export function buildCliJsonPrompt(input: CompleteJsonInput): string {
 }
 
 /** Best-effort example object from a small JSON Schema (enough for connection pings). */
-export function exampleJsonFromSchema(schema: Record<string, unknown>): Record<string, unknown> | null {
+export function exampleJsonFromSchema(
+	schema: Record<string, unknown>
+): Record<string, unknown> | null {
 	if (!schema || typeof schema !== 'object') return null;
 	const props = schema.properties;
 	if (!props || typeof props !== 'object') return null;

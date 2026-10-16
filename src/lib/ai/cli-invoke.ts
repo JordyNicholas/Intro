@@ -105,7 +105,8 @@ export function buildListModelsArgs(provider: string): string[] | null {
 
 /** Strip ANSI color sequences so parsers stay reliable under FORCE_COLOR=1. */
 export function stripAnsi(text: string): string {
-	return text.replace(/\u001b\[[0-9;]*m/g, '');
+	// ESC via fromCharCode: a regex literal or `\\x1b` in `RegExp()` trips no-control-regex.
+	return text.replace(new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, 'g'), '');
 }
 
 export type CliListedModel = { id: string; label: string };

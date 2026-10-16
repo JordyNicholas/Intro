@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		DEFAULT_ENDPOINTS,
 		DEFAULT_MODELS,
@@ -306,7 +307,7 @@
 		cliModelsError = null;
 		cliModelPage = 0;
 		try {
-			const params = new URLSearchParams({ provider: 'cursor-cli' });
+			const params = new SvelteURLSearchParams({ provider: 'cursor-cli' });
 			if (binaryPath.trim()) params.set('binaryPath', binaryPath.trim());
 			const res = await fetch(`/api/ai/cli-models?${params}`);
 			const data = (await res.json()) as {
