@@ -2,7 +2,11 @@ import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
-import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import {
+	allowlistFromProfileJobFacts,
+	textLooksGrounded,
+	vocabAllowlistFromJobSpec
+} from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { buildJobSpec } from '$lib/job/job-spec';
@@ -42,19 +46,20 @@ export async function reviseInPlace(
 		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'no_provider' };
 	}
 
-	const allowlist = allowlistFromProfileJobFacts({
+	const claims = allowlistFromProfileJobFacts({
 		profile: input.profile,
 		job: input.job,
 		approvedFacts: input.approvedFacts
 	});
-	if (input.companyBriefing?.summary) allowlist.push(input.companyBriefing.summary);
-	allowlist.push(...(input.companyBriefing?.themes ?? []));
+	if (input.companyBriefing?.summary) claims.push(input.companyBriefing.summary);
+	claims.push(...(input.companyBriefing?.themes ?? []));
 
 	try {
 		const instructionKind = input.documentKind === 'cv' ? 'cv' : 'letter';
 		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
 		const instruction = resolveInstruction(instructionKind, instructionId);
 		const jobSpec = buildJobSpec(input.job);
+		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const { messages, schema } = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
@@ -75,7 +80,7 @@ export async function reviseInPlace(
 						toneNotes: input.companyBriefing.toneNotes
 					}
 				: undefined,
-			allowlist
+			allowlist: claims
 		});
 
 		const result = await provider.completeJson<{ text?: string }>({
@@ -88,7 +93,7 @@ export async function reviseInPlace(
 		if (rewritten.length < 12) {
 			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
 		}
-		if (!textLooksGrounded(rewritten, allowlist)) {
+		if (!textLooksGrounded(rewritten, claims, vocab)) {
 			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'ungrounded' };
 		}
 

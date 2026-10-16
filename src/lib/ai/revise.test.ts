@@ -85,6 +85,33 @@ describe('reviseInPlace', () => {
 		expect(user.allowlist.join('\n')).not.toMatch(/Invented Corp/);
 	});
 
+	it('rewrites when LLM output uses JD vocabulary with grounded claims', async () => {
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					text: 'At Acme Cloud I shipped the billing API in TypeScript using Spring Boot and Kafka for Platform Engineer work.'
+				} as T;
+			}
+		};
+		const result = await reviseInPlace(
+			{
+				profile,
+				job: {
+					...job,
+					rawText: 'Platform Engineer\nRequirements:\n- TypeScript\n- Spring Boot\n- Kafka\n'
+				},
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+			},
+			provider
+		);
+		expect(result.via).toBe('llm');
+		expect(result.text).toMatch(/Spring Boot/);
+	});
+
 	it('rewrites when LLM output is grounded', async () => {
 		const provider: LlmProvider = {
 			id: 'noop',

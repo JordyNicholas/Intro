@@ -1,7 +1,12 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
-import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import {
+	allowlistFromProfileJobFacts,
+	keepDraftSectionsWhenUngrounded,
+	textLooksGrounded,
+	vocabAllowlistFromJobSpec
+} from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import {
@@ -80,17 +85,18 @@ export async function tailorCv(
 		};
 	}
 
-	const allowlist = allowlistFromProfileJobFacts({
+	const claims = allowlistFromProfileJobFacts({
 		profile: sanitized.profile,
 		job,
 		approvedFacts: input.approvedFacts ?? []
 	});
-	if (companyBriefing.summary) allowlist.push(companyBriefing.summary);
-	allowlist.push(...companyBriefing.themes);
+	if (companyBriefing.summary) claims.push(companyBriefing.summary);
+	claims.push(...companyBriefing.themes);
 
 	try {
 		const instruction = resolveInstruction('cv', template.id);
 		const jobSpec = buildJobSpec(job);
+		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const { messages, schema } = buildPrompt('tailor_cv', {
 			lang,
 			templateId: template.id,
@@ -109,7 +115,7 @@ export async function tailorCv(
 				themes: companyBriefing.themes,
 				toneNotes: companyBriefing.toneNotes
 			},
-			allowlist,
+			allowlist: claims,
 			draftSections: draft.sections,
 			headerLines: draft.headerLines
 		});
@@ -146,9 +152,22 @@ export async function tailorCv(
 			};
 		}
 
-		const groundedHeader = headerLines.every((l) => textLooksGrounded(l, allowlist));
-		const groundedSections = sections.filter((s) => textLooksGrounded(s.body, allowlist));
-		if (!groundedHeader || groundedSections.length < 1) {
+		const headerGrounded = headerLines.every((l) => textLooksGrounded(l, claims, vocab));
+		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
+		const merged = keepDraftSectionsWhenUngrounded(draft.sections, sections, claims, vocab);
+		if (safeHeader.length < 1 || merged.length < 1) {
+			return {
+				html: deterministic,
+				via: 'deterministic',
+				templateId: template.id,
+				lang,
+				companyBriefing,
+				fallbackReason: 'ungrounded'
+			};
+		}
+
+		const usedLlm = headerGrounded || merged.some((section) => section.source === 'llm');
+		if (!usedLlm) {
 			return {
 				html: deterministic,
 				via: 'deterministic',
@@ -162,8 +181,8 @@ export async function tailorCv(
 		const html = assembleCvHtmlFromTailored({
 			template,
 			lang,
-			headerLines,
-			sections: groundedSections
+			headerLines: safeHeader,
+			sections: merged
 		});
 
 		return { html, via: 'llm', templateId: template.id, lang, companyBriefing };
