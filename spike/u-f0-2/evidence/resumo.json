@@ -1,0 +1,30 @@
+{
+  "date": "2026-10-16",
+  "branch": "ux/spike-u-f0-2-bitsui-vs-m3svelte",
+  "recommendation": "A",
+  "seed": "#1e4d6b",
+  "lightPrimary": "#276389",
+  "darkPrimary": "#96cdf8",
+  "vite": "8.3.4",
+  "svelteKit": "2.70.3",
+  "playwrightWebkit": "27.2",
+  "pathA": {
+    "bunInstall": 0,
+    "npmInstall": 0,
+    "viteBuild": 0,
+    "e2e": "8/8",
+    "axeSerious": 0,
+    "jsCssGzip": 54079
+  },
+  "pathB": {
+    "bunInstall": 0,
+    "bunPeerWarning": "vite@8.3.4 vs vite-plugin-functions-mixins@0.4.1 wants ^7.2.4",
+    "npmInstall": 1,
+    "npmEresolve": true,
+    "npmOverrides": 0,
+    "viteBuild": 0,
+    "e2e": "6/8",
+    "axeSerious": 0,
+    "jsCssGzip": 47596
+  }
+}

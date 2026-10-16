@@ -1,0 +1,178 @@
+$ vite build
+vite v8.3.4 building ssr environment for production...
+transforming...
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+✓ 321 modules transformed.
+rendering chunks...
+vite v8.3.4 building client environment for production...
+transforming...
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+Unknown function --m3-density. Registry size is 1.
+✓ 297 modules transformed.
+rendering chunks...
+computing gzip size...
+.svelte-kit/output/client/_app/version.json                                                           0.02 kB │ gzip:  0.04 kB
+.svelte-kit/output/client/.vite/manifest.json                                                         4.66 kB │ gzip:  0.74 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-vietnamese-wght-normal.AVFfiTln.woff2     9.77 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-cyrillic-ext-wght-normal.CVcCQn0y.woff2  10.39 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-greek-wght-normal.DeN4rzfy.woff2         11.43 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-cyrillic-wght-normal.BJ-nQEdz.woff2      15.65 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-latin-ext-wght-normal.gysdOMcS.woff2     23.48 kB
+.svelte-kit/output/client/_app/immutable/assets/roboto-flex-latin-wght-normal.n-dP9qr2.woff2         34.32 kB
+.svelte-kit/output/client/_app/immutable/assets/0.D8THORHL.css                                       15.47 kB │ gzip:  3.97 kB
+.svelte-kit/output/client/_app/immutable/assets/2.Bw67FAzD.css                                       17.04 kB │ gzip:  3.13 kB
+.svelte-kit/output/client/_app/immutable/entry/start.DIth_HUZ.js                                      0.06 kB │ gzip:  0.07 kB
+.svelte-kit/output/client/_app/immutable/chunks/xihTtKlq.js                                           0.06 kB │ gzip:  0.08 kB
+.svelte-kit/output/client/_app/immutable/nodes/0.Voxa5rYv.js                                          0.27 kB │ gzip:  0.23 kB
+.svelte-kit/output/client/_app/immutable/nodes/1.DbIJRFKV.js                                          0.57 kB │ gzip:  0.32 kB
+.svelte-kit/output/client/_app/immutable/chunks/Bjy-W4x2.js                                           1.36 kB │ gzip:  0.65 kB
+.svelte-kit/output/client/_app/immutable/entry/app.CRffmwrV.js                                        4.32 kB │ gzip:  1.99 kB
+.svelte-kit/output/client/_app/immutable/nodes/2.B_X1xhtv.js                                         13.69 kB │ gzip:  5.05 kB
+.svelte-kit/output/client/_app/immutable/chunks/BCPX-2AY.js                                          26.63 kB │ gzip: 10.30 kB
+.svelte-kit/output/client/_app/immutable/chunks/BwFu65Xu.js                                          56.39 kB │ gzip: 21.69 kB
+
+✓ built in 553ms
+computing gzip size...
+.svelte-kit/output/server/.vite/manifest.json                                                          5.25 kB │ gzip:  0.77 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-vietnamese-wght-normal.AVFfiTln.woff2      9.77 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-cyrillic-ext-wght-normal.CVcCQn0y.woff2   10.39 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-greek-wght-normal.DeN4rzfy.woff2          11.43 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-cyrillic-wght-normal.BJ-nQEdz.woff2       15.65 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-latin-ext-wght-normal.gysdOMcS.woff2      23.48 kB
+.svelte-kit/output/server/_app/immutable/assets/roboto-flex-latin-wght-normal.n-dP9qr2.woff2          34.32 kB
+.svelte-kit/output/server/_app/immutable/assets/_page.BIkstguM.css                                    15.21 kB │ gzip:  3.02 kB
+.svelte-kit/output/server/_app/immutable/assets/_layout.BzQjw95-.css                                  15.40 kB │ gzip:  3.95 kB
+.svelte-kit/output/server/env.js                                                                       0.13 kB │ gzip:  0.12 kB
+.svelte-kit/output/server/chunks/env.js                                                                0.28 kB │ gzip:  0.17 kB
+.svelte-kit/output/server/internal.js                                                                  0.40 kB │ gzip:  0.19 kB
+.svelte-kit/output/server/entries/pages/_layout.svelte.js                                              0.42 kB │ gzip:  0.27 kB
+.svelte-kit/output/server/chunks/internal.js                                                           0.74 kB │ gzip:  0.34 kB
+.svelte-kit/output/server/entries/fallbacks/error.svelte.js                                            4.21 kB │ gzip:  1.66 kB
+.svelte-kit/output/server/chunks/index-server.js                                                       4.83 kB │ gzip:  1.77 kB
+.svelte-kit/output/server/chunks/shared.js                                                            10.57 kB │ gzip:  3.38 kB
+.svelte-kit/output/server/chunks/exports.js                                                           11.25 kB │ gzip:  3.63 kB
+.svelte-kit/output/server/entries/pages/_page.svelte.js                                               18.27 kB │ gzip:  4.72 kB
+.svelte-kit/output/server/chunks/utils.js                                                             31.76 kB │ gzip:  9.35 kB
+.svelte-kit/output/server/chunks/internal2.js                                                         35.75 kB │ gzip: 10.15 kB
+.svelte-kit/output/server/remote-entry.js                                                             54.49 kB │ gzip: 12.02 kB
+.svelte-kit/output/server/chunks/server.js                                                           120.12 kB │ gzip: 31.52 kB
+.svelte-kit/output/server/index.js                                                                   126.01 kB │ gzip: 31.92 kB
+
+✓ built in 3.48s
+
+Run npm run preview to preview your production build locally.
+
+> Using @sveltejs/adapter-auto
+  Could not detect a supported production environment. See https://svelte.dev/docs/kit/adapters to learn how to configure your app to run on the platform of your choosing
+  ✔ done
+[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 3.4s of this 3.5s build (99%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin vite-plugin-sveltekit-compile writeBundle (78%, 2.7s, 1 call)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+3 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin vite-plugin-sveltekit-guard resolveId (1197 calls)
+  - plugin vite:css transform (55 calls)
+  - plugin vite:css-post renderChunk (15 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+

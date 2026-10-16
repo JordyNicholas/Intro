@@ -1,0 +1,146 @@
+{
+  "path": "a",
+  "clientDir": "/workspace/spike/u-f0-2/path-a/.svelte-kit/output/client",
+  "totals": {
+    "all": {
+      "bytes": 266558,
+      "gzip": 160077,
+      "count": 19
+    },
+    "js": {
+      "bytes": 144769,
+      "gzip": 50940,
+      "count": 9
+    },
+    "css": {
+      "bytes": 12049,
+      "gzip": 3139,
+      "count": 1
+    },
+    "font": {
+      "bytes": 105052,
+      "gzip": 105140,
+      "count": 6
+    },
+    "jsPlusCss": {
+      "bytes": 156818,
+      "gzip": 54079
+    }
+  },
+  "files": [
+    {
+      "file": "_app/immutable/assets/roboto-flex-latin-wght-normal.n-dP9qr2.woff2",
+      "kind": "font",
+      "bytes": 34320,
+      "gzip": 34337
+    },
+    {
+      "file": "_app/immutable/assets/roboto-flex-latin-ext-wght-normal.gysdOMcS.woff2",
+      "kind": "font",
+      "bytes": 23480,
+      "gzip": 23481
+    },
+    {
+      "file": "_app/immutable/chunks/Cpn227FF.js",
+      "kind": "js",
+      "bytes": 49217,
+      "gzip": 18682
+    },
+    {
+      "file": "_app/immutable/nodes/2.BZgfKFDV.js",
+      "kind": "js",
+      "bytes": 62225,
+      "gzip": 18589
+    },
+    {
+      "file": "_app/immutable/assets/roboto-flex-cyrillic-wght-normal.BJ-nQEdz.woff2",
+      "kind": "font",
+      "bytes": 15652,
+      "gzip": 15675
+    },
+    {
+      "file": "_app/immutable/assets/roboto-flex-greek-wght-normal.DeN4rzfy.woff2",
+      "kind": "font",
+      "bytes": 11436,
+      "gzip": 11459
+    },
+    {
+      "file": "_app/immutable/assets/roboto-flex-cyrillic-ext-wght-normal.CVcCQn0y.woff2",
+      "kind": "font",
+      "bytes": 10392,
+      "gzip": 10415
+    },
+    {
+      "file": "_app/immutable/chunks/BsywLIcE.js",
+      "kind": "js",
+      "bytes": 26632,
+      "gzip": 10298
+    },
+    {
+      "file": "_app/immutable/assets/roboto-flex-vietnamese-wght-normal.AVFfiTln.woff2",
+      "kind": "font",
+      "bytes": 9772,
+      "gzip": 9773
+    },
+    {
+      "file": "_app/immutable/assets/0.D_zJghlx.css",
+      "kind": "css",
+      "bytes": 12049,
+      "gzip": 3139
+    },
+    {
+      "file": "_app/immutable/entry/app.CRq69hEW.js",
+      "kind": "js",
+      "bytes": 4298,
+      "gzip": 1970
+    },
+    {
+      "file": ".vite/manifest.json",
+      "kind": "other",
+      "bytes": 4598,
+      "gzip": 734
+    },
+    {
+      "file": "_app/immutable/chunks/Bjy-W4x2.js",
+      "kind": "js",
+      "bytes": 1365,
+      "gzip": 654
+    },
+    {
+      "file": "_app/immutable/nodes/1.0XfRmbOx.js",
+      "kind": "js",
+      "bytes": 578,
+      "gzip": 323
+    },
+    {
+      "file": "_app/immutable/nodes/0.ByFunGdq.js",
+      "kind": "js",
+      "bytes": 329,
+      "gzip": 267
+    },
+    {
+      "file": "_app/immutable/chunks/xihTtKlq.js",
+      "kind": "js",
+      "bytes": 65,
+      "gzip": 80
+    },
+    {
+      "file": "_app/immutable/entry/start.BhGZzWvb.js",
+      "kind": "js",
+      "bytes": 60,
+      "gzip": 77
+    },
+    {
+      "file": "robots.txt",
+      "kind": "other",
+      "bytes": 63,
+      "gzip": 77
+    },
+    {
+      "file": "_app/version.json",
+      "kind": "other",
+      "bytes": 27,
+      "gzip": 47
+    }
+  ]
+}

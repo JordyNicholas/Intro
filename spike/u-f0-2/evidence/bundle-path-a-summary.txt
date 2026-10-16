@@ -1,0 +1,26 @@
+{
+  "all": {
+    "bytes": 266558,
+    "gzip": 160077,
+    "count": 19
+  },
+  "js": {
+    "bytes": 144769,
+    "gzip": 50940,
+    "count": 9
+  },
+  "css": {
+    "bytes": 12049,
+    "gzip": 3139,
+    "count": 1
+  },
+  "font": {
+    "bytes": 105052,
+    "gzip": 105140,
+    "count": 6
+  },
+  "jsPlusCss": {
+    "bytes": 156818,
+    "gzip": 54079
+  }
+}

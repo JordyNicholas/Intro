@@ -1,0 +1,118 @@
+[WebServer] $ vite preview --host 127.0.0.1 --port 4372 --host "127.0.0.1"
+
+
+Running 8 tests using 2 workers
+
+(node:7116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:7117) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:7116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:7117) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1/8] [webkit] › e2e/ssr-nojs.spec.ts:7:1 › SSR without JS still paints the harness (path-b)
+[2/8] [webkit] › e2e/harness.spec.ts:9:2 › U-F0-2 path-b harness › SSR marker is in the first HTML (no client wait)
+[3/8] [webkit] › e2e/harness.spec.ts:19:2 › U-F0-2 path-b harness › hydrates: button click increments
+[4/8] [webkit] › e2e/harness.spec.ts:26:2 › U-F0-2 path-b harness › TextField: label focuses input and keyboard types
+  1) [webkit] › e2e/harness.spec.ts:26:2 › U-F0-2 path-b harness › TextField: label focuses input and keyboard types 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByText('Nome', { exact: true }).first()
+        - locator resolved to <label for="s1" class="svelte-1czqzgs">Nome</label>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <input id="s1" placeholder=" " class="svelte-1czqzgs" data-testid="textfield-input"/> intercepts pointer events
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <input id="s1" placeholder=" " class="svelte-1czqzgs" data-testid="textfield-input"/> intercepts pointer events
+        - retrying click action
+          - waiting 100ms
+        110 × waiting for element to be visible, enabled and stable
+            - element is visible, enabled and stable
+            - scrolling into view if needed
+            - done scrolling
+            - <input id="s1" placeholder=" " class="svelte-1czqzgs" data-testid="textfield-input"/> intercepts pointer events
+          - retrying click action
+            - waiting 500ms
+        - waiting for element to be visible, enabled and stable
+        - element is visible, enabled and stable
+        - scrolling into view if needed
+        - done scrolling
+
+
+      27 | 		await page.goto('/');
+      28 | 		const input = page.locator('#section-textfield input, #section-textfield textarea').first();
+    > 29 | 		await page.getByText('Nome', { exact: true }).first().click();
+         | 		                                                      ^
+      30 | 		await expect(input).toBeFocused();
+      31 | 		await page.keyboard.type('Jo');
+      32 | 		await expect(input).toHaveValue('Jo');
+        at /workspace/spike/u-f0-2/e2e/harness.spec.ts:29:57
+
+    Error Context: test-results/harness-U-F0-2-path-b-harn-d5e0e-es-input-and-keyboard-types-webkit/error-context.md
+
+
+(node:7384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:7384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[5/8] [webkit] › e2e/harness.spec.ts:35:2 › U-F0-2 path-b harness › Tabs: keyboard arrows change selection
+  2) [webkit] › e2e/harness.spec.ts:35:2 › U-F0-2 path-b harness › Tabs: keyboard arrows change selection 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.focus: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('#section-tabs [role="tab"]').first().or(getByTestId('tab-one'))
+
+
+      39 | 			.first()
+      40 | 			.or(page.getByTestId('tab-one'));
+    > 41 | 		await firstTab.focus();
+         | 		               ^
+      42 | 		await page.keyboard.press('ArrowRight');
+      43 | 		const selected = page.locator('#section-tabs [role="tab"][aria-selected="true"]');
+      44 | 		if (await selected.count()) {
+        at /workspace/spike/u-f0-2/e2e/harness.spec.ts:41:18
+
+    Error Context: test-results/harness-U-F0-2-path-b-harn-329f9-ard-arrows-change-selection-webkit/error-context.md
+
+
+(node:7475) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:7475) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[6/8] [webkit] › e2e/harness.spec.ts:51:2 › U-F0-2 path-b harness › Dialog: open, focus trap, Escape closes
+[7/8] [webkit] › e2e/harness.spec.ts:62:2 › U-F0-2 path-b harness › Snackbar: polite status appears after click
+[8/8] [webkit] › e2e/harness.spec.ts:68:2 › U-F0-2 path-b harness › axe: no serious/critical on the 5-component harness
+  2 failed
+    [webkit] › e2e/harness.spec.ts:26:2 › U-F0-2 path-b harness › TextField: label focuses input and keyboard types 
+    [webkit] › e2e/harness.spec.ts:35:2 › U-F0-2 path-b harness › Tabs: keyboard arrows change selection 
+  6 passed (2.1m)

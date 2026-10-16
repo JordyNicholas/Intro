@@ -1,0 +1,45 @@
+@import 'm3-svelte/etc/styles.css';
+@import 'm3-svelte/etc/recommended-styles.css';
+@import '../../shared/tokens-path-b.css';
+
+/* Snippet oficial do app.css do m3-svelte (KTibow/m3-svelte src/app.css).
+ * O plugin só registra funções encontradas em node_modules/m3-svelte e na raiz do app.
+ */
+@function --m3-density(--size) {
+	result: calc(var(--size) + (var(--density) * 0.25rem));
+}
+
+:root {
+	--density: 0;
+}
+
+html,
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--m3c-surface);
+	color: var(--m3c-on-surface);
+	font-family: var(--m3-font);
+}
+
+body {
+	padding: 1.5rem;
+}
+
+h1 {
+	font-size: 1.75rem;
+	font-weight: 400;
+	margin: 0 0 1rem;
+}
+
+section {
+	margin: 2rem 0;
+	padding: 1rem 0;
+	border-top: 1px solid var(--m3c-outline-variant);
+}
+
+h2 {
+	font-size: 1.25rem;
+	font-weight: 500;
+	margin: 0 0 0.75rem;
+}

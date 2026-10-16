@@ -1,0 +1,25 @@
+npm error code ERESOLVE
+npm error ERESOLVE unable to resolve dependency tree
+npm error
+npm error While resolving: spike-u-f0-2-path-b@0.0.1
+npm error Found: vite@8.3.4
+npm error node_modules/vite
+npm error   dev vite@"^8.0.16" from the root project
+npm error   peer vite@"*" from @vitejs/devtools@0.7.6
+npm error   node_modules/@vitejs/devtools
+npm error     peerOptional @vitejs/devtools@"^0.7.1" from vite@8.3.4
+npm error   2 more (@vitejs/devtools-vite, vitest)
+npm error
+npm error Could not resolve dependency:
+npm error peer vite@"^7.2.4" from vite-plugin-functions-mixins@0.4.1
+npm error node_modules/vite-plugin-functions-mixins
+npm error   dev vite-plugin-functions-mixins@"0.4.1" from the root project
+npm error
+npm error Fix the upstream dependency conflict, or retry
+npm error this command with --force or --legacy-peer-deps
+npm error to accept an incorrect (and potentially broken) dependency resolution.
+npm error
+npm error
+npm error For a full report see:
+npm error /home/ubuntu/.npm/_logs/2026-10-16T19_16_34_468Z-eresolve-report.txt
+npm error A complete log of this run can be found in: /home/ubuntu/.npm/_logs/2026-10-16T19_16_34_468Z-debug-0.log

@@ -1,0 +1,17 @@
+{
+	"name": "spike-u-f0-2",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"test:a": "SPIKE_PATH=a bunx playwright test",
+		"test:b": "SPIKE_PATH=b bunx playwright test",
+		"test:a:preview": "SPIKE_PATH=a SPIKE_MODE=preview bunx playwright test",
+		"test:b:preview": "SPIKE_PATH=b SPIKE_MODE=preview bunx playwright test"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.11.0",
+		"@playwright/test": "^1.63.0",
+		"@types/node": "^22"
+	}
+}

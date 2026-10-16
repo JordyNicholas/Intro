@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+content-length: 4547
+content-type: text/html
+etag: "1243cug"
+link: <./_app/immutable/assets/0.KaMZ1A-q.css>; rel="preload"; as="style"; nopush, <./_app/immutable/assets/2.YAmgWhFH.css>; rel="preload"; as="style"; nopush, <./_app/immutable/entry/start.CPlkQ2hQ.js>; rel="modulepreload"; nopush, <./_app/immutable/chunks/D8IEqe_0.js>; rel="modulepreload"; nopush, <./_app/immutable/chunks/BwFu65Xu.js>; rel="modulepreload"; nopush, <./_app/immutable/entry/app.BgmEhcJ0.js>; rel="modulepreload"; nopush, <./_app/immutable/chunks/xihTtKlq.js>; rel="modulepreload"; nopush, <./_app/immutable/nodes/0.BQHCohrA.js>; rel="modulepreload"; nopush, <./_app/immutable/nodes/2.Dd0GZL-h.js>; rel="modulepreload"; nopush
+x-sveltekit-page: true
+Date: Fri, 16 Oct 2026 19:19:34 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
