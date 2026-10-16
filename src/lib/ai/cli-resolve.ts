@@ -11,11 +11,22 @@ export function winQuoteArg(arg: string): string {
 }
 
 /** Extra dirs often holding Cursor / Bun CLIs but missing from IDE-spawned PATH. */
-export function cliPathExtras(home: string = homedir(), env: NodeJS.ProcessEnv = process.env): string[] {
-	const extras = [join(home, '.local', 'bin'), join(home, '.cursor', 'bin'), join(home, '.bun', 'bin')];
+export function cliPathExtras(
+	home: string = homedir(),
+	env: NodeJS.ProcessEnv = process.env
+): string[] {
+	const extras = [
+		join(home, '.local', 'bin'),
+		join(home, '.cursor', 'bin'),
+		join(home, '.bun', 'bin')
+	];
 	if (process.platform === 'win32') {
 		const local = env.LOCALAPPDATA || join(home, 'AppData', 'Local');
-		extras.push(join(local, 'cursor-agent'), join(local, 'Programs', 'cursor'), join(home, 'AppData', 'Local', 'cursor-agent'));
+		extras.push(
+			join(local, 'cursor-agent'),
+			join(local, 'Programs', 'cursor'),
+			join(home, 'AppData', 'Local', 'cursor-agent')
+		);
 	}
 	return extras;
 }
@@ -105,7 +116,11 @@ export type SpawnCliTarget = {
 /**
  * Map a (possibly bare) binary + argv into a spawn target that works on Windows .cmd shims.
  */
-export function buildSpawnTarget(binary: string, args: string[], env: NodeJS.ProcessEnv): SpawnCliTarget {
+export function buildSpawnTarget(
+	binary: string,
+	args: string[],
+	env: NodeJS.ProcessEnv
+): SpawnCliTarget {
 	const enriched = enrichCliEnv(env);
 	const resolved =
 		isAbsolute(binary) || binary.includes('/') || binary.includes('\\')

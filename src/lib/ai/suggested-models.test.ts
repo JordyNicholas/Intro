@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	CURSOR_CLI_SUGGESTED_MODELS,
-	suggestedModelsFor
-} from './suggested-models';
+import { CURSOR_CLI_SUGGESTED_MODELS, suggestedModelsFor } from './suggested-models';
 import { DEFAULT_MODELS } from '$lib/domain/ai-connection';
 
 describe('suggestedModelsFor', () => {
