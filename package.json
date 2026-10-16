@@ -18,6 +18,7 @@
 		"test": "npm run test:unit -- --run",
 		"test:e2e": "playwright test",
 		"bump-version": "bun ./scripts/bump-version.mjs",
+		"gen:m3-tokens": "bun ./scripts/gen-m3-tokens.mjs",
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
 		"studio:serve": "bun ./scripts/studio-serve.mjs",
 		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",
@@ -30,6 +31,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/newsreader": "^5.3.0",
+		"@material/material-color-utilities": "0.4.0",
 		"@playwright/test": "^1.63.0",
 		"@sveltejs/adapter-auto": "^7.0.1",
 		"@sveltejs/adapter-node": "^5.5.7",
