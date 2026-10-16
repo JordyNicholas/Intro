@@ -2,10 +2,10 @@
 
 **Status:** duas decisões, dois estados — ver tabela abaixo.  
 **Data:** 2026-10-16  
-**Item:** U-F0-1 (plano de migração Intro → Material 3 v3.6, §0.1–0.2)  
+**Item:** U-F0-1 (plano vigente de migração Intro → Material 3, §0.1–0.2; totais de esforço: v3.8)  
 **Companions:** [`../reference/branding.md`](../reference/branding.md) · [`../design/STACK.md`](../design/STACK.md) · spike [U-F0-2 @ `5670c92`](https://github.com/JordyNicholas/Intro/blob/5670c92/spike/u-f0-2/RELATORIO.md)
 
-Nada em `src/`, testes, CI ou dependências muda neste PR.
+O ADR #74 e este follow-up (U-F0-1b) são só documentação. Nada em `src/`, testes, CI ou dependências.
 
 | Decisão                                                                                                                                                                                                     | Neste PR                                         | No merge deste ADR                                           | Depois do gate Tauri/WebKit                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
@@ -26,18 +26,20 @@ O próprio [`STACK.md`](../design/STACK.md) exige ADR para mudar stack. Esta dec
 
 ## Decisão
 
-Decisão do Jordy em **16/10/2026** (plano v3.6 §0.1): adotar o **visual padrão do Material 3** e a **tipografia M3 padrão, sem serifa**.
+Decisão do Jordy em **16/10/2026** (plano vigente §0.1): adotar o **visual padrão do Material 3** e a **tipografia M3 padrão, sem serifa**.
 
 Fica decidido (visual — **Aceito no merge**):
 
 - **Visual M3 padrão:** cantos arredondados (shape scale M3), containers tonais, elevação, error container, cards e FAB **quando fizerem sentido**.
 - **Tipografia da UI:** escala M3, sem serifa — **Roboto Flex** (plano: `@fontsource-variable/roboto-flex`, OFL-1.1; self-host; implementação em U-F2-3, não neste PR).
-- **Semente de cor:** o acento atual. [`branding.md`](../reference/branding.md) cita `#1e4d6b` no tema claro (“e.g.”). **Verificado** neste checkout: [`src/app.css`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/app.css) linha 8, `:root --accent: #1e4d6b`; `.paper-sheet` linha 56, o mesmo hex; tema escuro linha 33, `#7eb0cc`. O `primary` do esquema gerado **não** é igual ao hex da semente (esperado). Isso evita o roxo-padrão do M3 (`#6750A4`) e preserva a hard rule 1 (sem visual “roxo/IA”).
+- **Semente de cor:** o acento atual. [`branding.md`](../reference/branding.md) cita `#1e4d6b` no tema claro (“e.g.”). **Verificado** em [`src/app.css`](https://github.com/JordyNicholas/Intro/blob/main/src/app.css) (`:root` e `.paper-sheet`: `--accent: #1e4d6b`; tema escuro: `#7eb0cc`). O `primary` do esquema gerado **não** é igual ao hex da semente (esperado). Isso evita o roxo-padrão do M3 (`#6750A4`) e preserva a hard rule 1 (sem visual “roxo/IA”).
 - **Hard rules 1, 2, 3 e 5** de `branding.md` **permanecem**.
 
-**Biblioteca (caminho A) — Proposto até o gate Tauri:** Bits UI + componentes próprios + tokens `@material/material-color-utilities`. Ver [Resultado do spike U-F0-2](#resultado-do-spike-u-f0-2).
+**Biblioteca (caminho A) — Proposto até o gate Tauri:** Bits UI + componentes próprios M3 + tokens `@material/material-color-utilities`. Ver [Resultado do spike U-F0-2](#resultado-do-spike-u-f0-2).
 
-**Decisão do Jordy em 16/10/2026 ~16:51 PT:** manter o **Caminho A**, aceitando ≈ **8,2 d** a mais em relação ao B', por querer **evitar problemas de licença**. O critério 4 (licença) **segue com parecer final dele pendente**. O merge deste ADR **não** promove a biblioteca a Aceito: o status permanece **Proposto** até o gate Tauri/WebKit passar.
+**Decisão do Jordy em 16/10/2026 ~16:51 PT:** manter o **Caminho A**, aceitando ≈ **8,2 d** a mais em relação ao B', por querer **evitar problemas de licença**. O critério 4 (licença) **segue com parecer final dele pendente**. O merge do ADR **não** promove a biblioteca a Aceito: o status permanece **Proposto** até o gate Tauri/WebKit passar.
+
+O **gate Tauri (Q-F0-T)** — roteiro manual de 12 linhas em Ubuntu 22.04 / WKWebView / WebView2, claro e escuro, mais auditoria estática de CSS para Safari 16 — é **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** os testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`.
 
 **Ainda em aberto** (não inventar decisão):
 
@@ -66,12 +68,12 @@ Fica decidido (visual — **Aceito no merge**):
 
 - `docs/reference/branding.md` fica **em revisão** (link para este ADR). As regras **não** foram reescritas neste PR; a reescrita das regras visuais vem depois da ratificação no merge.
 - `docs/design/STACK.md` registra o ADR; **não** declara a migração feita. As linhas _UI styling_ e _Fonts_ ainda descrevem o que está na `main`.
-- Testes de contrato que fixam o visual v1 serão **reescritos no PR de U-F2-2**, não aqui. Hoje (verificado neste checkout):
-  - [`src/lib/ux/task-screens.test.ts`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/lib/ux/task-screens.test.ts) — `not.toContain('rounded')`
-  - [`src/lib/ux/desk-chrome.test.ts`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/lib/ux/desk-chrome.test.ts) — `border-radius: 0`
-  - [`src/lib/ux/shared-controls.test.ts`](https://github.com/JordyNicholas/Intro/blob/45da3db/src/lib/ux/shared-controls.test.ts) — hex dos tokens e `min-height:48px` (alvo 48px **permanece** como contrato novo)
+- Testes de contrato que fixam o visual v1 serão **reescritos no PR de U-F2-2**, não aqui. Hoje (verificado em `main`):
+  - [`src/lib/ux/task-screens.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/task-screens.test.ts) — `not.toContain('rounded')`
+  - [`src/lib/ux/desk-chrome.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/desk-chrome.test.ts) — `border-radius: 0`
+  - [`src/lib/ux/shared-controls.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/shared-controls.test.ts) — hex dos tokens e `min-height:48px` (alvo 48px **permanece** como contrato novo)
 - Código, tokens, fonte e `uno.config.ts` (`borderRadius.md = 2px`, verificado) mudam em PRs posteriores (U-F2-*). `ux-conventions.md` não foi relido para este ADR além do que já consta no plano **[N no plano]**; notices → snackbar etc. ficam para esses PRs.
-- **Tamanho do trabalho** — totais do plano **v3.8**: backlog UX caminho A **196,55 d**; variante `m3-svelte` (**B'**) **188,35 d**. A diferença A × B' nas linhas U-F2-4…18 (**22,0 × ≈ 13,8 d**, Δ **≈ 8,2 d**) vem do **relatório do spike** @ `5670c92`, não de uma soma refeita das linhas atuais da Fase 2 (essa soma é **23,0 d**). Portanto os **8,2 d são estimativa aproximada**. Totais de programa (UX+Eng+QA) da v3.6 **não conferidos** contra a v3.8 neste PR. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
+- **Tamanho do trabalho** — totais do plano **v3.8**, estimativas **[E] sem execução empírica**: programa **290,7–323,85** dias úteis (UX Caminho A **196,55 d**; variante B' **188,35 d**). A diferença A × B' nas linhas U-F2-4…18 (**22,0 × ≈ 13,8 d**, Δ **≈ 8,2 d**) vem do **relatório do spike** @ `5670c92`, não de uma soma refeita das linhas atuais da Fase 2 (essa soma é **23,0 d**). Portanto os **8,2 d são estimativa aproximada**. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
 
 ### Custo U-F2-4…18 **[E]** (estimativa; sem base empírica deste spike)
 
@@ -90,7 +92,7 @@ Proibições hoje cobertas por teste (sem `prefers-color-scheme` no CSS, sem `ba
 
 ## Regras de `branding.md`: revogadas, mantidas, em aberto
 
-Fonte: [`docs/reference/branding.md`](https://github.com/JordyNicholas/Intro/blob/45da3db/docs/reference/branding.md) na `main` (`45da3db`). O plano v3.6 citava o mesmo arquivo em [`67af644`](https://github.com/JordyNicholas/Intro/blob/67af644/docs/reference/branding.md). Ver [Verificações neste checkout](#verificações-neste-checkout) para o `git diff`.
+Fonte: [`docs/reference/branding.md`](https://github.com/JordyNicholas/Intro/blob/main/docs/reference/branding.md) na `main`. O plano vigente §0.2 (e o recorte histórico em [`67af644`](https://github.com/JordyNicholas/Intro/blob/67af644/docs/reference/branding.md)) usam o mesmo arquivo como fonte das regras. Ver [Verificações neste checkout](#verificações-neste-checkout) para o `git diff`.
 
 Destinos da coluna da direita = plano §0.2, conferidos contra o arquivo real. Linhas presentes no arquivo e **ausentes** do §0.2 (Ink, Mark) entram na tabela **sem inventar destino**.
 
@@ -133,7 +135,7 @@ Não se adiciona `m3-svelte` nem `vite-plugin-functions-mixins` ao app. O reposi
 
 ### Placar (passa / falha / pendente / não verificado)
 
-Graus do relatório @ `5670c92`. Critérios 1–9 = plano v3.6 §2.1.
+Graus do relatório @ `5670c92`. Critérios 1–9 = plano vigente §2.1.
 
 | #   | Critério                                                             | A. Bits UI + próprio                                                                                                                                                                                                                                                                                                                                                           | B'. m3-svelte                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -166,7 +168,7 @@ Nenhum desses vieses inverte a recomendação A (a falha APG das Tabs do B' é r
 
 | Pendência                                              | Por quê                                                                                                              | Para onde                                                |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| **Piso webkit2gtk / Tauri**                            | Playwright WebKit 27.2 ≠ Ubuntu 22.04 webkit2gtk 2.36 ≈ Safari 16; WebView2 e WKWebView **não** rodaram              | **Gate de aceite da biblioteca**; U-F0-8 / Q-F0          |
+| **Piso webkit2gtk / Tauri**                            | Playwright WebKit 27.2 ≠ Ubuntu 22.04 webkit2gtk 2.36 ≈ Safari 16; WebView2 e WKWebView **não** rodaram              | **Q-F0-T** (condição técnica); U-F0-8 / Q-F0             |
 | **Parecer do Jordy sobre licença**                     | Plano §2.1 exige parecer; o spike só leu os LICENSE                                                                  | Jordy; U-F0-10 (NOTICE)                                  |
 | **Orçamento de bundle U-F2-15**                        | Item ainda sem teto; os números do spike são informativos                                                            | U-F2-15                                                  |
 | Tema escuro, `forced-colors`, `prefers-reduced-motion` | Harness só no tema claro; sem essas media queries                                                                    | Testes **obrigatórios** em U-F0-8 / Q-F0                 |
@@ -183,13 +185,13 @@ Nenhum desses vieses inverte a recomendação A (a falha APG das Tabs do B' é r
 **Merge deste ADR (docs only):**
 
 1. Jordy confirma a decisão visual B (Material 3 padrão, Roboto Flex na UI, semente = acento atual). **No merge, só essa fatia passa a Aceito.**
-2. Jordy já escolheu o **Caminho A** (16/10/2026 ~16:51 PT, aceitando ≈ 8,2 d a mais para evitar problemas de licença). O status da biblioteca permanece **Proposto** até o gate Tauri. O merge **não** o promove a Aceito.
+2. Jordy já escolheu o **Caminho A** (16/10/2026 ~16:51 PT, aceitando ≈ 8,2 d a mais para evitar problemas de licença). O status da biblioteca permanece **Proposto** até o gate Tauri (Q-F0-T) — condição técnica, não decisão de produto. O merge do ADR **não** promove a biblioteca a Aceito nem dispensa os testes obrigatórios.
 3. A tabela de regras bate com `docs/reference/branding.md` (fonte). Hard rules 1, 2, 3 e 5 seguem mantidas.
 4. Wordmark e tipografia de PDF/DOCX continuam **em aberto**.
 5. O resumo do spike **não** trata o critério 1 do B' como falha.
 6. Critério 4 (licença) permanece **pendente** nos dois caminhos até o **parecer final** do Jordy.
 
-**Gate de aceite da biblioteca (caminho A)** — condição **explícita** para o caminho A virar Aceito; **antes de congelar tokens / U-F2-2**; estimativa QA ≈ **0,5–1,0 d [E]**. Sem este gate o piso WebKit/Tauri permanece não verificado para A e para B'. Resultado entra num PR curto de atualização deste ADR (“verificado em …” ou “não verificado”).
+**Gate Tauri (Q-F0-T)** — **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** estes testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`. Sem o gate, o caminho A permanece **Proposto** e o piso WebKit/Tauri permanece não verificado. Antes de congelar tokens / U-F2-2; estimativa QA ≈ **0,5–1,0 d [E]**. Resultado entra num PR curto de atualização deste ADR (“verificado em …” ou “não verificado”).
 
 1. Empacotar o harness do **caminho A** em **Tauri 2** no **Ubuntu 22.04 (webkit2gtk 2.36)**, no **macOS mais antigo suportado (WKWebView)** e no **Windows (WebView2)**.
 2. Roteiro de **12 linhas**, temas **claro e escuro:** renderização dos tokens; Dialog abre, Esc fecha, Tab/Shift+Tab preso, foco volta; Tabs com setas, Home e End; TextField (clique no label e no campo); Snackbar (texto e fechamento); Menu; `prefers-reduced-motion` e `forced-colors` (onde o SO permite); screenshot de cada tela.
@@ -200,23 +202,23 @@ Nenhum desses vieses inverte a recomendação A (a falha APG das Tabs do B' é r
 
 ## Verificações neste checkout
 
-Conferidas diretamente neste workspace (branch `ux/u-f0-1-adr-m3`, base `45da3db`), 16/10/2026.
+Conferidas em 16/10/2026 (e reconfirmadas na `main` vigente ao abrir U-F0-1b). Sem pin de SHA de base.
 
-| Item                                                                                             | Resultado                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`LICENSE` do projeto**                                                                         | Primeira linha: `MIT License`. Copyright: `(c) 2026 JordyNicholas`.                                                                                                                                                                |
-| **`--accent` em `src/app.css`**                                                                  | `:root` L8: `#1e4d6b`. `.paper-sheet` L56: `#1e4d6b`. `data-theme='dark'` L33: `#7eb0cc`.                                                                                                                                          |
-| **`git diff 67af644 HEAD` nos arquivos citados**                                                 | **Não está vazio** no `HEAD` deste PR. Ver abaixo.                                                                                                                                                                                 |
-| **`git diff 67af644 origin/main` (`45da3db`)** nos mesmos arquivos de código/docs pré-existentes | Só **`LICENSE`** (1 linha: `Jordy Nicholas` → `JordyNicholas`, PR #71). `branding.md`, `STACK.md`, `src/app.css`, `uno.config.ts`, `task-screens.test.ts`, `desk-chrome.test.ts`, `shared-controls.test.ts`: **vazios** na `main`. |
+| Item                                                                          | Resultado                                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`LICENSE` do projeto**                                                      | Primeira linha: `MIT License`. Copyright: `(c) 2026 JordyNicholas`.                                                                                                            |
+| **`--accent` em `src/app.css`**                                               | `:root`: `#1e4d6b`. `.paper-sheet`: `#1e4d6b`. `data-theme='dark'`: `#7eb0cc`.                                                                                                 |
+| **`git diff 67af644 HEAD` nos arquivos citados**                              | **Não está vazio** (este ADR + banner de `branding.md` + seção de `STACK.md` + `LICENSE` #71). Ver abaixo.                                                                     |
+| **`git diff 67af644 origin/main` nos arquivos de código/docs pré-existentes** | `LICENSE` mudou no #71 (`Jordy Nicholas` → `JordyNicholas`). `src/app.css`, `uno.config.ts` e os três testes de contrato citados: **vazios** na `main` vigente (reconfirmado). |
 
-Detalhe `git diff --stat 67af644 HEAD` (este PR + `main`):
+Detalhe `git diff --stat 67af644` → `main` vigente (histórico do #74 + `LICENSE` #71):
 
 | Arquivo                                                    | O que mudou                                                                                      |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `LICENSE`                                                  | Copyright: `Jordy Nicholas` → `JordyNicholas` (#71), já na `main`                                |
 | `docs/reference/branding.md`                               | Só o banner **em revisão** + link para este ADR (este PR). Regras visuais **iguais** a `67af644` |
 | `docs/design/STACK.md`                                     | Seção “UI layer (proposta)” + menção ao ADR 003 (este PR)                                        |
-| `docs/decisions/003-material-3-padrao.md`                  | **Arquivo novo** (este PR)                                                                       |
+| `docs/decisions/003-material-3-padrao.md`                  | Introduzido no #74 (`9a7a03d`); este follow-up só anota ressalvas do QA                          |
 | `src/app.css`, `uno.config.ts`, testes de contrato citados | **Vazio**                                                                                        |
 
 Spike `5670c92` (existência dos arquivos de evidência): **confirmado** via `git ls-tree` / `git show` neste ambiente. Conteúdo de `css-features.json` e `github.json` lido; não reexecutei o harness.
