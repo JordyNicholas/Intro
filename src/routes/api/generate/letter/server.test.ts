@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
+import { createApplication } from '$lib/domain/application';
+import { emptyProfile } from '$lib/domain/profile';
+import { resolveProvider } from '$lib/ai/registry';
+import { buildLetterDeterministic } from '$lib/letter/build';
+import { POST } from './+server';
+
+vi.mock('$lib/ai/registry', () => ({
+	resolveProvider: vi.fn()
+}));
+
+const TEST_API_KEY = 'TEST_KEY_NOT_REAL';
+
+const job: JobTarget = {
+	source: 'paste',
+	rawText: `
+Backend Engineer
+Northwind Labs — Remote
+
+Requirements:
+- Java
+- Spring Boot
+- REST
+`.trim(),
+	companyName: 'Northwind Labs',
+	jobTitle: 'Backend Engineer',
+	location: 'Remote',
+	keywords: ['java']
+};
+
+const profile = emptyProfile({
+	identity: {
+		fullName: 'Jordan Example',
+		headline: 'Platform Engineer',
+		email: 'jordan@example.com'
+	},
+	experience: [
+		{
+			id: 'e1',
+			title: 'Platform Engineer',
+			company: 'Acme Cloud',
+			start: '2022',
+			end: 'Present',
+			bullets: ['Implemented partner integrations']
+		}
+	],
+	education: [{ id: 'ed1', school: 'State University', degree: 'B.Sc. CS', details: [] }],
+	skills: ['TypeScript', 'PostgreSQL']
+});
+
+const briefing: CompanyBriefing = {
+	summary: 'Northwind Labs builds APIs for operators who care about uptime.',
+	themes: ['APIs', 'uptime'],
+	via: 'deterministic',
+	updatedAt: new Date().toISOString(),
+	lang: 'en'
+};
+
+function providerReturning(payload: unknown): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(_req: CompleteJsonInput) {
+			return payload as T;
+		}
+	};
+}
+
+function applicationWith(overrides: {
+	outputs?: ('cv' | 'letter')[];
+	job?: JobTarget;
+	lang?: 'en' | 'pt';
+}) {
+	const application = createApplication({
+		job: overrides.job ?? job,
+		outputs: overrides.outputs ?? ['letter'],
+		letterTemplateId: 'harvard-mcs',
+		lang: overrides.lang ?? 'en',
+		profileId: profile.id
+	});
+	application.companyBriefing = briefing;
+	return application;
+}
+
+function readyConnection(): AiConnection {
+	return {
+		kind: 'api',
+		provider: 'openai',
+		model: 'gpt-4.1-mini',
+		apiKey: TEST_API_KEY,
+		status: 'ready'
+	};
+}
+
+async function postLetter(body: unknown) {
+	const request = new Request('http://localhost/api/generate/letter', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: typeof body === 'string' ? body : JSON.stringify(body)
+	});
+	const response = await POST({ request } as never);
+	return { status: response.status, json: await response.json() };
+}
+
+describe('POST /api/generate/letter', () => {
+	beforeEach(() => {
+		vi.mocked(resolveProvider).mockReset();
+	});
+
+	it('returns 400 invalid_json when the body is not JSON', async () => {
+		const { status, json } = await postLetter('not-json{');
+		expect(status).toBe(400);
+		expect(json).toMatchObject({ ok: false, code: 'invalid_json' });
+	});
+
+	it('returns 400 missing_context without application', async () => {
+		const { status, json } = await postLetter({ profile });
+		expect(status).toBe(400);
+		expect(json).toMatchObject({ ok: false, code: 'missing_context' });
+	});
+
+	it('returns 400 missing_context without profile', async () => {
+		const { status, json } = await postLetter({ application: applicationWith({}) });
+		expect(status).toBe(400);
+		expect(json).toMatchObject({ ok: false, code: 'missing_context' });
+	});
+
+	it('returns 422 output_disabled when letter is not in outputs', async () => {
+		const { status, json } = await postLetter({
+			application: applicationWith({ outputs: ['cv'] }),
+			profile
+		});
+		expect(status).toBe(422);
+		expect(json).toMatchObject({ ok: false, code: 'output_disabled' });
+	});
+
+	it('returns 422 missing_job_title when the vacancy has no jobTitle', async () => {
+		const { status, json } = await postLetter({
+			application: applicationWith({ job: { ...job, jobTitle: undefined } }),
+			profile
+		});
+		expect(status).toBe(422);
+		expect(json).toMatchObject({ ok: false, code: 'missing_job_title' });
+	});
+
+	it('returns deterministic no_provider when connection is omitted', async () => {
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'no_provider'
+		});
+	});
+
+	it('returns via llm when connection is ready and the provider is grounded', async () => {
+		const draft = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		vi.mocked(resolveProvider).mockReturnValue(providerReturning({ paragraphs: draft.paragraphs }));
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({ ok: true, via: 'llm' });
+		expect(json.fallbackReason).toBeUndefined();
+		expect(vi.mocked(resolveProvider)).toHaveBeenCalledOnce();
+	});
+
+	it('lets body.lang take precedence over application.lang', async () => {
+		const { status, json } = await postLetter({
+			application: applicationWith({ lang: 'pt' }),
+			profile,
+			lang: 'en'
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({ ok: true, lang: 'en' });
+		expect(json.plainText).toMatch(/I am writing to apply/i);
+		expect(json.plainText).not.toMatch(/Candidato-me/i);
+	});
+
+	it('does not serialize the test API key from connection', async () => {
+		const draft = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		vi.mocked(resolveProvider).mockReturnValue(providerReturning({ paragraphs: draft.paragraphs }));
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json.ok).toBe(true);
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+});
