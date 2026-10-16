@@ -4,6 +4,11 @@ name: Desktop build
 # Signed macOS / Windows jobs are skipped unless repository secrets exist —
 # that is intentional for OSS demos (share unsigned artifacts freely).
 # Never commit certificates or signing keys. See docs/reference/release-checklist.md.
+#
+# Do not reference `secrets` in job-level `if:` — that context is not allowed
+# there (github/needs/vars/inputs only) and invalidates the whole workflow
+# (0 jobs). Presence is mapped to booleans in a gate job's env and exposed
+# as outputs; secret values never leave that env comparison.
 on:
   workflow_dispatch:
   push:
@@ -11,6 +16,31 @@ on:
       - 'v*'
 
 jobs:
+  signing-secrets:
+    name: Signing secrets present
+    runs-on: ubuntu-latest
+    outputs:
+      macos: ${{ steps.flags.outputs.macos }}
+      windows: ${{ steps.flags.outputs.windows }}
+    env:
+      HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+      HAS_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY != '' }}
+      HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - id: flags
+        name: Expose presence flags
+        run: |
+          macos=false
+          windows=false
+          if [ "$HAS_APPLE_CERTIFICATE" = true ] && [ "$HAS_APPLE_SIGNING_IDENTITY" = true ]; then
+            macos=true
+          fi
+          if [ "$HAS_TAURI_SIGNING_PRIVATE_KEY" = true ]; then
+            windows=true
+          fi
+          echo "macos=${macos}" >> "$GITHUB_OUTPUT"
+          echo "windows=${windows}" >> "$GITHUB_OUTPUT"
+
   linux-unsigned:
     name: Linux AppImage (unsigned)
     runs-on: ubuntu-22.04
@@ -83,8 +113,9 @@ jobs:
 
   macos-signed:
     name: macOS signed
-    # Skips silently when Apple signing secrets are absent.
-    if: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+    # Skipped (not failed) when Apple signing secrets are absent.
+    needs: signing-secrets
+    if: ${{ needs.signing-secrets.outputs.macos == 'true' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -132,7 +163,9 @@ jobs:
 
   windows-signed:
     name: Windows signed
-    if: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    # Skipped (not failed) when Tauri signing secrets are absent.
+    needs: signing-secrets
+    if: ${{ needs.signing-secrets.outputs.windows == 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
