@@ -23,9 +23,9 @@ const profile: Profile = {
 	experience: [
 		{
 			id: 'e1',
-			title: 'Junior Associate – Engineering',
-			company: 'Coforge',
-			start: 'jun/2026',
+			title: 'Engenheira de Software',
+			company: 'Empresa Exemplo',
+			start: 'jan/2023',
 			end: 'Atual',
 			bullets: ['Desenvolveu um pipeline.', 'Criou uma API.']
 		}

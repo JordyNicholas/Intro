@@ -66,16 +66,16 @@ Resumo
 Engenheira de software com foco em plataformas.
 
 Experiência
-Coforge
-Junior Associate
-junho de 2024 - o momento (1 ano 3 meses)
+Empresa Exemplo
+Engenheira de Software
+junho de 2023 - o momento (2 anos 4 meses)
 Campinas, São Paulo, Brasil
 Desenvolveu um pipeline de exportação com AWS Lambda.
 
 Formação acadêmica
-PUC Minas
+Universidade Exemplo
 Pós-graduação Lato Sensu, Engenharia de Software
-2024 - 2025
+2022 - 2023
 `;
 
 const GENERAL_CV = `
@@ -138,13 +138,13 @@ describe('LinkedIn PDF export', () => {
 		expect(profile?.identity.fullName).toBe('Ana Exemplo');
 		expect(profile?.identity.headline).toBe('Engenheira de Software');
 		expect(profile?.experience[0]).toMatchObject({
-			company: 'Coforge',
-			title: 'Junior Associate',
-			start: 'junho de 2024',
+			company: 'Empresa Exemplo',
+			title: 'Engenheira de Software',
+			start: 'junho de 2023',
 			end: 'o momento'
 		});
 		expect(profile?.experience[0]?.location).toMatch(/Campinas/);
-		expect(profile?.education[0]?.school).toBe('PUC Minas');
+		expect(profile?.education[0]?.school).toBe('Universidade Exemplo');
 		expect(profile?.skills).toEqual(['TypeScript', 'Node.js']);
 		expect(profile?.languages).toEqual(['Português (Nativo ou bilíngue)', 'Inglês (Profissional)']);
 	});
