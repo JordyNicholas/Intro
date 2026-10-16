@@ -46,6 +46,12 @@ describe('cli-invoke', () => {
 		expect(buildListModelsArgs('gemini-cli')).toBeNull();
 	});
 
+	it('strips ANSI SGR sequences including ESC via \\x1b', () => {
+		expect(stripAnsi('\u001b[36mauto\u001b[39m \u001b[2m- Auto\u001b[22m')).toBe('auto - Auto');
+		expect(stripAnsi('\x1b[1;31mred\x1b[0m plain')).toBe('red plain');
+		expect(stripAnsi('no color')).toBe('no color');
+	});
+
 	it('parses Cursor model list lines and strips ANSI', () => {
 		const colored = stripAnsi('\u001b[36mauto\u001b[39m \u001b[2m- Auto\u001b[22m');
 		expect(colored).toBe('auto - Auto');

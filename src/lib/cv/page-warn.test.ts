@@ -10,8 +10,7 @@ function longCvHtml(bulletCount: number): string {
 
 describe('cv page warn', () => {
 	it('short CV estimates one page', () => {
-		const html =
-			'<div><h1>Jane Doe</h1><h2>Skills</h2><p>TypeScript · SvelteKit</p></div>';
+		const html = '<div><h1>Jane Doe</h1><h2>Skills</h2><p>TypeScript · SvelteKit</p></div>';
 		expect(estimateCvPageCount(html, 'balanced')).toBe(1);
 		expect(cvOnePageWarn(html, 'balanced')).toBeNull();
 	});

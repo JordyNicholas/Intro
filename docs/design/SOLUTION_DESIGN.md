@@ -196,15 +196,15 @@ Registry resolves from `AiConnection` (see [`ai-connection.md`](../reference/ai-
 
 ## UX flow wiring
 
-| Route                    | Screen                                  |
-| ------------------------ | --------------------------------------- |
-| `/`                      | Marketing landing (brand-first)         |
-| `/setup/ai`              | AI connection wizard (also reconfigure) |
-| `/app`                   | Studio home (applications list)         |
-| `/app/profile`           | Profile editor                          |
-| `/app/templates`         | Template picker / blank builder         |
-| `/app/applications/new`  | Job + outputs + company facts           |
-| `/app/applications/[id]` | One app language · shared facts → side-by-side CV|letter |
+| Route                    | Screen                                            |
+| ------------------------ | ------------------------------------------------- |
+| `/`                      | Marketing landing (brand-first)                   |
+| `/setup/ai`              | AI connection wizard (also reconfigure)           |
+| `/app`                   | Studio home (applications list)                   |
+| `/app/profile`           | Profile editor                                    |
+| `/app/templates`         | Template picker / blank builder                   |
+| `/app/applications/new`  | Job + outputs + company facts                     |
+| `/app/applications/[id]` | One app language · shared facts → side-by-side CV | letter |
 
 Gate: studio routes require a configured connection (`ready` or `manual`); otherwise redirect to `/setup/ai`. Manual mode allows deterministic generate (no LLM). LLM generate needs `status === "ready"` with a resolved provider.
 

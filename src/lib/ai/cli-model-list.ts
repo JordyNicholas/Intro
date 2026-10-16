@@ -24,9 +24,19 @@ export function cliModelFamily(id: string): string {
 	const lower = id.toLowerCase();
 	if (lower === 'auto' || lower.startsWith('auto-')) return 'auto';
 	if (lower.includes('composer')) return 'composer';
-	if (lower.includes('claude') || lower.includes('sonnet') || lower.includes('opus') || lower.includes('haiku'))
+	if (
+		lower.includes('claude') ||
+		lower.includes('sonnet') ||
+		lower.includes('opus') ||
+		lower.includes('haiku')
+	)
 		return 'claude';
-	if (lower.includes('gpt') || lower.startsWith('o1') || lower.startsWith('o3') || lower.startsWith('o4'))
+	if (
+		lower.includes('gpt') ||
+		lower.startsWith('o1') ||
+		lower.startsWith('o3') ||
+		lower.startsWith('o4')
+	)
 		return 'openai';
 	if (lower.includes('gemini') || lower.includes('gemma')) return 'google';
 	if (lower.includes('grok')) return 'xai';
@@ -67,9 +77,7 @@ export function filterCliModels<T extends { id: string; label: string }>(
 ): T[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return models;
-	return models.filter(
-		(m) => m.id.toLowerCase().includes(q) || m.label.toLowerCase().includes(q)
-	);
+	return models.filter((m) => m.id.toLowerCase().includes(q) || m.label.toLowerCase().includes(q));
 }
 
 export function sortCliModels<T extends { id: string; label: string }>(
