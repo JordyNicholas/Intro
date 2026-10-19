@@ -248,6 +248,16 @@ describe('gerador M3', () => {
 		expect(high.status, high.stderr).toBe(0);
 	});
 
+	it('rejeita --contrast 1abc e similares não numéricos', () => {
+		for (const value of ['1abc', '1e0', '1.', '+1foo', '0x1']) {
+			const result = runGenerator(['--stdout', '--contrast', value]);
+			expect(result.status, result.stderr).not.toBe(0);
+			expect(result.stderr).toContain('intervalo −1…1');
+			expect(result.stderr).toContain(value);
+			expect(result.stdout).toBe('');
+		}
+	});
+
 	it('script e teste compartilham o módulo de pares (S7)', () => {
 		const source = readFileSync(script, 'utf8');
 		expect(source).toContain("from '../src/lib/theme/m3-contrast-pairs.ts'");

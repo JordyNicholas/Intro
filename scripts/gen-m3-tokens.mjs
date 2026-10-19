@@ -132,11 +132,12 @@ export const cssVar = (role) => `--md-sys-color-${kebab(role)}`;
 
 export function parseContrastLevel(raw) {
 	if (raw === undefined) return DEFAULT_CONTRAST;
-	const n = Number.parseFloat(raw);
-	if (!Number.isFinite(n)) {
+	const text = String(raw).trim();
+	if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)) {
 		throw new Error(`--contrast deve ser um número no intervalo −1…1 (recebido: ${raw})`);
 	}
-	if (n < CONTRAST_MIN || n > CONTRAST_MAX) {
+	const n = Number(text);
+	if (!Number.isFinite(n) || n < CONTRAST_MIN || n > CONTRAST_MAX) {
 		throw new Error(`--contrast deve estar no intervalo −1…1 (recebido: ${n})`);
 	}
 	return n;
