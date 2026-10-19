@@ -440,7 +440,7 @@ label.file-btn:has(input:disabled) {
 	height: 3px;
 	width: 100%;
 	overflow: hidden;
-	background: #1e4d6b2e;
+	background: var(--accent-soft);
 	background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
@@ -492,7 +492,7 @@ label.file-btn:has(input:disabled) {
 .list-skeleton__row {
 	display: block;
 	height: 2.75rem;
-	background: #e8e6e2;
+	background: var(--canvas-muted);
 	background: color-mix(in srgb, var(--ink) 8%, var(--surface));
 	animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
 }

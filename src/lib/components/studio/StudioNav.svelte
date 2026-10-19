@@ -129,7 +129,7 @@
 	.studio-nav--vertical .studio-nav__link--active {
 		border-bottom-color: transparent;
 		border-left-color: var(--accent);
-		background: #1e4d6b14;
+		background: var(--accent-soft);
 		background: color-mix(in srgb, var(--accent) 8%, transparent);
 	}
 

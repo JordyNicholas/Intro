@@ -1,30 +1,21 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-
-function mixSrgbHex(fgHex: string, percentFg: number, bgHex: string): string {
-	const parse = (hex: string) => ({
-		r: Number.parseInt(hex.slice(1, 3), 16),
-		g: Number.parseInt(hex.slice(3, 5), 16),
-		b: Number.parseInt(hex.slice(5, 7), 16)
-	});
-	const fg = parse(fgHex);
-	const bg = parse(bgHex);
-	const p = percentFg / 100;
-	const ch = (a: number, b: number) => Math.round(a * p + b * (1 - p));
-	const toHex = (n: number) => n.toString(16).padStart(2, '0');
-	return `#${toHex(ch(fg.r, bg.r))}${toHex(ch(fg.g, bg.g))}${toHex(ch(fg.b, bg.b))}`;
-}
+import { mixSrgbHex } from '../../../scripts/mix-srgb.mjs';
 
 const root = resolve(import.meta.dirname, '../../..');
 
-const SCAN_EXTENSIONS = new Set(['.svelte', '.css']);
+const SCAN_EXTENSIONS = new Set(['.svelte', '.css', '.ts']);
 
 function repoPath(file: string): string {
 	return relative(root, file).replaceAll('\\', '/');
 }
 
-function collectFiles(): string[] {
+function isTestFile(rel: string): boolean {
+	return /\.(test|spec)\.ts$/.test(rel);
+}
+
+export function collectColorMixScanFiles(): string[] {
 	const out: string[] = [];
 	function walk(dir: string) {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -36,7 +27,7 @@ function collectFiles(): string[] {
 	}
 	walk(join(root, 'src'));
 	out.push(join(root, 'uno.config.ts'));
-	return out;
+	return out.filter((file) => !isTestFile(repoPath(file)));
 }
 
 function blankComments(src: string): string {
@@ -57,32 +48,80 @@ function blankComments(src: string): string {
 			i += block.length;
 			continue;
 		}
+		if (src.startsWith('<!--', i)) {
+			const end = src.indexOf('-->', i + 4);
+			const block = src.slice(i, end < 0 ? src.length : end + 3);
+			out += block.replace(/[^\n]/g, ' ');
+			i += block.length;
+			continue;
+		}
 		out += src[i];
 		i += 1;
 	}
 	return out;
 }
 
-function styleChunks(src: string, rel: string): string[] {
-	if (rel.endsWith('.svelte')) {
-		const chunks: string[] = [];
-		const lower = src.toLowerCase();
-		let from = 0;
-		while (from < src.length) {
-			const open = lower.indexOf('<style', from);
-			if (open < 0) break;
-			const tagEnd = src.indexOf('>', open);
-			const close = lower.indexOf('</style>', tagEnd < 0 ? open : tagEnd);
-			if (close < 0) {
-				chunks.push(src.slice(tagEnd + 1));
-				break;
-			}
-			chunks.push(src.slice(tagEnd + 1, close));
-			from = close + 8;
-		}
-		return chunks;
+function findOpenBraceAtParen0(src: string, from: number): number {
+	let parens = 0;
+	for (let i = from; i < src.length; i++) {
+		const ch = src[i];
+		if (ch === '(') parens += 1;
+		else if (ch === ')') parens = Math.max(0, parens - 1);
+		else if (ch === '{' && parens === 0) return i;
+		else if (ch === '}' && parens === 0) return -1;
 	}
-	return [src];
+	return -1;
+}
+
+function findMatchingBrace(src: string, open: number): number {
+	let depth = 0;
+	for (let i = open; i < src.length; i++) {
+		if (src[i] === '{') depth += 1;
+		else if (src[i] === '}') {
+			depth -= 1;
+			if (depth === 0) return i;
+		}
+	}
+	return src.length;
+}
+
+type SupportsBlock = {
+	condStart: number;
+	condEnd: number;
+	bodyStart: number;
+	bodyEnd: number;
+	testsColorMix: boolean;
+};
+
+function supportsBlocks(blanked: string): SupportsBlock[] {
+	const blocks: SupportsBlock[] = [];
+	const re = /@supports\b/gi;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(blanked))) {
+		const keywordEnd = match.index + match[0].length;
+		const open = findOpenBraceAtParen0(blanked, keywordEnd);
+		if (open < 0) continue;
+		const close = findMatchingBrace(blanked, open);
+		const condition = blanked.slice(keywordEnd, open);
+		blocks.push({
+			condStart: keywordEnd,
+			condEnd: open,
+			bodyStart: open,
+			bodyEnd: close,
+			testsColorMix: /color-mix\s*\(/i.test(condition)
+		});
+	}
+	return blocks;
+}
+
+function inSupportsCondition(blocks: SupportsBlock[], index: number): boolean {
+	return blocks.some((block) => index >= block.condStart && index < block.condEnd);
+}
+
+function inColorMixSupportsBody(blocks: SupportsBlock[], index: number): boolean {
+	return blocks.some(
+		(block) => block.testsColorMix && index > block.bodyStart && index < block.bodyEnd
+	);
 }
 
 function declarationStart(blanked: string, index: number): number {
@@ -102,61 +141,130 @@ function declarationProperty(blanked: string, index: number): string | null {
 	return match ? match[1] : null;
 }
 
-function previousSameProperty(
+function immediatelyPreviousDeclaration(
 	blanked: string,
-	index: number,
-	prop: string
-): { value: string } | null {
-	const ruleStart = blanked.lastIndexOf('{', index);
-	if (ruleStart < 0) return null;
-	const declStart = declarationStart(blanked, index);
-	const slice = blanked.slice(ruleStart + 1, declStart);
-	const escaped = prop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const re = new RegExp(`(?:^|[;\\s])(${escaped})\\s*:`, 'gi');
-	let last: RegExpExecArray | null = null;
-	let match: RegExpExecArray | null;
-	while ((match = re.exec(slice))) last = match;
-	if (!last) return null;
-	const valueStart = ruleStart + 1 + last.index + last[0].length;
-	return { value: blanked.slice(valueStart, declStart) };
+	declStart: number
+): { property: string; value: string } | null {
+	let i = declStart - 1;
+	while (i >= 0 && /\s/.test(blanked[i])) i -= 1;
+	if (i < 0 || blanked[i] !== ';') return null;
+	const prevEnd = i;
+	let depth = 0;
+	let prevStart = 0;
+	for (let j = prevEnd - 1; j >= 0; j--) {
+		const ch = blanked[j];
+		if (ch === ')') depth += 1;
+		else if (ch === '(') depth = Math.max(0, depth - 1);
+		else if (depth === 0 && (ch === ';' || ch === '{' || ch === '}')) {
+			prevStart = j + 1;
+			break;
+		}
+	}
+	const text = blanked.slice(prevStart, prevEnd);
+	const match = text.match(/(-{0,2}[a-zA-Z_][a-zA-Z0-9_-]*)\s*:/);
+	if (!match) return null;
+	return {
+		property: match[1],
+		value: text.slice(match.index! + match[0].length)
+	};
+}
+
+function looksLikeUnoArbitrary(blanked: string, index: number): boolean {
+	const before = blanked.slice(0, index);
+	return /[\w.:-]+-\[\s*$/.test(before);
+}
+
+function looksLikeSetProperty(blanked: string, index: number): boolean {
+	const before = blanked.slice(Math.max(0, index - 240), index);
+	return /\.setProperty\s*\(\s*(?:['"`][^'"`]*['"`]|[^,)]+)\s*,/.test(before);
+}
+
+function looksLikeStyleAssignment(blanked: string, index: number): boolean {
+	const before = blanked.slice(Math.max(0, index - 160), index);
+	return /\.style\s*(?:\.\s*[\w-]+|\s*\[\s*['"`][^'"`]+['"`]\s*\])\s*=\s*['"`]\s*$/.test(before);
+}
+
+function isCustomProperty(prop: string): boolean {
+	return prop.startsWith('--');
 }
 
 export function colorMixWithoutFallback(source: string, file: string): string[] {
 	const rel = file.includes('/') ? repoPath(file) : file;
+	const blanked = blankComments(source);
+	const blocks = supportsBlocks(blanked);
 	const failures: string[] = [];
-	for (const chunk of styleChunks(source, rel)) {
-		const blanked = blankComments(chunk);
-		const re = /color-mix\s*\(/gi;
-		let match: RegExpExecArray | null;
-		while ((match = re.exec(blanked))) {
-			const prop = declarationProperty(blanked, match.index);
-			const line = blanked.slice(0, match.index).split('\n').length;
-			if (!prop) {
-				failures.push(`${rel}:${line}: color-mix() sem propriedade CSS`);
-				continue;
-			}
-			const prev = previousSameProperty(blanked, match.index, prop);
-			if (!prev) {
-				failures.push(
-					`${rel}:${line}: \`${prop}\` usa color-mix() sem fallback na declaração anterior ` +
-						`(Safari 16.0). Declare \`${prop}: <hex|var>\` imediatamente antes.`
-				);
-				continue;
-			}
-			if (/color-mix\s*\(/i.test(prev.value)) {
-				failures.push(
-					`${rel}:${line}: fallback de \`${prop}\` ainda contém color-mix() (Safari 16.0).`
-				);
-			}
+	const re = /color-mix\s*\(/gi;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(blanked))) {
+		const index = match.index;
+		const line = blanked.slice(0, index).split('\n').length;
+		if (inSupportsCondition(blocks, index)) continue;
+
+		if (looksLikeUnoArbitrary(blanked, index)) {
+			failures.push(
+				`${rel}:${line}: classe Uno com color-mix() (Safari 16.0). ` +
+					`Não há cascata numa classe \`…-[color-mix(…)]\`.`
+			);
+			continue;
+		}
+		if (looksLikeSetProperty(blanked, index)) {
+			failures.push(
+				`${rel}:${line}: setProperty com color-mix() (Safari 16.0). ` +
+					`Atribuição JS não cascateia; use hex ou var() sólida.`
+			);
+			continue;
+		}
+		if (looksLikeStyleAssignment(blanked, index)) {
+			failures.push(`${rel}:${line}: atribuição style.* com color-mix() (Safari 16.0).`);
+			continue;
+		}
+
+		const gated = inColorMixSupportsBody(blocks, index);
+		const prop = declarationProperty(blanked, index);
+		if (!prop) {
+			failures.push(`${rel}:${line}: color-mix() sem propriedade CSS`);
+			continue;
+		}
+		if (isCustomProperty(prop)) {
+			failures.push(
+				`${rel}:${line}: custom property \`${prop}\` com color-mix() ` +
+					`(Safari 16.0: cascata não aplica em custom property). Use hex sRGB.`
+			);
+			continue;
+		}
+		if (gated) continue;
+
+		const prev = immediatelyPreviousDeclaration(blanked, declarationStart(blanked, index));
+		if (!prev || prev.property.toLowerCase() !== prop.toLowerCase()) {
+			failures.push(
+				`${rel}:${line}: \`${prop}\` usa color-mix() sem fallback imediatamente anterior ` +
+					`(Safari 16.0). Declare \`${prop}: <hex|var>\` na declaração anterior.`
+			);
+			continue;
+		}
+		if (/color-mix\s*\(/i.test(prev.value)) {
+			failures.push(
+				`${rel}:${line}: fallback de \`${prop}\` ainda contém color-mix() (Safari 16.0).`
+			);
 		}
 	}
 	return failures;
 }
 
 describe('color-mix fallback Safari 16.0', () => {
-	it('toda color-mix() em CSS/.svelte/uno.config tem fallback na declaração anterior', () => {
-		const files = collectFiles();
-		expect(files.some((file) => repoPath(file).endsWith('uno.config.ts'))).toBe(true);
+	it('varre .css, .svelte, .ts e uno.config (sem *.test.ts)', () => {
+		const files = collectColorMixScanFiles().map(repoPath);
+		expect(files.some((file) => file.endsWith('uno.config.ts'))).toBe(true);
+		expect(files.some((file) => file.endsWith('.svelte'))).toBe(true);
+		expect(files.some((file) => file.endsWith('.css'))).toBe(true);
+		expect(files.some((file) => file.endsWith('.ts') && !file.endsWith('uno.config.ts'))).toBe(
+			true
+		);
+		expect(files.every((file) => !isTestFile(file))).toBe(true);
+	});
+
+	it('toda color-mix() em CSS/.svelte/.ts/uno.config tem fallback adjacente', () => {
+		const files = collectColorMixScanFiles();
 		const failures = files.flatMap((file) =>
 			colorMixWithoutFallback(readFileSync(file, 'utf8'), file)
 		);
@@ -174,14 +282,85 @@ describe('color-mix fallback Safari 16.0', () => {
 		expect(css).not.toMatch(/--intro-paper-\w+-wash:\s*color-mix/);
 	});
 
-	it('falha sem fallback; passa com hex/var na declaração anterior', () => {
+	it('falha sem fallback; passa com hex/var imediatamente antes', () => {
 		const missing = colorMixWithoutFallback(
 			`.x { background: color-mix(in srgb, red 10%, white); }\n`,
 			'src/app.css'
 		);
 		expect(missing.join('\n')).toContain('sem fallback');
-		const ok = colorMixWithoutFallback(
+		const okHex = colorMixWithoutFallback(
 			`.x { background: #fff; background: color-mix(in srgb, red 10%, white); }\n`,
+			'src/app.css'
+		);
+		expect(okHex).toEqual([]);
+		const okVar = colorMixWithoutFallback(
+			`.x { background: var(--canvas-muted); background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }\n`,
+			'src/app.css'
+		);
+		expect(okVar).toEqual([]);
+	});
+
+	it('falha custom property com color-mix mesmo com fallback anterior', () => {
+		const hits = colorMixWithoutFallback(
+			`:root { --w: #fff; --w: color-mix(in srgb, red 10%, white); }\n`,
+			'src/app.css'
+		);
+		expect(hits.join('\n')).toContain('custom property');
+		expect(hits.join('\n')).toContain('--w');
+	});
+
+	it('falha style= inline sem fallback adjacente', () => {
+		const hits = colorMixWithoutFallback(
+			`<div style="background: color-mix(in srgb, red 10%, white)"></div>\n`,
+			'src/lib/x.svelte'
+		);
+		expect(hits.join('\n')).toMatch(/style=|sem fallback|background/i);
+		const ok = colorMixWithoutFallback(
+			`<div style="background: #fff; background: color-mix(in srgb, red 10%, white)"></div>\n`,
+			'src/lib/x.svelte'
+		);
+		expect(ok).toEqual([]);
+	});
+
+	it('falha classe Uno bg-[color-mix(...)]', () => {
+		const hits = colorMixWithoutFallback(
+			`<div class="bg-[color-mix(in_srgb,red_10%,white)]"></div>\n`,
+			'src/lib/x.svelte'
+		);
+		expect(hits.join('\n')).toContain('Uno');
+	});
+
+	it('falha color-mix em .ts (setProperty e string)', () => {
+		const setProp = colorMixWithoutFallback(
+			`el.style.setProperty('background', 'color-mix(in srgb, red 10%, white)');\n`,
+			'src/lib/x.ts'
+		);
+		expect(setProp.join('\n')).toContain('setProperty');
+		const custom = colorMixWithoutFallback(
+			`el.style.setProperty('--w', 'color-mix(in srgb, red 10%, white)');\n`,
+			'src/lib/x.ts'
+		);
+		expect(custom.join('\n')).toMatch(/setProperty|custom property/);
+		const stray = colorMixWithoutFallback(
+			`const wash = 'color-mix(in srgb, red 10%, white)';\n`,
+			'src/lib/x.ts'
+		);
+		expect(stray.length).toBeGreaterThan(0);
+	});
+
+	it('falha quando o fallback não é a declaração imediatamente anterior', () => {
+		const hits = colorMixWithoutFallback(
+			`.x { background: #fff; color: red; background: color-mix(in srgb, red 10%, white); }\n`,
+			'src/app.css'
+		);
+		expect(hits.join('\n')).toContain('imediatamente anterior');
+	});
+
+	it('aceita color-mix de propriedade direta dentro de @supports', () => {
+		const ok = colorMixWithoutFallback(
+			`@supports (color: color-mix(in srgb, red 50%, blue)) {\n` +
+				`  .x { background: color-mix(in srgb, red 10%, white); }\n` +
+				`}\n`,
 			'src/app.css'
 		);
 		expect(ok).toEqual([]);

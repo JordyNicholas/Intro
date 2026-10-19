@@ -23,6 +23,9 @@ import {
 	outlineContrastFloor,
 	textContrastFloor
 } from '../src/lib/theme/m3-contrast-pairs.ts';
+import { mixSrgbHex, parseRgb } from './mix-srgb.mjs';
+
+export { mixSrgbHex, parseRgb };
 
 export const SEED = '#1e4d6b';
 export const MCU_PACKAGE = '@material/material-color-utilities@0.4.0';
@@ -88,25 +91,6 @@ export const COLOR_ROLES = [
 	'shadow',
 	'scrim'
 ];
-
-/** Mistura sRGB (mesmo modelo do `color-mix(in srgb, A p%, B)`). */
-export function parseRgb(hex) {
-	const h = hex.replace('#', '');
-	return {
-		r: Number.parseInt(h.slice(0, 2), 16),
-		g: Number.parseInt(h.slice(2, 4), 16),
-		b: Number.parseInt(h.slice(4, 6), 16)
-	};
-}
-
-export function mixSrgbHex(fgHex, percentFg, bgHex) {
-	const fg = parseRgb(fgHex);
-	const bg = parseRgb(bgHex);
-	const p = percentFg / 100;
-	const ch = (a, b) => Math.round(a * p + b * (1 - p));
-	const toHex = (n) => n.toString(16).padStart(2, '0');
-	return `#${toHex(ch(fg.r, bg.r))}${toHex(ch(fg.g, bg.g))}${toHex(ch(fg.b, bg.b))}`;
-}
 
 /**
  * Superfície do currículo — hex atuais de `.paper-sheet` em `src/app.css`.

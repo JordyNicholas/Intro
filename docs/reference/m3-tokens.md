@@ -180,7 +180,12 @@ auditoria estática de CSS (alvo Safari 16.0 / webkit2gtk 2.36):
 - `color-mix()` é **Safari 16.2+** (ausente em 16.0 e 16.1).
 - Washes `--intro-paper-*-wash` no CSS gerado são **hex sRGB** pré-calculados
   (custom property não tem fallback de cascata). Declarações `color-mix` no app
-  levam uma linha sólida imediatamente antes (mesmo property).
+  levam uma linha sólida imediatamente antes (mesmo property), ou um bloco
+  `@supports` que testa `color-mix`. Custom property com `color-mix` falha o
+  teste mesmo com declaração anterior. Fallbacks de propriedade direta usam
+  `var()` do tema quando um hex claro quebraria no escuro.
+- O teste varre `.css`, markup `.svelte` (`style=`, classes Uno) e `.ts`
+  (`setProperty`). `mixSrgbHex` vive em `scripts/mix-srgb.mjs` (sem MCU).
 - Suporte no WebKitGTK 2.36 do Ubuntu 22.04: **não verificado**.
 
 `.gitattributes`: o CSS gerado **e** o relatório
