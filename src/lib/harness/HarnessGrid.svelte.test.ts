@@ -3,7 +3,12 @@ import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import HarnessGrid from './HarnessGrid.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
-import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
+import {
+	formatAxeViolations,
+	formatOrphanSelectors,
+	partitionAxeViolations
+} from '$lib/testing/axe';
+import { HARNESS_AXE_EXCEPTIONS } from './axe-exceptions';
 import { HARNESS_DATA_ATTRS, harnessCells } from './matrix';
 
 describe('HarnessGrid', () => {
@@ -36,18 +41,13 @@ describe('HarnessGrid', () => {
 			expect(node?.getAttribute(HARNESS_DATA_ATTRS.theme)).toBe(cell.theme);
 		}
 
-		// Full-grid axe hits known product issues (LetterEditor name, BusyBar name,
-		// TemplatePreview QA-AXE-002, dark error contrast). Scan the clean sample.
-		const results = await axe.run({
-			include: [
-				'[data-harness-cell="theme-toggle--default--light"]',
-				'[data-harness-cell="brand-mark--default--light"]',
-				'[data-harness-cell="btn-primary--default--light"]'
-			]
-		});
-		const { failing } = partitionAxeViolations(results.violations, [], {
-			routeId: 'HarnessGrid'
-		});
+		const results = await axe.run(screen.container);
+		const { failing, orphanSelectors } = partitionAxeViolations(
+			results.violations,
+			HARNESS_AXE_EXCEPTIONS,
+			{ routeId: 'HarnessGrid' }
+		);
+		expect(formatOrphanSelectors(orphanSelectors), formatOrphanSelectors(orphanSelectors)).toBe('');
 		expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
 		expect(failing).toEqual([]);
 	});

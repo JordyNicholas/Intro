@@ -82,6 +82,7 @@ Lista do QA do #90 — não entra neste PR:
 8. **Largura &lt;640px** — o label do ThemeToggle some.
 9. **Disabled** — no TemplatePicker, se existir no componente.
 10. **RTL** — N/A (só en/pt-BR).
+11. **StudioNav vertical e os outros tamanhos de BrandMark/BrandLockup**.
 
 Também no backlog do QA (não bloqueante): chunk do harness no bundle de produção; snapshot fixo da contagem de células; congelar animações na baseline; confirmar fontes locais.
 
@@ -92,7 +93,21 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 - Synthetic fixtures only — no personal data, no live keys.
 - Product components are imported, not copied.
 - Axe serious/critical stays on the component PR (U-F0-7a helper) and on `AXE_PAGE_ROUTES`. This page is listed in `AXE_EXCLUDED_SURFACES` (`dev-harness`).
+- The harness grid test still runs `axe.run` on all 144 cells. Known product findings are named exceptions (U-F0-8); a new node or an orphan selector fails.
 - New component PRs add a row to `HARNESS_COMPONENTS` and a branch in `HarnessSpecimen.svelte`.
+
+---
+
+## Axe no grid (U-F0-8)
+
+`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper do #87). Do **not** fix these product components in this PR.
+
+| Id         | Rule                          | Células / nós                                                                         | Follow-up |
+| ---------- | ----------------------------- | ------------------------------------------------------------------------------------- | --------- |
+| QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
+| QA-AXE-004 | `aria-input-field-name`       | LetterEditor default/empty × 3 temas (6 nós TipTap)                                   | U-F0-8    |
+| QA-AXE-005 | `aria-progressbar-name`       | BusyBar loading × 3 temas (3 nós)                                                     | U-F0-8    |
+| QA-AXE-006 | `color-contrast`              | `field-input--error--dark` (label) e `chip-btn--error--dark`                          | U-F0-8    |
 
 ---
 

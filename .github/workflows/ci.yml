@@ -87,9 +87,9 @@ jobs:
             if (typeof tests !== "number" || !Number.isFinite(files)) {
               throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
             }
-            if (tests < 293 || files < 64 || skipped !== 0) {
+            if (tests < 383 || files < 75 || skipped !== 0) {
               throw new Error(
-                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=64 files, >=293 tests, 0 skipped)`
+                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=75 files, >=383 tests, 0 skipped)`
               );
             }
             console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
@@ -120,9 +120,9 @@ jobs:
             if (typeof tests !== "number" || !Number.isFinite(files)) {
               throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
             }
-            if (tests < 1 || files < 1 || skipped !== 0) {
+            if (tests < 6 || files < 3 || skipped !== 0) {
               throw new Error(
-                `component inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=1 file, >=1 test, 0 skipped)`
+                `component inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=3 files, >=6 tests, 0 skipped)`
               );
             }
             console.log(`component inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
