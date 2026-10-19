@@ -3,7 +3,8 @@
 - **Language:** TypeScript
 - **App:** SvelteKit (Svelte 5 runes)
 - **Package manager:** Bun
-- **Styling:** CSS variables + UnoCSS (ink-on-vellum tokens in `src/app.css`)
+- **Styling:** CSS variables + UnoCSS (tokens in `src/app.css`; visual M3 + Roboto Flex — ADR 003)
+- **M3 tokens:** `bun run gen:m3-tokens` (do not edit generated files); `outline-variant` is decorative only; `color-mix` needs a solid fallback — [m3-tokens.md](docs/reference/m3-tokens.md) · [branding.md](docs/reference/branding.md)
 - **Validation:** Valibot (add as schemas grow)
 - **AI:** `LlmProvider` port — noop, Gemini, OpenAI, OpenRouter, Ollama, CLI; prompts in `src/lib/ai/prompts/` — see `docs/reference/prompt-factory.md`
 - **UX:** Confirm before interrupt + wizard drafts — `docs/reference/ux-conventions.md`

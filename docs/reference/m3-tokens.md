@@ -4,7 +4,7 @@ Acompanhamento do gerador em `scripts/gen-m3-tokens.mjs`. O CSS
 `src/lib/theme/m3-tokens.generated.css` **não** é importado pelo app (U-F2-2).
 Semente: `#1e4d6b`. SchemeTonalSpot, contraste **0**. Sem overrides de marca.
 
-Companions: [STACK.md](../design/STACK.md) · ADR
+Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · ADR
 [003](../decisions/003-material-3-padrao.md) (S6: uma linha `color-mix` no
 Q-F0-T + ressalvas leves do #79).
 
