@@ -15,6 +15,14 @@ import {
 } from '@material/material-color-utilities';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import {
+	DECORATIVE_PAIRS,
+	OUTLINE_FOCUS_EXCEPTIONS,
+	OUTLINE_FOCUS_PAIRS,
+	TEXT_PAIRS,
+	outlineContrastFloor,
+	textContrastFloor
+} from '../src/lib/theme/m3-contrast-pairs.ts';
 
 export const SEED = '#1e4d6b';
 export const MCU_PACKAGE = '@material/material-color-utilities@0.4.0';
@@ -115,49 +123,24 @@ export const PAPER_TOKENS = {
 };
 
 export const DEFAULT_CONTRAST = 0;
+export const CONTRAST_MIN = -1;
+export const CONTRAST_MAX = 1;
 
 export const kebab = (name) => name.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
 export const cssVar = (role) => `--md-sys-color-${kebab(role)}`;
 
-/** Pares do relatório de contraste (R4). Manter alinhados ao teste. */
-export const TEXT_PAIRS = [
-	['on-primary', 'primary'],
-	['on-primary-container', 'primary-container'],
-	['on-primary-fixed', 'primary-fixed'],
-	['on-primary-fixed-variant', 'primary-fixed'],
-	['on-secondary', 'secondary'],
-	['on-secondary-container', 'secondary-container'],
-	['on-secondary-fixed', 'secondary-fixed'],
-	['on-secondary-fixed-variant', 'secondary-fixed'],
-	['on-tertiary', 'tertiary'],
-	['on-tertiary-container', 'tertiary-container'],
-	['on-tertiary-fixed', 'tertiary-fixed'],
-	['on-tertiary-fixed-variant', 'tertiary-fixed'],
-	['on-error', 'error'],
-	['on-error-container', 'error-container'],
-	['on-surface', 'surface'],
-	['on-background', 'background'],
-	['on-surface-variant', 'surface-variant'],
-	['on-surface-variant', 'surface'],
-	['on-surface-variant', 'surface-container'],
-	['error', 'surface'],
-	['inverse-on-surface', 'inverse-surface']
-];
-
-export const OUTLINE_FOCUS_PAIRS = [
-	['outline', 'surface'],
-	['outline', 'surface-container-lowest'],
-	['outline', 'surface-container-low'],
-	['outline', 'surface-container'],
-	['outline', 'surface-container-high'],
-	['outline', 'surface-container-highest'],
-	['outline', 'surface-variant'],
-	['primary', 'surface'],
-	['inverse-primary', 'inverse-surface']
-];
-
-export const DECORATIVE_PAIRS = [['outline-variant', 'surface']];
+export function parseContrastLevel(raw) {
+	if (raw === undefined) return DEFAULT_CONTRAST;
+	const n = Number.parseFloat(raw);
+	if (!Number.isFinite(n)) {
+		throw new Error(`--contrast deve ser um número no intervalo −1…1 (recebido: ${raw})`);
+	}
+	if (n < CONTRAST_MIN || n > CONTRAST_MAX) {
+		throw new Error(`--contrast deve estar no intervalo −1…1 (recebido: ${n})`);
+	}
+	return n;
+}
 
 export function schemeRoles(dark, contrastLevel = DEFAULT_CONTRAST) {
 	const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), dark, contrastLevel);
@@ -209,7 +192,9 @@ function contrastRatio(a, b) {
 
 function pairResult(fg, bg, lightOk, darkOk, kind) {
 	if (kind === 'decorative') return 'só decorativo';
-	if (fg === 'outline' && bg === 'surface-variant' && !darkOk) {
+	const exception = OUTLINE_FOCUS_EXCEPTIONS.find((item) => item.fg === fg && item.bg === bg);
+	// Rótulo só quando o claro passa e o escuro não (S7).
+	if (exception && lightOk && !darkOk) {
 		return 'exceção (escuro)';
 	}
 	if (lightOk && darkOk) return 'passa';
@@ -230,32 +215,39 @@ function reportRows(light, dark, pairs, floor, kind) {
 export function generateContrastReport(contrastLevel = DEFAULT_CONTRAST) {
 	const light = schemeTokens(false, contrastLevel);
 	const dark = schemeTokens(true, contrastLevel);
+	const textFloor = textContrastFloor(contrastLevel);
+	const outlineFloor = outlineContrastFloor(contrastLevel);
+	const textHeading = textFloor >= 7 ? '7:1' : '4,5:1';
+	const highNote =
+		contrastLevel >= 1
+			? '\nPisos de alto contraste (nível ≥ 1): texto ≥ 7:1 (WCAG AAA). Outline permanece ≥ 3:1.\n'
+			: '';
 	return `# Contraste M3 (gerado, não editar)
 
 Fonte: \`scripts/gen-m3-tokens.mjs\` (\`bun run gen:m3-tokens\`).
 Semente: \`${SEED}\`. Biblioteca: ${MCU_PACKAGE}. SchemeTonalSpot, contraste ${contrastLevel}.
 Fórmula: WCAG 2.x, luminância relativa sRGB (limiar 0,04045).
-
+${highNote}
 \`outline-variant\` é somente decorativo (WCAG 1.4.11). No escuro, não usar
 \`outline\` como borda funcional sobre \`surface-variant\`.
 
-## Texto (≥ 4,5:1)
+## Texto (≥ ${textHeading})
 
 | Par | Claro | Escuro | Piso | Resultado |
 | --- | ---: | ---: | --- | --- |
-${reportRows(light, dark, TEXT_PAIRS, 4.5, 'text')}
+${reportRows(light, dark, TEXT_PAIRS, textFloor, 'text')}
 
 ## Outline / foco (≥ 3:1)
 
 | Par | Claro | Escuro | Piso | Resultado |
 | --- | ---: | ---: | --- | --- |
-${reportRows(light, dark, OUTLINE_FOCUS_PAIRS, 3, 'outline')}
+${reportRows(light, dark, OUTLINE_FOCUS_PAIRS, outlineFloor, 'outline')}
 
 ## Decorativo (isento de 3:1)
 
 | Par | Claro | Escuro | Piso | Resultado |
 | --- | ---: | ---: | --- | --- |
-${reportRows(light, dark, DECORATIVE_PAIRS, 3, 'decorative')}
+${reportRows(light, dark, DECORATIVE_PAIRS, outlineFloor, 'decorative')}
 `;
 }
 
@@ -327,10 +319,11 @@ if (import.meta.main) {
 	const stdout = process.argv.includes('--stdout');
 	const reportStdout = process.argv.includes('--report-stdout');
 	const contrastRaw = argValue('contrast');
-	const contrastLevel =
-		contrastRaw === undefined ? DEFAULT_CONTRAST : Number.parseFloat(contrastRaw);
-	if (!Number.isFinite(contrastLevel)) {
-		console.error('uso: --contrast <número> (padrão 0)');
+	let contrastLevel;
+	try {
+		contrastLevel = parseContrastLevel(contrastRaw);
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : error);
 		process.exit(1);
 	}
 

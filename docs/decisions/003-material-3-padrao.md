@@ -7,7 +7,7 @@
 
 O ADR #74 e este follow-up (U-F0-1b) são só documentação. Nada em `src/`, testes, CI ou dependências.
 
-| Decisão                                                                                                                                                                                                     | Neste PR                                         | No merge deste ADR                                           | Depois do gate Tauri/WebKit                                                     |
+| Decisão                                                                                                                                                                                                     | Neste ADR (docs)                                 | No merge deste ADR                                           | Depois do gate Tauri/WebKit                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | **Visual M3** (cantos arredondados, containers tonais, elevação, error container, cards e FAB quando fizerem sentido) + **tipografia da UI** (Roboto Flex, sem serifa) + **semente** (acento atual)         | Proposto                                         | **Aceito** (ratificação do Jordy)                            | Aceito                                                                          |
 | **Biblioteca (caminho A):** Bits UI + componentes próprios + tokens `@material/material-color-utilities`. Jordy, 16/10/2026 ~16:51 PT: manter A, aceitando ≈ 8,2 d a mais, para evitar problemas de licença | **Proposto — condicionado ao gate Tauri/WebKit** | permanece **Proposto** (o merge **não** aceita a biblioteca) | **Aceito** se o gate passar; senão o ADR registra “não verificado” num PR curto |
@@ -31,7 +31,7 @@ Decisão do Jordy em **16/10/2026** (plano vigente §0.1): adotar o **visual pad
 Fica decidido (visual — **Aceito no merge**):
 
 - **Visual M3 padrão:** cantos arredondados (shape scale M3), containers tonais, elevação, error container, cards e FAB **quando fizerem sentido**.
-- **Tipografia da UI:** escala M3, sem serifa — **Roboto Flex** (plano: `@fontsource-variable/roboto-flex`, OFL-1.1; self-host; implementação em U-F2-3, não neste PR).
+- **Tipografia da UI:** escala M3, sem serifa — **Roboto Flex** (plano: `@fontsource-variable/roboto-flex`, OFL-1.1; self-host; implementação em U-F2-3, não neste ADR).
 - **Semente de cor:** o acento atual. [`branding.md`](../reference/branding.md) cita `#1e4d6b` no tema claro (“e.g.”). **Verificado** em [`src/app.css`](https://github.com/JordyNicholas/Intro/blob/main/src/app.css) (`:root` e `.paper-sheet`: `--accent: #1e4d6b`; tema escuro: `#7eb0cc`). O `primary` do esquema gerado **não** é igual ao hex da semente (esperado). Isso evita o roxo-padrão do M3 (`#6750A4`) e preserva a hard rule 1 (sem visual “roxo/IA”).
 - **Hard rules 1, 2, 3 e 5** de `branding.md` **permanecem**.
 
@@ -39,7 +39,7 @@ Fica decidido (visual — **Aceito no merge**):
 
 **Decisão do Jordy em 16/10/2026 ~16:51 PT:** manter o **Caminho A**, aceitando ≈ **8,2 d** a mais em relação ao B', por querer **evitar problemas de licença**. O critério 4 (licença) **segue com parecer final dele pendente**. O merge do ADR **não** promove a biblioteca a Aceito: o status permanece **Proposto** até o gate Tauri/WebKit passar.
 
-O **gate Tauri (Q-F0-T)** — roteiro manual de 12 linhas em Ubuntu 22.04 / WKWebView / WebView2, claro e escuro, mais auditoria estática de CSS para Safari 16 — é **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** os testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`.
+O **gate Tauri (Q-F0-T)** (**dono: QA**) — roteiro manual de 12 linhas em Ubuntu 22.04 / WKWebView / WebView2, claro e escuro, mais auditoria estática de CSS para Safari 16 — é **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** os testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`.
 
 **Ainda em aberto** (não inventar decisão):
 
@@ -66,14 +66,14 @@ O **gate Tauri (Q-F0-T)** — roteiro manual de 12 linhas em Ubuntu 22.04 / WKWe
 
 ## Consequências
 
-- `docs/reference/branding.md` fica **em revisão** (link para este ADR). As regras **não** foram reescritas neste PR; a reescrita das regras visuais vem depois da ratificação no merge.
+- `docs/reference/branding.md` fica **em revisão** (link para este ADR). As regras **não** foram reescritas neste ADR; a reescrita das regras visuais vem depois da ratificação no merge.
 - `docs/design/STACK.md` registra o ADR; **não** declara a migração feita. As linhas _UI styling_ e _Fonts_ ainda descrevem o que está na `main`.
 - Testes de contrato que fixam o visual v1 serão **reescritos no PR de U-F2-2**, não aqui. Hoje (verificado em `main`):
   - [`src/lib/ux/task-screens.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/task-screens.test.ts) — `not.toContain('rounded')`
   - [`src/lib/ux/desk-chrome.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/desk-chrome.test.ts) — `border-radius: 0`
   - [`src/lib/ux/shared-controls.test.ts`](https://github.com/JordyNicholas/Intro/blob/main/src/lib/ux/shared-controls.test.ts) — hex dos tokens e `min-height:48px` (alvo 48px **permanece** como contrato novo)
 - Código, tokens, fonte e `uno.config.ts` (`borderRadius.md = 2px`, verificado) mudam em PRs posteriores (U-F2-*). `ux-conventions.md` não foi relido para este ADR além do que já consta no plano **[N no plano]**; notices → snackbar etc. ficam para esses PRs.
-- **Tamanho do trabalho** — totais do plano **v3.8**, estimativas **[E] sem execução empírica**: programa **290,7–323,85** dias úteis (UX Caminho A **196,55 d**; variante B' **188,35 d**). A diferença A × B' nas linhas U-F2-4…18 (**22,0 × ≈ 13,8 d**, Δ **≈ 8,2 d**) vem do **relatório do spike** @ `5670c92`, não de uma soma refeita das linhas atuais da Fase 2 (essa soma é **23,0 d**). Portanto os **8,2 d são estimativa aproximada**. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
+- **Tamanho do trabalho** — totais do plano **v3.8**, estimativas **[E] sem execução empírica**: o total **290,7–323,85** dias úteis é do **caminho A** (UX Caminho A **196,55 d**); **B' ≈ 283–316** d (UX B' **188,35 d**). A diferença A × B' nas linhas U-F2-4…18 (**22,0 × ≈ 13,8 d**, Δ **≈ 8,2 d**) vem do **relatório do spike** @ `5670c92`, não de uma soma refeita das linhas atuais da Fase 2 (essa soma é **23,0 d**). Portanto os **8,2 d são estimativa aproximada**. Risco R3 (perda de diferenciação visual) **aceito** pelo Jordy em favor do open source.
 
 ### Custo U-F2-4…18 **[E]** (estimativa; sem base empírica deste spike)
 
@@ -98,7 +98,7 @@ Destinos da coluna da direita = plano §0.2, conferidos contra o arquivo real. L
 
 | Regra atual (seção do `branding.md`)                                                                                               | Destino na v2 (após ratificação do visual)                                                                                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status** “Locked for v1 identity”                                                                                                | Reabrir. Neste PR: **em revisão**, com link para este ADR. Depois do merge (visual Aceito): identidade v2 Material 3                                                                        |
+| **Status** “Locked for v1 identity”                                                                                                | Reabrir. Neste ADR: **em revisão**, com link para este ADR. Depois do merge (visual Aceito): identidade v2 Material 3                                                                       |
 | _Visual kit_ · **Metaphor** “Document desk — ink, paper, first line of a letter”                                                   | Vira narrativa de produto, não regra visual                                                                                                                                                 |
 | · **Canvas** “Warm paper / vellum (`--canvas`)… not flat white”                                                                    | Superfícies tonais geradas da semente (`surface`, `surface-container*`)                                                                                                                     |
 | · **Ink (primary text)** “Deep slate / near-black (`--ink`)”                                                                       | **Não listada como linha própria no §0.2.** O mapa de tokens do plano §2.2 aponta `--ink` → `on-surface` (valores do gerador)                                                               |
@@ -191,11 +191,11 @@ Nenhum desses vieses inverte a recomendação A (a falha APG das Tabs do B' é r
 5. O resumo do spike **não** trata o critério 1 do B' como falha.
 6. Critério 4 (licença) permanece **pendente** nos dois caminhos até o **parecer final** do Jordy.
 
-**Gate Tauri (Q-F0-T)** — **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** estes testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`. Sem o gate, o caminho A permanece **Proposto** e o piso WebKit/Tauri permanece não verificado. Antes de congelar tokens / U-F2-2; estimativa QA ≈ **0,5–1,0 d [E]**. Resultado entra num PR curto de atualização deste ADR (“verificado em …” ou “não verificado”).
+**Gate Tauri (Q-F0-T)** (**dono: QA**) — **condição técnica de verificação**, não uma decisão do Jordy. O merge do ADR **não dispensa** estes testes obrigatórios: gate Tauri, Menu, Tab/Shift+Tab, trap do Dialog, leitor de tela, tema escuro, `forced-colors`, `reduced-motion`. Sem o gate, o caminho A permanece **Proposto** e o piso WebKit/Tauri permanece não verificado. Antes de congelar tokens / U-F2-2; estimativa QA ≈ **0,5–1,0 d [E]**. Resultado entra num PR curto de atualização deste ADR (“verificado em …” ou “não verificado”).
 
 1. Empacotar o harness do **caminho A** em **Tauri 2** no **Ubuntu 22.04 (webkit2gtk 2.36)**, no **macOS mais antigo suportado (WKWebView)** e no **Windows (WebView2)**.
 2. Roteiro de **12 linhas**, temas **claro e escuro:** renderização dos tokens; Dialog abre, Esc fecha, Tab/Shift+Tab preso, foco volta; Tabs com setas, Home e End; TextField (clique no label e no campo); Snackbar (texto e fechamento); Menu; `prefers-reduced-motion` e `forced-colors` (onde o SO permite); screenshot de cada tela.
-3. Em paralelo, **auditoria estática de CSS** do bundle (alvo **Safari 16.0**: stylelint `no-unsupported-browser-features` ou `caniuse`) e `grep` das funções, com comando e resultado em evidência (o spike já tem [`css-features.json`](https://github.com/JordyNicholas/Intro/blob/5670c92/spike/u-f0-2/evidence/css-features.json) do harness, não do webview Tauri).
+3. Em paralelo, **auditoria estática de CSS** do bundle (alvo **Safari 16.0**: stylelint `no-unsupported-browser-features` ou `caniuse`) e `grep` das funções, com comando e resultado em evidência (o spike já tem [`css-features.json`](https://github.com/JordyNicholas/Intro/blob/5670c92/spike/u-f0-2/evidence/css-features.json) do harness, não do webview Tauri). `color-mix()` é Safari ≥ 16.2 (ausente em 16.0 e 16.1); suporte no webkit2gtk 2.36 não verificado.
 4. Cobertura que o spike não testou — tema escuro, `forced-colors`, `reduced-motion`, Tab/Shift+Tab e trap do Dialog, **Menu** (obrigatório), axe com Dialog/Snackbar abertos — entra como **testes obrigatórios** em **U-F0-8 / Q-F0**.
 
 ---
@@ -213,12 +213,12 @@ Conferidas em 16/10/2026 (e reconfirmadas na `main` vigente ao abrir U-F0-1b). S
 
 Detalhe `git diff --stat 67af644` → `main` vigente (histórico do #74 + `LICENSE` #71):
 
-| Arquivo                                                    | O que mudou                                                                                      |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `LICENSE`                                                  | Copyright: `Jordy Nicholas` → `JordyNicholas` (#71), já na `main`                                |
-| `docs/reference/branding.md`                               | Só o banner **em revisão** + link para este ADR (este PR). Regras visuais **iguais** a `67af644` |
-| `docs/design/STACK.md`                                     | Seção “UI layer (proposta)” + menção ao ADR 003 (este PR)                                        |
-| `docs/decisions/003-material-3-padrao.md`                  | Introduzido no #74 (`9a7a03d`); este follow-up só anota ressalvas do QA                          |
-| `src/app.css`, `uno.config.ts`, testes de contrato citados | **Vazio**                                                                                        |
+| Arquivo                                                    | O que mudou                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `LICENSE`                                                  | Copyright: `Jordy Nicholas` → `JordyNicholas` (#71), já na `main`                      |
+| `docs/reference/branding.md`                               | Só o banner **em revisão** + link para este ADR. Regras visuais **iguais** a `67af644` |
+| `docs/design/STACK.md`                                     | Seção “UI layer (proposta)” + menção ao ADR 003                                        |
+| `docs/decisions/003-material-3-padrao.md`                  | Introduzido no #74 (`9a7a03d`); este follow-up só anota ressalvas do QA                |
+| `src/app.css`, `uno.config.ts`, testes de contrato citados | **Vazio**                                                                              |
 
 Spike `5670c92` (existência dos arquivos de evidência): **confirmado** via `git ls-tree` / `git show` neste ambiente. Conteúdo de `css-features.json` e `github.json` lido; não reexecutei o harness.

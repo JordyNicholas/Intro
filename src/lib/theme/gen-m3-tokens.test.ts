@@ -2,6 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+	HIGH_CONTRAST_LEVEL,
+	OUTLINE_FOCUS_EXCEPTIONS,
+	OUTLINE_FOCUS_PAIRS,
+	TEXT_CONTRAST_FLOOR_HIGH,
+	TEXT_PAIRS,
+	textContrastFloor
+} from './m3-contrast-pairs';
 
 const root = resolve(import.meta.dirname, '../../..');
 const script = resolve(root, 'scripts/gen-m3-tokens.mjs');
@@ -84,67 +92,11 @@ const COLOR_ROLES = [
 	'scrim'
 ] as const;
 
-const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
-	['on-primary', 'primary'],
-	['on-primary-container', 'primary-container'],
-	['on-primary-fixed', 'primary-fixed'],
-	['on-primary-fixed-variant', 'primary-fixed'],
-	['on-secondary', 'secondary'],
-	['on-secondary-container', 'secondary-container'],
-	['on-secondary-fixed', 'secondary-fixed'],
-	['on-secondary-fixed-variant', 'secondary-fixed'],
-	['on-tertiary', 'tertiary'],
-	['on-tertiary-container', 'tertiary-container'],
-	['on-tertiary-fixed', 'tertiary-fixed'],
-	['on-tertiary-fixed-variant', 'tertiary-fixed'],
-	['on-error', 'error'],
-	['on-error-container', 'error-container'],
-	['on-surface', 'surface'],
-	['on-background', 'background'],
-	['on-surface-variant', 'surface-variant'],
-	['on-surface-variant', 'surface'],
-	['on-surface-variant', 'surface-container'],
-	['error', 'surface'],
-	['inverse-on-surface', 'inverse-surface']
-];
-
-const OUTLINE_FOCUS_PAIRS: ReadonlyArray<readonly [string, string]> = [
-	['outline', 'surface'],
-	['outline', 'surface-container-lowest'],
-	['outline', 'surface-container-low'],
-	['outline', 'surface-container'],
-	['outline', 'surface-container-high'],
-	['outline', 'surface-container-highest'],
-	['outline', 'surface-variant'],
-	['primary', 'surface'],
-	['inverse-primary', 'inverse-surface']
-];
-
 /**
  * outline-variant: só divisores. Borda funcional (input, botão, chip, foco) usa outline.
  * WCAG 1.4.11. Não "corrigir" o shortfall trocando o token.
  */
 const OUTLINE_VARIANT_DECORATIVE_ONLY = true;
-
-/**
- * Pares outline/foco abaixo de 3:1 por desenho do SchemeTonalSpot.
- * Esquema M3 padrão não é alterado. Qualquer outro par abaixo do piso falha o teste.
- */
-const OUTLINE_FOCUS_EXCEPTIONS: ReadonlyArray<{
-	theme: 'light' | 'dark';
-	fg: string;
-	bg: string;
-	expected: number;
-	restriction: string;
-}> = [
-	{
-		theme: 'dark',
-		fg: 'outline',
-		bg: 'surface-variant',
-		expected: 2.956,
-		restriction: 'Não usar outline como borda funcional sobre surface-variant no escuro'
-	}
-];
 
 const PAPER_HEX_FROM_SHEET = {
 	canvas: '--intro-paper-canvas',
@@ -282,6 +234,26 @@ describe('gerador M3', () => {
 		expect(refused.status).not.toBe(0);
 		expect(refused.stderr).toContain('não sobrescreve o artefato commitado');
 	});
+
+	it('rejeita --contrast fora de −1…1 com erro claro', () => {
+		for (const value of ['5', '-1.1', '1.01', 'abc']) {
+			const result = runGenerator(['--stdout', '--contrast', value]);
+			expect(result.status, result.stderr).not.toBe(0);
+			expect(result.stderr).toContain('intervalo −1…1');
+			expect(result.stderr).toContain(value);
+		}
+		const low = runGenerator(['--stdout', '--contrast', '-1']);
+		expect(low.status, low.stderr).toBe(0);
+		const high = runGenerator(['--stdout', '--contrast', '1']);
+		expect(high.status, high.stderr).toBe(0);
+	});
+
+	it('script e teste compartilham o módulo de pares (S7)', () => {
+		const source = readFileSync(script, 'utf8');
+		expect(source).toContain("from '../src/lib/theme/m3-contrast-pairs.ts'");
+		expect(source).not.toMatch(/export const TEXT_PAIRS\s*=/);
+		expect(source).toContain('lightOk && !darkOk');
+	});
 });
 
 describe('papéis M3', () => {
@@ -320,11 +292,18 @@ describe('papéis M3', () => {
 		}
 	});
 
-	it('marca o CSS gerado como linguist-generated com eol=lf', () => {
+	it('marca o CSS e o relatório .md gerados como linguist-generated com eol=lf', () => {
 		const attrs = readFileSync(resolve(root, '.gitattributes'), 'utf8');
 		expect(attrs).toContain('src/lib/theme/m3-tokens.generated.css');
+		expect(attrs).toContain('docs/reference/m3-contrast.generated.md');
 		expect(attrs).toContain('linguist-generated');
 		expect(attrs).toMatch(/eol=lf/);
+		const cssLine = attrs.split('\n').find((line) => line.includes('m3-tokens.generated.css'));
+		const mdLine = attrs.split('\n').find((line) => line.includes('m3-contrast.generated.md'));
+		expect(cssLine).toMatch(/linguist-generated=true/);
+		expect(cssLine).toMatch(/eol=lf/);
+		expect(mdLine).toMatch(/linguist-generated=true/);
+		expect(mdLine).toMatch(/eol=lf/);
 	});
 });
 
@@ -399,5 +378,33 @@ describe('contraste M3', () => {
 		expect(darkRatio).toBeCloseTo(1.969, 3);
 		expect(lightRatio).toBeLessThan(3);
 		expect(darkRatio).toBeLessThan(3);
+	});
+
+	it('--contrast 1: pares de texto ≥ 7:1 (números visíveis se falhar)', () => {
+		expect(textContrastFloor(HIGH_CONTRAST_LEVEL)).toBe(TEXT_CONTRAST_FLOOR_HIGH);
+		const result = runGenerator(['--stdout', '--contrast', '1']);
+		expect(result.status, result.stderr).toBe(0);
+		const tokens = themes(result.stdout);
+		const failures: string[] = [];
+		for (const [label, map] of [
+			['light', tokens.light],
+			['dark', tokens.dark]
+		] as const) {
+			for (const [fg, bg] of TEXT_PAIRS) {
+				const ratio = contrastRatio(map[fg], map[bg]);
+				if (ratio < TEXT_CONTRAST_FLOOR_HIGH) {
+					failures.push(
+						`${label} ${fg}/${bg} ${ratio.toFixed(3)} (${map[fg]} on ${map[bg]}) < ${TEXT_CONTRAST_FLOOR_HIGH}:1`
+					);
+				}
+			}
+		}
+		expect(failures, failures.join('\n')).toEqual([]);
+
+		const report = runGenerator(['--report-stdout', '--contrast', '1']);
+		expect(report.status, report.stderr).toBe(0);
+		expect(report.stdout).toContain('Texto (≥ 7:1)');
+		expect(report.stdout).toContain('Pisos de alto contraste');
+		expect(report.stdout).not.toContain('exceção (escuro)');
 	});
 });
