@@ -285,9 +285,13 @@ describe('papéis M3', () => {
 		for (const [sheetName, paperName] of Object.entries(PAPER_HEX_FROM_SHEET)) {
 			expect(paper[paperName], paperName).toBe(sheet[sheetName]);
 		}
-		expect(paper['--intro-paper-danger-wash']).toContain('9%');
-		expect(paper['--intro-paper-caution-wash']).toContain('12%');
-		expect(paper['--intro-paper-ok-wash']).toContain('12%');
+		expect(paper['--intro-paper-danger-wash']).toBe('#f0e5df');
+		expect(paper['--intro-paper-caution-wash']).toBe('#e9e2d9');
+		expect(paper['--intro-paper-ok-wash']).toBe('#e0e3e1');
+		expect(sheet['danger-wash']).toBe('#f0e5df');
+		expect(sheet['caution-wash']).toBe('#e9e2d9');
+		expect(sheet['ok-wash']).toBe('#e0e3e1');
+		expect(css).not.toMatch(/--intro-paper-\w+-wash:\s*color-mix/);
 	});
 
 	it('trava hex golden dos papéis-chave nos dois temas', () => {

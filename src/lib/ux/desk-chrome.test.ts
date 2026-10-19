@@ -28,7 +28,7 @@ describe('desk chrome', () => {
 		expect(flatBody).not.toContain('radial-gradient');
 
 		const landingBody = block(appCss, 'body.atmosphere {', 'h1,');
-		expect(landingBody.match(/radial-gradient\(/g)).toHaveLength(2);
+		expect(landingBody.match(/radial-gradient\(/g)).toHaveLength(4);
 		expect(layout).toContain('class:atmosphere={isMarketing}');
 		expect(layout).toContain('class:paper-grain={isMarketing}');
 		expect(layout).not.toContain('class="paper-grain ');

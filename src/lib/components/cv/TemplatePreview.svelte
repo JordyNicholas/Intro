@@ -77,6 +77,7 @@
 		overflow: hidden;
 		border: 1px solid var(--rule);
 		background: var(--surface);
+		box-shadow: 0 1px 0 #1a23300f;
 		box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
 		padding: 0;
 		text-align: left;
@@ -90,6 +91,7 @@
 
 	.template-preview--interactive:hover {
 		border-color: var(--accent);
+		box-shadow: 0 0 0 1px #1e4d6b59;
 		box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 	}
 
@@ -108,6 +110,7 @@
 		flex-direction: column;
 		height: 100%;
 		padding: 0.55rem 0.5rem;
+		background: linear-gradient(180deg, #faf8f2, var(--surface));
 		background: linear-gradient(
 			180deg,
 			color-mix(in srgb, var(--surface) 92%, white),
