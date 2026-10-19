@@ -16,4 +16,4 @@ Architecture and operator detail: [ai-connection](./reference/ai-connection.md) 
 
 ## Need help?
 
-Maintainer contact is on the root [README](../README.md#contact--maintainer). Prefer GitHub Issues for bugs so others can find the answer.
+Maintainer contact is on the root [README](../README.md#contact--security). Prefer GitHub Issues for bugs so others can find the answer.

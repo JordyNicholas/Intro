@@ -1,7 +1,7 @@
 # Generate quality backlog
 
 **Status:** Phases 1–4 and the three OOS follow-ups closed in #50. Permanent skips remain listed below.  
-**Companions:** [`ROADMAP.md`](./ROADMAP.md) · [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`howto/04-use-the-app.md`](./howto/04-use-the-app.md)
+**Companions:** [`ROADMAP.md`](../ROADMAP.md) · [`design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`howto/04-use-the-app.md`](../howto/04-use-the-app.md)
 
 This file tracked generate-quality feedback (formatting, misaligned content, EN–PT mixing, desk UX). Prefer ROADMAP + this file over chat history when picking the next PR.
 
