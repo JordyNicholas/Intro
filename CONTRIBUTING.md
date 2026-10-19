@@ -12,11 +12,16 @@ Thanks for helping make Intro better. This guide is for people who want to chang
 
 ```bash
 bun install
-bun run dev          # http://127.0.0.1:4317
+bunx playwright install chromium
+bun run dev              # http://127.0.0.1:4317
 bun run check
-bun run test
+bun run test             # unit
+bun run test:component -- --run
+bun run test:e2e
 bun run lint
 ```
+
+Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md).
 
 Desktop (optional): Rust toolchain + WebKitGTK on Linux — see [src-tauri/README.md](src-tauri/README.md).
 

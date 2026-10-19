@@ -9,6 +9,7 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | Using the app           | [HOWTO.md](./HOWTO.md)                                       |
 | Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md)                     |
 | Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)                                   |
+| Running tests           | [testing.md](./testing.md)                                   |
 | Generate-quality track  | [backlog/generate-quality.md](./backlog/generate-quality.md) |
 
 ## Users & product
@@ -39,6 +40,7 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | -------------------------------------------------------- | ------------------------ |
 | [design/STACK.md](./design/STACK.md)                     | Locked stack             |
 | [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md) | Domain model & pipelines |
+| [testing.md](./testing.md)                               | Unit, component, e2e axe |
 | [decisions/](./decisions/)                               | ADRs (Tauri, Drizzle)    |
 
 ## Desktop & templates
