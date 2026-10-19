@@ -77,6 +77,7 @@
 		position: fixed;
 		inset: 0;
 		border: 0;
+		background: #1a233073;
 		background: color-mix(in srgb, var(--ink) 45%, transparent);
 		cursor: pointer;
 	}
@@ -89,6 +90,7 @@
 		border: 1px solid var(--rule);
 		background: var(--surface);
 		padding: 1.25rem 1.25rem 1.5rem;
+		box-shadow: 0 12px 40px #1a23302e;
 		box-shadow: 0 12px 40px color-mix(in srgb, var(--ink) 18%, transparent);
 	}
 

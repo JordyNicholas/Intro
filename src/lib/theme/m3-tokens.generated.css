@@ -9,6 +9,8 @@
  * --md-sys-color-* = esquema dinâmico claro/escuro.
  * --intro-paper-* = superfície fixa do currículo (.paper-sheet); fora do
  * esquema dinâmico. Sem aliases (--canvas etc.) e sem overrides de marca.
+ * Washes (--intro-paper-*-wash) são hex sRGB pré-calculados (Safari 16.0;
+ * color-mix em custom property não tem fallback de cascata).
  * Este arquivo não é importado pelo app (U-F2-2).
  *
  * Uso de outline (WCAG 1.4.11, contraste de não texto ≥ 3:1):
@@ -144,19 +146,7 @@
 	--intro-paper-danger: #8b2e2e;
 	--intro-paper-caution: #6e4b2a;
 	--intro-paper-on-accent: #f3efe6;
-	--intro-paper-danger-wash: color-mix(
-		in srgb,
-		var(--intro-paper-danger) 9%,
-		var(--intro-paper-surface)
-	);
-	--intro-paper-caution-wash: color-mix(
-		in srgb,
-		var(--intro-paper-caution) 12%,
-		var(--intro-paper-surface)
-	);
-	--intro-paper-ok-wash: color-mix(
-		in srgb,
-		var(--intro-paper-accent) 12%,
-		var(--intro-paper-surface)
-	);
+	--intro-paper-danger-wash: #f0e5df;
+	--intro-paper-caution-wash: #e9e2d9;
+	--intro-paper-ok-wash: #e0e3e1;
 }

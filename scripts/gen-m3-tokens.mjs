@@ -89,37 +89,54 @@ export const COLOR_ROLES = [
 	'scrim'
 ];
 
+/** Mistura sRGB (mesmo modelo do `color-mix(in srgb, A p%, B)`). */
+export function parseRgb(hex) {
+	const h = hex.replace('#', '');
+	return {
+		r: Number.parseInt(h.slice(0, 2), 16),
+		g: Number.parseInt(h.slice(2, 4), 16),
+		b: Number.parseInt(h.slice(4, 6), 16)
+	};
+}
+
+export function mixSrgbHex(fgHex, percentFg, bgHex) {
+	const fg = parseRgb(fgHex);
+	const bg = parseRgb(bgHex);
+	const p = percentFg / 100;
+	const ch = (a, b) => Math.round(a * p + b * (1 - p));
+	const toHex = (n) => n.toString(16).padStart(2, '0');
+	return `#${toHex(ch(fg.r, bg.r))}${toHex(ch(fg.g, bg.g))}${toHex(ch(fg.b, bg.b))}`;
+}
+
 /**
  * Superfície do currículo — hex atuais de `.paper-sheet` em `src/app.css`.
  * Fora do esquema dinâmico; não copiam o light scheme gerado.
+ * Washes: hex pré-calculado (Safari 16.0 não aplica color-mix em custom property).
  */
+export const PAPER_SURFACE = '#faf7f1';
+export const PAPER_DANGER = '#8b2e2e';
+export const PAPER_CAUTION = '#6e4b2a';
+export const PAPER_ACCENT = '#1e4d6b';
+
+export const PAPER_WASH_HEX = {
+	'--intro-paper-danger-wash': mixSrgbHex(PAPER_DANGER, 9, PAPER_SURFACE),
+	'--intro-paper-caution-wash': mixSrgbHex(PAPER_CAUTION, 12, PAPER_SURFACE),
+	'--intro-paper-ok-wash': mixSrgbHex(PAPER_ACCENT, 12, PAPER_SURFACE)
+};
+
 export const PAPER_TOKENS = {
 	'--intro-paper-canvas': '#f3efe6',
 	'--intro-paper-canvas-muted': '#e8e2d6',
-	'--intro-paper-surface': '#faf7f1',
+	'--intro-paper-surface': PAPER_SURFACE,
 	'--intro-paper-ink': '#1a2330',
 	'--intro-paper-ink-muted': '#5a6574',
-	'--intro-paper-accent': '#1e4d6b',
+	'--intro-paper-accent': PAPER_ACCENT,
 	'--intro-paper-accent-soft': '#c5d7e4',
 	'--intro-paper-rule': '#cfc6b6',
-	'--intro-paper-danger': '#8b2e2e',
-	'--intro-paper-caution': '#6e4b2a',
+	'--intro-paper-danger': PAPER_DANGER,
+	'--intro-paper-caution': PAPER_CAUTION,
 	'--intro-paper-on-accent': '#f3efe6',
-	'--intro-paper-danger-wash': `color-mix(
-		in srgb,
-		var(--intro-paper-danger) 9%,
-		var(--intro-paper-surface)
-	)`,
-	'--intro-paper-caution-wash': `color-mix(
-		in srgb,
-		var(--intro-paper-caution) 12%,
-		var(--intro-paper-surface)
-	)`,
-	'--intro-paper-ok-wash': `color-mix(
-		in srgb,
-		var(--intro-paper-accent) 12%,
-		var(--intro-paper-surface)
-	)`
+	...PAPER_WASH_HEX
 };
 
 export const DEFAULT_CONTRAST = 0;
@@ -274,6 +291,8 @@ export function generateCss(contrastLevel = DEFAULT_CONTRAST) {
  * --md-sys-color-* = esquema dinâmico claro/escuro.
  * --intro-paper-* = superfície fixa do currículo (.paper-sheet); fora do
  * esquema dinâmico. Sem aliases (--canvas etc.) e sem overrides de marca.
+ * Washes (--intro-paper-*-wash) são hex sRGB pré-calculados (Safari 16.0;
+ * color-mix em custom property não tem fallback de cascata).
  * Este arquivo não é importado pelo app (U-F2-2).
  *
  * Uso de outline (WCAG 1.4.11, contraste de não texto ≥ 3:1):

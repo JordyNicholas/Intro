@@ -11,10 +11,10 @@
 	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
 	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #f3efe6; /* On-primary. */
-	/* Soft washes via color-mix — Uno opacity modifiers break on CSS vars */
-	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
-	--caution-wash: color-mix(in srgb, var(--caution) 12%, var(--surface));
-	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	/* Soft washes: hex sRGB (Safari 16.0; color-mix em custom property não cascateia) */
+	--danger-wash: #f0e5df;
+	--caution-wash: #e9e2d9;
+	--ok-wash: #e0e3e1;
 
 	--font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
 	--font-display: var(--font-serif);
@@ -36,9 +36,9 @@
 	--danger: #d07070; /* Error. Text and icons on the surface. No error-container fill. */
 	--caution: #d2b48c; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #12161c; /* On-primary. */
-	--danger-wash: color-mix(in srgb, var(--danger) 14%, var(--surface));
-	--caution-wash: color-mix(in srgb, var(--caution) 16%, var(--surface));
-	--ok-wash: color-mix(in srgb, var(--accent) 14%, var(--surface));
+	--danger-wash: #352e36;
+	--caution-wash: #393a3b;
+	--ok-wash: #2a3742;
 	color-scheme: dark;
 }
 
@@ -59,9 +59,9 @@
 	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
 	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
 	--on-accent: #f3efe6; /* On-primary. */
-	--danger-wash: color-mix(in srgb, var(--danger) 9%, var(--surface));
-	--caution-wash: color-mix(in srgb, var(--caution) 12%, var(--surface));
-	--ok-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--danger-wash: #f0e5df;
+	--caution-wash: #e9e2d9;
+	--ok-wash: #e0e3e1;
 	color: var(--ink);
 	background-color: var(--surface);
 	color-scheme: light;
@@ -93,6 +93,9 @@ body {
 /* Landing only. Working routes stay a flat --canvas. */
 body.atmosphere {
 	background-attachment: fixed;
+	background-image:
+		radial-gradient(ellipse 90% 60% at 10% -10%, #1e4d6b24, transparent 55%),
+		radial-gradient(ellipse 70% 50% at 100% 0%, #1a23300f, transparent 50%);
 	background-image:
 		radial-gradient(
 			ellipse 90% 60% at 10% -10%,
@@ -437,6 +440,7 @@ label.file-btn:has(input:disabled) {
 	height: 3px;
 	width: 100%;
 	overflow: hidden;
+	background: #1e4d6b2e;
 	background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
@@ -488,6 +492,7 @@ label.file-btn:has(input:disabled) {
 .list-skeleton__row {
 	display: block;
 	height: 2.75rem;
+	background: #e8e6e2;
 	background: color-mix(in srgb, var(--ink) 8%, var(--surface));
 	animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
 }

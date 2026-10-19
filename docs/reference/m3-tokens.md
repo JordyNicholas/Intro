@@ -178,8 +178,9 @@ Checklist do gate: ADR
 auditoria estática de CSS (alvo Safari 16.0 / webkit2gtk 2.36):
 
 - `color-mix()` é **Safari 16.2+** (ausente em 16.0 e 16.1).
-- No CSS gerado: só os 3 `--intro-paper-*-wash` (hex `--md-sys-color-*` estão no
-  piso). `src/app.css` já usa `color-mix` (não é novidade deste gerador).
+- Washes `--intro-paper-*-wash` no CSS gerado são **hex sRGB** pré-calculados
+  (custom property não tem fallback de cascata). Declarações `color-mix` no app
+  levam uma linha sólida imediatamente antes (mesmo property).
 - Suporte no WebKitGTK 2.36 do Ubuntu 22.04: **não verificado**.
 
 `.gitattributes`: o CSS gerado **e** o relatório

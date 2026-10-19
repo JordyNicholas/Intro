@@ -118,7 +118,9 @@
 		gap: 0.4rem;
 		min-height: 2.75rem;
 		padding: 0.35rem 0.55rem;
+		border: 1px solid var(--rule);
 		border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+		background: var(--surface);
 		background: color-mix(in srgb, var(--surface) 70%, transparent);
 		color: var(--ink-muted);
 		font-family: var(--font-serif);

@@ -19,7 +19,10 @@ const lightHex = {
 	'--rule': '#cfc6b6',
 	'--danger': '#8b2e2e',
 	'--caution': '#6e4b2a',
-	'--on-accent': '#f3efe6'
+	'--on-accent': '#f3efe6',
+	'--danger-wash': '#f0e5df',
+	'--caution-wash': '#e9e2d9',
+	'--ok-wash': '#e0e3e1'
 } as const;
 
 const darkHex = {
@@ -33,7 +36,10 @@ const darkHex = {
 	'--rule': '#3a424e',
 	'--danger': '#d07070',
 	'--caution': '#d2b48c',
-	'--on-accent': '#12161c'
+	'--on-accent': '#12161c',
+	'--danger-wash': '#352e36',
+	'--caution-wash': '#393a3b',
+	'--ok-wash': '#2a3742'
 } as const;
 
 function block(css: string, start: string, end: string): string {
