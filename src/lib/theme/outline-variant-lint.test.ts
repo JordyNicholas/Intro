@@ -5,23 +5,26 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '../../..');
 
 /**
- * R10/T1–T3: `--md-sys-color-outline-variant` (e alias) é SOMENTE decorativo.
- * Borda funcional (border/outline/ring/box-shadow de foco, stroke de SVG de
- * controle, style:border-*) usa `--md-sys-color-outline`.
+ * R10 + L1–L5: `--md-sys-color-outline-variant` (e alias) é SOMENTE decorativo.
+ * Borda funcional usa `--md-sys-color-outline`.
  *
- * Allowlist: arquivo + seletor exato + token exato (não substring da linha).
+ * Allowlist (L1): arquivo + elemento + linha + propriedade + token exatos.
  * Hoje o CSS gerado não é importado: lista vazia; o teste deve passar.
  */
 const DECORATIVE_ALLOWLIST: ReadonlyArray<{
 	file: string;
-	selector: string;
+	element: string;
+	line: number;
+	property: string;
 	token: string;
 	reason: string;
 }> = [
 	// Nenhum uso no app ainda (CSS gerado não importado). Exemplo futuro:
 	// {
 	// 	file: 'src/routes/app/+page.svelte',
-	// 	selector: 'border-t',
+	// 	element: 'section',
+	// 	line: 95,
+	// 	property: 'border-t',
 	// 	token: 'outline-variant',
 	// 	reason: 'separador de seção (WCAG 1.4.11 isento)'
 	// }
@@ -50,6 +53,9 @@ const CSS_PROP =
 	'(?:border(?:-[a-z0-9-]+)?|outline(?:-(?:color|style|width|offset))?|box-shadow|stroke)';
 
 const UNO_EDGE = '(?:border|outline|ring|divide|shadow)';
+
+/** Nomes em setProperty / CSS que contam como borda (inclui `border-color`). */
+const SET_PROP = '(?:border(?:-[a-z]+)*|outline(?:-[a-z]+)*|stroke|box-shadow)';
 
 const COLORS_MISSING =
 	'uno.config.ts: não encontrei o objeto theme.colors (parse por chaves balanceadas, independente de indentação). Sem essa lista o lint de outline-variant não valida aliases.';
@@ -219,31 +225,111 @@ function classTokenAt(blanked: string, index: number): string {
 
 function classAttributeAt(blanked: string, index: number): string | null {
 	const before = blanked.slice(0, index);
-	const open = before.search(/class(?:Name)?(?:\s*=\s*|\s*:\s*)["'`]/);
-	if (open < 0) {
-		const last = Math.max(
-			before.lastIndexOf('class="'),
-			before.lastIndexOf("class='"),
-			before.lastIndexOf('class={`'),
-			before.lastIndexOf('className="')
-		);
-		if (last < 0) return null;
-		const qIndex = last + before.slice(last).search(/["'`]/);
-		const q = before[qIndex];
-		if (!q) return null;
-		const after = blanked.slice(index);
-		const close = after.indexOf(q);
-		return before.slice(qIndex + 1) + (close < 0 ? after : after.slice(0, close));
-	}
-	const fromLast = before.lastIndexOf('class');
-	const slice = before.slice(fromLast);
-	const qMatch = slice.match(/class(?:Name)?(?:\s*=\s*|\s*:\s*)(["'`])/);
-	if (!qMatch) return null;
-	const q = qMatch[1];
-	const qAt = fromLast + slice.indexOf(q);
+	const re = /class(?:Name)?(?:\s*=\s*|\s*:\s*)(["'`])/gi;
+	let last: RegExpExecArray | null = null;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(before))) last = match;
+	if (!last) return null;
+	const q = last[1];
+	const contentStart = last.index + last[0].length;
 	const after = blanked.slice(index);
 	const close = after.indexOf(q);
-	return before.slice(qAt + 1) + (close < 0 ? after : after.slice(0, close));
+	return before.slice(contentStart) + (close < 0 ? '' : after.slice(0, close));
+}
+
+function maskSvelteTemplateText(src: string): string {
+	let out = '';
+	let i = 0;
+	const lower = src.toLowerCase();
+	while (i < src.length) {
+		if (lower.startsWith('<script', i)) {
+			const end = lower.indexOf('</script>', i);
+			const stop = end < 0 ? src.length : end + '</script>'.length;
+			out += src.slice(i, stop);
+			i = stop;
+			continue;
+		}
+		if (lower.startsWith('<style', i)) {
+			const end = lower.indexOf('</style>', i);
+			const stop = end < 0 ? src.length : end + '</style>'.length;
+			out += src.slice(i, stop);
+			i = stop;
+			continue;
+		}
+		if (src[i] === '{') {
+			let depth = 0;
+			let j = i;
+			for (; j < src.length; j++) {
+				if (src[j] === '{') depth += 1;
+				else if (src[j] === '}') {
+					depth -= 1;
+					if (depth === 0) {
+						j += 1;
+						break;
+					}
+				}
+			}
+			out += src.slice(i, j);
+			i = j;
+			continue;
+		}
+		if (src[i] === '<') {
+			let j = i + 1;
+			let quote: string | null = null;
+			while (j < src.length) {
+				const ch = src[j];
+				if (quote) {
+					if (ch === quote) quote = null;
+					j += 1;
+					continue;
+				}
+				if (ch === '"' || ch === "'" || ch === '`') {
+					quote = ch;
+					j += 1;
+					continue;
+				}
+				if (ch === '>') {
+					j += 1;
+					break;
+				}
+				j += 1;
+			}
+			out += src.slice(i, j);
+			i = j;
+			continue;
+		}
+		out += src[i] === '\n' ? '\n' : ' ';
+		i += 1;
+	}
+	return out;
+}
+
+function nearestElement(blanked: string, index: number): string {
+	const before = blanked.slice(0, index);
+	const openStyle = before.toLowerCase().lastIndexOf('<style');
+	const closeStyle = before.toLowerCase().lastIndexOf('</style>');
+	if (openStyle > closeStyle) {
+		return cssRuleSelector(blanked, index) ?? '';
+	}
+	const tags = [...before.matchAll(/<\/?([A-Za-z][\w:-]*)/g)];
+	for (let i = tags.length - 1; i >= 0; i--) {
+		const full = tags[i][0];
+		const name = tags[i][1].toLowerCase();
+		if (full.startsWith('</')) continue;
+		if (name === 'script' || name === 'style') continue;
+		return name;
+	}
+	return cssRuleSelector(blanked, index) ?? '';
+}
+
+function allowlistKey(entry: {
+	file: string;
+	element: string;
+	line: number;
+	property: string;
+	token: string;
+}): string {
+	return `${entry.file}\0${entry.element}\0${entry.line}\0${entry.property}\0${entry.token}`;
 }
 
 function cssRuleSelector(blanked: string, index: number): string | null {
@@ -257,14 +343,51 @@ function cssRuleSelector(blanked: string, index: number): string | null {
 	return lastLine.replace(/\s+/g, ' ').slice(0, 80);
 }
 
+function unoBare(classTok: string): string {
+	return classTok.replace(/\/\d+$/, '').replace(/^(?:[a-z-]+:)+/, '');
+}
+
 function isUnoEdgeClass(classTok: string): boolean {
-	const bare =
-		classTok
-			.replace(/\/\d+$/, '')
-			.split(':')
-			.pop() ?? '';
+	const bare = unoBare(classTok);
 	if (/^outline-variant$/.test(bare)) return false;
 	return new RegExp(String.raw`^${UNO_EDGE}(?:-|\[|$)`, 'i').test(bare);
+}
+
+function parseShadowLengths(
+	raw: string
+): { x: number; y: number; blur: number; spread: number } | null {
+	const nums = [...raw.replace(/_/g, ' ').matchAll(/(-?[\d.]+)(?:px|rem|em)?/g)].map((item) =>
+		Number(item[1])
+	);
+	if (nums.length < 2) return null;
+	const [x, y, blur = 0, spread = 0] = nums;
+	return { x, y, blur, spread };
+}
+
+function shadowValueFrom(stmt: string, classTok: string): string {
+	const uno = classTok.match(/shadow-\[([^\]]+)\]/i);
+	if (uno) return uno[1];
+	const css = stmt.match(/box-shadow\s*:\s*([^;{]+)/i);
+	return css ? css[1] : '';
+}
+
+function boxShadowKind(
+	stmt: string,
+	classTok: string,
+	ruleSelector: string | null
+): 'ring' | 'elevation' | 'unknown' {
+	const inFocus =
+		/:focus(?:-visible)?\b/.test(ruleSelector ?? '') ||
+		/(?:^|:)focus(?:-visible)?:/.test(classTok) ||
+		/:focus(?:-visible)?\b/.test(stmt);
+	if (inFocus) return 'ring';
+	const lengths = parseShadowLengths(shadowValueFrom(stmt, classTok));
+	if (!lengths) return 'unknown';
+	if (lengths.x === 0 && lengths.y === 0 && lengths.blur === 0 && lengths.spread !== 0) {
+		return 'ring';
+	}
+	if (lengths.y !== 0 || (lengths.blur > 0 && lengths.spread === 0)) return 'elevation';
+	return 'unknown';
 }
 
 function isNestedTokenMatch(blanked: string, index: number, name: string): boolean {
@@ -277,6 +400,11 @@ function isNestedTokenMatch(blanked: string, index: number, name: string): boole
 
 function isEdgeUse(blanked: string, index: number, alias: string): boolean {
 	const stmt = statementBefore(blanked, index);
+	const classTok = classTokenAt(blanked, index);
+	const rule = cssRuleSelector(blanked, index);
+	if (/\bbox-shadow\s*:/i.test(stmt) || /^shadow-\[/i.test(unoBare(classTok))) {
+		return boxShadowKind(stmt, classTok, rule) !== 'elevation';
+	}
 	if (new RegExp(String.raw`(?:style\s*:\s*)?\b${CSS_PROP}\s*:`, 'i').test(stmt)) {
 		return true;
 	}
@@ -284,12 +412,12 @@ function isEdgeUse(blanked: string, index: number, alias: string): boolean {
 		/\bstyle\s*:\s*(?:border|outline|box-shadow|stroke)[a-z-]*\s*=/i.test(stmt) ||
 		/\bstyle\s*\.\s*(?:border(?:Color|TopColor|BottomColor|LeftColor|RightColor)?|outline(?:Color)?|boxShadow|stroke)\s*=/i.test(
 			stmt
-		)
+		) ||
+		new RegExp(String.raw`\.setProperty\s*\(\s*['"\`]${SET_PROP}['"\`]`, 'i').test(stmt)
 	) {
 		return true;
 	}
 	if (/\bstroke\s*=/i.test(stmt)) return true;
-	const classTok = classTokenAt(blanked, index);
 	if (isUnoEdgeClass(classTok)) return true;
 	if (new RegExp(String.raw`${UNO_EDGE}(?:-[a-z0-9-]+)*-\s*$`, 'i').test(stmt)) return true;
 	const prefix = new RegExp(
@@ -301,34 +429,87 @@ function isEdgeUse(blanked: string, index: number, alias: string): boolean {
 	return false;
 }
 
-function occurrenceSelector(blanked: string, index: number, alias: string): string {
-	const classTok = classTokenAt(blanked, index);
-	if (isUnoEdgeClass(classTok)) {
-		const attr = classAttributeAt(blanked, index) ?? '';
-		const direction = attr.match(
-			/\b(border-[tblrxy]|divide-[xy]|border-t|border-b|border-l|border-r|border-y|border-x)\b/
-		);
-		if (direction) return direction[1];
-		return classTok.replace(/\/\d+$/, '').replace(/^.*:/, '');
-	}
-	if (
-		/\bstyle\s*:\s*(?:border|outline|box-shadow|stroke)[a-z-]*/i.test(
-			statementBefore(blanked, index)
+function cssPropertyName(stmt: string): string | null {
+	const setProp = stmt.match(
+		new RegExp(String.raw`\.setProperty\s*\(\s*['"\`](${SET_PROP})['"\`]`, 'i')
+	);
+	if (setProp) return setProp[1];
+	const styleDir = stmt.match(/\bstyle\s*:\s*((?:border|outline|box-shadow|stroke)[a-z-]*)/i);
+	if (styleDir) return `style:${styleDir[1]}`;
+	const styleJs = stmt.match(/\bstyle\s*\.\s*([A-Za-z]+)/);
+	if (styleJs) return `style.${styleJs[1]}`;
+	const css = stmt.match(new RegExp(String.raw`\b(${CSS_PROP})\s*:`, 'i'));
+	if (css) return css[1];
+	if (/\bstroke\s*=/i.test(stmt)) return 'stroke';
+	return null;
+}
+
+function unoPropertiesForToken(attr: string, classTok: string, alias: string): string[] {
+	const bare = unoBare(classTok);
+	const dir = 't|b|l|r|x|y|s|e|inline|block|start|end';
+	const combined = bare.match(
+		new RegExp(
+			String.raw`^(border|outline|ring|divide|shadow)-(${dir})-(?:${escapeRegExp(alias)})(?:/\d+)?$`,
+			'i'
 		)
-	) {
-		const m = statementBefore(blanked, index).match(
-			/\bstyle\s*:\s*((?:border|outline|box-shadow|stroke)[a-z-]*)/i
-		);
-		return m ? `style:${m[1]}` : `style:${alias}`;
+	);
+	if (combined) return [`${combined[1]}-${combined[2]}`];
+	const colorOnly = bare.match(
+		new RegExp(
+			String.raw`^(border|outline|ring|divide|shadow)-(?:${escapeRegExp(alias)})(?:/\d+)?$`,
+			'i'
+		)
+	);
+	if (colorOnly) {
+		const kind = colorOnly[1].toLowerCase();
+		if (kind === 'border') {
+			const dirs = [...attr.matchAll(new RegExp(String.raw`\bborder-(${dir})\b`, 'gi'))].map(
+				(item) => `border-${item[1]}`
+			);
+			const unique = [...new Set(dirs)];
+			if (unique.length) return unique;
+			return ['border'];
+		}
+		if (kind === 'divide') {
+			const dirs = [...attr.matchAll(/\bdivide-([xy])\b/gi)].map((item) => `divide-${item[1]}`);
+			const unique = [...new Set(dirs)];
+			if (unique.length) return unique;
+			return ['divide'];
+		}
+		return [kind];
 	}
-	if (/\bstyle\s*\.\s*[A-Za-z]+/.test(statementBefore(blanked, index))) {
-		const m = statementBefore(blanked, index).match(/\bstyle\s*\.\s*([A-Za-z]+)/);
-		return m ? `style.${m[1]}` : `style.${alias}`;
+	if (/^(?:border|outline|ring|divide|shadow)-\[/.test(bare)) {
+		const kind = bare.match(/^(border|outline|ring|divide|shadow)/i);
+		return [kind ? kind[1].toLowerCase() : 'border'];
 	}
-	const rule = cssRuleSelector(blanked, index);
-	if (rule) return rule;
-	if (/\bstroke\s*[:=]/i.test(statementBefore(blanked, index))) return 'stroke';
-	return classTok || alias;
+	if (/^border-/.test(bare) || /\bborder-/.test(attr)) return ['border'];
+	if (/^ring-/.test(bare)) return ['ring'];
+	if (/^outline-/.test(bare)) return ['outline'];
+	if (/^divide-/.test(bare)) return ['divide'];
+	return [bare || 'border'];
+}
+
+function occurrenceHits(
+	blanked: string,
+	index: number,
+	alias: string,
+	rel: string
+): Array<{ element: string; line: number; property: string; token: string }> {
+	const line = blanked.slice(0, index).split('\n').length;
+	const stmt = statementBefore(blanked, index);
+	const classTok = classTokenAt(blanked, index);
+	const element = nearestElement(blanked, index) || (rel.endsWith('.ts') ? 'ts' : '');
+	if (isUnoEdgeClass(classTok)) {
+		const attr = classAttributeAt(blanked, index) ?? classTok;
+		return unoPropertiesForToken(attr, classTok, alias).map((property) => ({
+			element,
+			line,
+			property,
+			token: alias
+		}));
+	}
+	const property = cssPropertyName(stmt) ?? classTok ?? alias;
+	return [{ element, line, property, token: alias }];
 }
 
 function collectIndirectAliases(source: string, seeds: readonly string[]): string[] {
@@ -393,7 +574,8 @@ export function scanSource(
 	allowlist: readonly AllowlistEntry[] = DECORATIVE_ALLOWLIST
 ): string[] {
 	const rel = file.includes('/') || file.includes('\\') ? repoPath(file) : file;
-	const blanked = blankComments(source);
+	const forScan = rel.endsWith('.svelte') ? maskSvelteTemplateText(source) : source;
+	const blanked = blankComments(forScan);
 	const names = [
 		...new Set([
 			...TOKEN_NAMES,
@@ -402,6 +584,7 @@ export function scanSource(
 		])
 	].sort((a, b) => b.length - a.length);
 	const failures: string[] = [];
+	const used = new Set<string>();
 	for (const name of names) {
 		const re = new RegExp(escapeRegExp(name), 'gi');
 		let match: RegExpExecArray | null;
@@ -412,18 +595,38 @@ export function scanSource(
 			if (!isEdgeUse(blanked, match.index, name)) continue;
 			const line = blanked.slice(0, match.index).split('\n').length;
 			const lineText = source.split('\n')[line - 1] ?? '';
-			const selector = occurrenceSelector(blanked, match.index, name);
-			const allowed = allowlist.some(
-				(item) => item.file === rel && item.selector === selector && item.token === name
-			);
-			if (allowed) continue;
-			failures.push(
-				`${rel}:${line}: uso de \`${name}\` em borda/outline/ring (seletor \`${selector}\`). ` +
-					`Use \`outline\` para borda funcional (input, button, chip, focus); ` +
-					`usos decorativos (divisores) devem estar na DECORATIVE_ALLOWLIST ` +
-					`(arquivo + seletor + token exatos). Trecho: ${lineText.trim().slice(0, 120)}`
-			);
+			for (const hit of occurrenceHits(blanked, match.index, name, rel)) {
+				const allowed = allowlist.some(
+					(item) =>
+						item.file === rel &&
+						item.element === hit.element &&
+						item.line === hit.line &&
+						item.property === hit.property &&
+						item.token === hit.token
+				);
+				if (allowed) {
+					used.add(allowlistKey({ file: rel, ...hit }));
+					continue;
+				}
+				failures.push(
+					`${rel}:${hit.line}: uso de \`${name}\` em borda/outline/ring ` +
+						`(<${hit.element}> ${hit.property}). ` +
+						`Use \`outline\` para borda funcional (input, button, chip, focus); ` +
+						`usos decorativos devem estar na DECORATIVE_ALLOWLIST ` +
+						`(arquivo + elemento + linha + propriedade + token). ` +
+						`Trecho: ${lineText.trim().slice(0, 120)}`
+				);
+			}
 		}
+	}
+	for (const entry of allowlist) {
+		if (entry.file !== rel) continue;
+		if (used.has(allowlistKey(entry))) continue;
+		failures.push(
+			`${entry.file}:${entry.line}: exceção órfã na DECORATIVE_ALLOWLIST: ` +
+				`não há <${entry.element}> com \`${entry.property}\` + \`${entry.token}\` nessa linha. ` +
+				`Remova ou atualize a exceção.`
+		);
 	}
 	return failures;
 }
@@ -518,7 +721,8 @@ describe('R10 outline-variant só decorativo', () => {
 		const self = readFileSync(join(root, 'src/lib/theme/outline-variant-lint.test.ts'), 'utf8');
 		expect(self).toContain('separador de seção (WCAG 1.4.11 isento)');
 		expect(self).toContain('DECORATIVE_ALLOWLIST');
-		expect(self).toContain('selector:');
+		expect(self).toContain('element:');
+		expect(self).toContain('property:');
 		expect(self).toContain('token:');
 	});
 });
@@ -700,24 +904,242 @@ describe('T2 parse de theme.colors no Uno', () => {
 	});
 });
 
-describe('T3 allowlist por arquivo+seletor+token exatos', () => {
-	it('uso funcional na mesma linha de uma exceção decorativa falha', () => {
+function allow(partial: Omit<AllowlistEntry, 'reason'> & { reason?: string }): AllowlistEntry {
+	return { reason: 'divisor de seção', ...partial };
+}
+
+describe('L1 allowlist arquivo+elemento+linha+propriedade (T3)', () => {
+	const file = 'src/routes/app/+page.svelte';
+	const aliases = ['outline-variant'];
+
+	it('border-t na lista não libera border-b na mesma classe', () => {
+		const src = '<hr class="border-t border-b border-outline-variant" />\n';
+		const hits = scanSource(src, file, aliases, [
+			allow({ file, element: 'hr', line: 1, property: 'border-t', token: 'outline-variant' })
+		]);
+		expect(hits.join('\n')).toMatch(/<hr> border-b/);
+		expect(hits.some((item) => /<hr> border-t/.test(item))).toBe(false);
+		expect(hits.join('\n')).not.toContain('órfã');
+	});
+
+	it('border-t num <button> do mesmo arquivo não entra na exceção do <hr>', () => {
 		const src =
-			'<section class="border-t border-outline-variant"></section><button class="border-b border-outline-variant">x</button>\n';
-		const file = 'src/routes/app/+page.svelte';
-		const allowlist: AllowlistEntry[] = [
-			{
+			'<hr class="border-t border-outline-variant" />\n' +
+			'<button class="border-t border-outline-variant">x</button>\n';
+		const hits = scanSource(src, file, aliases, [
+			allow({ file, element: 'hr', line: 1, property: 'border-t', token: 'outline-variant' })
+		]);
+		expect(hits.join('\n')).toMatch(/<button> border-t/);
+		expect(hits.some((item) => /<hr> border-t/.test(item))).toBe(false);
+	});
+
+	it('exceção válida (arquivo+elemento+linha+propriedade+token) passa', () => {
+		const src = '<hr class="border-t border-outline-variant" />\n';
+		const hits = scanSource(src, file, aliases, [
+			allow({ file, element: 'hr', line: 1, property: 'border-t', token: 'outline-variant' })
+		]);
+		expect(hits).toEqual([]);
+	});
+
+	it('exceção órfã (alvo não existe mais) falha com mensagem clara', () => {
+		const src = '<p class="text-ink">sem divisor</p>\n';
+		const hits = scanSource(src, file, aliases, [
+			allow({
 				file,
-				selector: 'border-t',
+				element: 'hr',
+				line: 12,
+				property: 'border-t',
 				token: 'outline-variant',
-				reason: 'divisor de seção'
-			}
-		];
-		const hits = scanSource(src, file, ['outline-variant'], allowlist);
-		expect(hits.join('\n')).toContain('border-b');
-		expect(hits.join('\n')).toContain('seletor `border-b`');
-		expect(hits.some((item) => item.includes('seletor `border-t`'))).toBe(false);
-		const none = scanSource(src, file, ['outline-variant'], []);
-		expect(none.length).toBeGreaterThan(hits.length);
+				reason: 'divisor removido'
+			})
+		]);
+		expect(hits.join('\n')).toContain('exceção órfã na DECORATIVE_ALLOWLIST');
+		expect(hits.join('\n')).toContain('<hr>');
+		expect(hits.join('\n')).toContain('border-t');
+		expect(hits.join('\n')).toContain('outline-variant');
+		expect(hits.join('\n')).toContain('Remova ou atualize a exceção');
+	});
+});
+
+describe('L2 box-shadow anel de foco vs elevação', () => {
+	const token = '--md-sys-color-outline-variant';
+	const aliases = ['outline-variant'];
+
+	it('anel de foco (spread sem blur, ou :focus/:focus-visible) falha', () => {
+		const spread = scanSource(
+			`.x { box-shadow: 0 0 0 2px var(${token}); }\n`,
+			'src/app.css',
+			aliases
+		);
+		expect(spread.join('\n')).toContain('box-shadow');
+		const focus = scanSource(
+			`:focus-visible { box-shadow: 0 1px 2px var(${token}); }\n`,
+			'src/app.css',
+			aliases
+		);
+		expect(focus.length).toBeGreaterThan(0);
+		const uno = scanSource(
+			`<button class="focus-visible:shadow-[0_0_0_2px_var(${token})]">ok</button>\n`,
+			'src/lib/components/Chip.svelte',
+			aliases
+		);
+		expect(uno.length).toBeGreaterThan(0);
+	});
+
+	it('elevação decorativa (Y ≠ 0, ou blur sem spread) não conta como borda funcional', () => {
+		const y = scanSource(
+			`.card { box-shadow: 0 1px 3px var(${token}); }\n`,
+			'src/app.css',
+			aliases
+		);
+		expect(y).toEqual([]);
+		const uno = scanSource(
+			`<div class="shadow-[0_4px_8px_var(${token})]"></div>\n`,
+			'src/lib/x.svelte',
+			aliases
+		);
+		expect(uno).toEqual([]);
+	});
+
+	it('sombra ambígua (blur e spread) trata como anel; allowlist explícita passa', () => {
+		const src = `.x { box-shadow: 0 0 2px 2px var(${token}); }\n`;
+		const hits = scanSource(src, 'src/app.css', aliases);
+		expect(hits.length).toBeGreaterThan(0);
+		const allowed = scanSource(src, 'src/app.css', aliases, [
+			allow({
+				file: 'src/app.css',
+				element: '.x',
+				line: 1,
+				property: 'box-shadow',
+				token,
+				reason: 'sombra ambígua (blur+spread); exceção explícita'
+			})
+		]);
+		expect(allowed).toEqual([]);
+	});
+});
+
+describe('L3 aliases só de theme.colors', () => {
+	it('shortcuts do Uno não geram alias (border-secret passa; border-divider falha)', () => {
+		const uno = `
+		theme: { colors: { divider: 'var(--md-sys-color-outline-variant)', ink: 'var(--ink)' } },
+		shortcuts: { secret: 'border-t border-outline-variant', 'border-secret': 'border-outline-variant' }
+`;
+		const parsed = aliasesFromUno(uno);
+		expect(parsed.error).toBeUndefined();
+		expect(parsed.aliases).toContain('divider');
+		expect(parsed.aliases).toContain('outline-variant');
+		expect(parsed.aliases).not.toContain('secret');
+		expect(parsed.aliases).not.toContain('border-secret');
+
+		const shortcut = scanSource(
+			'<div class="border-secret"></div>\n',
+			'src/lib/x.svelte',
+			parsed.aliases
+		);
+		expect(shortcut).toEqual([]);
+		const color = scanSource(
+			'<div class="border-divider"></div>\n',
+			'src/lib/x.svelte',
+			parsed.aliases
+		);
+		expect(color.join('\n')).toContain('border-divider');
+	});
+});
+
+describe('L4 ring-[color:var] e style.setProperty', () => {
+	const token = '--md-sys-color-outline-variant';
+	const aliases = ['outline-variant'];
+
+	it('Uno com prefixo de tipo color: em ring/border/outline falha', () => {
+		const ring = scanSource(
+			`<button class="ring-[color:var(${token})]">ok</button>\n`,
+			'src/lib/components/Chip.svelte',
+			aliases
+		);
+		expect(ring.join('\n')).toContain('ring-[');
+		const border = scanSource(
+			`<button class="border-[color:var(${token})]">ok</button>\n`,
+			'src/lib/components/Chip.svelte',
+			aliases
+		);
+		expect(border.length).toBeGreaterThan(0);
+		const outline = scanSource(
+			`<button class="outline-[color:var(${token})]">ok</button>\n`,
+			'src/lib/components/Chip.svelte',
+			aliases
+		);
+		expect(outline.length).toBeGreaterThan(0);
+		const fill = scanSource(
+			`<p class="bg-[color:var(${token})]">ok</p>\n`,
+			'src/lib/components/Chip.svelte',
+			aliases
+		);
+		expect(fill).toEqual([]);
+	});
+
+	it('style.setProperty de border-color / outline / stroke em TS falha', () => {
+		const border = scanSource(
+			`el.style.setProperty('border-color', 'var(${token})');\n`,
+			'src/lib/theme/apply.ts',
+			aliases
+		);
+		expect(border.join('\n')).toContain('border-color');
+		const outline = scanSource(
+			`el.style.setProperty('outline', '2px solid var(${token})');\n`,
+			'src/lib/theme/apply.ts',
+			aliases
+		);
+		expect(outline.length).toBeGreaterThan(0);
+		const stroke = scanSource(
+			`el.style.setProperty('stroke', 'var(${token})');\n`,
+			'src/lib/theme/apply.ts',
+			aliases
+		);
+		expect(stroke.length).toBeGreaterThan(0);
+		const color = scanSource(
+			`el.style.setProperty('color', 'var(${token})');\n`,
+			'src/lib/theme/apply.ts',
+			aliases
+		);
+		expect(color).toEqual([]);
+	});
+});
+
+describe('L5 texto corrido em .svelte', () => {
+	const token = '--md-sys-color-outline-variant';
+	const aliases = ['outline-variant'];
+
+	it('não analisa texto do conteúdo; class/style, <style> e expressões continuam', () => {
+		const prose = scanSource(
+			'<p>O token outline-variant é só decorativo; não use em border.</p>\n',
+			'src/routes/+page.svelte',
+			aliases
+		);
+		expect(prose).toEqual([]);
+		const classAttr = scanSource(
+			'<p class="border-outline-variant">texto outline-variant</p>\n',
+			'src/routes/+page.svelte',
+			aliases
+		);
+		expect(classAttr.length).toBeGreaterThan(0);
+		const styleAttr = scanSource(
+			`<hr style="border-color: var(${token})" />\n`,
+			'src/lib/x.svelte',
+			aliases
+		);
+		expect(styleAttr.length).toBeGreaterThan(0);
+		const styleBlock = scanSource(
+			`<p>texto outline-variant</p>\n<style>hr { border-color: var(${token}); }</style>\n`,
+			'src/lib/x.svelte',
+			aliases
+		);
+		expect(styleBlock.join('\n')).toContain('border-color');
+		const expr = scanSource(
+			'<div class={cond ? "border-outline-variant" : "border-outline"}></div>\n',
+			'src/lib/x.svelte',
+			aliases
+		);
+		expect(expr.length).toBeGreaterThan(0);
 	});
 });
