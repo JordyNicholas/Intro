@@ -1,6 +1,9 @@
 <script lang="ts">
+	import appCss from '../../app.css?raw';
+	import './forced-hover.css';
 	import HarnessSpecimen from './HarnessSpecimen.svelte';
 	import { HARNESS_COMPONENTS, HARNESS_THEMES, harnessCells, type HarnessTheme } from './matrix';
+	import { harnessThemeStyle } from './theme-tokens';
 
 	let { themes = HARNESS_THEMES }: { themes?: readonly HarnessTheme[] } = $props();
 
@@ -22,6 +25,7 @@
 						class="harness-cell"
 						class:paper-sheet={cell.theme === 'paper-sheet'}
 						hidden={!visible.has(cell.theme)}
+						style={harnessThemeStyle(appCss, cell.theme)}
 						data-harness-cell={cell.id}
 						data-harness-component={cell.component}
 						data-harness-state={cell.state}
@@ -80,25 +84,6 @@
 		display: none;
 	}
 
-	.harness-cell[data-harness-theme='dark'] {
-		--canvas: #12161c;
-		--canvas-muted: #1a2028;
-		--surface: #1c232c;
-		--ink: #e8e4dc;
-		--ink-muted: #9aa3b0;
-		--accent: #7eb0cc;
-		--accent-soft: #2a4558;
-		--rule: #3a424e;
-		--danger: #d07070;
-		--caution: #d2b48c;
-		--on-accent: #12161c;
-		--danger-wash: #352e36;
-		--caution-wash: #393a3b;
-		--ok-wash: #2a3742;
-		--backdrop: #e8e4dc73;
-		color-scheme: dark;
-	}
-
 	.harness-cell__caption {
 		display: flex;
 		justify-content: space-between;
@@ -137,30 +122,6 @@
 		top: auto;
 		right: auto;
 		width: 100%;
-	}
-
-	/* Force hover / focus layers for the static grid — same opacities as src/app.css. */
-	.harness-cell[data-harness-state='hover'] :global(.btn-primary:not(:disabled)::after),
-	.harness-cell[data-harness-state='hover'] :global(.btn-outline:not(:disabled)::after),
-	.harness-cell[data-harness-state='hover'] :global(.btn-secondary:not(:disabled)::after),
-	.harness-cell[data-harness-state='hover'] :global(.chip-btn:not(:disabled)::after),
-	.harness-cell[data-harness-state='hover'] :global(.chip-btn-active:not(:disabled)::after),
-	.harness-cell[data-harness-state='hover'] :global(.theme-toggle:not(:disabled)::after) {
-		opacity: 0.08;
-	}
-
-	.harness-cell[data-harness-state='hover'] :global(.theme-toggle) {
-		color: var(--ink);
-		border-color: var(--accent);
-	}
-
-	.harness-cell[data-harness-state='hover'] :global(.studio-nav__link) {
-		color: var(--ink);
-	}
-
-	.harness-cell[data-harness-state='hover'] :global(.template-preview--interactive) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 1px var(--accent-soft);
 	}
 
 	.harness-cell[data-harness-state='focus'] :global(.btn-primary:not(:disabled)),

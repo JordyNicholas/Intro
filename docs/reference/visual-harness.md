@@ -15,7 +15,7 @@ bun run dev
 
 Open [http://127.0.0.1:4317/dev/harness](http://127.0.0.1:4317/dev/harness).
 
-The theme chips on the page only filter columns in memory. They do **not** write `intro-theme-v1`. ThemeToggle cells still use the real control (that one does persist if you click it).
+The theme chips on the page only filter columns in memory. They do **not** write `intro-theme-v1`. ThemeToggle cells pass `previewPreference="light"` — they do not apply `data-theme` on `<html>` and do not write storage. Light / dark / `.paper-sheet` tokens on each cell are derived from `src/app.css` (`:root` and `:root[data-theme='dark']`), so they stay independent of the page and of the machine.
 
 `bun run build`, `vite preview`, and `tauri:build` keep the route file but `load` calls `assertHarnessAvailable(dev)` and returns **404** when `!dev`.
 
@@ -42,29 +42,48 @@ Registry: `src/lib/harness/matrix.ts`. Fixtures: Jane Doe / Acme Cloud / `exampl
 
 U-F0-7a did not publish a table. This registry is that PR’s example (`ThemeToggle`) and the simple components it read, plus the other existing Svelte components and the shared control shortcuts from [ux-conventions.md](./ux-conventions.md). States only where they apply.
 
-| Component            | File                                                    | default    | hover | focus | disabled | error      | loading | empty        |
-| -------------------- | ------------------------------------------------------- | ---------- | ----- | ----- | -------- | ---------- | ------- | ------------ |
-| ThemeToggle          | `src/lib/components/studio/ThemeToggle.svelte`          | yes        | yes   | yes   | —        | —          | —       | —            |
-| StudioLangToggle     | `src/lib/components/studio/StudioLangToggle.svelte`     | yes        | yes   | yes   | —        | —          | —       | —            |
-| StudioNav            | `src/lib/components/studio/StudioNav.svelte`            | yes        | yes   | yes   | —        | —          | —       | —            |
-| BrandMark            | `src/lib/components/brand/BrandMark.svelte`             | yes        | —     | —     | —        | —          | —       | —            |
-| BrandLockup          | `src/lib/components/brand/BrandLockup.svelte`           | yes        | —     | —     | —        | —          | —       | —            |
-| BusyBar              | `src/lib/components/BusyBar.svelte`                     | —          | —     | —     | —        | —          | yes     | —            |
-| NoticeRegion         | `src/lib/components/NoticeRegion.svelte`                | yes (ok)   | —     | —     | —        | yes (fail) | —       | yes          |
-| TemplatePreview      | `src/lib/components/cv/TemplatePreview.svelte`          | yes        | yes   | —     | —        | —          | —       | yes (blank)  |
-| TemplatePicker       | `src/lib/components/cv/TemplatePicker.svelte`           | yes        | —     | —     | —        | —          | —       | yes          |
-| LetterTemplatePicker | `src/lib/components/letter/LetterTemplatePicker.svelte` | yes        | —     | —     | —        | —          | —       | yes          |
-| SampleCvDialog       | `src/lib/components/cv/SampleCvDialog.svelte`           | yes (open) | —     | —     | —        | —          | —       | yes (closed) |
-| LetterEditor         | `src/lib/components/LetterEditor.svelte`                | yes        | —     | —     | —        | —          | —       | yes          |
-| btn-primary          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
-| btn-secondary        | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
-| btn-outline          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
-| field-input          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | yes        | —       | yes          |
-| chip-btn             | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | yes        | —       | —            |
+| Component            | File                                                    | default    | hover      | focus | disabled | error      | loading | empty        |
+| -------------------- | ------------------------------------------------------- | ---------- | ---------- | ----- | -------- | ---------- | ------- | ------------ |
+| ThemeToggle          | `src/lib/components/studio/ThemeToggle.svelte`          | yes        | yes        | yes   | —        | —          | —       | —            |
+| StudioLangToggle     | `src/lib/components/studio/StudioLangToggle.svelte`     | yes        | yes (chip) | yes   | —        | —          | —       | —            |
+| StudioNav            | `src/lib/components/studio/StudioNav.svelte`            | yes        | yes        | yes   | —        | —          | —       | —            |
+| BrandMark            | `src/lib/components/brand/BrandMark.svelte`             | yes        | —          | —     | —        | —          | —       | —            |
+| BrandLockup          | `src/lib/components/brand/BrandLockup.svelte`           | yes        | —          | —     | —        | —          | —       | —            |
+| BusyBar              | `src/lib/components/BusyBar.svelte`                     | —          | —          | —     | —        | —          | yes     | —            |
+| NoticeRegion         | `src/lib/components/NoticeRegion.svelte`                | yes (ok)   | —          | —     | —        | yes (fail) | —       | yes          |
+| TemplatePreview      | `src/lib/components/cv/TemplatePreview.svelte`          | yes        | yes        | —     | —        | —          | —       | yes (blank)  |
+| TemplatePicker       | `src/lib/components/cv/TemplatePicker.svelte`           | yes        | —          | —     | —        | —          | —       | yes          |
+| LetterTemplatePicker | `src/lib/components/letter/LetterTemplatePicker.svelte` | yes        | —          | —     | —        | —          | —       | yes          |
+| SampleCvDialog       | `src/lib/components/cv/SampleCvDialog.svelte`           | yes (open) | —          | —     | —        | —          | —       | yes (closed) |
+| LetterEditor         | `src/lib/components/LetterEditor.svelte`                | yes        | —          | —     | —        | —          | —       | yes          |
+| btn-primary          | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| btn-secondary        | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| btn-outline          | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| field-input          | `uno.config.ts`                                         | yes        | —          | yes   | yes      | yes        | —       | yes          |
+| chip-btn             | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | yes        | —       | —            |
 
-Each row × `light` / `dark` / `.paper-sheet`. Hover and focus in the grid reuse the same state-layer opacities and 2px accent ring as `src/app.css` (the pointer cannot hover every cell at once).
+Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/harness/forced-hover.css` and is checked against the real `:hover` rules (`forced-hover.test.ts`). `field-input` has no `:hover` in `app.css` / Uno, so that state is omitted.
 
-`forced-colors` / `prefers-reduced-motion` stay on U-F0-8 / Q-F0 (ADR 003), not this page.
+`forced-colors` stays on U-F0-8 / Q-F0 (ADR 003).
+
+---
+
+## Pendências para U-F0-5
+
+Lista do QA do #90 — não entra neste PR:
+
+1. **pt-BR** — nenhuma célula em PT. Dimensão `lang` (en/pt-BR) ao menos para StudioNav, StudioLangToggle, ThemeToggle, NoticeRegion (Dismiss/Dispensar), pickers, SampleCvDialog, field/btn.
+2. **Texto longo** — notice com mensagem longa, label de field e chip longos, nome de template longo, StudioNav estreito.
+3. **Foco faltando** — pickers, TemplatePreview, fechar do SampleCvDialog, dispensar do NoticeRegion, LetterEditor.
+4. **Selecionado/ativo** — item selecionado vs não nos pickers, `chip-btn-active`, rota atual no StudioNav, idioma atual no StudioLangToggle.
+5. **ThemeToggle** — as 3 preferências (system/light/dark) como estados fixos.
+6. **NoticeRegion** — tom `caution` e avisos empilhados.
+7. **Reduced-motion** — BusyBar estático e diálogo sem fade.
+8. **Largura &lt;640px** — o label do ThemeToggle some.
+9. **Disabled** — no TemplatePicker, se existir no componente.
+10. **RTL** — N/A (só en/pt-BR).
+
+Também no backlog do QA (não bloqueante): chunk do harness no bundle de produção; snapshot fixo da contagem de células; congelar animações na baseline; confirmar fontes locais.
 
 ---
 

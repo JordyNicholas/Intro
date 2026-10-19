@@ -11,12 +11,20 @@ const config = {
 		// SvelteKit SSR paints before hydration; default 'load' races onclick handlers.
 		navigationTimeout: 30_000
 	},
-	webServer: {
-		command: 'bun run dev',
-		url: 'http://127.0.0.1:4317',
-		reuseExistingServer: !process.env.CI,
-		timeout: 120_000
-	}
+	webServer: [
+		{
+			command: 'bun run dev',
+			url: 'http://127.0.0.1:4317',
+			reuseExistingServer: !process.env.CI,
+			timeout: 120_000
+		},
+		{
+			command: 'bun run build && bunx vite preview --host 127.0.0.1 --port 4318',
+			url: 'http://127.0.0.1:4318',
+			reuseExistingServer: !process.env.CI,
+			timeout: 180_000
+		}
+	]
 };
 
 export default config;

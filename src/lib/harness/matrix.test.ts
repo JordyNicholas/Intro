@@ -74,5 +74,14 @@ describe('harness matrix (U-F0-7b)', () => {
 		for (const spec of HARNESS_COMPONENTS) {
 			expect(specimen, spec.id).toContain(`component === '${spec.id}'`);
 		}
+		expect(specimen).toContain('previewPreference="light"');
+	});
+
+	it('omits field-input hover (no real :hover)', () => {
+		const field = HARNESS_COMPONENTS.find((spec) => spec.id === 'field-input');
+		expect(field?.states).not.toContain('hover');
+		expect(HARNESS_COMPONENTS.find((spec) => spec.id === 'studio-lang-toggle')?.states).toContain(
+			'hover'
+		);
 	});
 });

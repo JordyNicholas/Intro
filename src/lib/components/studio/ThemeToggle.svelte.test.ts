@@ -28,4 +28,23 @@ describe('ThemeToggle', () => {
 		expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
 		expect(failing).toEqual([]);
 	});
+
+	it('previewPreference is fixed and does not apply or persist theme', async () => {
+		localStorage.setItem('intro-theme-v1', 'dark');
+		document.documentElement.dataset.theme = 'dark';
+
+		const screen = await render(
+			ThemeToggle,
+			{ previewPreference: 'light' },
+			{ wrapper: StudioLangHost }
+		);
+		const toggle = screen.getByRole('button', { name: /Theme: Light/i });
+		await expect.element(toggle).toBeVisible();
+
+		await userEvent.click(toggle);
+
+		expect(localStorage.getItem('intro-theme-v1')).toBe('dark');
+		expect(document.documentElement.dataset.theme).toBe('dark');
+		await expect.element(toggle).toHaveAccessibleName(/Theme: Light/);
+	});
 });

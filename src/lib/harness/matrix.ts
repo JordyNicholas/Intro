@@ -150,7 +150,7 @@ export const HARNESS_COMPONENTS: readonly HarnessComponentSpec[] = [
 		id: 'field-input',
 		label: 'field-input',
 		file: 'uno.config.ts',
-		states: ['default', 'hover', 'focus', 'disabled', 'error', 'empty']
+		states: ['default', 'focus', 'disabled', 'error', 'empty']
 	},
 	{
 		id: 'chip-btn',

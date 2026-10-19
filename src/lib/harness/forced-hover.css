@@ -1,0 +1,29 @@
+/* Forced :hover for the static grid. Keep in lockstep with the real rules
+ * (app.css state layer, ThemeToggle/StudioNav/TemplatePreview component CSS).
+ * Parity: src/lib/harness/forced-hover.test.ts
+ */
+
+[data-harness-state='hover'] .btn-primary:not(:disabled)::after,
+[data-harness-state='hover'] .btn-outline:not(:disabled)::after,
+[data-harness-state='hover'] .btn-secondary:not(:disabled)::after,
+[data-harness-state='hover'] .chip-btn:not(:disabled)::after,
+[data-harness-state='hover'] .chip-btn-active:not(:disabled)::after,
+[data-harness-state='hover'] .theme-toggle:not(:disabled)::after,
+[data-harness-state='hover'] .studio-lang button:not(:disabled)::after {
+	opacity: 0.08;
+}
+
+[data-harness-state='hover'] .theme-toggle {
+	color: var(--ink);
+	border-color: var(--accent);
+}
+
+[data-harness-state='hover'] .studio-nav__link {
+	color: var(--ink);
+}
+
+[data-harness-state='hover'] .template-preview--interactive {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px #1e4d6b59;
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}

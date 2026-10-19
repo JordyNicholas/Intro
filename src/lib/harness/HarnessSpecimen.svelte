@@ -35,7 +35,7 @@
 </script>
 
 {#if component === 'theme-toggle'}
-	<ThemeToggle />
+	<ThemeToggle previewPreference="light" />
 {:else if component === 'studio-lang-toggle'}
 	<StudioLangToggle />
 {:else if component === 'studio-nav'}
