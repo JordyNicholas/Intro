@@ -35,6 +35,10 @@ vite.config.ts.timestamp-*
 /playwright-report
 /blob-report
 
+# Vitest browser
+__screenshots__
+.vitest-attachments
+
 # Tauri
 /src-tauri/target
 /src-tauri/resources/studio
