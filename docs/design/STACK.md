@@ -67,6 +67,8 @@ SvelteKit is the app at the repo root. The former Next.js letter desk is archive
 
 A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1): o visual M3 + fonte da UI + semente ficam **Aceitos no merge** desse ADR; o Jordy escolheu o **Caminho A** (16/10/2026 ~16:51 PT), que permanece **Proposto** até o gate Tauri/WebKit. Este arquivo **não** declara a migração feita: as linhas _UI styling_ e _Fonts_ da tabela acima ainda descrevem o que está em vigor na `main` (CSS variables + UnoCSS; Newsreader).
 
+O gerador U-F2-1 (`scripts/gen-m3-tokens.mjs`) emite tokens `--md-sys-color-*` **não importados** pelo app. Tokens paper (`--intro-paper-*`) são **hex fixos** de `.paper-sheet`, não cópia do tema claro M3. Ver [`../reference/m3-tokens.md`](../reference/m3-tokens.md).
+
 ---
 
 ## Versioning
