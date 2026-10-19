@@ -5,10 +5,14 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '../../..');
 
 /**
- * R10 + L1–L5: `--md-sys-color-outline-variant` (e alias) é SOMENTE decorativo.
- * Borda funcional usa `--md-sys-color-outline`.
+ * R10 + L1–L5 + M1–M5: `--md-sys-color-outline-variant` (e alias) é SOMENTE
+ * decorativo. Borda funcional usa `--md-sys-color-outline`.
  *
- * Allowlist (L1): arquivo + elemento + linha + propriedade + token exatos.
+ * Allowlist: arquivo + elemento + linha + propriedade + token exatos.
+ * `line` é a linha do TOKEN (não a do elemento, se `class` quebra em várias
+ * linhas). Em CSS, `element` é o seletor (ex.: `.row`), não a tag.
+ * Uma entrada libera UMA ocorrência; dois <hr> iguais na mesma linha pedem
+ * duas entradas. Arquivo inexistente ou fora do conjunto varrido é órfã (M1).
  * Hoje o CSS gerado não é importado: lista vazia; o teste deve passar.
  */
 const DECORATIVE_ALLOWLIST: ReadonlyArray<{
@@ -202,10 +206,25 @@ function isQuotedIdentifier(blanked: string, index: number, name: string): boole
 	return /['"]/.test(before) && /['"]/.test(after);
 }
 
+function skipQuotedBackward(src: string, close: number): number {
+	const q = src[close];
+	for (let i = close - 1; i >= 0; i--) {
+		if (src[i] !== q) continue;
+		let bs = 0;
+		for (let j = i - 1; j >= 0 && src[j] === '\\'; j--) bs += 1;
+		if (bs % 2 === 0) return i;
+	}
+	return 0;
+}
+
 function statementBefore(blanked: string, index: number): string {
 	let depth = 0;
 	for (let i = index - 1; i >= 0; i--) {
 		const ch = blanked[i];
+		if (ch === "'" || ch === '"' || ch === '`') {
+			i = skipQuotedBackward(blanked, i);
+			continue;
+		}
 		if (ch === ')') depth += 1;
 		else if (ch === '(') depth = Math.max(0, depth - 1);
 		else if (depth === 0 && (ch === ';' || ch === '{' || ch === '}')) {
@@ -213,6 +232,32 @@ function statementBefore(blanked: string, index: number): string {
 		}
 	}
 	return blanked.slice(0, index);
+}
+
+function statementAfter(blanked: string, index: number): string {
+	let depth = 0;
+	let quote: string | null = null;
+	for (let i = index; i < blanked.length; i++) {
+		const ch = blanked[i];
+		if (quote) {
+			if (ch === '\\') {
+				i += 1;
+				continue;
+			}
+			if (ch === quote) quote = null;
+			continue;
+		}
+		if (ch === "'" || ch === '"' || ch === '`') {
+			quote = ch;
+			continue;
+		}
+		if (ch === '(') depth += 1;
+		else if (ch === ')') depth = Math.max(0, depth - 1);
+		else if (depth === 0 && (ch === ';' || ch === '{' || ch === '}')) {
+			return blanked.slice(index, i);
+		}
+	}
+	return blanked.slice(index);
 }
 
 function classTokenAt(blanked: string, index: number): string {
@@ -322,19 +367,12 @@ function nearestElement(blanked: string, index: number): string {
 	return cssRuleSelector(blanked, index) ?? '';
 }
 
-function allowlistKey(entry: {
-	file: string;
-	element: string;
-	line: number;
-	property: string;
-	token: string;
-}): string {
-	return `${entry.file}\0${entry.element}\0${entry.line}\0${entry.property}\0${entry.token}`;
-}
-
 function cssRuleSelector(blanked: string, index: number): string | null {
 	const before = blanked.slice(0, index);
-	const open = before.lastIndexOf('{');
+	let open = before.lastIndexOf('{');
+	while (open > 0 && before[open - 1] === '$') {
+		open = before.lastIndexOf('{', open - 1);
+	}
 	if (open < 0) return null;
 	const prev = Math.max(before.lastIndexOf('}', open), before.lastIndexOf(';', open));
 	const raw = before.slice(prev + 1, open).trim();
@@ -371,17 +409,44 @@ function shadowValueFrom(stmt: string, classTok: string): string {
 	return css ? css[1] : '';
 }
 
+/** Camadas de `box-shadow` (vírgula de nível superior; parênteses preservados). */
+function splitShadowLayers(value: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < value.length; i++) {
+		const ch = value[i];
+		if (ch === '(') depth += 1;
+		else if (ch === ')') depth = Math.max(0, depth - 1);
+		else if (ch === ',' && depth === 0) {
+			parts.push(value.slice(start, i).trim());
+			start = i + 1;
+		}
+	}
+	parts.push(value.slice(start).trim());
+	return parts.filter(Boolean);
+}
+
+function shadowLayerForToken(shadowValue: string, token: string): string {
+	const layers = splitShadowLayers(shadowValue);
+	if (layers.length <= 1) return shadowValue;
+	const hit = layers.find((layer) => new RegExp(escapeRegExp(token), 'i').test(layer));
+	return hit ?? shadowValue;
+}
+
 function boxShadowKind(
 	stmt: string,
 	classTok: string,
-	ruleSelector: string | null
+	ruleSelector: string | null,
+	token: string
 ): 'ring' | 'elevation' | 'unknown' {
 	const inFocus =
 		/:focus(?:-visible)?\b/.test(ruleSelector ?? '') ||
 		/(?:^|:)focus(?:-visible)?:/.test(classTok) ||
 		/:focus(?:-visible)?\b/.test(stmt);
 	if (inFocus) return 'ring';
-	const lengths = parseShadowLengths(shadowValueFrom(stmt, classTok));
+	const raw = shadowLayerForToken(shadowValueFrom(stmt, classTok), token);
+	const lengths = parseShadowLengths(raw);
 	if (!lengths) return 'unknown';
 	if (lengths.x === 0 && lengths.y === 0 && lengths.blur === 0 && lengths.spread !== 0) {
 		return 'ring';
@@ -400,20 +465,21 @@ function isNestedTokenMatch(blanked: string, index: number, name: string): boole
 
 function isEdgeUse(blanked: string, index: number, alias: string): boolean {
 	const stmt = statementBefore(blanked, index);
+	const decl = stmt + statementAfter(blanked, index);
 	const classTok = classTokenAt(blanked, index);
 	const rule = cssRuleSelector(blanked, index);
-	if (/\bbox-shadow\s*:/i.test(stmt) || /^shadow-\[/i.test(unoBare(classTok))) {
-		return boxShadowKind(stmt, classTok, rule) !== 'elevation';
+	if (/\bbox-shadow\s*:/i.test(decl) || /^shadow-\[/i.test(unoBare(classTok))) {
+		return boxShadowKind(decl, classTok, rule, alias) !== 'elevation';
 	}
 	if (new RegExp(String.raw`(?:style\s*:\s*)?\b${CSS_PROP}\s*:`, 'i').test(stmt)) {
 		return true;
 	}
 	if (
-		/\bstyle\s*:\s*(?:border|outline|box-shadow|stroke)[a-z-]*\s*=/i.test(stmt) ||
+		/\bstyle\s*:\s*(?:border|outline|box-shadow|stroke)[a-z-]*\s*=/i.test(decl) ||
 		/\bstyle\s*\.\s*(?:border(?:Color|TopColor|BottomColor|LeftColor|RightColor)?|outline(?:Color)?|boxShadow|stroke)\s*=/i.test(
-			stmt
+			decl
 		) ||
-		new RegExp(String.raw`\.setProperty\s*\(\s*['"\`]${SET_PROP}['"\`]`, 'i').test(stmt)
+		isSetPropertyEdge(decl)
 	) {
 		return true;
 	}
@@ -429,11 +495,36 @@ function isEdgeUse(blanked: string, index: number, alias: string): boolean {
 	return false;
 }
 
+function setPropertyArg(stmt: string): { kind: 'static' | 'dynamic' | 'none'; name: string } {
+	const quoted = stmt.match(/\.setProperty\s*\(\s*(['"])([^'"]*)\1/);
+	if (quoted) return { kind: 'static', name: quoted[2] };
+	const tmpl = stmt.match(/\.setProperty\s*\(\s*`([^`]*)`/);
+	if (tmpl) {
+		if (/\$\{/.test(tmpl[1])) return { kind: 'dynamic', name: tmpl[1] };
+		return { kind: 'static', name: tmpl[1] };
+	}
+	const expr = stmt.match(/\.setProperty\s*\(\s*([^,)'"`]+)\s*,/);
+	if (expr) return { kind: 'dynamic', name: expr[1].trim() };
+	return { kind: 'none', name: '' };
+}
+
+function isSetPropertyEdge(stmt: string): boolean {
+	const arg = setPropertyArg(stmt);
+	if (arg.kind === 'none') return false;
+	if (arg.kind === 'dynamic') return true;
+	if (new RegExp(String.raw`^${SET_PROP}$`, 'i').test(arg.name)) return true;
+	if (arg.name.startsWith('--')) return true;
+	return false;
+}
+
 function cssPropertyName(stmt: string): string | null {
-	const setProp = stmt.match(
-		new RegExp(String.raw`\.setProperty\s*\(\s*['"\`](${SET_PROP})['"\`]`, 'i')
-	);
-	if (setProp) return setProp[1];
+	const setArg = setPropertyArg(stmt);
+	if (setArg.kind === 'static' && new RegExp(String.raw`^${SET_PROP}$`, 'i').test(setArg.name)) {
+		return setArg.name;
+	}
+	if (setArg.kind === 'dynamic' || (setArg.kind === 'static' && setArg.name.startsWith('--'))) {
+		return 'setProperty';
+	}
 	const styleDir = stmt.match(/\bstyle\s*:\s*((?:border|outline|box-shadow|stroke)[a-z-]*)/i);
 	if (styleDir) return `style:${styleDir[1]}`;
 	const styleJs = stmt.match(/\bstyle\s*\.\s*([A-Za-z]+)/);
@@ -496,7 +587,7 @@ function occurrenceHits(
 	rel: string
 ): Array<{ element: string; line: number; property: string; token: string }> {
 	const line = blanked.slice(0, index).split('\n').length;
-	const stmt = statementBefore(blanked, index);
+	const stmt = statementBefore(blanked, index) + statementAfter(blanked, index);
 	const classTok = classTokenAt(blanked, index);
 	const element = nearestElement(blanked, index) || (rel.endsWith('.ts') ? 'ts' : '');
 	if (isUnoEdgeClass(classTok)) {
@@ -584,7 +675,9 @@ export function scanSource(
 		])
 	].sort((a, b) => b.length - a.length);
 	const failures: string[] = [];
-	const used = new Set<string>();
+	const slots = allowlist
+		.filter((item) => item.file === rel)
+		.map((item) => ({ item, taken: false }));
 	for (const name of names) {
 		const re = new RegExp(escapeRegExp(name), 'gi');
 		let match: RegExpExecArray | null;
@@ -596,16 +689,16 @@ export function scanSource(
 			const line = blanked.slice(0, match.index).split('\n').length;
 			const lineText = source.split('\n')[line - 1] ?? '';
 			for (const hit of occurrenceHits(blanked, match.index, name, rel)) {
-				const allowed = allowlist.some(
-					(item) =>
-						item.file === rel &&
-						item.element === hit.element &&
-						item.line === hit.line &&
-						item.property === hit.property &&
-						item.token === hit.token
+				const slot = slots.find(
+					(entry) =>
+						!entry.taken &&
+						entry.item.element === hit.element &&
+						entry.item.line === hit.line &&
+						entry.item.property === hit.property &&
+						entry.item.token === hit.token
 				);
-				if (allowed) {
-					used.add(allowlistKey({ file: rel, ...hit }));
+				if (slot) {
+					slot.taken = true;
 					continue;
 				}
 				failures.push(
@@ -619,16 +712,31 @@ export function scanSource(
 			}
 		}
 	}
-	for (const entry of allowlist) {
-		if (entry.file !== rel) continue;
-		if (used.has(allowlistKey(entry))) continue;
+	for (const slot of slots) {
+		if (slot.taken) continue;
 		failures.push(
-			`${entry.file}:${entry.line}: exceção órfã na DECORATIVE_ALLOWLIST: ` +
-				`não há <${entry.element}> com \`${entry.property}\` + \`${entry.token}\` nessa linha. ` +
+			`${slot.item.file}:${slot.item.line}: exceção órfã na DECORATIVE_ALLOWLIST: ` +
+				`não há <${slot.item.element}> com \`${slot.item.property}\` + \`${slot.item.token}\` nessa linha. ` +
 				`Remova ou atualize a exceção.`
 		);
 	}
 	return failures;
+}
+
+/** M1: órfã se o arquivo da exceção não está no conjunto varrido. */
+export function allowlistMissingFiles(
+	allowlist: readonly AllowlistEntry[],
+	scanned: readonly string[]
+): string[] {
+	const set = new Set(scanned);
+	return allowlist
+		.filter((entry) => !set.has(entry.file))
+		.map(
+			(entry) =>
+				`${entry.file}:${entry.line}: exceção órfã na DECORATIVE_ALLOWLIST: ` +
+				`arquivo \`${entry.file}\` não existe ou está fora do conjunto varrido ` +
+				`(src/**/*.{svelte,css,ts} + uno.config.ts). Remova ou atualize a exceção.`
+		);
 }
 
 describe('R10 outline-variant só decorativo', () => {
@@ -645,9 +753,11 @@ describe('R10 outline-variant só decorativo', () => {
 			collectIndirectAliases(readFileSync(file, 'utf8'), [...TOKEN_NAMES, ...seed])
 		);
 		const aliasNames = [...new Set([...seed, ...extra])];
+		const scanned = files.map((file) => repoPath(file));
 		const failures = [
 			...forbiddenAliasMappings(unoSource),
-			...files.flatMap((file) => scanSource(readFileSync(file, 'utf8'), file, aliasNames))
+			...files.flatMap((file) => scanSource(readFileSync(file, 'utf8'), file, aliasNames)),
+			...allowlistMissingFiles(DECORATIVE_ALLOWLIST, scanned)
 		];
 		expect(failures, failures.join('\n')).toEqual([]);
 	});
@@ -724,6 +834,8 @@ describe('R10 outline-variant só decorativo', () => {
 		expect(self).toContain('element:');
 		expect(self).toContain('property:');
 		expect(self).toContain('token:');
+		expect(self).toContain('linha do TOKEN');
+		expect(self).toContain('element` é o seletor');
 	});
 });
 
@@ -1141,5 +1253,150 @@ describe('L5 texto corrido em .svelte', () => {
 			aliases
 		);
 		expect(expr.length).toBeGreaterThan(0);
+	});
+});
+
+describe('M1 órfãs na lista inteira', () => {
+	const scanned = collectFiles()
+		.filter((file) => !SKIP_FILES.has(repoPath(file)))
+		.map((file) => repoPath(file));
+
+	it('exceção para arquivo inexistente ou fora do conjunto varrido falha', () => {
+		const missing = allowlistMissingFiles(
+			[
+				allow({
+					file: 'src/routes/gone/+page.svelte',
+					element: 'hr',
+					line: 4,
+					property: 'border-t',
+					token: 'outline-variant'
+				})
+			],
+			scanned
+		);
+		expect(missing.join('\n')).toContain('exceção órfã na DECORATIVE_ALLOWLIST');
+		expect(missing.join('\n')).toContain('src/routes/gone/+page.svelte');
+		expect(missing.join('\n')).toContain('não existe ou está fora do conjunto varrido');
+		expect(missing.join('\n')).toContain('Remova ou atualize a exceção');
+
+		const skipped = allowlistMissingFiles(
+			[
+				allow({
+					file: 'src/lib/theme/m3-tokens.generated.css',
+					element: ':root',
+					line: 1,
+					property: 'border',
+					token: 'outline-variant'
+				})
+			],
+			scanned
+		);
+		expect(skipped.join('\n')).toContain('src/lib/theme/m3-tokens.generated.css');
+		expect(skipped.join('\n')).toContain('fora do conjunto varrido');
+
+		const inScan = allowlistMissingFiles(
+			[
+				allow({
+					file: 'src/app.css',
+					element: '.x',
+					line: 1,
+					property: 'box-shadow',
+					token: '--md-sys-color-outline-variant'
+				})
+			],
+			scanned
+		);
+		expect(inScan).toEqual([]);
+	});
+});
+
+describe('M2 box-shadow por camada', () => {
+	const token = '--md-sys-color-outline-variant';
+	const aliases = ['outline-variant'];
+
+	it('anel na 2ª camada falha mesmo com elevação na 1ª', () => {
+		const css = scanSource(
+			`.x { box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 2px var(${token}); }\n`,
+			'src/app.css',
+			aliases
+		);
+		expect(css.join('\n')).toContain('box-shadow');
+		const uno = scanSource(
+			`<div class="shadow-[0_1px_2px_rgb(0_0_0/.2),0_0_0_2px_var(${token})]"></div>\n`,
+			'src/lib/x.svelte',
+			aliases
+		);
+		expect(uno.length).toBeGreaterThan(0);
+		const onlyElevation = scanSource(
+			`.x { box-shadow: 0 1px 2px var(${token}), 0 4px 8px rgb(0 0 0 / 0.2); }\n`,
+			'src/app.css',
+			aliases
+		);
+		expect(onlyElevation).toEqual([]);
+	});
+});
+
+describe('M4 uma exceção = uma ocorrência', () => {
+	const file = 'src/routes/app/+page.svelte';
+	const aliases = ['outline-variant'];
+	const src =
+		'<hr class="border-t border-outline-variant" /><hr class="border-t border-outline-variant" />\n';
+	const one = allow({
+		file,
+		element: 'hr',
+		line: 1,
+		property: 'border-t',
+		token: 'outline-variant'
+	});
+
+	it('dois <hr> idênticos na mesma linha exigem duas entradas', () => {
+		const single = scanSource(src, file, aliases, [one]);
+		expect(single.join('\n')).toMatch(/<hr> border-t/);
+		expect(single.filter((item) => /<hr> border-t/.test(item))).toHaveLength(1);
+		const both = scanSource(src, file, aliases, [one, { ...one }]);
+		expect(both).toEqual([]);
+	});
+});
+
+describe('M5 setProperty dinâmico', () => {
+	const token = '--md-sys-color-outline-variant';
+	const aliases = ['outline-variant'];
+	const file = 'src/lib/theme/apply.ts';
+
+	it('nome estático em template conta; dinâmico/variável/--custom é suspeito', () => {
+		const staticTmpl = scanSource(
+			`el.style.setProperty(\`border-color\`, 'var(${token})');\n`,
+			file,
+			aliases
+		);
+		expect(staticTmpl.join('\n')).toContain('border-color');
+		const staticColor = scanSource(
+			`el.style.setProperty(\`color\`, 'var(${token})');\n`,
+			file,
+			aliases
+		);
+		expect(staticColor).toEqual([]);
+		const dynTmpl = scanSource(
+			`el.style.setProperty(\`border-\${side}-color\`, 'var(${token})');\n`,
+			file,
+			aliases
+		);
+		expect(dynTmpl.join('\n')).toContain('setProperty');
+		const dynVar = scanSource(`el.style.setProperty(prop, 'var(${token})');\n`, file, aliases);
+		expect(dynVar.join('\n')).toContain('setProperty');
+		const custom = scanSource(`el.style.setProperty('--edge', 'var(${token})');\n`, file, aliases);
+		expect(custom.join('\n')).toContain('setProperty');
+		const dynSrc = `el.style.setProperty(\`border-\${side}-color\`, 'var(${token})');\n`;
+		const allowed = scanSource(dynSrc, file, aliases, [
+			allow({
+				file,
+				element: 'ts',
+				line: 1,
+				property: 'setProperty',
+				token,
+				reason: 'setProperty com nome dinâmico (suspeito)'
+			})
+		]);
+		expect(allowed).toEqual([]);
 	});
 });
