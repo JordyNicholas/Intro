@@ -1,0 +1,89 @@
+# Visual harness — `/dev/harness`
+
+**Status:** Dev-only (U-F0-7b). 404 in production and Tauri release.  
+**Companions:** [`../testing.md`](../testing.md) · [`ux-conventions.md`](./ux-conventions.md) · U-F0-7a (#87)
+
+A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and U-F0-5 can pin a baseline later. It does **not** import generated M3 tokens and does not change product visuals.
+
+---
+
+## How to open
+
+```bash
+bun run dev
+```
+
+Open [http://127.0.0.1:4317/dev/harness](http://127.0.0.1:4317/dev/harness).
+
+The theme chips on the page only filter columns in memory. They do **not** write `intro-theme-v1`. ThemeToggle cells still use the real control (that one does persist if you click it).
+
+`bun run build`, `vite preview`, and `tauri:build` keep the route file but `load` calls `assertHarnessAvailable(dev)` and returns **404** when `!dev`.
+
+---
+
+## Data attributes (QA + U-F0-5)
+
+Every cell is in the DOM even when a theme chip is unchecked (`hidden`). Selectors:
+
+| Attribute                | Value                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `data-harness-cell`      | `{component}--{state}--{theme}`                                            |
+| `data-harness-component` | registry id (`theme-toggle`, `busy-bar`…)                                  |
+| `data-harness-state`     | `default` · `hover` · `focus` · `disabled` · `error` · `loading` · `empty` |
+| `data-harness-theme`     | `light` · `dark` · `paper-sheet`                                           |
+
+Example: `[data-harness-cell="theme-toggle--focus--dark"]`.
+
+Registry: `src/lib/harness/matrix.ts`. Fixtures: Jane Doe / Acme Cloud / `example.com` (same names as U-F0-7a).
+
+---
+
+## Matrix
+
+U-F0-7a did not publish a table. This registry is that PR’s example (`ThemeToggle`) and the simple components it read, plus the other existing Svelte components and the shared control shortcuts from [ux-conventions.md](./ux-conventions.md). States only where they apply.
+
+| Component            | File                                                    | default    | hover | focus | disabled | error      | loading | empty        |
+| -------------------- | ------------------------------------------------------- | ---------- | ----- | ----- | -------- | ---------- | ------- | ------------ |
+| ThemeToggle          | `src/lib/components/studio/ThemeToggle.svelte`          | yes        | yes   | yes   | —        | —          | —       | —            |
+| StudioLangToggle     | `src/lib/components/studio/StudioLangToggle.svelte`     | yes        | yes   | yes   | —        | —          | —       | —            |
+| StudioNav            | `src/lib/components/studio/StudioNav.svelte`            | yes        | yes   | yes   | —        | —          | —       | —            |
+| BrandMark            | `src/lib/components/brand/BrandMark.svelte`             | yes        | —     | —     | —        | —          | —       | —            |
+| BrandLockup          | `src/lib/components/brand/BrandLockup.svelte`           | yes        | —     | —     | —        | —          | —       | —            |
+| BusyBar              | `src/lib/components/BusyBar.svelte`                     | —          | —     | —     | —        | —          | yes     | —            |
+| NoticeRegion         | `src/lib/components/NoticeRegion.svelte`                | yes (ok)   | —     | —     | —        | yes (fail) | —       | yes          |
+| TemplatePreview      | `src/lib/components/cv/TemplatePreview.svelte`          | yes        | yes   | —     | —        | —          | —       | yes (blank)  |
+| TemplatePicker       | `src/lib/components/cv/TemplatePicker.svelte`           | yes        | —     | —     | —        | —          | —       | yes          |
+| LetterTemplatePicker | `src/lib/components/letter/LetterTemplatePicker.svelte` | yes        | —     | —     | —        | —          | —       | yes          |
+| SampleCvDialog       | `src/lib/components/cv/SampleCvDialog.svelte`           | yes (open) | —     | —     | —        | —          | —       | yes (closed) |
+| LetterEditor         | `src/lib/components/LetterEditor.svelte`                | yes        | —     | —     | —        | —          | —       | yes          |
+| btn-primary          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
+| btn-secondary        | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
+| btn-outline          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | —          | —       | —            |
+| field-input          | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | yes        | —       | yes          |
+| chip-btn             | `uno.config.ts`                                         | yes        | yes   | yes   | yes      | yes        | —       | —            |
+
+Each row × `light` / `dark` / `.paper-sheet`. Hover and focus in the grid reuse the same state-layer opacities and 2px accent ring as `src/app.css` (the pointer cannot hover every cell at once).
+
+`forced-colors` / `prefers-reduced-motion` stay on U-F0-8 / Q-F0 (ADR 003), not this page.
+
+---
+
+## Criteria (from U-F0-7a)
+
+- Synthetic fixtures only — no personal data, no live keys.
+- Product components are imported, not copied.
+- Axe serious/critical stays on the component PR (U-F0-7a helper) and on `AXE_PAGE_ROUTES`. This page is listed in `AXE_EXCLUDED_SURFACES` (`dev-harness`).
+- New component PRs add a row to `HARNESS_COMPONENTS` and a branch in `HarnessSpecimen.svelte`.
+
+---
+
+## Tests
+
+```bash
+bun run test src/lib/harness
+bun run test:component -- --run src/lib/harness/HarnessGrid.svelte.test.ts
+```
+
+1. Route is 404 when `!dev`.
+2. Every matrix cell is in the document with the data-attributes above.
+3. Existing `outline-variant` and `color-mix` lints still scan `src/`.

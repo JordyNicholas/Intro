@@ -97,6 +97,12 @@ export const AXE_EXCLUDED_SURFACES: readonly {
 		glob: 'src/routes/api/**/+server.ts',
 		reason:
 			'JSON API handlers, not document UI. LLM/key routes (`/api/ai/*`, generate, ingest) are covered by unit tests and the Manual-only e2e fixtures instead of live keys.'
+	},
+	{
+		id: 'dev-harness',
+		glob: 'src/routes/dev/harness/+page.svelte',
+		reason:
+			'Dev-only visual harness (U-F0-7b). Load returns 404 when `!dev`. Not product document UI; axe stays on AXE_PAGE_ROUTES.'
 	}
 ];
 

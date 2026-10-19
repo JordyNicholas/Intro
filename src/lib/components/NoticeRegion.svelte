@@ -4,16 +4,26 @@
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
 
+	let { previewItems }: { previewItems?: NoticeItem[] } = $props();
+
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
-	let items = $state<NoticeItem[]>([]);
+	let storeItems = $state<NoticeItem[]>([]);
 
 	onMount(() => {
-		items = getNotices();
+		if (previewItems !== undefined) return;
+		storeItems = getNotices();
 		return subscribeNotices(() => {
-			items = getNotices();
+			storeItems = getNotices();
 		});
 	});
+
+	const items = $derived(previewItems ?? storeItems);
+
+	function onDismiss(id: number) {
+		if (previewItems !== undefined) return;
+		dismissNotice(id);
+	}
 </script>
 
 {#if items.length}
@@ -24,7 +34,7 @@
 					<span class="notice__label">{item.label}</span>
 					<p class="notice__message">{item.message}</p>
 				</div>
-				<button type="button" class="notice__dismiss" onclick={() => dismissNotice(item.id)}>
+				<button type="button" class="notice__dismiss" onclick={() => onDismiss(item.id)}>
 					{copy.dismiss}
 				</button>
 			</div>

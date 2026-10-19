@@ -16,6 +16,8 @@ Open [http://127.0.0.1:4317](http://127.0.0.1:4317).
 Landing → Configure AI → Profile → Templates → Application → Generate → Edit → Export
 ```
 
+Dev-only visual grid of real components × state × theme: [visual harness](../reference/visual-harness.md) at `/dev/harness`. Production and Tauri release return 404.
+
 Useful checks:
 
 ```bash
