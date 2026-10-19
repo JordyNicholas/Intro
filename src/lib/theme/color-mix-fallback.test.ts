@@ -91,7 +91,15 @@ type SupportsBlock = {
 	bodyStart: number;
 	bodyEnd: number;
 	testsColorMix: boolean;
+	negatesColorMix: boolean;
 };
+
+function supportsNotColorMix(condition: string): boolean {
+	if (!/color-mix\s*\(/i.test(condition)) return false;
+	const trimmed = condition.trim();
+	if (/^not\b/i.test(trimmed)) return true;
+	return /\bnot\s*\([^)]*color-mix\s*\(/i.test(trimmed);
+}
 
 function supportsBlocks(blanked: string): SupportsBlock[] {
 	const blocks: SupportsBlock[] = [];
@@ -103,12 +111,14 @@ function supportsBlocks(blanked: string): SupportsBlock[] {
 		if (open < 0) continue;
 		const close = findMatchingBrace(blanked, open);
 		const condition = blanked.slice(keywordEnd, open);
+		const negatesColorMix = supportsNotColorMix(condition);
 		blocks.push({
 			condStart: keywordEnd,
 			condEnd: open,
 			bodyStart: open,
 			bodyEnd: close,
-			testsColorMix: /color-mix\s*\(/i.test(condition)
+			testsColorMix: /color-mix\s*\(/i.test(condition) && !negatesColorMix,
+			negatesColorMix
 		});
 	}
 	return blocks;
@@ -121,6 +131,12 @@ function inSupportsCondition(blocks: SupportsBlock[], index: number): boolean {
 function inColorMixSupportsBody(blocks: SupportsBlock[], index: number): boolean {
 	return blocks.some(
 		(block) => block.testsColorMix && index > block.bodyStart && index < block.bodyEnd
+	);
+}
+
+function inNegatedColorMixSupportsBody(blocks: SupportsBlock[], index: number): boolean {
+	return blocks.some(
+		(block) => block.negatesColorMix && index > block.bodyStart && index < block.bodyEnd
 	);
 }
 
@@ -216,6 +232,14 @@ export function colorMixWithoutFallback(source: string, file: string): string[] 
 		}
 		if (looksLikeStyleAssignment(blanked, index)) {
 			failures.push(`${rel}:${line}: atribuição style.* com color-mix() (Safari 16.0).`);
+			continue;
+		}
+
+		if (inNegatedColorMixSupportsBody(blocks, index)) {
+			failures.push(
+				`${rel}:${line}: color-mix() dentro de @supports not (...color-mix...) ` +
+					`(Safari 16.0 entra neste bloco; fallback aí não vale).`
+			);
 			continue;
 		}
 
@@ -364,5 +388,48 @@ describe('color-mix fallback Safari 16.0', () => {
 			'src/app.css'
 		);
 		expect(ok).toEqual([]);
+	});
+
+	it('falha color-mix dentro de @supports not, mesmo com fallback', () => {
+		const bare = colorMixWithoutFallback(
+			`@supports not (color: color-mix(in srgb, red 50%, blue)) {\n` +
+				`  .x { background: color-mix(in srgb, red 10%, white); }\n` +
+				`}\n`,
+			'src/app.css'
+		);
+		expect(bare.join('\n')).toContain('@supports not');
+		const withFallback = colorMixWithoutFallback(
+			`@supports not (color: color-mix(in srgb, red 50%, blue)) {\n` +
+				`  .x { background: #fff; background: color-mix(in srgb, red 10%, white); }\n` +
+				`}\n`,
+			'src/app.css'
+		);
+		expect(withFallback.join('\n')).toContain('@supports not');
+	});
+
+	it('fallback --backdrop tem alfa < 1 nos dois temas', () => {
+		const appCss = readFileSync(join(root, 'src/app.css'), 'utf8');
+		const dialog = readFileSync(join(root, 'src/lib/components/cv/SampleCvDialog.svelte'), 'utf8');
+		const hexes = [...appCss.matchAll(/--backdrop:\s*(#[0-9a-fA-F]{8})\b/g)].map((m) => m[1]);
+		expect(hexes).toContain('#1a233073');
+		expect(hexes).toContain('#e8e4dc73');
+		for (const hex of hexes) {
+			const alpha = Number.parseInt(hex.slice(7, 9), 16) / 255;
+			expect(alpha, hex).toBeLessThan(1);
+			expect(alpha, hex).toBeGreaterThan(0);
+		}
+		const light = appCss.slice(
+			appCss.indexOf(':root {'),
+			appCss.indexOf(":root[data-theme='dark']")
+		);
+		const dark = appCss.slice(
+			appCss.indexOf(":root[data-theme='dark']"),
+			appCss.indexOf('.paper-sheet')
+		);
+		expect(light).toMatch(/--backdrop:\s*#1a233073/);
+		expect(dark).toMatch(/--backdrop:\s*#e8e4dc73/);
+		expect(dialog).toMatch(
+			/background:\s*var\(--backdrop\);\s*background:\s*color-mix\(in srgb, var\(--ink\) 45%, transparent\)/
+		);
 	});
 });

@@ -77,7 +77,7 @@
 		position: fixed;
 		inset: 0;
 		border: 0;
-		background: var(--ink);
+		background: var(--backdrop);
 		background: color-mix(in srgb, var(--ink) 45%, transparent);
 		cursor: pointer;
 	}

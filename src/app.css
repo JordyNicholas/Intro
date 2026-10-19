@@ -15,6 +15,7 @@
 	--danger-wash: #f0e5df;
 	--caution-wash: #e9e2d9;
 	--ok-wash: #e0e3e1;
+	--backdrop: #1a233073; /* Ink 45% — Safari 16.0 (color-mix em custom property não cascateia) */
 
 	--font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
 	--font-display: var(--font-serif);
@@ -39,6 +40,7 @@
 	--danger-wash: #352e36;
 	--caution-wash: #393a3b;
 	--ok-wash: #2a3742;
+	--backdrop: #e8e4dc73;
 	color-scheme: dark;
 }
 
@@ -62,6 +64,7 @@
 	--danger-wash: #f0e5df;
 	--caution-wash: #e9e2d9;
 	--ok-wash: #e0e3e1;
+	--backdrop: #1a233073;
 	color: var(--ink);
 	background-color: var(--surface);
 	color-scheme: light;

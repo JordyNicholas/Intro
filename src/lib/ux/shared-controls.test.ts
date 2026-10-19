@@ -50,7 +50,7 @@ function block(css: string, start: string, end: string): string {
 
 function tokens(css: string): Record<string, string> {
 	const found: Record<string, string> = {};
-	for (const match of css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)) {
+	for (const match of css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])/g)) {
 		found[match[1]] = match[2];
 	}
 	return found;
