@@ -19,6 +19,15 @@ import { dirname, join } from 'node:path';
 export const SEED = '#1e4d6b';
 export const MCU_PACKAGE = '@material/material-color-utilities@0.4.0';
 
+/** outline-variant: só divisores. Borda funcional (input, botão, chip, foco) usa outline. WCAG 1.4.11. */
+export const OUTLINE_VARIANT_DECORATIVE_ONLY = true;
+
+/**
+ * No escuro, outline / surface-variant < 3:1 (SchemeTonalSpot). Sem override de marca:
+ * não usar outline como borda funcional sobre surface-variant no escuro.
+ */
+export const OUTLINE_ON_SURFACE_VARIANT_DARK_RESTRICTED = true;
+
 /** Papéis M3 de cor (sys), na ordem do spec. Sem palette key colors. */
 export const COLOR_ROLES = [
 	'primary',
@@ -134,6 +143,14 @@ function paperBlock() {
 }
 
 export function generateCss() {
+	if (!OUTLINE_VARIANT_DECORATIVE_ONLY) {
+		throw new Error('outline-variant deve permanecer somente decorativo (WCAG 1.4.11)');
+	}
+	if (!OUTLINE_ON_SURFACE_VARIANT_DARK_RESTRICTED) {
+		throw new Error(
+			'não alterar o esquema M3: restrinja o uso de outline sobre surface-variant no escuro'
+		);
+	}
 	const light = schemeRoles(false);
 	const dark = schemeRoles(true);
 	return `/*
@@ -148,6 +165,19 @@ export function generateCss() {
  * --intro-paper-* = superfície fixa do currículo (.paper-sheet); fora do
  * esquema dinâmico. Sem aliases (--canvas etc.) e sem overrides de marca.
  * Este arquivo não é importado pelo app (U-F2-2).
+ *
+ * Uso de outline (WCAG 1.4.11, contraste de não texto ≥ 3:1):
+ * --md-sys-color-outline-variant é SOMENTE DECORATIVO (divisores; contornos
+ * de contêiner que não identificam controle). Contraste vs surface < 3:1 por
+ * desenho do SchemeTonalSpot (1,618 claro / 1,969 escuro). Nunca use como
+ * único limite de input, botão, chip, foco ou estado: use
+ * --md-sys-color-outline (≥ 3:1 contra surface).
+ * OUTLINE_VARIANT_DECORATIVE_ONLY = true
+ *
+ * Restrição (esquema M3 padrão, sem override): no tema escuro,
+ * outline / surface-variant = 2,956 (< 3:1).
+ * Não usar outline como borda funcional sobre surface-variant no escuro.
+ * OUTLINE_ON_SURFACE_VARIANT_DARK_RESTRICTED = true
  */
 
 :root,
