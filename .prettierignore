@@ -14,3 +14,4 @@ bun.lockb
 # Generated / sample artifacts
 /src-tauri/gen/
 /letters/
+/docs/reference/m3-contrast.generated.md

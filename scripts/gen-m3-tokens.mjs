@@ -114,12 +114,53 @@ export const PAPER_TOKENS = {
 	)`
 };
 
+export const DEFAULT_CONTRAST = 0;
+
 export const kebab = (name) => name.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
 export const cssVar = (role) => `--md-sys-color-${kebab(role)}`;
 
-export function schemeRoles(dark) {
-	const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), dark, 0);
+/** Pares do relatório de contraste (R4). Manter alinhados ao teste. */
+export const TEXT_PAIRS = [
+	['on-primary', 'primary'],
+	['on-primary-container', 'primary-container'],
+	['on-primary-fixed', 'primary-fixed'],
+	['on-primary-fixed-variant', 'primary-fixed'],
+	['on-secondary', 'secondary'],
+	['on-secondary-container', 'secondary-container'],
+	['on-secondary-fixed', 'secondary-fixed'],
+	['on-secondary-fixed-variant', 'secondary-fixed'],
+	['on-tertiary', 'tertiary'],
+	['on-tertiary-container', 'tertiary-container'],
+	['on-tertiary-fixed', 'tertiary-fixed'],
+	['on-tertiary-fixed-variant', 'tertiary-fixed'],
+	['on-error', 'error'],
+	['on-error-container', 'error-container'],
+	['on-surface', 'surface'],
+	['on-background', 'background'],
+	['on-surface-variant', 'surface-variant'],
+	['on-surface-variant', 'surface'],
+	['on-surface-variant', 'surface-container'],
+	['error', 'surface'],
+	['inverse-on-surface', 'inverse-surface']
+];
+
+export const OUTLINE_FOCUS_PAIRS = [
+	['outline', 'surface'],
+	['outline', 'surface-container-lowest'],
+	['outline', 'surface-container-low'],
+	['outline', 'surface-container'],
+	['outline', 'surface-container-high'],
+	['outline', 'surface-container-highest'],
+	['outline', 'surface-variant'],
+	['primary', 'surface'],
+	['inverse-primary', 'inverse-surface']
+];
+
+export const DECORATIVE_PAIRS = [['outline-variant', 'surface']];
+
+export function schemeRoles(dark, contrastLevel = DEFAULT_CONTRAST) {
+	const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), dark, contrastLevel);
 	/** @type {Record<string, string>} */
 	const out = {};
 	for (const role of COLOR_ROLES) {
@@ -128,6 +169,15 @@ export function schemeRoles(dark) {
 			throw new Error(`MCU 0.4.0 não expõe o papel ${role}`);
 		}
 		out[role] = hexFromArgb(color.getArgb(scheme)).toLowerCase();
+	}
+	return out;
+}
+
+export function schemeTokens(dark, contrastLevel = DEFAULT_CONTRAST) {
+	/** @type {Record<string, string>} */
+	const out = {};
+	for (const [role, hex] of Object.entries(schemeRoles(dark, contrastLevel))) {
+		out[kebab(role)] = hex;
 	}
 	return out;
 }
@@ -142,7 +192,74 @@ function paperBlock() {
 		.join('\n');
 }
 
-export function generateCss() {
+function relativeLuminance(hex) {
+	const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+	const linear = rgb.map((channel) =>
+		channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+	);
+	return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(a, b) {
+	const left = relativeLuminance(a);
+	const right = relativeLuminance(b);
+	const [hi, lo] = left > right ? [left, right] : [right, left];
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+function pairResult(fg, bg, lightOk, darkOk, kind) {
+	if (kind === 'decorative') return 'só decorativo';
+	if (fg === 'outline' && bg === 'surface-variant' && !darkOk) {
+		return 'exceção (escuro)';
+	}
+	if (lightOk && darkOk) return 'passa';
+	return 'FALHA';
+}
+
+function reportRows(light, dark, pairs, floor, kind) {
+	return pairs
+		.map(([fg, bg]) => {
+			const lightRatio = contrastRatio(light[fg], light[bg]);
+			const darkRatio = contrastRatio(dark[fg], dark[bg]);
+			const result = pairResult(fg, bg, lightRatio >= floor, darkRatio >= floor, kind);
+			return `| \`${fg}\` / \`${bg}\` | ${lightRatio.toFixed(3)} | ${darkRatio.toFixed(3)} | ${floor} | ${result} |`;
+		})
+		.join('\n');
+}
+
+export function generateContrastReport(contrastLevel = DEFAULT_CONTRAST) {
+	const light = schemeTokens(false, contrastLevel);
+	const dark = schemeTokens(true, contrastLevel);
+	return `# Contraste M3 (gerado, não editar)
+
+Fonte: \`scripts/gen-m3-tokens.mjs\` (\`bun run gen:m3-tokens\`).
+Semente: \`${SEED}\`. Biblioteca: ${MCU_PACKAGE}. SchemeTonalSpot, contraste ${contrastLevel}.
+Fórmula: WCAG 2.x, luminância relativa sRGB (limiar 0,04045).
+
+\`outline-variant\` é somente decorativo (WCAG 1.4.11). No escuro, não usar
+\`outline\` como borda funcional sobre \`surface-variant\`.
+
+## Texto (≥ 4,5:1)
+
+| Par | Claro | Escuro | Piso | Resultado |
+| --- | ---: | ---: | --- | --- |
+${reportRows(light, dark, TEXT_PAIRS, 4.5, 'text')}
+
+## Outline / foco (≥ 3:1)
+
+| Par | Claro | Escuro | Piso | Resultado |
+| --- | ---: | ---: | --- | --- |
+${reportRows(light, dark, OUTLINE_FOCUS_PAIRS, 3, 'outline')}
+
+## Decorativo (isento de 3:1)
+
+| Par | Claro | Escuro | Piso | Resultado |
+| --- | ---: | ---: | --- | --- |
+${reportRows(light, dark, DECORATIVE_PAIRS, 3, 'decorative')}
+`;
+}
+
+export function generateCss(contrastLevel = DEFAULT_CONTRAST) {
 	if (!OUTLINE_VARIANT_DECORATIVE_ONLY) {
 		throw new Error('outline-variant deve permanecer somente decorativo (WCAG 1.4.11)');
 	}
@@ -151,15 +268,15 @@ export function generateCss() {
 			'não alterar o esquema M3: restrinja o uso de outline sobre surface-variant no escuro'
 		);
 	}
-	const light = schemeRoles(false);
-	const dark = schemeRoles(true);
+	const light = schemeRoles(false, contrastLevel);
+	const dark = schemeRoles(true, contrastLevel);
 	return `/*
  * gerado, não editar
  *
  * Fonte: scripts/gen-m3-tokens.mjs
  * Semente: ${SEED} (acento atual do Intro)
  * Biblioteca: ${MCU_PACKAGE} (Apache-2.0)
- * Esquema: SchemeTonalSpot, contraste 0
+ * Esquema: SchemeTonalSpot, contraste ${contrastLevel}
  *
  * --md-sys-color-* = esquema dinâmico claro/escuro.
  * --intro-paper-* = superfície fixa do currículo (.paper-sheet); fora do
@@ -197,16 +314,43 @@ ${paperBlock()}
 `;
 }
 
+function argValue(name) {
+	const prefix = `--${name}=`;
+	const equals = process.argv.find((item) => item.startsWith(prefix));
+	if (equals) return equals.slice(prefix.length);
+	const index = process.argv.indexOf(`--${name}`);
+	if (index >= 0) return process.argv[index + 1];
+	return undefined;
+}
+
 if (import.meta.main) {
 	const stdout = process.argv.includes('--stdout');
-	const css = generateCss();
+	const reportStdout = process.argv.includes('--report-stdout');
+	const contrastRaw = argValue('contrast');
+	const contrastLevel =
+		contrastRaw === undefined ? DEFAULT_CONTRAST : Number.parseFloat(contrastRaw);
+	if (!Number.isFinite(contrastLevel)) {
+		console.error('uso: --contrast <número> (padrão 0)');
+		process.exit(1);
+	}
 
-	if (stdout) {
-		process.stdout.write(css);
+	if (reportStdout) {
+		process.stdout.write(generateContrastReport(contrastLevel));
+	} else if (stdout) {
+		process.stdout.write(generateCss(contrastLevel));
+	} else if (contrastLevel !== DEFAULT_CONTRAST) {
+		console.error(
+			'contraste ≠ 0 só com --stdout ou --report-stdout (não sobrescreve o artefato commitado)'
+		);
+		process.exit(1);
 	} else {
-		const outPath = join(import.meta.dir, '../src/lib/theme/m3-tokens.generated.css');
-		mkdirSync(dirname(outPath), { recursive: true });
-		writeFileSync(outPath, css);
-		console.error(`wrote ${outPath}`);
+		const cssPath = join(import.meta.dir, '../src/lib/theme/m3-tokens.generated.css');
+		const reportPath = join(import.meta.dir, '../docs/reference/m3-contrast.generated.md');
+		mkdirSync(dirname(cssPath), { recursive: true });
+		mkdirSync(dirname(reportPath), { recursive: true });
+		writeFileSync(cssPath, generateCss(contrastLevel));
+		writeFileSync(reportPath, generateContrastReport(contrastLevel));
+		console.error(`wrote ${cssPath}`);
+		console.error(`wrote ${reportPath}`);
 	}
 }

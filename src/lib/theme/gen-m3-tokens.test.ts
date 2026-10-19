@@ -6,6 +6,31 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '../../..');
 const script = resolve(root, 'scripts/gen-m3-tokens.mjs');
 const generatedPath = resolve(root, 'src/lib/theme/m3-tokens.generated.css');
+const contrastReportPath = resolve(root, 'docs/reference/m3-contrast.generated.md');
+
+/** Golden (R5): troca de esquema + regenerar o CSS não passa sem atualizar estes hex. */
+const GOLDEN = {
+	light: {
+		primary: '#276389',
+		'on-primary': '#ffffff',
+		surface: '#f7f9ff',
+		'on-surface': '#181c20',
+		outline: '#72787e',
+		'outline-variant': '#c1c7ce',
+		error: '#ba1a1a',
+		background: '#f7f9ff'
+	},
+	dark: {
+		primary: '#96cdf8',
+		'on-primary': '#00344e',
+		surface: '#101417',
+		'on-surface': '#e0e3e8',
+		outline: '#8b9198',
+		'outline-variant': '#41474d',
+		error: '#ffb4ab',
+		background: '#101417'
+	}
+} as const;
 
 const COLOR_ROLES = [
 	'primary',
@@ -135,13 +160,23 @@ const PAPER_HEX_FROM_SHEET = {
 	'on-accent': '--intro-paper-on-accent'
 } as const;
 
-function generateCss(): string {
-	const result = spawnSync('bun', [script, '--stdout'], {
-		encoding: 'utf8',
+function runGenerator(args: string[]) {
+	return spawnSync('bun', [script, ...args], {
+		encoding: 'utf8' as const,
 		cwd: root,
 		env: process.env
 	});
+}
+
+function generateCss(): string {
+	const result = runGenerator(['--stdout']);
 	expect(result.status, result.stderr || 'gen-m3-tokens.mjs falhou').toBe(0);
+	return result.stdout;
+}
+
+function generateContrastReport(): string {
+	const result = runGenerator(['--report-stdout']);
+	expect(result.status, result.stderr || 'gen-m3-tokens.mjs --report-stdout falhou').toBe(0);
 	return result.stdout;
 }
 
@@ -221,6 +256,32 @@ describe('gerador M3', () => {
 			'CSS gerado desatualizado. Rode `bun run gen:m3-tokens` e commite src/lib/theme/m3-tokens.generated.css.'
 		).toBe(true);
 	});
+
+	it('o relatório de contraste commitado bate com a saída do script', () => {
+		const committed = readFileSync(contrastReportPath, 'utf8');
+		expect(committed).toContain('gerado, não editar');
+		const generated = generateContrastReport();
+		expect(
+			committed === generated,
+			'Relatório de contraste desatualizado. Rode `bun run gen:m3-tokens` e commite docs/reference/m3-contrast.generated.md.'
+		).toBe(true);
+		for (const [fg, bg] of [...TEXT_PAIRS, ...OUTLINE_FOCUS_PAIRS]) {
+			expect(committed).toContain(`\`${fg}\` / \`${bg}\``);
+		}
+		expect(committed).toContain('2.956');
+		expect(committed).toContain('1.618');
+		expect(committed).toContain('1.969');
+	});
+
+	it('aceita --contrast experimental só em stdout (não sobrescreve o artefato)', () => {
+		const high = runGenerator(['--stdout', '--contrast', '0.5']);
+		expect(high.status, high.stderr).toBe(0);
+		expect(high.stdout).not.toBe(generateCss());
+		expect(high.stdout).toContain('contraste 0.5');
+		const refused = runGenerator(['--contrast', '0.5']);
+		expect(refused.status).not.toBe(0);
+		expect(refused.stderr).toContain('não sobrescreve o artefato commitado');
+	});
 });
 
 describe('papéis M3', () => {
@@ -245,6 +306,25 @@ describe('papéis M3', () => {
 		expect(paper['--intro-paper-danger-wash']).toContain('9%');
 		expect(paper['--intro-paper-caution-wash']).toContain('12%');
 		expect(paper['--intro-paper-ok-wash']).toContain('12%');
+	});
+
+	it('trava hex golden dos papéis-chave nos dois temas', () => {
+		for (const [label, expected] of [
+			['light', GOLDEN.light],
+			['dark', GOLDEN.dark]
+		] as const) {
+			const tokens = label === 'light' ? light : dark;
+			for (const [role, hex] of Object.entries(expected)) {
+				expect(tokens[role], `${label} ${role}`).toBe(hex);
+			}
+		}
+	});
+
+	it('marca o CSS gerado como linguist-generated com eol=lf', () => {
+		const attrs = readFileSync(resolve(root, '.gitattributes'), 'utf8');
+		expect(attrs).toContain('src/lib/theme/m3-tokens.generated.css');
+		expect(attrs).toContain('linguist-generated');
+		expect(attrs).toMatch(/eol=lf/);
 	});
 });
 
