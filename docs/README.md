@@ -10,6 +10,7 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md)                     |
 | Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)                                   |
 | Running tests           | [testing.md](./testing.md)                                   |
+| Visual harness (dev)    | [reference/visual-harness.md](./reference/visual-harness.md) |
 | Generate-quality track  | [backlog/generate-quality.md](./backlog/generate-quality.md) |
 
 ## Users & product
@@ -36,12 +37,13 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 
 ## Architecture
 
-| Doc                                                      | Role                     |
-| -------------------------------------------------------- | ------------------------ |
-| [design/STACK.md](./design/STACK.md)                     | Locked stack             |
-| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md) | Domain model & pipelines |
-| [testing.md](./testing.md)                               | Unit, component, e2e axe |
-| [decisions/](./decisions/)                               | ADRs (Tauri, Drizzle)    |
+| Doc                                                          | Role                              |
+| ------------------------------------------------------------ | --------------------------------- |
+| [design/STACK.md](./design/STACK.md)                         | Locked stack                      |
+| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md)     | Domain model & pipelines          |
+| [testing.md](./testing.md)                                   | Unit, component, e2e axe          |
+| [reference/visual-harness.md](./reference/visual-harness.md) | Dev-only `/dev/harness` (U-F0-7b) |
+| [decisions/](./decisions/)                                   | ADRs (Tauri, Drizzle)             |
 
 ## Desktop & templates
 

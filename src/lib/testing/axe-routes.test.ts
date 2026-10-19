@@ -1,9 +1,17 @@
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AXE_EXCLUDED_SURFACES, AXE_PAGE_ROUTES, AXE_ROUTE_EXCEPTIONS } from './axe-routes';
 
 const root = join(import.meta.dirname, '../../..');
+
+function excludedPageFiles(): Set<string> {
+	return new Set(
+		AXE_EXCLUDED_SURFACES.filter(
+			(row) => row.glob.endsWith('+page.svelte') && !row.glob.includes('*')
+		).map((row) => row.glob)
+	);
+}
 
 function listFiles(dir: string, match: (name: string) => boolean, acc: string[] = []): string[] {
 	for (const name of readdirSync(dir)) {
@@ -19,10 +27,19 @@ function listFiles(dir: string, match: (name: string) => boolean, acc: string[] 
 
 describe('Q-F0-4 axe route inventory', () => {
 	it('lists every document +page.svelte exactly once', () => {
-		const pages = listFiles(join(root, 'src/routes'), (name) => name === '+page.svelte');
+		const excluded = excludedPageFiles();
+		const pages = listFiles(join(root, 'src/routes'), (name) => name === '+page.svelte').filter(
+			(file) => !excluded.has(file)
+		);
 		const listed = AXE_PAGE_ROUTES.map((route) => route.file).sort();
 		expect(new Set(listed).size).toBe(listed.length);
 		expect(pages.sort()).toEqual(listed);
+	});
+
+	it('keeps excluded +page.svelte files on disk', () => {
+		for (const file of excludedPageFiles()) {
+			expect(existsSync(join(root, file)), file).toBe(true);
+		}
 	});
 
 	it('keeps unique follow-up ids on axe exceptions', () => {

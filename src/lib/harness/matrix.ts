@@ -1,0 +1,189 @@
+/**
+ * Visual harness registry (U-F0-7b).
+ *
+ * U-F0-7a (#87) shipped component-test infra, not a published matrix. This list
+ * is the v1 components that PR used or read (ThemeToggle example; BrandMark,
+ * BrandLockup, BusyBar, NoticeRegion, StudioNav, StudioLangToggle; TemplatePreview
+ * in axe waivers) plus the other existing Svelte components and the shared
+ * control shortcuts from ux-conventions. States apply only when the real
+ * control has that state. Themes: light, dark, `.paper-sheet`.
+ */
+export const HARNESS_THEMES = ['light', 'dark', 'paper-sheet'] as const;
+export const HARNESS_STATES = [
+	'default',
+	'hover',
+	'focus',
+	'disabled',
+	'error',
+	'loading',
+	'empty'
+] as const;
+
+export type HarnessTheme = (typeof HARNESS_THEMES)[number];
+export type HarnessState = (typeof HARNESS_STATES)[number];
+
+export type HarnessComponentId =
+	| 'theme-toggle'
+	| 'studio-lang-toggle'
+	| 'studio-nav'
+	| 'brand-mark'
+	| 'brand-lockup'
+	| 'busy-bar'
+	| 'notice-region'
+	| 'template-preview'
+	| 'template-picker'
+	| 'letter-template-picker'
+	| 'sample-cv-dialog'
+	| 'letter-editor'
+	| 'btn-primary'
+	| 'btn-secondary'
+	| 'btn-outline'
+	| 'field-input'
+	| 'chip-btn';
+
+export type HarnessComponentSpec = {
+	id: HarnessComponentId;
+	label: string;
+	file: string;
+	states: readonly HarnessState[];
+};
+
+export type HarnessCell = {
+	id: string;
+	component: HarnessComponentId;
+	state: HarnessState;
+	theme: HarnessTheme;
+};
+
+export const HARNESS_COMPONENTS: readonly HarnessComponentSpec[] = [
+	{
+		id: 'theme-toggle',
+		label: 'ThemeToggle',
+		file: 'src/lib/components/studio/ThemeToggle.svelte',
+		states: ['default', 'hover', 'focus']
+	},
+	{
+		id: 'studio-lang-toggle',
+		label: 'StudioLangToggle',
+		file: 'src/lib/components/studio/StudioLangToggle.svelte',
+		states: ['default', 'hover', 'focus']
+	},
+	{
+		id: 'studio-nav',
+		label: 'StudioNav',
+		file: 'src/lib/components/studio/StudioNav.svelte',
+		states: ['default', 'hover', 'focus']
+	},
+	{
+		id: 'brand-mark',
+		label: 'BrandMark',
+		file: 'src/lib/components/brand/BrandMark.svelte',
+		states: ['default']
+	},
+	{
+		id: 'brand-lockup',
+		label: 'BrandLockup',
+		file: 'src/lib/components/brand/BrandLockup.svelte',
+		states: ['default']
+	},
+	{
+		id: 'busy-bar',
+		label: 'BusyBar',
+		file: 'src/lib/components/BusyBar.svelte',
+		states: ['loading']
+	},
+	{
+		id: 'notice-region',
+		label: 'NoticeRegion',
+		file: 'src/lib/components/NoticeRegion.svelte',
+		states: ['default', 'error', 'empty']
+	},
+	{
+		id: 'template-preview',
+		label: 'TemplatePreview',
+		file: 'src/lib/components/cv/TemplatePreview.svelte',
+		states: ['default', 'hover', 'empty']
+	},
+	{
+		id: 'template-picker',
+		label: 'TemplatePicker',
+		file: 'src/lib/components/cv/TemplatePicker.svelte',
+		states: ['default', 'empty']
+	},
+	{
+		id: 'letter-template-picker',
+		label: 'LetterTemplatePicker',
+		file: 'src/lib/components/letter/LetterTemplatePicker.svelte',
+		states: ['default', 'empty']
+	},
+	{
+		id: 'sample-cv-dialog',
+		label: 'SampleCvDialog',
+		file: 'src/lib/components/cv/SampleCvDialog.svelte',
+		states: ['default', 'empty']
+	},
+	{
+		id: 'letter-editor',
+		label: 'LetterEditor',
+		file: 'src/lib/components/LetterEditor.svelte',
+		states: ['default', 'empty']
+	},
+	{
+		id: 'btn-primary',
+		label: 'btn-primary',
+		file: 'uno.config.ts',
+		states: ['default', 'hover', 'focus', 'disabled']
+	},
+	{
+		id: 'btn-secondary',
+		label: 'btn-secondary',
+		file: 'uno.config.ts',
+		states: ['default', 'hover', 'focus', 'disabled']
+	},
+	{
+		id: 'btn-outline',
+		label: 'btn-outline',
+		file: 'uno.config.ts',
+		states: ['default', 'hover', 'focus', 'disabled']
+	},
+	{
+		id: 'field-input',
+		label: 'field-input',
+		file: 'uno.config.ts',
+		states: ['default', 'focus', 'disabled', 'error', 'empty']
+	},
+	{
+		id: 'chip-btn',
+		label: 'chip-btn',
+		file: 'uno.config.ts',
+		states: ['default', 'hover', 'focus', 'disabled', 'error']
+	}
+];
+
+export function harnessCellId(
+	component: HarnessComponentId,
+	state: HarnessState,
+	theme: HarnessTheme
+): string {
+	return `${component}--${state}--${theme}`;
+}
+
+export function harnessCells(): HarnessCell[] {
+	return HARNESS_COMPONENTS.flatMap((spec) =>
+		spec.states.flatMap((state) =>
+			HARNESS_THEMES.map((theme) => ({
+				id: harnessCellId(spec.id, state, theme),
+				component: spec.id,
+				state,
+				theme
+			}))
+		)
+	);
+}
+
+export const HARNESS_DATA_ATTRS = {
+	cell: 'data-harness-cell',
+	component: 'data-harness-component',
+	state: 'data-harness-state',
+	theme: 'data-harness-theme'
+} as const;

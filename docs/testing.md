@@ -38,8 +38,10 @@ Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright 
 1. Add the `+page.svelte` as usual.
 2. Append a row to `AXE_PAGE_ROUTES` (`id`, `path`, `file`, `setup`, `readyHeading`, `themes`).
 3. If the page needs the studio session, use `setup: 'manual-studio'` and extend `axeManualStudioState` with synthetic data only.
-4. If it is not a document UI (API handler, etc.), add `AXE_EXCLUDED_SURFACES` instead.
-5. `src/lib/testing/axe-routes.test.ts` fails when a `+page.svelte` is missing from the list.
+4. If it is not a document UI (API handler, **dev-only harness**, etc.), add `AXE_EXCLUDED_SURFACES` instead. An exact `+page.svelte` glob is kept on disk and dropped from `AXE_PAGE_ROUTES`.
+5. `src/lib/testing/axe-routes.test.ts` fails when a document `+page.svelte` is missing from `AXE_PAGE_ROUTES`.
+
+Dev-only visual grid (U-F0-7b): [`reference/visual-harness.md`](./reference/visual-harness.md) — `/dev/harness` while `bun run dev` is running; 404 when `!dev`.
 
 ### Register an axe exception
 
@@ -62,3 +64,7 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 3. Cite that id in the PR. Do not waive a whole rule on a route.
 
 Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).
+
+Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells, plus `QA-AXE-004` (LetterEditor name), `QA-AXE-005` (BusyBar name), `QA-AXE-006` (dark error contrast). Follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#axe-no-grid-u-f0-8).
+
+`/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).
