@@ -89,10 +89,29 @@ O CSS gerado ainda **não** é importado: o teste passa hoje e protege o U-F2-2
 (aliases). App, `uno.config.ts` e aliases **não** mudam neste item.
 
 O lint cobre também `color-mix(…outline-variant…)` em `border`/`outline`, classes
-Uno arbitrárias `border-[…]` / `ring-[…]` / `outline-[…]`, `box-shadow` como anel
-de foco, `style:border-color`, `style.borderColor`, `stroke` SVG e variável
-intermediária (`--rule: var(--md-sys-color-outline-variant)` usada em borda).
-Allowlist: arquivo + seletor + token **exatos** (não substring da linha).
+Uno arbitrárias `border-[…]` / `ring-[…]` / `outline-[…]` (e o prefixo de tipo
+`[color:var(…)]`), `box-shadow` como anel de foco, `style:border-color`,
+`style.borderColor`, `style.setProperty('border-color'|outline|stroke)`, `stroke`
+SVG e variável intermediária (`--rule: var(--md-sys-color-outline-variant)` usada
+em borda). Em `.svelte` só entram atributos `class`/`style`, blocos `<style>` e
+`{expressões}` — texto corrido do conteúdo não.
+
+**Allowlist (L1):** arquivo + **elemento** + **linha** + **propriedade** + token
+**exatos**. `border-t` decorativo num `<hr>` da linha X não libera `border-b` na
+mesma classe nem `border-t` noutro elemento (ex.: `<button>`). Exceção cujo alvo
+sumiu falha como órfã (`Remova ou atualize a exceção`).
+
+**Aliases (L3):** classes como `border-outline-variant` / `border-divider` vêm só
+de `theme.colors` em `uno.config.ts`. `shortcuts` não geram alias (um atalho
+`secret: 'border-outline-variant'` não faz `border-secret` falhar). O arquivo do
+Uno ainda é varrido: um shortcut que escreva a classe literal no próprio config
+continua visível.
+
+**`box-shadow` (L2):** anel de foco se estiver em `:focus` / `:focus-visible` **ou**
+for spread sem blur (`0 0 0 Npx`) — falha. Elevação (`Y ≠ 0`, ou blur sem
+spread) é decorativa e **não** conta como borda funcional. Caso ambíguo (blur e
+spread juntos, ou comprimentos ilegíveis) trata como anel; pode ir para a
+allowlist explícita.
 
 **ThemeToggle** (`src/lib/components/studio/ThemeToggle.svelte` L121):
 `border: color-mix(… var(--rule) …)` num `<button>`. Hoje `--rule` ainda é hex
