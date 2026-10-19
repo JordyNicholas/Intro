@@ -45,7 +45,8 @@ Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright 
 
 Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`critical`:
 
-1. Add a named row to `AXE_ROUTE_EXCEPTIONS` in `src/lib/testing/axe-routes.ts`:
+1. Re-run the failing spec and copy each axe `target:` line (exact `node.target` string).
+2. Add a named row to `AXE_ROUTE_EXCEPTIONS` in `src/lib/testing/axe-routes.ts`. **`selector` is required** and is compared node-by-node (string or list). A new node of the same rule/route that is not listed fails. A selector with no matching node is an orphan and also fails.
 
 ```ts
 {
@@ -53,10 +54,11 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
   ruleId: 'color-contrast',  // axe rule
   routeId: 'landing',        // AXE_PAGE_ROUTES.id
   theme: 'dark',             // optional; omit = both themes
+  selector: '.hero a.cta',   // exact axe target, or string[]
   reason: 'why it stays and who owns the fix'
 }
 ```
 
-2. Cite that id in the PR. Stale rows (rule no longer fires) fail the e2e test — remove them.
+3. Cite that id in the PR. Do not waive a whole rule on a route.
 
-Current waivers (U-F0-7a baseline): `QA-AXE-001` (`aria-required-children` on `setup-ai`), `QA-AXE-002` / `QA-AXE-003` (`label-content-name-mismatch` on `templates` and `application-desk`).
+Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).

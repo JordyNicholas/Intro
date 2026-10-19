@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-	formatAxeExceptions,
 	formatAxeViolations,
+	formatOrphanSelectors,
 	partitionAxeViolations
 } from '../src/lib/testing/axe';
 import {
@@ -34,7 +34,7 @@ test.describe('axe routes (Q-F0-4)', () => {
 				await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
 				const results = await runAxeOnPage(page);
-				const { failing, allowed, staleExceptions } = partitionAxeViolations(
+				const { failing, allowed, orphanSelectors } = partitionAxeViolations(
 					results.violations,
 					AXE_ROUTE_EXCEPTIONS,
 					{ routeId: route.id, theme }
@@ -44,8 +44,8 @@ test.describe('axe routes (Q-F0-4)', () => {
 					console.log(`axe exceptions on ${route.id} (${theme}):\n${formatAxeViolations(allowed)}`);
 				}
 				expect(
-					formatAxeExceptions(staleExceptions),
-					`stale axe exceptions on ${route.id} (${theme})`
+					formatOrphanSelectors(orphanSelectors),
+					`orphan axe selectors on ${route.id} (${theme})`
 				).toBe('');
 				expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
 				expect(failing).toEqual([]);

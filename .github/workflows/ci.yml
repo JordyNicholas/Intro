@@ -95,11 +95,38 @@ jobs:
             console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
           '
 
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright.outputs.version }}
+
       - name: Install Playwright browser
         run: bunx playwright install chromium --with-deps
 
       - name: Component tests
-        run: bun run test:component -- --run
+        run: |
+          set -euo pipefail
+          bun run test:component -- --run --reporter=default --reporter=json --outputFile="${RUNNER_TEMP}/vitest-component.json"
+          bun --eval '
+            const report = await Bun.file(`${process.env.RUNNER_TEMP}/vitest-component.json`).json();
+            const tests = report.numTotalTests;
+            const files = Array.isArray(report.testResults) ? report.testResults.length : NaN;
+            const skipped = (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0);
+            if (typeof tests !== "number" || !Number.isFinite(files)) {
+              throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
+            }
+            if (tests < 1 || files < 1 || skipped !== 0) {
+              throw new Error(
+                `component inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=1 file, >=1 test, 0 skipped)`
+              );
+            }
+            console.log(`component inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
+          '
 
   build:
     name: build
@@ -129,6 +156,16 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright.outputs.version }}
 
       - name: Install Playwright browser
         run: bunx playwright install chromium --with-deps

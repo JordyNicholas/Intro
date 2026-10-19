@@ -21,9 +21,8 @@ describe('Q-F0-4 axe route inventory', () => {
 	it('lists every document +page.svelte exactly once', () => {
 		const pages = listFiles(join(root, 'src/routes'), (name) => name === '+page.svelte');
 		const listed = AXE_PAGE_ROUTES.map((route) => route.file).sort();
-		expect(listed).toEqual([...listed].sort());
 		expect(new Set(listed).size).toBe(listed.length);
-		expect(pages.sort()).toEqual([...listed].sort());
+		expect(pages.sort()).toEqual(listed);
 	});
 
 	it('keeps unique follow-up ids on axe exceptions', () => {
