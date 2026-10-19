@@ -88,6 +88,19 @@ genérico `rule` → `outline-variant` também falha.
 O CSS gerado ainda **não** é importado: o teste passa hoje e protege o U-F2-2
 (aliases). App, `uno.config.ts` e aliases **não** mudam neste item.
 
+O lint cobre também `color-mix(…outline-variant…)` em `border`/`outline`, classes
+Uno arbitrárias `border-[…]` / `ring-[…]` / `outline-[…]`, `box-shadow` como anel
+de foco, `style:border-color`, `style.borderColor`, `stroke` SVG e variável
+intermediária (`--rule: var(--md-sys-color-outline-variant)` usada em borda).
+Allowlist: arquivo + seletor + token **exatos** (não substring da linha).
+
+**ThemeToggle** (`src/lib/components/studio/ThemeToggle.svelte` L121):
+`border: color-mix(… var(--rule) …)` num `<button>`. Hoje `--rule` ainda é hex
+em `src/app.css`, então o lint **não aponta**. Não entra na allowlist
+decorativa: é borda funcional. Quando U-F2-2 mapear `--rule` →
+`outline-variant`, este uso passa a falhar e deve ir para `outline` (já na
+tabela abaixo). App intocado.
+
 ### Reclassificação proposta do `--rule` atual
 
 Não muda o app. Quando U-F2-2 mapear tokens, `--rule` **não** deve ir inteiro
