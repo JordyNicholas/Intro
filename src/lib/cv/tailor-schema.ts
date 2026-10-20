@@ -130,60 +130,52 @@ export function parseTailorCvLlm(
 	};
 }
 
-function pushHistory(entries: HistoryEntry[], sourceRef: string, ...parts: (string | undefined)[]) {
-	const text = parts
-		.map((p) => (p ?? '').trim())
-		.filter(Boolean)
-		.join(' ');
+function pushField(entries: HistoryEntry[], sourceRef: string, value: string | undefined) {
+	const text = (value ?? '').trim();
 	if (!text) return;
 	entries.push({ sourceRef, text, folded: foldLower(text) });
 }
 
-/** Stable paths into the candidate profile (`experience[2]`, `skills[0]`, …). */
+/** One field per entry (skill, bullet, title, company) — never a joined bag of tokens. */
 export function candidateHistory(profile: Profile): HistoryEntry[] {
 	const entries: HistoryEntry[] = [];
 	const id = profile.identity;
-	pushHistory(entries, 'identity', id.fullName, id.headline, id.location, id.email, id.phone);
-	if (profile.summary) pushHistory(entries, 'summary', profile.summary);
+	pushField(entries, 'identity', id.fullName);
+	pushField(entries, 'identity', id.headline);
+	pushField(entries, 'identity', id.location);
+	pushField(entries, 'identity', id.email);
+	pushField(entries, 'identity', id.phone);
+	pushField(entries, 'summary', profile.summary);
 	profile.experience.forEach((item, i) => {
-		pushHistory(
-			entries,
-			`experience[${i}]`,
-			item.title,
-			item.company,
-			item.start,
-			item.end,
-			item.location,
-			...item.bullets
-		);
+		const ref = `experience[${i}]`;
+		pushField(entries, ref, item.title);
+		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		pushField(entries, ref, item.location);
+		for (const bullet of item.bullets) pushField(entries, ref, bullet);
 	});
 	(profile.leadership ?? []).forEach((item, i) => {
-		pushHistory(
-			entries,
-			`leadership[${i}]`,
-			item.title,
-			item.company,
-			item.start,
-			item.end,
-			...item.bullets
-		);
+		const ref = `leadership[${i}]`;
+		pushField(entries, ref, item.title);
+		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		for (const bullet of item.bullets) pushField(entries, ref, bullet);
 	});
 	profile.education.forEach((item, i) => {
-		pushHistory(
-			entries,
-			`education[${i}]`,
-			item.school,
-			item.degree,
-			item.start,
-			item.end,
-			...item.details
-		);
+		const ref = `education[${i}]`;
+		pushField(entries, ref, item.school);
+		pushField(entries, ref, item.degree);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		for (const detail of item.details) pushField(entries, ref, detail);
 	});
-	profile.skills.forEach((skill, i) => pushHistory(entries, `skills[${i}]`, skill));
-	profile.languages.forEach((lang, i) => pushHistory(entries, `languages[${i}]`, lang));
-	profile.links.forEach((link, i) => pushHistory(entries, `links[${i}]`, link));
+	profile.skills.forEach((skill, i) => pushField(entries, `skills[${i}]`, skill));
+	profile.languages.forEach((lang, i) => pushField(entries, `languages[${i}]`, lang));
+	profile.links.forEach((link, i) => pushField(entries, `links[${i}]`, link));
 	(profile.certifications ?? []).forEach((cert, i) =>
-		pushHistory(entries, `certifications[${i}]`, cert)
+		pushField(entries, `certifications[${i}]`, cert)
 	);
 	return entries;
 }
@@ -197,10 +189,12 @@ function historyTokens(text: string): string[] {
 		.filter((token) => token.length >= 2);
 }
 
-function containsAllTokens(haystack: readonly string[], needles: readonly string[]): boolean {
-	if (!needles.length) return false;
-	const set = new Set(haystack);
-	return needles.every((token) => set.has(token));
+function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
+	if (!needles.length || needles.length > haystack.length) return false;
+	for (let i = 0; i <= haystack.length - needles.length; i++) {
+		if (needles.every((token, offset) => haystack[i + offset] === token)) return true;
+	}
+	return false;
 }
 
 export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
@@ -208,16 +202,16 @@ export function historySupports(text: string, history: HistoryEntry[]): HistoryE
 	if (!claimTokens.length) return undefined;
 
 	const contained = history.find((entry) =>
-		containsAllTokens(historyTokens(entry.text), claimTokens)
+		hasConsecutiveTokens(historyTokens(entry.text), claimTokens)
 	);
 	if (contained) return contained;
 
-	// Longer claims may wrap a history fact plus extra wording; still whole-token.
+	// Wrap extra wording only around a 2+ word history field in the same span.
 	if (claimTokens.join('').length < 24) return undefined;
 	return history.find((entry) => {
 		const histTokens = historyTokens(entry.text);
-		if (!histTokens.length) return false;
-		return containsAllTokens(claimTokens, histTokens);
+		if (histTokens.length < 2) return false;
+		return hasConsecutiveTokens(claimTokens, histTokens);
 	});
 }
 
@@ -279,13 +273,16 @@ export function auditTailorSections(input: {
 			if (!key || seen.has(key)) return;
 			seen.add(key);
 			const match = historySupports(claim.text, history);
-			const supported = Boolean(match);
+			const jdLeak = terms.some(
+				(term) => contentHasTerm(claim.text, term) && !historySupports(term, history)
+			);
+			const supported = Boolean(match) && !jdLeak;
 			const next: TailorClaim = {
 				text: claim.text,
 				supported,
 				span: input.repaired ? null : (claim.span ?? undefined)
 			};
-			if (match) next.sourceRef = match.sourceRef;
+			if (supported && match) next.sourceRef = match.sourceRef;
 			claims.push(next);
 			if (!supported) {
 				warnings.push({

@@ -106,6 +106,42 @@ describe('historySupports', () => {
 			'experience[0]'
 		);
 	});
+
+	it('does not match Machine Learning from machine and learning in different bullets', () => {
+		const scattered = candidateHistory(
+			emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Platform Engineer',
+						company: 'Acme Cloud',
+						bullets: ['Scaled the machine cluster', 'Wrote learning docs']
+					}
+				]
+			})
+		);
+		expect(historySupports('Machine Learning', scattered)).toBeUndefined();
+	});
+
+	it('does not match Data Engineer from Platform Engineer plus data pipelines', () => {
+		const mixed = candidateHistory(
+			emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Platform Engineer',
+						company: 'Acme Cloud',
+						bullets: ['Built data pipelines']
+					}
+				]
+			})
+		);
+		expect(historySupports('Data Engineer', mixed)).toBeUndefined();
+	});
+
+	it('does not treat a long phrase as supported just because it mentions one real skill', () => {
+		expect(historySupports('Expert in Kubernetes and TypeScript', history)).toBeUndefined();
+	});
 });
 
 describe('auditTailorSections', () => {
@@ -134,6 +170,80 @@ describe('auditTailorSections', () => {
 		expect(warnings.some((w) => w.kind === 'unsupported_claim' && w.sectionId === 'skills')).toBe(
 			true
 		);
+	});
+
+	it('warns when Machine Learning is assembled from scattered bullets', () => {
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'Machine Learning',
+					claims: [{ text: 'Machine Learning', supported: true }]
+				}
+			],
+			profile: emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Platform Engineer',
+						bullets: ['Scaled the machine cluster', 'Wrote learning docs']
+					}
+				]
+			})
+		});
+		expect(sections[0]?.claims.find((c) => /machine learning/i.test(c.text))?.supported).toBe(
+			false
+		);
+		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('warns when Data Engineer is assembled from title plus another bullet', () => {
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'Data Engineer',
+					claims: [{ text: 'Data Engineer', supported: true }]
+				}
+			],
+			profile: emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Platform Engineer',
+						bullets: ['Built data pipelines']
+					}
+				]
+			})
+		});
+		expect(sections[0]?.claims.find((c) => /data engineer/i.test(c.text))?.supported).toBe(false);
+		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('warns when a long phrase names Kubernetes plus a real skill', () => {
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'Expert in Kubernetes and TypeScript',
+					claims: [{ text: 'Expert in Kubernetes and TypeScript', supported: true }]
+				}
+			],
+			profile,
+			jobSpec: {
+				keywords: ['kubernetes'],
+				mustHave: ['Kubernetes'],
+				excerpt: 'Requirements:\n- Kubernetes'
+			}
+		});
+		expect(
+			sections[0]?.claims.find((c) => /kubernetes/i.test(c.text) && /typescript/i.test(c.text))
+				?.supported
+		).toBe(false);
+		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
 	});
 
 	it('nulls spans after a repair', () => {
