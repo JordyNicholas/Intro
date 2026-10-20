@@ -174,4 +174,41 @@ describe('axe helper', () => {
 		expect(failing).toEqual([]);
 		expect(orphanSelectors).toEqual([]);
 	});
+
+	it('matches CSS classes as whole tokens', () => {
+		const cell = '[data-harness-cell="chip-btn--error--dark"]';
+		expect(axeTargetMatches(`${cell} > button.chip-btn`, `${cell} .chip-btn`)).toBe(true);
+		expect(axeTargetMatches(`${cell} > button.chip-btn-active`, `${cell} .chip-btn`)).toBe(false);
+	});
+
+	it('allows at most one node per exception selector', () => {
+		const selector =
+			'[data-harness-cell="template-picker--default--light"] .template-preview--interactive';
+		const exceptions: AxeException[] = [
+			{
+				id: 'QA-AXE-002',
+				ruleId: 'label-content-name-mismatch',
+				routeId: 'HarnessGrid',
+				selector,
+				reason: 'one node only'
+			}
+		];
+		const first =
+			'div[data-harness-cell="template-picker--default--light"] > button.template-preview--interactive';
+		const second =
+			'div[data-harness-cell="template-picker--default--light"] > button.template-preview--interactive.extra';
+		const { failing, allowed } = partitionAxeViolations(
+			[
+				violation({
+					id: 'label-content-name-mismatch',
+					impact: 'serious',
+					targets: [first, second]
+				})
+			],
+			exceptions,
+			{ routeId: 'HarnessGrid' }
+		);
+		expect(allowed[0]?.nodes.map((item) => item.target)).toEqual([[first]]);
+		expect(failing[0]?.nodes.map((item) => item.target)).toEqual([[second]]);
+	});
 });

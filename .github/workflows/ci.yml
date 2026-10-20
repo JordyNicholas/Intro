@@ -87,9 +87,9 @@ jobs:
             if (typeof tests !== "number" || !Number.isFinite(files)) {
               throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
             }
-            if (tests < 386 || files < 76 || skipped !== 0) {
+            if (tests < 390 || files < 76 || skipped !== 0) {
               throw new Error(
-                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=76 files, >=386 tests, 0 skipped)`
+                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=76 files, >=390 tests, 0 skipped)`
               );
             }
             console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
@@ -186,3 +186,27 @@ jobs:
           name: playwright-report
           path: playwright-report
           if-no-files-found: ignore
+
+      - name: Upload Playwright test-results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results
+          if-no-files-found: ignore
+
+      - name: Harness contact sheet
+        if: always() && !cancelled()
+        run: bun run test:e2e:visual:sheet
+
+      - name: Upload harness contact sheet
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-contact-sheet
+          path: |
+            e2e/harness-visual-contact-sheet.png
+            e2e/harness-visual.spec.ts-snapshots/theme-toggle--default--light-linux.png
+            e2e/harness-visual.spec.ts-snapshots/theme-toggle--default--dark-linux.png
+            e2e/harness-visual.spec.ts-snapshots/theme-toggle--default--paper-sheet-linux.png
+          if-no-files-found: warn

@@ -82,14 +82,25 @@ Playwright settings (spec + `playwright.config.ts`):
 - `document.fonts.ready` after load (Newsreader Variable from `@fontsource-variable/newsreader`, no network)
 - non-localhost requests aborted
 - snapshot path `{arg}-{platform}{ext}` under `e2e/harness-visual.spec.ts-snapshots/` (Linux only; other OS skip)
+- `expect.soft` in the 144-cell loop so one mismatch still reports the rest
 
-**Tolerance:** `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 320×200 cell is 64 000 pixels; 0.2% is ~128 pixels. A real color or padding change fails — the negative test paints `btn-primary--default--light` magenta and pads it, and expects a mismatch.
+**Tolerance (two knobs):**
 
-Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, now pinned to `ubuntu-24.04`). There is no Docker in this environment; the official Playwright image (`mcr.microsoft.com/playwright:v1.63.0-noble`) is the fallback if a future runner drifts.
+- `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 320×200 cell is 64 000 pixels; 0.2% is ~128 pixels.
+- `threshold: 0.1` (pixelmatch YIQ, per pixel). Playwright’s default is `0.2`, which treats `#1e4d6b` → `#3a6a8a` as the same color (QA #91). `0.1` is the top of the 0.05–0.1 band that fails that token shift without counting Newsreader fringe as a full-pixel change. Do not raise it if a cell oscillates — investigate the render.
+
+A real color or padding change must fail. The negative test applies two subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
+
+1. `--accent: #3a6a8a` on `btn-primary--default--light`
+2. `+1px` padding on `.chip-btn` in `chip-btn--default--light` (`1px calc(0.75rem + 1px)`)
+
+Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, pinned to `ubuntu-24.04`). If a machine is not Ubuntu 24.04, regenerate inside `mcr.microsoft.com/playwright:v1.63.0-noble`.
+
+`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8×18 grid of the 144 Linux PNGs). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
 
 ### Atualizar a baseline
 
-1. On Linux (Ubuntu 24.04, or the Playwright 1.63 image):
+1. On Linux (Ubuntu 24.04, or `mcr.microsoft.com/playwright:v1.63.0-noble`):
 
 ```bash
 bun run test:e2e:visual:update
@@ -158,4 +169,4 @@ bun run test:e2e:visual
 1. Route is 404 when `!dev`.
 2. Every matrix cell is in the document with the data-attributes above.
 3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
-4. 144 Linux PNGs match; a color/padding mutation on `btn-primary--default--light` fails.
+4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light` and +1px padding on `chip-btn--default--light` fail with a pixel-diff (not a missing snapshot).

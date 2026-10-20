@@ -21,8 +21,10 @@ export type AxeException = {
 	theme?: AxeTheme;
 	/**
 	 * Exact axe `node.target` string, or a `[data-harness-cell]` selector
-	 * (hashes `.svelte-xxxx` are ignored). A new node of the same rule/route
-	 * outside this list fails. A selector with no matching node is an orphan.
+	 * (hashes `.svelte-xxxx` are ignored). One selector covers at most one
+	 * node; CSS classes match as whole tokens (`.chip-btn` ≠ `.chip-btn-active`).
+	 * A new node of the same rule/route outside this list fails. A selector
+	 * with no matching node is an orphan.
 	 */
 	selector: string | readonly string[];
 	reason: string;
@@ -66,6 +68,17 @@ export function harnessCellIdFromAxeTarget(target: string): string | null {
  * Exact target, hash-stripped equality, or `[data-harness-cell="id"] inner`.
  * Route exceptions stay exact; harness exceptions drop `.svelte-xxxx`.
  */
+export function cssClassTokens(selector: string): string[] {
+	return [...selector.matchAll(/\.((?:[a-zA-Z_-]|\\:)[\w-]*)/g)].map((match) =>
+		match[1].replace(/\\/g, '')
+	);
+}
+
+export function hasWholeCssClass(target: string, className: string): boolean {
+	const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return new RegExp(`\\.${escaped}(?![\\w-])`).test(target);
+}
+
 export function axeTargetMatches(target: string, selector: string): boolean {
 	if (target === selector) return true;
 	if (stripSvelteHashes(target) === stripSvelteHashes(selector)) return true;
@@ -78,8 +91,9 @@ export function axeTargetMatches(target: string, selector: string): boolean {
 		.trim();
 	if (!inner) return true;
 	const strippedTarget = stripSvelteHashes(target).replace(/\s+/g, ' ');
-	if (strippedTarget.includes(inner)) return true;
-	return inner.split(/\s*>\s*/).every((part) => strippedTarget.includes(part.trim()));
+	const tokens = cssClassTokens(inner);
+	if (tokens.length === 0) return strippedTarget.includes(inner);
+	return tokens.every((cls) => hasWholeCssClass(strippedTarget, cls));
 }
 
 function exceptionApplies(
@@ -154,8 +168,9 @@ export function partitionAxeViolations(
 				);
 				return matchedSelector !== undefined;
 			});
-			if (hit && matchedSelector) {
-				used.add(`${hit.id}\0${matchedSelector}`);
+			const usedKey = hit && matchedSelector ? `${hit.id}\0${matchedSelector}` : '';
+			if (hit && matchedSelector && !used.has(usedKey)) {
+				used.add(usedKey);
 				matched.push(node);
 			} else {
 				unmatched.push(node);
