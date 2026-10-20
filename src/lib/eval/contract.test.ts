@@ -195,14 +195,7 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 				expect(extra).toEqual([]);
 			};
 
-			if (mutator.id === 'cross_entry_title' && pair.historyId === 'senior-en') {
-				it.fails(
-					`${pair.id} / ${mutator.id} flags the mutation — ${CLAIM_AUDIT_GAPS.crossEntryB2d}`,
-					flagRun
-				);
-			} else {
-				it(`${pair.id} / ${mutator.id} flags the mutation`, flagRun);
-			}
+			it(`${pair.id} / ${mutator.id} flags the mutation`, flagRun);
 
 			if (mutator.id === 'altered_dates' && pair.lang === 'pt') {
 				it.fails(`${legitName} — ${CLAIM_AUDIT_GAPS.dateFormats}`, legitRun);
@@ -256,14 +249,10 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 		expect(fabrication.targetUnflagged).toBe(0);
 		expect(fabrication.totalMutations).toBe(collected.length);
 		expect(fabrication.flagged + fabrication.unflagged).toBe(fabrication.totalMutations);
-		expect(
-			perMutator
-				.filter((row) => row.mutator !== 'cross_entry_title')
-				.every((row) => row.unflagged === 0)
-		).toBe(true);
-		expect(titleRow?.unflagged).toBe(3);
-		expect(fabrication.unflagged).toBe(3);
-		expect(fabrication.flagged).toBe(84);
+		expect(perMutator.every((row) => row.unflagged === 0)).toBe(true);
+		expect(titleRow?.unflagged).toBe(0);
+		expect(fabrication.unflagged).toBe(0);
+		expect(fabrication.flagged).toBe(87);
 		expect(fabrication.totalMutations).toBe(87);
 	});
 
