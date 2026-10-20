@@ -270,7 +270,14 @@ describe('tailorLetter', () => {
 				errorCode: 'model_not_found'
 			},
 			{ error: Object.assign(new Error('x'), { code: 'unreachable' }), errorCode: 'unreachable' },
-			{ error: Object.assign(new Error('x'), { code: 'invalid_json' }), errorCode: 'invalid_json' },
+			{
+				error: Object.assign(new Error('x'), { code: 'schema_invalid' }),
+				errorCode: 'schema_invalid'
+			},
+			{
+				error: Object.assign(new Error('x'), { code: 'invalid_json' }),
+				errorCode: 'schema_invalid'
+			},
 			{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }), errorCode: 'aborted' },
 			{ error: Object.assign(new Error('429'), { status: 429 }), errorCode: 'rate_limited' },
 			{ error: new Error('x'), errorCode: 'unknown' }

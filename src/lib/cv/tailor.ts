@@ -12,23 +12,42 @@ import {
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
 } from '$lib/ai/allowlist';
+import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
 	buildCvHtml,
-	type BuildCvInput
+	type BuildCvInput,
+	type CvDraftSection
 } from './build';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { buildJobSpec } from '$lib/job/job-spec';
+import {
+	appendUnsupportedClaims,
+	auditTailorSections,
+	parseTailorCvLlm,
+	sectionsFromDraft,
+	tailorCvStage,
+	tailorStatus,
+	unsupportedFromRevertedLlm,
+	type GenerationStage,
+	type GenerationStatus,
+	type GenerationWarning,
+	type TailorSection
+} from './tailor-schema';
+
+export type { GenerationStage, GenerationStatus, GenerationWarning, TailorSection };
+export type { TailorClaim } from './tailor-schema';
 
 export type TailorCvInput = BuildCvInput & {
 	approvedFacts?: CompanyFact[];
 	companyFacts?: CompanyFact[];
 	companyBriefing?: CompanyBriefing | null;
 	userNotes?: string;
+	signal?: AbortSignal;
 };
 
 export type TailorCvResult = {
@@ -40,7 +59,32 @@ export type TailorCvResult = {
 	fallbackReason?: TailorFallbackReason;
 	errorCode?: GenerationErrorCode;
 	trace?: GenerationTrace;
+	sections: TailorSection[];
+	status: GenerationStatus;
+	stages: GenerationStage[];
 };
+
+function envelope(
+	base: Omit<TailorCvResult, 'sections' | 'status' | 'stages'>,
+	input: {
+		sections: TailorSection[];
+		source: 'llm' | 'fallback';
+		state: GenerationStage['state'];
+		warnings?: GenerationWarning[];
+		errorCode?: GenerationErrorCode;
+	}
+): TailorCvResult {
+	return {
+		...base,
+		sections: input.sections,
+		status: tailorStatus({
+			source: input.source,
+			code: input.errorCode ?? base.errorCode ?? null,
+			warnings: input.warnings
+		}),
+		stages: tailorCvStage(input.state, input.errorCode ?? base.errorCode)
+	};
+}
 
 /**
  * Prefer LLM-tailored CV when a provider is ready; fall back to deterministic HTML.
@@ -55,6 +99,7 @@ export async function tailorCv(
 	const deterministic = buildCvHtml(sanitized);
 	const draft = buildCvDraftForPrompt(sanitized);
 	const lang = draft.lang;
+	const draftSections = sectionsFromDraft(draft.sections);
 
 	const job: JobTarget = input.job ?? {
 		source: 'paste',
@@ -81,15 +126,23 @@ export async function tailorCv(
 			provider
 		));
 
+	const fallbackBase = {
+		html: deterministic,
+		via: 'deterministic' as const,
+		templateId: template.id,
+		lang,
+		companyBriefing
+	};
+
 	if (!provider) {
-		return {
-			html: deterministic,
-			via: 'deterministic',
-			templateId: template.id,
-			lang,
-			companyBriefing,
-			fallbackReason: 'no_provider'
-		};
+		return envelope(
+			{ ...fallbackBase, fallbackReason: 'no_provider' },
+			{
+				sections: draftSections,
+				source: 'fallback',
+				state: 'fallback'
+			}
+		);
 	}
 
 	const claims = allowlistFromProfileJobFacts({
@@ -132,26 +185,27 @@ export async function tailorCv(
 		promptVersion = built.version;
 		promptHash = built.hash;
 
-		const result = await provider.completeJson<{
-			headerLines?: string[];
-			sections?: { id?: string; body?: string }[];
-		}>({
-			messages: built.messages,
-			schema: built.schema,
-			timeoutMs: 60_000
-		});
+		const { value, repaired } = await completeWithSchemaRepair(
+			provider,
+			{
+				messages: built.messages,
+				schema: built.schema,
+				timeoutMs: 60_000,
+				signal: input.signal
+			},
+			parseTailorCvLlm
+		);
 
-		const headerLines = (result.headerLines ?? [])
-			.map((l) => l.trim())
-			.filter(Boolean)
-			.slice(0, 6);
-		const sections = (result.sections ?? [])
+		const headerLines = value.headerLines.slice(0, 6);
+		const llmSections = value.sections
+			.filter((s) => s.content.length > 8)
+			.slice(0, 12)
 			.map((s) => ({
-				id: String(s.id ?? '').trim(),
-				body: String(s.body ?? '').trim()
-			}))
-			.filter((s) => s.id && s.body.length > 8)
-			.slice(0, 12);
+				id: s.id,
+				title: s.title,
+				body: s.content,
+				claims: s.claims
+			}));
 
 		const latencyMs = Math.max(0, Date.now() - startedAt);
 		const traceBase = {
@@ -162,44 +216,99 @@ export async function tailorCv(
 			latencyMs
 		};
 
-		if (headerLines.length < 1 || sections.length < 1) {
-			return {
-				html: deterministic,
-				via: 'deterministic',
-				templateId: template.id,
-				lang,
-				companyBriefing,
-				fallbackReason: 'incomplete',
-				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'incomplete' }
-			};
+		const warnings: GenerationWarning[] = [];
+		if (repaired) {
+			warnings.push({
+				kind: 'schema_repaired',
+				message: 'LLM output was repaired once to match the tailor_cv schema.'
+			});
+		}
+		if (
+			value.headerLines.length > 6 ||
+			value.sections.filter((s) => s.content.length > 8).length > 12
+		) {
+			warnings.push({
+				kind: 'truncated',
+				message: 'Tailor output was truncated to the section and header limits.'
+			});
+		}
+
+		if (headerLines.length < 1 || llmSections.length < 1) {
+			return envelope(
+				{
+					...fallbackBase,
+					fallbackReason: 'incomplete',
+					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'incomplete' }
+				},
+				{ sections: draftSections, source: 'fallback', state: 'fallback', warnings }
+			);
 		}
 
 		const headerGrounded = headerLines.every((l) => textLooksGrounded(l, claims, vocab));
 		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
-		const merged = keepDraftSectionsWhenUngrounded(draft.sections, sections, claims, vocab);
+		const llmById = new Map(llmSections.map((s) => [s.id, s]));
+		const draftById = new Map<string, CvDraftSection>(draft.sections.map((s) => [s.id, s]));
+		const llmAudit = auditTailorSections({
+			sections: llmSections.map((section) => ({
+				id: section.id,
+				title: (section.title || draftById.get(section.id)?.heading || section.id).trim(),
+				content: section.body,
+				claims: section.claims
+			})),
+			profile: sanitized.profile,
+			jobSpec,
+			repaired
+		});
+		const merged = keepDraftSectionsWhenUngrounded(
+			draft.sections,
+			llmSections.map((s) => ({ id: s.id, body: s.body })),
+			claims,
+			vocab
+		);
+		const revertedIds = new Set<string>();
+		for (const section of merged) {
+			if (section.source === 'draft') revertedIds.add(section.id);
+		}
+		for (const section of llmAudit.sections) {
+			if (!merged.some((item) => item.id === section.id && item.source === 'llm')) {
+				revertedIds.add(section.id);
+			}
+		}
+		const revertedAudit = unsupportedFromRevertedLlm(llmAudit, revertedIds);
+
 		if (safeHeader.length < 1 || merged.length < 1) {
-			return {
-				html: deterministic,
-				via: 'deterministic',
-				templateId: template.id,
-				lang,
-				companyBriefing,
-				fallbackReason: 'ungrounded',
-				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
-			};
+			return envelope(
+				{
+					...fallbackBase,
+					fallbackReason: 'ungrounded',
+					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
+				},
+				{
+					sections: draftSections,
+					source: 'fallback',
+					state: 'fallback',
+					warnings: [...warnings, ...revertedAudit.warnings]
+				}
+			);
 		}
 
 		const usedLlm = headerGrounded || merged.some((section) => section.source === 'llm');
 		if (!usedLlm) {
-			return {
-				html: deterministic,
-				via: 'deterministic',
-				templateId: template.id,
-				lang,
-				companyBriefing,
-				fallbackReason: 'ungrounded',
-				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
-			};
+			return envelope(
+				{
+					...fallbackBase,
+					fallbackReason: 'ungrounded',
+					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
+				},
+				{
+					sections: draftSections.map((section) =>
+						appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
+					),
+					source: 'fallback',
+					state: 'fallback',
+					warnings: [...warnings, ...revertedAudit.warnings]
+				}
+			);
 		}
 
 		const html = assembleCvHtmlFromTailored({
@@ -209,37 +318,69 @@ export async function tailorCv(
 			sections: merged
 		});
 
-		return {
-			html,
-			via: 'llm',
-			templateId: template.id,
-			lang,
-			companyBriefing,
-			trace: { ...traceBase, via: 'llm' }
-		};
+		const structured = auditTailorSections({
+			sections: merged.map((section) => {
+				const llm = llmById.get(section.id);
+				const prior = draftById.get(section.id);
+				return {
+					id: section.id,
+					title: (llm?.title || prior?.heading || section.id).trim(),
+					content: section.body,
+					claims: section.source === 'llm' ? (llm?.claims ?? []) : []
+				};
+			}),
+			profile: sanitized.profile,
+			jobSpec,
+			repaired
+		});
+		warnings.push(...structured.warnings, ...revertedAudit.warnings);
+		structured.sections = structured.sections.map((section) =>
+			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
+		);
+
+		return envelope(
+			{
+				html,
+				via: 'llm',
+				templateId: template.id,
+				lang,
+				companyBriefing,
+				trace: { ...traceBase, via: 'llm' }
+			},
+			{
+				sections: structured.sections,
+				source: 'llm',
+				state: 'ok',
+				warnings
+			}
+		);
 	} catch (err) {
 		const errorCode = errorCodeFrom(err);
-		return {
-			html: deterministic,
-			via: 'deterministic',
-			templateId: template.id,
-			lang,
-			companyBriefing,
-			fallbackReason: 'error',
-			errorCode,
-			trace:
-				promptVersion && promptHash
-					? {
-							step: 'tailor_cv',
-							promptVersion,
-							promptHash,
-							providerId: provider.id,
-							latencyMs: Math.max(0, Date.now() - startedAt),
-							via: 'deterministic',
-							fallbackReason: 'error',
-							errorCode
-						}
-					: undefined
-		};
+		return envelope(
+			{
+				...fallbackBase,
+				fallbackReason: 'error',
+				errorCode,
+				trace:
+					promptVersion && promptHash
+						? {
+								step: 'tailor_cv',
+								promptVersion,
+								promptHash,
+								providerId: provider.id,
+								latencyMs: Math.max(0, Date.now() - startedAt),
+								via: 'deterministic',
+								fallbackReason: 'error',
+								errorCode
+							}
+						: undefined
+			},
+			{
+				sections: draftSections,
+				source: 'fallback',
+				state: 'error',
+				errorCode
+			}
+		);
 	}
 }

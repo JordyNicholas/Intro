@@ -8,7 +8,7 @@ export function extractJson(text: string): unknown {
 	const end = candidate.lastIndexOf('}');
 	if (start === -1 || end === -1 || end < start) {
 		throw Object.assign(new Error('Model response did not contain JSON.'), {
-			code: 'invalid_json',
+			code: 'schema_invalid',
 			rawText: trimmed
 		});
 	}
@@ -16,7 +16,7 @@ export function extractJson(text: string): unknown {
 		return JSON.parse(candidate.slice(start, end + 1));
 	} catch {
 		throw Object.assign(new Error('Model response was not valid JSON.'), {
-			code: 'invalid_json',
+			code: 'schema_invalid',
 			rawText: trimmed
 		});
 	}
@@ -57,18 +57,33 @@ export function mapHttpError(
 
 export function withTimeout<T>(
 	timeoutMs: number,
-	run: (signal: AbortSignal) => Promise<T>
+	run: (signal: AbortSignal) => Promise<T>,
+	external?: AbortSignal
 ): Promise<T> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	const onExternalAbort = () => controller.abort();
+	if (external) {
+		if (external.aborted) controller.abort();
+		else external.addEventListener('abort', onExternalAbort, { once: true });
+	}
 	return run(controller.signal)
 		.catch((error) => {
 			if (error instanceof Error && error.name === 'AbortError') {
+				if (external?.aborted) {
+					throw Object.assign(new Error('The operation was aborted.'), {
+						name: 'AbortError',
+						code: 'aborted'
+					});
+				}
 				throw Object.assign(new Error(`Timed out after ${timeoutMs}ms.`), {
 					code: 'timeout'
 				});
 			}
 			throw error;
 		})
-		.finally(() => clearTimeout(timer));
+		.finally(() => {
+			clearTimeout(timer);
+			external?.removeEventListener('abort', onExternalAbort);
+		});
 }

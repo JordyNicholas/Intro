@@ -1,12 +1,15 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 
-function isInvalidJson(error: unknown): error is Error & { code?: string; rawText?: string } {
-	return error instanceof Error && (error as Error & { code?: string }).code === 'invalid_json';
+function isRepairableJson(error: unknown): error is Error & { code?: string; rawText?: string } {
+	if (!(error instanceof Error)) return false;
+	const code = (error as Error & { code?: string }).code;
+	return code === 'schema_invalid' || code === 'invalid_json';
 }
 
 /**
- * One repair retry when the first `completeJson` fails with `invalid_json`.
+ * One repair retry when the first `completeJson` fails to parse as JSON.
  * Wraps any provider so callers get a second chance without per-adapter duplication.
+ * Skipped when the caller already owns a single repair (`skipRepair`).
  */
 export function withJsonRepair(provider: LlmProvider): LlmProvider {
 	return {
@@ -15,7 +18,7 @@ export function withJsonRepair(provider: LlmProvider): LlmProvider {
 			try {
 				return await provider.completeJson<T>(input);
 			} catch (error) {
-				if (!isInvalidJson(error)) throw error;
+				if (input.skipRepair || !isRepairableJson(error)) throw error;
 				const raw = error.rawText?.trim();
 				const repairUser = [
 					'Your previous response was not valid JSON.',

@@ -32,6 +32,7 @@ export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
 	companyFacts?: CompanyFact[];
 	userNotes?: string;
+	signal?: AbortSignal;
 };
 
 export type TailorLetterResult = BuiltLetter & {
@@ -130,7 +131,8 @@ export async function tailorLetter(
 		const result = await provider.completeJson<{ paragraphs?: string[] }>({
 			messages: built.messages,
 			schema: built.schema,
-			timeoutMs: 45_000
+			timeoutMs: 45_000,
+			signal: input.signal
 		});
 
 		const paragraphs = (result.paragraphs ?? [])

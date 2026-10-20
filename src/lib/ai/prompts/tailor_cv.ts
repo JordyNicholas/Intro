@@ -32,7 +32,7 @@ export type TailorCvContext = {
 
 export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 	step: 'tailor_cv',
-	version: '1',
+	version: '2',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a CV for this specific application.',
@@ -45,8 +45,10 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		'Keep each bullet as one complete sentence on a single "- " line; do not soft-wrap mid-bullet across lines.',
 		'Use formal professional wording. Keep the template section order.',
 		'Do not add empty sections. Do not invent metrics or employers.',
-		'Return JSON: { "headerLines": string[], "sections": [{ "id": string, "body": string }] }.',
-		'Section bodies are plain text; use newlines between roles and "- " for bullets.'
+		'Return JSON: { "headerLines": string[], "sections": [{ "id": string, "title": string, "content": string, "claims": [{ "text": string, "supported": boolean, "sourceRef"?: string, "span"?: { "start": number, "end": number } | null }] }] }.',
+		'content is markdown. Use newlines between roles and "- " for bullets.',
+		'sourceRef is a stable path into the candidate history (experience[2], skills[0]). Never mark a job-required skill as supported unless it appears in that history.',
+		'A legacy "body" string is accepted as an alias for content.'
 	].join(' '),
 	schema: {
 		type: 'object',
@@ -58,9 +60,36 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 					type: 'object',
 					properties: {
 						id: { type: 'string' },
-						body: { type: 'string' }
+						title: { type: 'string' },
+						content: { type: 'string' },
+						body: { type: 'string' },
+						claims: {
+							type: 'array',
+							items: {
+								type: 'object',
+								properties: {
+									text: { type: 'string' },
+									supported: { type: 'boolean' },
+									sourceRef: { type: 'string' },
+									span: {
+										anyOf: [
+											{
+												type: 'object',
+												properties: {
+													start: { type: 'integer' },
+													end: { type: 'integer' }
+												},
+												required: ['start', 'end']
+											},
+											{ type: 'null' }
+										]
+									}
+								},
+								required: ['text', 'supported']
+							}
+						}
 					},
-					required: ['id', 'body']
+					required: ['id']
 				}
 			}
 		},

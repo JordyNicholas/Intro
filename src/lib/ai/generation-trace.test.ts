@@ -6,7 +6,7 @@ const CODES: GenerationErrorCode[] = [
 	'unauthorized',
 	'model_not_found',
 	'unreachable',
-	'invalid_json',
+	'schema_invalid',
 	'aborted',
 	'rate_limited',
 	'unknown'
@@ -17,6 +17,12 @@ describe('errorCodeFrom', () => {
 		for (const code of CODES) {
 			expect(errorCodeFrom(Object.assign(new Error('x'), { code }))).toBe(code);
 		}
+	});
+
+	it('remaps provider invalid_json onto schema_invalid', () => {
+		expect(errorCodeFrom(Object.assign(new Error('x'), { code: 'invalid_json' }))).toBe(
+			'schema_invalid'
+		);
 	});
 
 	it('maps AbortError by name to aborted', () => {

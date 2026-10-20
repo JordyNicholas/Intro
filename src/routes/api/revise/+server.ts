@@ -72,7 +72,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			selectedText,
 			surroundingText: body.surroundingText,
 			templateId: application.templateId,
-			letterTemplateId: application.letterTemplateId
+			letterTemplateId: application.letterTemplateId,
+			signal: request.signal
 		},
 		provider
 	);

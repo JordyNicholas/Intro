@@ -33,6 +33,10 @@ export type CompleteJsonInput = {
 	/** JSON Schema object describing the expected payload */
 	schema: Record<string, unknown>;
 	timeoutMs?: number;
+	/** Caller abort (route `request.signal`). Timeouts stay on `withTimeout`. */
+	signal?: AbortSignal;
+	/** When true, `withJsonRepair` must not retry — the caller owns the single repair. */
+	skipRepair?: boolean;
 };
 
 export interface LlmProvider {

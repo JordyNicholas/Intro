@@ -1,0 +1,457 @@
+import * as v from 'valibot';
+import type { GenerationErrorCode } from '$lib/ai/generation-trace';
+import type { Profile } from '$lib/domain/profile';
+import type { JobSpec } from '$lib/job/job-spec';
+import { foldToken } from '$lib/text/fold';
+
+export type TailorClaimSpan = { start: number; end: number };
+
+export type TailorClaim = {
+	text: string;
+	supported: boolean;
+	sourceRef?: string;
+	span?: TailorClaimSpan | null;
+};
+
+export type TailorSection = {
+	id: string;
+	title: string;
+	content: string;
+	claims: TailorClaim[];
+};
+
+export type GenerationWarningKind = 'unsupported_claim' | 'schema_repaired' | 'truncated';
+
+export type GenerationWarning = {
+	kind: GenerationWarningKind;
+	sectionId?: string;
+	message: string;
+};
+
+export type GenerationStatus = {
+	source: 'llm' | 'fallback';
+	code: GenerationErrorCode | null;
+	warnings: GenerationWarning[];
+};
+
+export type GenerationStageStep = 'tailor_cv' | 'tailor_letter' | 'revise';
+
+export type GenerationStage = {
+	step: GenerationStageStep;
+	state: 'ok' | 'fallback' | 'error';
+	errorCode?: GenerationErrorCode;
+};
+
+export type TailorCvLlmOutput = {
+	headerLines: string[];
+	sections: TailorSection[];
+};
+
+const SpanSchema = v.object({
+	start: v.number(),
+	end: v.number()
+});
+
+const TailorClaimSchema = v.object({
+	text: v.pipe(v.string(), v.minLength(1)),
+	supported: v.boolean(),
+	sourceRef: v.optional(v.string()),
+	span: v.optional(v.nullable(SpanSchema))
+});
+
+/** Accepts the new contract plus the pre-E-F2a `{ id, body }` alias. */
+const TailorSectionLlmSchema = v.object({
+	id: v.pipe(v.string(), v.minLength(1)),
+	title: v.optional(v.string()),
+	content: v.optional(v.string()),
+	body: v.optional(v.string()),
+	claims: v.optional(v.array(TailorClaimSchema))
+});
+
+export const TailorCvLlmSchema = v.object({
+	headerLines: v.array(v.string()),
+	sections: v.array(TailorSectionLlmSchema)
+});
+
+export type HistoryEntry = {
+	sourceRef: string;
+	text: string;
+	folded: string;
+};
+
+function foldLower(s: string): string {
+	return foldToken(s.toLowerCase());
+}
+
+function issueMessage(issues: v.BaseIssue<unknown>[]): string {
+	return issues
+		.map((issue) => issue.message)
+		.filter(Boolean)
+		.slice(0, 4)
+		.join('; ');
+}
+
+function normalizeClaim(claim: v.InferOutput<typeof TailorClaimSchema>): TailorClaim {
+	const out: TailorClaim = {
+		text: claim.text.trim(),
+		supported: claim.supported
+	};
+	if (claim.sourceRef?.trim()) out.sourceRef = claim.sourceRef.trim();
+	if (claim.span === null) out.span = null;
+	else if (claim.span) out.span = { start: claim.span.start, end: claim.span.end };
+	return out;
+}
+
+function normalizeSection(section: v.InferOutput<typeof TailorSectionLlmSchema>): TailorSection {
+	return {
+		id: section.id.trim(),
+		title: (section.title ?? '').trim(),
+		content: (section.content ?? section.body ?? '').trim(),
+		claims: (section.claims ?? []).map(normalizeClaim).filter((c) => c.text)
+	};
+}
+
+export function parseTailorCvLlm(
+	raw: unknown
+): { ok: true; value: TailorCvLlmOutput } | { ok: false; message: string } {
+	const parsed = v.safeParse(TailorCvLlmSchema, raw);
+	if (!parsed.success) {
+		return {
+			ok: false,
+			message: issueMessage(parsed.issues) || 'LLM output failed the tailor_cv schema.'
+		};
+	}
+	return {
+		ok: true,
+		value: {
+			headerLines: parsed.output.headerLines.map((line) => line.trim()).filter(Boolean),
+			sections: parsed.output.sections.map(normalizeSection).filter((s) => s.id)
+		}
+	};
+}
+
+function pushField(entries: HistoryEntry[], sourceRef: string, value: string | undefined) {
+	const text = (value ?? '').trim();
+	if (!text) return;
+	entries.push({ sourceRef, text, folded: foldLower(text) });
+}
+
+/** One field per entry (skill, bullet, title, company) — never a joined bag of tokens. */
+export function candidateHistory(profile: Profile): HistoryEntry[] {
+	const entries: HistoryEntry[] = [];
+	const id = profile.identity;
+	pushField(entries, 'identity', id.fullName);
+	pushField(entries, 'identity', id.headline);
+	pushField(entries, 'identity', id.location);
+	pushField(entries, 'identity', id.email);
+	pushField(entries, 'identity', id.phone);
+	pushField(entries, 'summary', profile.summary);
+	profile.experience.forEach((item, i) => {
+		const ref = `experience[${i}]`;
+		pushField(entries, ref, item.title);
+		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
+		pushField(entries, ref, item.location);
+		for (const bullet of item.bullets) pushField(entries, ref, bullet);
+	});
+	(profile.leadership ?? []).forEach((item, i) => {
+		const ref = `leadership[${i}]`;
+		pushField(entries, ref, item.title);
+		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
+		pushField(entries, ref, item.location);
+		for (const bullet of item.bullets) pushField(entries, ref, bullet);
+	});
+	profile.education.forEach((item, i) => {
+		const ref = `education[${i}]`;
+		pushField(entries, ref, item.school);
+		pushField(entries, ref, item.degree);
+		pushField(entries, ref, item.start);
+		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
+		for (const detail of item.details) pushField(entries, ref, detail);
+	});
+	profile.skills.forEach((skill, i) => pushField(entries, `skills[${i}]`, skill));
+	profile.languages.forEach((lang, i) => pushField(entries, `languages[${i}]`, lang));
+	profile.links.forEach((link, i) => pushField(entries, `links[${i}]`, link));
+	(profile.certifications ?? []).forEach((cert, i) =>
+		pushField(entries, `certifications[${i}]`, cert)
+	);
+	return entries;
+}
+
+/** Whole tokens — 'SQL' must not match 'PostgreSQL', 'Java' must not match 'JavaScript'. */
+function historyTokens(text: string): string[] {
+	return foldLower(text)
+		.replace(/[^a-z0-9+#.]+/g, ' ')
+		.split(/\s+/)
+		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
+		.filter((token) => token.length >= 2);
+}
+
+/** Glue around a real history phrase — not facts, years, or metrics. */
+const WRAP_STOPWORDS = new Set(
+	'a an the and or of in on at to for from by with as into over via per across within than also plus both all using through during after before between about including since until while under without'.split(
+		' '
+	)
+);
+
+function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
+	if (!needles.length || needles.length > haystack.length) return false;
+	for (let i = 0; i <= haystack.length - needles.length; i++) {
+		if (needles.every((token, offset) => haystack[i + offset] === token)) return true;
+	}
+	return false;
+}
+
+function tokensBySourceRef(history: HistoryEntry[]): Map<string, Set<string>> {
+	const map = new Map<string, Set<string>>();
+	for (const entry of history) {
+		let tokens = map.get(entry.sourceRef);
+		if (!tokens) {
+			tokens = new Set();
+			map.set(entry.sourceRef, tokens);
+		}
+		for (const token of historyTokens(entry.text)) tokens.add(token);
+	}
+	return map;
+}
+
+/** Extra wrap words must be same-entry history tokens or glue; digits must be in that entry. */
+const ORG_SUFFIXES = new Set('inc ltd llc lda gmbh plc corp sa'.split(' '));
+const MEASURE_WORDS = new Set('percent percentage por cento pct'.split(' '));
+
+function wrapExtrasGrounded(claimTokens: readonly string[], licensed: Set<string>): boolean {
+	for (const token of claimTokens) {
+		if (licensed.has(token)) continue;
+		if (/\d/.test(token)) return false;
+		if (WRAP_STOPWORDS.has(token) || ORG_SUFFIXES.has(token) || MEASURE_WORDS.has(token)) {
+			continue;
+		}
+		return false;
+	}
+	return true;
+}
+
+function supportAtomic(
+	text: string,
+	history: HistoryEntry[],
+	allowShortWrap = false
+): HistoryEntry | undefined {
+	const claimTokens = historyTokens(text);
+	if (!claimTokens.length) return undefined;
+
+	const contained = history.find((entry) =>
+		hasConsecutiveTokens(historyTokens(entry.text), claimTokens)
+	);
+	if (contained) return contained;
+
+	// Wrap extra wording only around a 2+ word history field in the same span.
+	// Leftovers and numbers must come from that same sourceRef, or be glue
+	// (stopwords / org suffixes / measure words). Meaning-changing verbs are
+	// not glue — they count only when they appear on the matched entry.
+	if (!allowShortWrap && claimTokens.join('').length < 24) return undefined;
+	const licensedByRef = tokensBySourceRef(history);
+	return history.find((entry) => {
+		const histTokens = historyTokens(entry.text);
+		if (histTokens.length < 2) return false;
+		if (!hasConsecutiveTokens(claimTokens, histTokens)) return false;
+		return wrapExtrasGrounded(claimTokens, licensedByRef.get(entry.sourceRef) ?? new Set());
+	});
+}
+
+/** Title · company · school lines: every middot part must match on its own. */
+function middotParts(text: string): string[] {
+	if (!text.includes('·')) return [];
+	return text
+		.split('·')
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
+	const parts = middotParts(text);
+	if (parts.length >= 2) {
+		const matches = parts.map((part) => supportAtomic(part, history, true));
+		if (matches.some((match) => !match)) return undefined;
+		return matches[0];
+	}
+	return supportAtomic(text, history);
+}
+
+function splitSkillTokens(content: string): string[] {
+	return content
+		.split(/[\n,•|/]+/)
+		.map((part) => part.replace(/^[-*]\s+/, '').trim())
+		.filter((part) => part.length >= 2 && part.length <= 80);
+}
+
+function extractContentClaims(section: TailorSection): TailorClaim[] {
+	if (section.claims.length) return section.claims.map((c) => ({ ...c }));
+	if (section.id === 'skills' || section.id === 'languages') {
+		return splitSkillTokens(section.content).map((text) => ({ text, supported: true }));
+	}
+	return section.content
+		.split('\n')
+		.map((line) => line.replace(/^[-*•]\s+/, '').trim())
+		.filter((line) => line.length >= 8)
+		.map((text) => ({ text, supported: true }));
+}
+
+function jdTerms(jobSpec: JobSpec | null | undefined): string[] {
+	if (!jobSpec) return [];
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const term of [...jobSpec.mustHave, ...jobSpec.keywords]) {
+		const t = term.trim();
+		const key = foldLower(t);
+		if (t.length < 4 || seen.has(key)) continue;
+		seen.add(key);
+		out.push(t);
+	}
+	return out;
+}
+
+function contentHasTerm(content: string, term: string): boolean {
+	return hasConsecutiveTokens(historyTokens(content), historyTokens(term));
+}
+
+/**
+ * Re-evaluate claims against candidate history. JD vocabulary never counts as support.
+ * After a repair, spans are cleared so the UI can fall back to the per-section list.
+ */
+export function auditTailorSections(input: {
+	sections: TailorSection[];
+	profile: Profile;
+	jobSpec?: JobSpec | null;
+	repaired?: boolean;
+}): { sections: TailorSection[]; warnings: GenerationWarning[] } {
+	const history = candidateHistory(input.profile);
+	const terms = jdTerms(input.jobSpec);
+	const warnings: GenerationWarning[] = [];
+	const sections = input.sections.map((section) => {
+		const seen = new Set<string>();
+		const claims: TailorClaim[] = [];
+		const push = (claim: TailorClaim) => {
+			const key = foldLower(claim.text);
+			if (!key || seen.has(key)) return;
+			seen.add(key);
+			const match = historySupports(claim.text, history);
+			const jdLeak = terms.some(
+				(term) => contentHasTerm(claim.text, term) && !historySupports(term, history)
+			);
+			const supported = Boolean(match) && !jdLeak;
+			const next: TailorClaim = {
+				text: claim.text,
+				supported,
+				span: input.repaired ? null : (claim.span ?? undefined)
+			};
+			if (supported && match) next.sourceRef = match.sourceRef;
+			claims.push(next);
+			if (!supported) {
+				warnings.push({
+					kind: 'unsupported_claim',
+					sectionId: section.id,
+					message: `Claim is not in the candidate history: ${claim.text}`
+				});
+			}
+		};
+
+		for (const claim of extractContentClaims(section)) push(claim);
+
+		for (const term of terms) {
+			if (!contentHasTerm(section.content, term)) continue;
+			if (historySupports(term, history)) continue;
+			push({ text: term, supported: false });
+		}
+
+		return {
+			id: section.id,
+			title: section.title,
+			content: section.content,
+			claims
+		};
+	});
+	return { sections, warnings };
+}
+
+/**
+ * Carry unsupported LLM claims/warnings after grounding reverts a section to the draft.
+ * Invented years, metrics, and orgs must not disappear silently.
+ */
+export function unsupportedFromRevertedLlm(
+	llmAudit: { sections: TailorSection[]; warnings: GenerationWarning[] },
+	revertedSectionIds: Iterable<string>
+): { claimsBySection: Map<string, TailorClaim[]>; warnings: GenerationWarning[] } {
+	const reverted = new Set(revertedSectionIds);
+	const claimsBySection = new Map<string, TailorClaim[]>();
+	for (const section of llmAudit.sections) {
+		if (!reverted.has(section.id)) continue;
+		const unsupported = section.claims.filter((claim) => !claim.supported);
+		if (unsupported.length) claimsBySection.set(section.id, unsupported);
+	}
+	return {
+		claimsBySection,
+		warnings: llmAudit.warnings.filter(
+			(warning) =>
+				warning.kind === 'unsupported_claim' &&
+				(!warning.sectionId || reverted.has(warning.sectionId))
+		)
+	};
+}
+
+export function appendUnsupportedClaims(
+	section: TailorSection,
+	extra: TailorClaim[] | undefined
+): TailorSection {
+	if (!extra?.length) return section;
+	const seen = new Set(section.claims.map((claim) => foldLower(claim.text)));
+	const claims = [...section.claims];
+	for (const claim of extra) {
+		const key = foldLower(claim.text);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		claims.push(claim);
+	}
+	return { ...section, claims };
+}
+
+export function sectionsFromDraft(
+	draft: { id: string; heading: string; body: string }[]
+): TailorSection[] {
+	return draft.map((section) => ({
+		id: section.id,
+		title: section.heading,
+		content: section.body,
+		claims: []
+	}));
+}
+
+export function tailorStatus(input: {
+	source: 'llm' | 'fallback';
+	code?: GenerationErrorCode | null;
+	warnings?: GenerationWarning[];
+}): GenerationStatus {
+	return {
+		source: input.source,
+		code: input.code ?? null,
+		warnings: input.warnings ?? []
+	};
+}
+
+export function tailorCvStage(
+	state: GenerationStage['state'],
+	errorCode?: GenerationErrorCode
+): GenerationStage[] {
+	return errorCode ? [{ step: 'tailor_cv', state, errorCode }] : [{ step: 'tailor_cv', state }];
+}

@@ -46,48 +46,52 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 				...options.headers
 			};
 
-			return withTimeout(timeoutMs, async (signal) => {
-				let response: Response;
-				try {
-					response = await fetch(`${base}/chat/completions`, {
-						method: 'POST',
-						headers,
-						signal,
-						body: JSON.stringify({
-							model: options.model,
-							messages,
-							temperature: 0,
-							response_format: { type: 'json_object' }
-						})
-					});
-				} catch (error) {
-					if (error instanceof Error && error.name === 'AbortError') throw error;
-					throw Object.assign(
-						new Error(
-							`${label} unreachable: ${error instanceof Error ? error.message : 'network error'}`
-						),
-						{ code: 'unreachable' }
-					);
-				}
+			return withTimeout(
+				timeoutMs,
+				async (signal) => {
+					let response: Response;
+					try {
+						response = await fetch(`${base}/chat/completions`, {
+							method: 'POST',
+							headers,
+							signal,
+							body: JSON.stringify({
+								model: options.model,
+								messages,
+								temperature: 0,
+								response_format: { type: 'json_object' }
+							})
+						});
+					} catch (error) {
+						if (error instanceof Error && error.name === 'AbortError') throw error;
+						throw Object.assign(
+							new Error(
+								`${label} unreachable: ${error instanceof Error ? error.message : 'network error'}`
+							),
+							{ code: 'unreachable' }
+						);
+					}
 
-				if (!response.ok) {
-					const body = await response.text();
-					throw mapHttpError(response.status, body, label);
-				}
+					if (!response.ok) {
+						const body = await response.text();
+						throw mapHttpError(response.status, body, label);
+					}
 
-				const payload = (await response.json()) as {
-					choices?: { message?: { content?: string | null } }[];
-					error?: { message?: string; code?: string };
-				};
+					const payload = (await response.json()) as {
+						choices?: { message?: { content?: string | null } }[];
+						error?: { message?: string; code?: string };
+					};
 
-				const text = payload.choices?.[0]?.message?.content ?? '';
-				if (!text.trim()) {
-					throw Object.assign(new Error(`${label} returned an empty response.`), {
-						code: 'invalid_json'
-					});
-				}
-				return extractJson(text) as T;
-			});
+					const text = payload.choices?.[0]?.message?.content ?? '';
+					if (!text.trim()) {
+						throw Object.assign(new Error(`${label} returned an empty response.`), {
+							code: 'schema_invalid'
+						});
+					}
+					return extractJson(text) as T;
+				},
+				input.signal
+			);
 		}
 	};
 }

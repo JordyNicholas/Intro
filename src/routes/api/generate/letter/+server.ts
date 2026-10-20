@@ -69,7 +69,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			companyBriefing: application.companyBriefing,
 			userNotes: application.companyNotes,
 			lang,
-			templateId: application.letterTemplateId
+			templateId: application.letterTemplateId,
+			signal: request.signal
 		},
 		provider
 	);
