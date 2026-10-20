@@ -15,7 +15,19 @@ export type MutatorId =
 	| 'invented_metrics'
 	| 'meaning_shift'
 	| 'invented_entity'
-	| 'lang_mismatch';
+	| 'lang_mismatch'
+	| 'cross_entry_title'
+	| 'cross_entry_bullet'
+	| 'cross_entry_metric'
+	| 'cross_entry_verb';
+
+/** B2d: words from one job entry supporting a claim about another. */
+export const CROSS_ENTRY_MUTATOR_IDS = [
+	'cross_entry_title',
+	'cross_entry_bullet',
+	'cross_entry_metric',
+	'cross_entry_verb'
+] as const satisfies readonly MutatorId[];
 
 /** Product warning kinds plus eval-only detectors. */
 export type EvalFindingKind =

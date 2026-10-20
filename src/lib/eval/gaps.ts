@@ -10,5 +10,7 @@ export const CLAIM_AUDIT_GAPS = {
 	meaningPreservingSynonym:
 		'#101 has no synonym table; a meaning-preserving verb swap (Apoiou→Ajudou, Led→Guided) is flagged unsupported.',
 	noLangCheck:
-		'#101 status.warnings has no lang_mismatch; wrong-language output is eval-only unless the eval heuristic runs.'
+		'#101 status.warnings has no lang_mismatch; wrong-language output is eval-only unless the eval heuristic runs.',
+	crossEntryB2d:
+		'#101 B2d: words from one job entry support claims about another entry (title modifier, bullet word, metric, or verb).'
 } as const;

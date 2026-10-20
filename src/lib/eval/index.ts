@@ -9,6 +9,7 @@ export type {
 	JobId,
 	MutatorId
 } from './types';
+export { CROSS_ENTRY_MUTATOR_IDS } from './types';
 export {
 	HISTORIES,
 	HISTORY_IDS,
@@ -47,6 +48,6 @@ export {
 	findingKey,
 	unflaggedFabrication
 } from './checks';
-export { mutatorCases } from './mutators';
+export { isCrossEntryMutator, mutatorCases } from './mutators';
 export { summarizeMetrics } from './metrics';
 export { CLAIM_AUDIT_GAPS } from './gaps';

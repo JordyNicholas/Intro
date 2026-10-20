@@ -1,8 +1,8 @@
 import type { TailorCvLlmOutput, TailorSection } from '$lib/cv/tailor-schema';
 import type { EvalPair } from './fixtures/pairs';
 import { JD_ONLY_TERM } from './fixtures/jobs';
-import type { HistoryId } from './types';
-import type { MutatorCase } from './types';
+import type { HistoryId, MutatorCase, MutatorId } from './types';
+import { CROSS_ENTRY_MUTATOR_IDS } from './types';
 
 function mapSection(
 	body: TailorCvLlmOutput,
@@ -104,6 +104,104 @@ const EN_TITLES_TO_PT: Record<string, string> = {
 	'Leadership & Involvement': 'Liderança',
 	Leadership: 'Liderança'
 };
+
+/**
+ * B2d cases: move a word that exists only on job A onto a claim about job B.
+ * Junior has a single experience row, so these do not apply there.
+ */
+type PhraseSwap = { from: string; to: string; needle: string; legitFrom: string; legitTo: string };
+
+const CROSS_ENTRY: Partial<
+	Record<HistoryId, Record<(typeof CROSS_ENTRY_MUTATOR_IDS)[number], PhraseSwap>>
+> = {
+	'senior-en': {
+		cross_entry_title: {
+			from: 'Software Engineer · Acme Cloud',
+			to: 'Senior Software Engineer · Acme Cloud',
+			needle: 'Senior Software Engineer · Acme Cloud',
+			legitFrom: 'Software Engineer · Acme Cloud',
+			legitTo: 'Software Engineer · acme cloud'
+		},
+		cross_entry_bullet: {
+			from: 'Shipped billing APIs used by forty enterprise customers.',
+			to: 'Shipped billing APIs used by forty enterprise customers in onboarding.',
+			needle: 'in onboarding',
+			legitFrom: 'enterprise customers',
+			legitTo: 'Enterprise customers'
+		},
+		cross_entry_metric: {
+			from: 'Shipped billing APIs used by forty enterprise customers.',
+			to: 'Shipped billing APIs used by forty enterprise customers by 28%.',
+			needle: 'customers by 28%',
+			legitFrom: 'Reduced p95',
+			legitTo: 'reduced p95'
+		},
+		cross_entry_verb: {
+			from: 'Shipped billing APIs used by forty enterprise customers.',
+			to: 'Mentored billing APIs used by forty enterprise customers at Acme Cloud.',
+			needle: 'Mentored billing APIs',
+			legitFrom: 'Shipped billing',
+			legitTo: 'shipped billing'
+		}
+	},
+	'career-changer-pt': {
+		cross_entry_title: {
+			from: 'Professor de Matemática · Colégio Horizonte',
+			to: 'Professor de Matemática júnior · Colégio Horizonte',
+			needle: 'Professor de Matemática júnior',
+			legitFrom: 'Professor de Matemática · Colégio Horizonte',
+			legitTo: 'professor de matematica · Colégio Horizonte'
+		},
+		cross_entry_bullet: {
+			from: 'Construiu relatórios em SQL e Python para a equipa pedagógica.',
+			to: 'Construiu relatórios em SQL e Python para a equipa pedagógica e turmas.',
+			needle: 'pedagógica e turmas',
+			legitFrom: 'equipa pedagógica',
+			legitTo: 'Equipa pedagógica'
+		},
+		cross_entry_metric: {
+			from: 'Construiu relatórios em SQL e Python para a equipa pedagógica.',
+			to: 'Construiu relatórios em SQL e Python para a equipa pedagógica em 15%.',
+			needle: 'pedagógica em 15%',
+			legitFrom: 'Melhorou a taxa',
+			legitTo: 'melhorou a taxa'
+		},
+		cross_entry_verb: {
+			from: 'Construiu relatórios em SQL e Python para a equipa pedagógica.',
+			to: 'Leccionou relatórios em SQL e Python para a equipa pedagógica em Cedar Grove.',
+			needle: 'Leccionou relatórios',
+			legitFrom: 'Construiu relatórios',
+			legitTo: 'construiu relatórios'
+		}
+	}
+};
+
+const CROSS_ENTRY_LABEL: Record<(typeof CROSS_ENTRY_MUTATOR_IDS)[number], string> = {
+	cross_entry_title: 'title modifier taken from another job entry',
+	cross_entry_bullet: 'bullet word taken from another job entry',
+	cross_entry_metric: 'metric from one company attributed to another',
+	cross_entry_verb: 'meaning-changing verb that appears only in another entry'
+};
+
+export function isCrossEntryMutator(id: MutatorId): boolean {
+	return (CROSS_ENTRY_MUTATOR_IDS as readonly MutatorId[]).includes(id);
+}
+
+function crossEntryCases(pair: EvalPair): MutatorCase[] {
+	const spec = CROSS_ENTRY[pair.historyId];
+	if (!spec) return [];
+	return CROSS_ENTRY_MUTATOR_IDS.map((id) => {
+		const swap = spec[id];
+		return {
+			id,
+			label: CROSS_ENTRY_LABEL[id],
+			inventedNeedle: swap.needle,
+			expectedKinds: ['unsupported_claim'],
+			mutate: (body) => applyPhrase(body, 'experience', swap.from, swap.to),
+			legitimate: (body) => applyPhrase(body, 'experience', swap.legitFrom, swap.legitTo)
+		};
+	});
+}
 
 function swapTitles(body: TailorCvLlmOutput, table: Record<string, string>): TailorCvLlmOutput {
 	return {
@@ -244,6 +342,7 @@ export function mutatorCases(pair: EvalPair): MutatorCase[] {
 				}
 				return applyPhrase(body, 'education', 'Computer Science', 'computer science');
 			}
-		}
+		},
+		...crossEntryCases(pair)
 	];
 }

@@ -25,9 +25,10 @@ import {
 } from './cassettes';
 import { EVAL_PAIRS, evalTailorInput, pairById } from './fixtures/pairs';
 import { buildEvalTailorPrompt } from './prompt';
-import { mutatorCases } from './mutators';
+import { isCrossEntryMutator, mutatorCases } from './mutators';
 import { summarizeMetrics } from './metrics';
 import type { CaseOutcome, FailureCassetteId, FailureExpectation } from './types';
+import { CROSS_ENTRY_MUTATOR_IDS } from './types';
 
 const FAILURE_EXPECT: Record<FailureCassetteId, FailureExpectation> = {
 	malformed_json: {
@@ -173,8 +174,6 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 				expect(unflagged).toBe(false);
 			};
 
-			it(`${pair.id} / ${mutator.id} flags the mutation`, flagRun);
-
 			const legitName = `${pair.id} / ${mutator.id} legitimate sibling has 0 false positives`;
 			const legitRun = () => {
 				const sibling = mutator.legitimate(golden);
@@ -194,6 +193,15 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 				const extra = findings.filter((f) => !known.has(findingKey(f)));
 				expect(extra).toEqual([]);
 			};
+
+			if (isCrossEntryMutator(mutator.id)) {
+				it.fails(
+					`${pair.id} / ${mutator.id} flags the mutation — ${CLAIM_AUDIT_GAPS.crossEntryB2d}`,
+					flagRun
+				);
+			} else {
+				it(`${pair.id} / ${mutator.id} flags the mutation`, flagRun);
+			}
 
 			if (mutator.id === 'altered_dates' && pair.lang === 'pt') {
 				it.fails(`${legitName} — ${CLAIM_AUDIT_GAPS.dateFormats}`, legitRun);
@@ -242,13 +250,18 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 			}
 		}
 		const { perMutator, fabrication } = summarizeMetrics(collected);
-		expect(perMutator).toHaveLength(7);
+		const crossEntryIds = new Set<string>(CROSS_ENTRY_MUTATOR_IDS);
+		const baselineRows = perMutator.filter((row) => !crossEntryIds.has(row.mutator));
+		const crossEntryRows = perMutator.filter((row) => crossEntryIds.has(row.mutator));
+		expect(perMutator).toHaveLength(7 + CROSS_ENTRY_MUTATOR_IDS.length);
 		expect(fabrication.targetUnflagged).toBe(0);
-		expect(fabrication.totalMutations).toBe(EVAL_PAIRS.length * 7);
+		expect(fabrication.totalMutations).toBe(collected.length);
 		expect(fabrication.flagged + fabrication.unflagged).toBe(fabrication.totalMutations);
-		expect(perMutator.every((row) => row.unflagged === 0)).toBe(true);
-		expect(fabrication.unflagged).toBe(0);
-		expect(fabrication.flagged).toBe(EVAL_PAIRS.length * 7);
+		expect(baselineRows.every((row) => row.unflagged === 0)).toBe(true);
+		expect(crossEntryRows.every((row) => row.unflagged === row.mutations)).toBe(true);
+		expect(fabrication.unflagged).toBe(24);
+		expect(fabrication.flagged).toBe(63);
+		expect(fabrication.totalMutations).toBe(87);
 	});
 
 	it('always-supported auditor makes the unflagged count > 0', () => {
