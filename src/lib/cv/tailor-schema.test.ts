@@ -3,6 +3,7 @@ import { emptyProfile } from '$lib/domain/profile';
 import {
 	auditTailorSections,
 	candidateHistory,
+	historySupports,
 	parseTailorCvLlm,
 	sectionsFromDraft
 } from './tailor-schema';
@@ -70,6 +71,40 @@ describe('candidateHistory', () => {
 		expect(refs).toContain('experience[0]');
 		expect(refs).toContain('skills[0]');
 		expect(refs).toContain('identity');
+	});
+});
+
+describe('historySupports', () => {
+	const history = candidateHistory(
+		emptyProfile({
+			identity: { fullName: 'Jordan Example' },
+			experience: [
+				{
+					id: 'e1',
+					title: 'Software Engineer',
+					company: 'Acme Cloud',
+					bullets: ['Built REST APIs', 'Implemented partner integrations']
+				}
+			],
+			skills: ['PostgreSQL', 'JavaScript', 'TypeScript']
+		})
+	);
+
+	it('does not treat SQL as supported by PostgreSQL', () => {
+		expect(historySupports('SQL', history)).toBeUndefined();
+	});
+
+	it('does not treat Java as supported by JavaScript', () => {
+		expect(historySupports('Java', history)).toBeUndefined();
+	});
+
+	it('matches whole-token skills and phrases that are actually in history', () => {
+		expect(historySupports('TypeScript', history)?.sourceRef).toBe('skills[2]');
+		expect(historySupports('PostgreSQL', history)?.sourceRef).toBe('skills[0]');
+		expect(historySupports('REST', history)?.sourceRef).toBe('experience[0]');
+		expect(historySupports('Implemented partner integrations', history)?.sourceRef).toBe(
+			'experience[0]'
+		);
 	});
 });
 

@@ -188,13 +188,37 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	return entries;
 }
 
+/** Whole tokens — 'SQL' must not match 'PostgreSQL', 'Java' must not match 'JavaScript'. */
+function historyTokens(text: string): string[] {
+	return foldLower(text)
+		.replace(/[^a-z0-9+#.]+/g, ' ')
+		.split(/\s+/)
+		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
+		.filter((token) => token.length >= 2);
+}
+
+function containsAllTokens(haystack: readonly string[], needles: readonly string[]): boolean {
+	if (!needles.length) return false;
+	const set = new Set(haystack);
+	return needles.every((token) => set.has(token));
+}
+
 export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
-	const folded = foldLower(text).trim();
-	if (folded.length < 2) return undefined;
-	const exact = history.find((entry) => entry.folded.includes(folded));
-	if (exact) return exact;
-	if (folded.length < 24) return undefined;
-	return history.find((entry) => entry.folded.length >= 12 && folded.includes(entry.folded));
+	const claimTokens = historyTokens(text);
+	if (!claimTokens.length) return undefined;
+
+	const contained = history.find((entry) =>
+		containsAllTokens(historyTokens(entry.text), claimTokens)
+	);
+	if (contained) return contained;
+
+	// Longer claims may wrap a history fact plus extra wording; still whole-token.
+	if (claimTokens.join('').length < 24) return undefined;
+	return history.find((entry) => {
+		const histTokens = historyTokens(entry.text);
+		if (!histTokens.length) return false;
+		return containsAllTokens(claimTokens, histTokens);
+	});
 }
 
 function splitSkillTokens(content: string): string[] {

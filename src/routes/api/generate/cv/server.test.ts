@@ -148,6 +148,20 @@ describe('POST /api/generate/cv', () => {
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 	});
 
+	it('returns fallbackReason no_provider when connection is omitted', async () => {
+		const { status, json } = await postCv({
+			application: applicationWith(),
+			profile
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'no_provider'
+		});
+		expect(json.status.source).toBe('fallback');
+	});
+
 	it('returns errorCode invalid_json when the body is not JSON', async () => {
 		const { status, json } = await postCv('not-json{');
 		expect(status).toBe(400);

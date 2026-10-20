@@ -275,6 +275,24 @@ describe('tailorCv grounding', () => {
 		expect(result.via).toBe('llm');
 	});
 
+	it('keeps fallbackReason no_provider when the provider is null', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			null
+		);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('no_provider');
+		expect(result.status.source).toBe('fallback');
+		expect(result.stages).toEqual([{ step: 'tailor_cv', state: 'fallback' }]);
+	});
+
 	it('maps each provider error class to fallbackReason error and the matching errorCode', async () => {
 		const cases: { error: unknown; errorCode: GenerationErrorCode }[] = [
 			{ error: Object.assign(new Error('x'), { code: 'timeout' }), errorCode: 'timeout' },

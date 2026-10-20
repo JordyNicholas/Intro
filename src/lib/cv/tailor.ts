@@ -133,11 +133,14 @@ export async function tailorCv(
 	};
 
 	if (!provider) {
-		return envelope(fallbackBase, {
-			sections: draftSections,
-			source: 'fallback',
-			state: 'fallback'
-		});
+		return envelope(
+			{ ...fallbackBase, fallbackReason: 'no_provider' },
+			{
+				sections: draftSections,
+				source: 'fallback',
+				state: 'fallback'
+			}
+		);
 	}
 
 	const claims = allowlistFromProfileJobFacts({
