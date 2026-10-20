@@ -64,6 +64,11 @@ describe('HarnessGrid', () => {
 				?.getAttribute('data-harness-span')
 		).toBeNull();
 
+		document.documentElement.dataset.theme = 'light';
+		document.documentElement.style.colorScheme = 'light';
+		document.body.style.background = 'var(--canvas)';
+		document.body.style.color = 'var(--ink)';
+
 		const results = await axe.run(screen.container);
 		const { failing, orphanSelectors } = partitionAxeViolations(
 			results.violations,

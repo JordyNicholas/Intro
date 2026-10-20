@@ -64,7 +64,7 @@ Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flu
 | **Dark mode**          | Toggle System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. Values from the generator after U-F2-2 |
 | **Secondary**          | `outline-variant` + tonal containers; cards allowed                                                                                                    |
 | **Type — brand**       | UI and landing: Roboto Flex (M3 scale). **Wordmark / favicon tile: open** (ADR 003)                                                                    |
-| **Type — UI**          | Roboto Flex, M3 type scale, **no serif** (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host, latin + latin-ext) |
+| **Type — UI**          | Roboto Flex, M3 type scale, **no serif** (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host, latin + latin-ext)                                   |
 | **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. Glifo/lockup: em aberto no ADR            |
 | **Atmosphere**         | Optional paper grain / ink wash on the landing only                                                                                                    |
 | **Motion**             | Keep `prefers-reduced-motion` and short durations; M3 container/state transitions allowed. No Lottie, GSAP, or WebGL                                   |
