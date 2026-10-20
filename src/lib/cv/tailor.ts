@@ -26,11 +26,13 @@ import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { buildJobSpec } from '$lib/job/job-spec';
 import {
+	appendUnsupportedClaims,
 	auditTailorSections,
 	parseTailorCvLlm,
 	sectionsFromDraft,
 	tailorCvStage,
 	tailorStatus,
+	unsupportedFromRevertedLlm,
 	type GenerationStage,
 	type GenerationStatus,
 	type GenerationWarning,
@@ -244,12 +246,36 @@ export async function tailorCv(
 
 		const headerGrounded = headerLines.every((l) => textLooksGrounded(l, claims, vocab));
 		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
+		const llmById = new Map(llmSections.map((s) => [s.id, s]));
+		const draftById = new Map<string, CvDraftSection>(draft.sections.map((s) => [s.id, s]));
+		const llmAudit = auditTailorSections({
+			sections: llmSections.map((section) => ({
+				id: section.id,
+				title: (section.title || draftById.get(section.id)?.heading || section.id).trim(),
+				content: section.body,
+				claims: section.claims
+			})),
+			profile: sanitized.profile,
+			jobSpec,
+			repaired
+		});
 		const merged = keepDraftSectionsWhenUngrounded(
 			draft.sections,
 			llmSections.map((s) => ({ id: s.id, body: s.body })),
 			claims,
 			vocab
 		);
+		const revertedIds = new Set<string>();
+		for (const section of merged) {
+			if (section.source === 'draft') revertedIds.add(section.id);
+		}
+		for (const section of llmAudit.sections) {
+			if (!merged.some((item) => item.id === section.id && item.source === 'llm')) {
+				revertedIds.add(section.id);
+			}
+		}
+		const revertedAudit = unsupportedFromRevertedLlm(llmAudit, revertedIds);
+
 		if (safeHeader.length < 1 || merged.length < 1) {
 			return envelope(
 				{
@@ -257,7 +283,12 @@ export async function tailorCv(
 					fallbackReason: 'ungrounded',
 					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
 				},
-				{ sections: draftSections, source: 'fallback', state: 'fallback', warnings }
+				{
+					sections: draftSections,
+					source: 'fallback',
+					state: 'fallback',
+					warnings: [...warnings, ...revertedAudit.warnings]
+				}
 			);
 		}
 
@@ -269,7 +300,14 @@ export async function tailorCv(
 					fallbackReason: 'ungrounded',
 					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
 				},
-				{ sections: draftSections, source: 'fallback', state: 'fallback', warnings }
+				{
+					sections: draftSections.map((section) =>
+						appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
+					),
+					source: 'fallback',
+					state: 'fallback',
+					warnings: [...warnings, ...revertedAudit.warnings]
+				}
 			);
 		}
 
@@ -280,8 +318,6 @@ export async function tailorCv(
 			sections: merged
 		});
 
-		const llmById = new Map(llmSections.map((s) => [s.id, s]));
-		const draftById = new Map<string, CvDraftSection>(draft.sections.map((s) => [s.id, s]));
 		const structured = auditTailorSections({
 			sections: merged.map((section) => {
 				const llm = llmById.get(section.id);
@@ -297,7 +333,10 @@ export async function tailorCv(
 			jobSpec,
 			repaired
 		});
-		warnings.push(...structured.warnings);
+		warnings.push(...structured.warnings, ...revertedAudit.warnings);
+		structured.sections = structured.sections.map((section) =>
+			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
+		);
 
 		return envelope(
 			{

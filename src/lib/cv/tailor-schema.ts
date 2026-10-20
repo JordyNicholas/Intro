@@ -152,6 +152,9 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 		pushField(entries, ref, item.company);
 		pushField(entries, ref, item.start);
 		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
 		pushField(entries, ref, item.location);
 		for (const bullet of item.bullets) pushField(entries, ref, bullet);
 	});
@@ -309,6 +312,47 @@ export function auditTailorSections(input: {
 		};
 	});
 	return { sections, warnings };
+}
+
+/**
+ * Carry unsupported LLM claims/warnings after grounding reverts a section to the draft.
+ * Invented years, metrics, and orgs must not disappear silently.
+ */
+export function unsupportedFromRevertedLlm(
+	llmAudit: { sections: TailorSection[]; warnings: GenerationWarning[] },
+	revertedSectionIds: Iterable<string>
+): { claimsBySection: Map<string, TailorClaim[]>; warnings: GenerationWarning[] } {
+	const reverted = new Set(revertedSectionIds);
+	const claimsBySection = new Map<string, TailorClaim[]>();
+	for (const section of llmAudit.sections) {
+		if (!reverted.has(section.id)) continue;
+		const unsupported = section.claims.filter((claim) => !claim.supported);
+		if (unsupported.length) claimsBySection.set(section.id, unsupported);
+	}
+	return {
+		claimsBySection,
+		warnings: llmAudit.warnings.filter(
+			(warning) =>
+				warning.kind === 'unsupported_claim' &&
+				(!warning.sectionId || reverted.has(warning.sectionId))
+		)
+	};
+}
+
+export function appendUnsupportedClaims(
+	section: TailorSection,
+	extra: TailorClaim[] | undefined
+): TailorSection {
+	if (!extra?.length) return section;
+	const seen = new Set(section.claims.map((claim) => foldLower(claim.text)));
+	const claims = [...section.claims];
+	for (const claim of extra) {
+		const key = foldLower(claim.text);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		claims.push(claim);
+	}
+	return { ...section, claims };
 }
 
 export function sectionsFromDraft(

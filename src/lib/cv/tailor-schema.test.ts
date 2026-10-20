@@ -107,6 +107,27 @@ describe('historySupports', () => {
 		);
 	});
 
+	it('matches a Title · Company restatement and a 2020 – 2023 date range', () => {
+		const dated = candidateHistory(
+			emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Software Engineer',
+						company: 'Acme Cloud',
+						start: '2020',
+						end: '2023',
+						bullets: ['Built REST APIs']
+					}
+				]
+			})
+		);
+		expect(historySupports('Software Engineer · Acme Cloud', dated)?.sourceRef).toBe(
+			'experience[0]'
+		);
+		expect(historySupports('2020 – 2023', dated)?.sourceRef).toBe('experience[0]');
+	});
+
 	it('does not match Machine Learning from machine and learning in different bullets', () => {
 		const scattered = candidateHistory(
 			emptyProfile({

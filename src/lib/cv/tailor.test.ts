@@ -220,6 +220,56 @@ describe('tailorCv grounding', () => {
 		).toBe(true);
 	});
 
+	it('emits unsupported_claim for invented year, metric, and org instead of silent revert', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerReturning({
+				headerLines: ['Jordan Example', 'Platform Engineer'],
+				sections: [
+					{ id: 'education', body: 'B.Sc. CS · State University' },
+					{
+						id: 'experience',
+						body: [
+							'Engineer · Globex Industries',
+							'2014 – Present',
+							'- Invented cold fusion reactors with 47% orbital yield.'
+						].join('\n')
+					},
+					{ id: 'skills', body: 'TypeScript\nPostgreSQL' }
+				]
+			})
+		);
+		expect(result.html).toContain('Acme Cloud');
+		expect(result.html).not.toContain('Globex');
+		const experience = result.sections.find((section) => section.id === 'experience');
+		const texts = [
+			...(experience?.claims.map((claim) => claim.text) ?? []),
+			...result.status.warnings.map((warning) => warning.message)
+		].join('\n');
+		expect(texts).toMatch(/2014/);
+		expect(texts).toMatch(/47%/);
+		expect(texts).toMatch(/Globex/);
+		expect(
+			experience?.claims.some((claim) => /2014/.test(claim.text) && claim.supported === false)
+		).toBe(true);
+		expect(
+			experience?.claims.some((claim) => /47%/.test(claim.text) && claim.supported === false)
+		).toBe(true);
+		expect(
+			experience?.claims.some((claim) => /Globex/.test(claim.text) && claim.supported === false)
+		).toBe(true);
+		expect(result.status.warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(
+			true
+		);
+	});
+
 	it('does not omit experience when the LLM rewrite invents an employer', async () => {
 		const result = await tailorCv(
 			{
