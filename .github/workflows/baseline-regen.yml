@@ -5,7 +5,8 @@
 #
 # Two jobs: regen (contents: read) runs the target branch and uploads
 # *-linux.png. commit (contents: write) checks out the branch cleanly,
-# revalidates the original input, downloads the artifact, filters, and
+# revalidates the original input, downloads the artifact to $RUNNER_TEMP,
+# copies only regular PNG files into the harness snapshot dir, and
 # commits. No target-branch code runs in commit. Push is the last step.
 # A push with GITHUB_TOKEN does not start new workflows — re-run CI
 # via workflow_dispatch on the same branch (see CONTRIBUTING.md).
@@ -34,7 +35,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: write
     env:
       BRANCH: ${{ inputs.branch }}
     steps:
@@ -119,31 +119,68 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: harness-linux-pngs
-          path: .
+          path: ${{ runner.temp }}/regen
 
       - name: Filter and commit *-linux.png
         run: |
           set -euo pipefail
-          git config core.hooksPath /dev/null
+          SNAP_DIR="e2e/harness-visual.spec.ts-snapshots"
+          SRC="${RUNNER_TEMP}/regen"
+          MAGIC="${RUNNER_TEMP}/png-magic"
+          printf '\x89PNG\r\n\x1a\n' > "$MAGIC"
+          if [ ! -d "$SRC" ]; then
+            echo "::error::artifact missing: $SRC" >&2
+            exit 1
+          fi
+          copied=0
+          rejected=0
           while IFS= read -r -d '' path; do
             [ -z "$path" ] && continue
-            rel="${path#./}"
-            keep=0
-            case "$rel" in
-              e2e/*-snapshots/*-linux.png)
-                rest="${rel#e2e/}"
-                file="${rest#*/}"
-                case "$file" in
-                  */*) ;;
-                  *-linux.png) keep=1 ;;
-                esac
-                ;;
-            esac
-            if [ "$keep" -eq 1 ]; then
-              git add -- "$rel"
+            echo "reject (not regular file): $path" >&2
+            rejected=$((rejected + 1))
+          done < <(find "$SRC" ! -type d ! -type f -print0)
+          while IFS= read -r -d '' path; do
+            [ -z "$path" ] && continue
+            base="$(basename -- "$path")"
+            reason=""
+            if [ -L "$path" ]; then
+              reason="symlink"
+            elif ! printf '%s\n' "$base" | grep -E -q '^[a-z0-9-]+-linux\.png$'; then
+              reason="name"
+            elif ! cmp -n 8 -s -- "$path" "$MAGIC"; then
+              reason="png signature"
             fi
-          done < <(find e2e -name '*-linux.png' -print0 2>/dev/null)
-          remaining="$(git diff --cached --name-only)"
+            if [ -n "$reason" ]; then
+              echo "reject ($reason): $path" >&2
+              rejected=$((rejected + 1))
+              continue
+            fi
+            cp -f -- "$path" "$SNAP_DIR/$base"
+            copied=$((copied + 1))
+          done < <(find "$SRC" -type f -print0)
+          echo "copied $copied regular PNG(s), rejected $rejected"
+          if [ "$rejected" -ne 0 ]; then
+            echo "::error::rejected $rejected artifact path(s)" >&2
+            exit 1
+          fi
+          if [ "$copied" -eq 0 ]; then
+            echo "::error::no regular PNG files in the artifact" >&2
+            exit 1
+          fi
+          git add -- "$SNAP_DIR"
+          remaining="$(git diff --cached --name-only -- "$SNAP_DIR")"
+          extra=""
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              "$SNAP_DIR"/*) ;;
+              *) extra="${extra}${path}"$'\n' ;;
+            esac
+          done < <(git diff --cached --name-only)
+          if [ -n "$extra" ]; then
+            echo "::error::staged outside snapshot dir:"$'\n'"$extra" >&2
+            exit 1
+          fi
           if [ -z "$remaining" ]; then
             echo "no *-linux.png changes"
             echo "did_commit=0" >> "$GITHUB_ENV"
@@ -153,15 +190,13 @@ jobs:
           count=0
           while IFS= read -r path; do
             [ -z "$path" ] && continue
+            base="${path##*/}"
             ok=0
             case "$path" in
-              e2e/*-snapshots/*-linux.png)
-                rest="${path#e2e/}"
-                file="${rest#*/}"
-                case "$file" in
-                  */*) ;;
-                  *-linux.png) ok=1 ;;
-                esac
+              "$SNAP_DIR"/*)
+                if printf '%s\n' "$base" | grep -E -q '^[a-z0-9-]+-linux\.png$'; then
+                  ok=1
+                fi
                 ;;
             esac
             if [ "$ok" -eq 1 ]; then
@@ -190,4 +225,4 @@ jobs:
             echo "nothing to push"
             exit 0
           fi
-          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+          git -c core.hooksPath=/dev/null push --no-verify "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
