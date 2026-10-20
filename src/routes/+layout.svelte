@@ -66,6 +66,7 @@
 	});
 
 	const isMarketing = $derived(page.url.pathname === '/');
+	const isHarness = $derived(page.url.pathname.startsWith('/dev/'));
 	const showStudioChrome = $derived(
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
@@ -100,7 +101,7 @@
 	class="flex min-h-dvh flex-col {isMarketing ? 'bg-transparent' : 'bg-canvas'}"
 	class:paper-grain={isMarketing}
 >
-	{#if !isMarketing}
+	{#if !isMarketing && !isHarness}
 		<header class="sticky top-0 z-10 border-b border-rule bg-surface">
 			<div
 				class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"

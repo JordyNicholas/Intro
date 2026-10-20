@@ -9,20 +9,23 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | Using the app           | [HOWTO.md](./HOWTO.md)                                       |
 | Contributing code       | [../CONTRIBUTING.md](../CONTRIBUTING.md)                     |
 | Checking what’s shipped | [ROADMAP.md](./ROADMAP.md)                                   |
+| Running tests           | [testing.md](./testing.md)                                   |
+| Visual harness (dev)    | [reference/visual-harness.md](./reference/visual-harness.md) |
 | Generate-quality track  | [backlog/generate-quality.md](./backlog/generate-quality.md) |
 
 ## Users & product
 
-| Doc                                                          | Role                                    |
-| ------------------------------------------------------------ | --------------------------------------- |
-| [HOWTO.md](./HOWTO.md)                                       | Index → setup / run / AI / CLI / use    |
-| [howto/01-initial-setup.md](./howto/01-initial-setup.md)     | Bun, clone, install                     |
-| [howto/02-run-the-app.md](./howto/02-run-the-app.md)         | Dev server + desktop                    |
-| [howto/03-configure-ai.md](./howto/03-configure-ai.md)       | AI wizard overview                      |
-| [howto/cli-providers.md](./howto/cli-providers.md)           | Shared CLI integration + Cursor models  |
-| [howto/04-use-the-app.md](./howto/04-use-the-app.md)         | Profile → generate → export             |
-| [reference/branding.md](./reference/branding.md)             | Name, positioning, visual tokens        |
-| [reference/ux-conventions.md](./reference/ux-conventions.md) | Confirm-before-interrupt, wizard drafts |
+| Doc                                                          | Role                                       |
+| ------------------------------------------------------------ | ------------------------------------------ |
+| [HOWTO.md](./HOWTO.md)                                       | Index → setup / run / AI / CLI / use       |
+| [howto/01-initial-setup.md](./howto/01-initial-setup.md)     | Bun, clone, install                        |
+| [howto/02-run-the-app.md](./howto/02-run-the-app.md)         | Dev server + desktop                       |
+| [howto/03-configure-ai.md](./howto/03-configure-ai.md)       | AI wizard overview                         |
+| [howto/cli-providers.md](./howto/cli-providers.md)           | Shared CLI integration + Cursor models     |
+| [howto/04-use-the-app.md](./howto/04-use-the-app.md)         | Profile → generate → export                |
+| [reference/branding.md](./reference/branding.md)             | Name, positioning, visual tokens           |
+| [reference/m3-tokens.md](./reference/m3-tokens.md)           | M3 token generator (U-F2-1; CSS not wired) |
+| [reference/ux-conventions.md](./reference/ux-conventions.md) | Confirm-before-interrupt, wizard drafts    |
 
 ## AI
 
@@ -34,11 +37,13 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 
 ## Architecture
 
-| Doc                                                      | Role                     |
-| -------------------------------------------------------- | ------------------------ |
-| [design/STACK.md](./design/STACK.md)                     | Locked stack             |
-| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md) | Domain model & pipelines |
-| [decisions/](./decisions/)                               | ADRs (Tauri, Drizzle)    |
+| Doc                                                          | Role                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------- |
+| [design/STACK.md](./design/STACK.md)                         | Locked stack                                          |
+| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md)     | Domain model & pipelines                              |
+| [testing.md](./testing.md)                                   | Unit, component, e2e axe                              |
+| [reference/visual-harness.md](./reference/visual-harness.md) | Dev-only `/dev/harness` + Linux PNG baseline (U-F0-5) |
+| [decisions/](./decisions/)                                   | ADRs (Tauri, Drizzle)                                 |
 
 ## Desktop & templates
 

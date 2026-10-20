@@ -12,8 +12,18 @@
 		type ThemePreference
 	} from '$lib/ux/theme';
 
+	let { previewPreference }: { previewPreference?: ThemePreference } = $props();
+
 	let preference = $state<ThemePreference>('system');
 	let resolved = $state<'light' | 'dark'>('light');
+
+	const previewing = $derived(previewPreference !== undefined);
+
+	$effect.pre(() => {
+		if (previewPreference === undefined) return;
+		preference = previewPreference;
+		resolved = resolveTheme(previewPreference, false);
+	});
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
@@ -25,15 +35,18 @@
 	function sync(next: ThemePreference) {
 		preference = next;
 		resolved = resolveTheme(next);
+		if (previewing) return;
 		applyResolvedTheme(resolved);
 		saveThemePreference(next);
 	}
 
 	function onToggle() {
+		if (previewing) return;
 		sync(cycleThemePreference(preference));
 	}
 
 	onMount(() => {
+		if (previewing) return;
 		sync(loadThemePreference());
 		const mq = window.matchMedia('(prefers-color-scheme: dark)');
 		const onChange = () => {
@@ -118,7 +131,9 @@
 		gap: 0.4rem;
 		min-height: 2.75rem;
 		padding: 0.35rem 0.55rem;
+		border: 1px solid var(--rule);
 		border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+		background: var(--surface);
 		background: color-mix(in srgb, var(--surface) 70%, transparent);
 		color: var(--ink-muted);
 		font-family: var(--font-serif);

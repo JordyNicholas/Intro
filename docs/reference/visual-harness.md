@@ -1,0 +1,185 @@
+# Visual harness — `/dev/harness`
+
+**Status:** Dev-only grid (U-F0-7b) + Linux visual baseline (U-F0-5). 404 in production and Tauri release.  
+**Companions:** [`../testing.md`](../testing.md) · [`ux-conventions.md`](./ux-conventions.md) · U-F0-7a (#87)
+
+A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and Playwright can pin a PNG per `[data-harness-cell]`. It does **not** import generated M3 tokens and does not change product visuals.
+
+---
+
+## How to open
+
+```bash
+bun run dev
+```
+
+Open [http://127.0.0.1:4317/dev/harness](http://127.0.0.1:4317/dev/harness).
+
+The theme chips on the page only filter columns in memory. They do **not** write `intro-theme-v1`. ThemeToggle cells pass `previewPreference="light"` — they do not apply `data-theme` on `<html>` and do not write storage. Light / dark / `.paper-sheet` tokens on each cell are derived from `src/app.css` (`:root` and `:root[data-theme='dark']`), so they stay independent of the page and of the machine.
+
+`bun run build`, `vite preview`, and `tauri:build` keep the route file but `load` calls `assertHarnessAvailable(dev)` and returns **404** when `!dev`.
+
+---
+
+## Data attributes (QA + U-F0-5)
+
+Every cell is in the DOM even when a theme chip is unchecked (`hidden`). Selectors:
+
+| Attribute                | Value                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `data-harness-cell`      | `{component}--{state}--{theme}`                                            |
+| `data-harness-component` | registry id (`theme-toggle`, `busy-bar`…)                                  |
+| `data-harness-state`     | `default` · `hover` · `focus` · `disabled` · `error` · `loading` · `empty` |
+| `data-harness-theme`     | `light` · `dark` · `paper-sheet`                                           |
+
+Example: `[data-harness-cell="theme-toggle--focus--dark"]`.
+
+Registry: `src/lib/harness/matrix.ts`. Fixtures: Jane Doe / Acme Cloud / `example.com` (same names as U-F0-7a).
+
+---
+
+## Matrix
+
+U-F0-7a did not publish a table. This registry is that PR’s example (`ThemeToggle`) and the simple components it read, plus the other existing Svelte components and the shared control shortcuts from [ux-conventions.md](./ux-conventions.md). States only where they apply.
+
+| Component            | File                                                    | default    | hover      | focus | disabled | error      | loading | empty        |
+| -------------------- | ------------------------------------------------------- | ---------- | ---------- | ----- | -------- | ---------- | ------- | ------------ |
+| ThemeToggle          | `src/lib/components/studio/ThemeToggle.svelte`          | yes        | yes        | yes   | —        | —          | —       | —            |
+| StudioLangToggle     | `src/lib/components/studio/StudioLangToggle.svelte`     | yes        | yes (chip) | yes   | —        | —          | —       | —            |
+| StudioNav            | `src/lib/components/studio/StudioNav.svelte`            | yes        | yes        | yes   | —        | —          | —       | —            |
+| BrandMark            | `src/lib/components/brand/BrandMark.svelte`             | yes        | —          | —     | —        | —          | —       | —            |
+| BrandLockup          | `src/lib/components/brand/BrandLockup.svelte`           | yes        | —          | —     | —        | —          | —       | —            |
+| BusyBar              | `src/lib/components/BusyBar.svelte`                     | —          | —          | —     | —        | —          | yes     | —            |
+| NoticeRegion         | `src/lib/components/NoticeRegion.svelte`                | yes (ok)   | —          | —     | —        | yes (fail) | —       | yes          |
+| TemplatePreview      | `src/lib/components/cv/TemplatePreview.svelte`          | yes        | yes        | —     | —        | —          | —       | yes (blank)  |
+| TemplatePicker       | `src/lib/components/cv/TemplatePicker.svelte`           | yes        | —          | —     | —        | —          | —       | yes          |
+| LetterTemplatePicker | `src/lib/components/letter/LetterTemplatePicker.svelte` | yes        | —          | —     | —        | —          | —       | yes          |
+| SampleCvDialog       | `src/lib/components/cv/SampleCvDialog.svelte`           | yes (open) | —          | —     | —        | —          | —       | yes (closed) |
+| LetterEditor         | `src/lib/components/LetterEditor.svelte`                | yes        | —          | —     | —        | —          | —       | yes          |
+| btn-primary          | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| btn-secondary        | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| btn-outline          | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | —          | —       | —            |
+| field-input          | `uno.config.ts`                                         | yes        | —          | yes   | yes      | yes        | —       | yes          |
+| chip-btn             | `uno.config.ts`                                         | yes        | yes        | yes   | yes      | yes        | —       | —            |
+
+Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/harness/forced-hover.css` and is checked against the real `:hover` rules (`forced-hover.test.ts`). `field-input` has no `:hover` in `app.css` / Uno, so that state is omitted.
+
+`forced-colors` stays on U-F0-8 / Q-F0 (ADR 003).
+
+---
+
+## Baseline visual (U-F0-5)
+
+`e2e/harness-visual.spec.ts` takes one `toHaveScreenshot` per cell (144), located by `[data-harness-cell="{id}"]`. The inventory is locked at `HARNESS_CELL_COUNT = 144` — a new state or theme fails the unit test and the e2e count.
+
+Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell grows with its content (`overflow: visible`, no `inset: 0` clip). Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
+
+Playwright settings (spec + `playwright.config.ts`):
+
+- `animations: 'disabled'`
+- `reducedMotion: 'reduce'`
+- viewport **1280×800**
+- `caret: 'hide'`
+- `scale: 'css'`
+- `document.fonts.ready` after load (Newsreader Variable from `@fontsource-variable/newsreader`, no network)
+- non-localhost requests aborted
+- snapshot path `{arg}-{platform}{ext}` under `e2e/harness-visual.spec.ts-snapshots/` (Linux only; other OS skip)
+- `expect.soft` in the 144-cell loop so one mismatch still reports the rest
+
+**Tolerance (two knobs):**
+
+- `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 320×200 cell is 64 000 pixels; 0.2% is ~128 pixels.
+- `threshold: 0.1` (pixelmatch YIQ, per pixel). Playwright’s default is `0.2`, which treats `#1e4d6b` → `#3a6a8a` as the same color (QA #91). `0.1` is the top of the 0.05–0.1 band that fails that token shift without counting Newsreader fringe as a full-pixel change. Do not raise it if a cell oscillates — investigate the render.
+
+A real color or padding change must fail. The negative test applies two subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
+
+1. `--accent: #3a6a8a` on `btn-primary--default--light`
+2. `+1px` padding on `.chip-btn` in `chip-btn--default--light` (`1px calc(0.75rem + 1px)`)
+
+Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, pinned to `ubuntu-24.04`). If a machine is not Ubuntu 24.04, regenerate inside `mcr.microsoft.com/playwright:v1.63.0-noble`.
+
+`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8-column grid of the 144 Linux PNGs, `height: auto` so tall cells keep their ratio). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
+
+### Atualizar a baseline
+
+1. On Linux (Ubuntu 24.04, or `mcr.microsoft.com/playwright:v1.63.0-noble`):
+
+```bash
+bun run test:e2e:visual:update
+```
+
+2. Open the Playwright HTML report (or `git diff --stat e2e/harness-visual.spec.ts-snapshots/`) and review **every** changed PNG. Accept only intended visual changes.
+3. Commit the PNGs in the same PR as the code that caused them. Do not regenerate on macOS/Windows — those platforms skip the spec.
+
+A negative proof lives in the same file: if that test starts passing, the screenshots are no longer sensitive.
+
+Taller full-row sections (StudioNav, TemplatePicker, open SampleCvDialog) shift the document Y of cells below them. Chromium then rasterizes those later cells at a new subpixel origin (1px height or antialias). Those PNGs were regenerated on Ubuntu 24.04 after confirming the UI did not change. Cells above the first taller section stayed byte-identical.
+
+Pendências 1–11 below stay open (lang, long text, extra focus, selected/active, ThemeToggle prefs, caution/stack, reduced-motion cells, &lt;640px, disabled pickers, RTL N/A, StudioNav vertical / Brand sizes). They are not new PNGs in this PR.
+
+### Estratégia de baseline
+
+Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy, 20/10/2026 09:04 BRT):
+
+- **Regeneração mínima via CI** antes do U-F2-2. A regra “atualizar só as PNGs que o job Linux mudar” é **proposta**, a ser definida no PR da recomendação (c). Não regenerar o conjunto inteiro por deslocamento de subpixel.
+- **Células do harness em px inteiros** antes do U-F2-2, para o origin Y não oscilar entre 1px / antialias.
+- **Bot completo** de snapshots fica no **U-F4-6**.
+- **Baseline WebKit** depois do U-F2-2 e antes da Fase 3. Até lá o conjunto é Chromium Linux (este U-F0-5).
+
+---
+
+## Pendências para U-F0-5
+
+Lista do QA do #90 — ainda não cobertas por células extras:
+
+1. **pt-BR** — nenhuma célula em PT. Dimensão `lang` (en/pt-BR) ao menos para StudioNav, StudioLangToggle, ThemeToggle, NoticeRegion (Dismiss/Dispensar), pickers, SampleCvDialog, field/btn.
+2. **Texto longo** — notice com mensagem longa, label de field e chip longos, nome de template longo, StudioNav estreito.
+3. **Foco faltando** — pickers, TemplatePreview, fechar do SampleCvDialog, dispensar do NoticeRegion, LetterEditor.
+4. **Selecionado/ativo** — item selecionado vs não nos pickers, `chip-btn-active`, rota atual no StudioNav, idioma atual no StudioLangToggle.
+5. **ThemeToggle** — as 3 preferências (system/light/dark) como estados fixos.
+6. **NoticeRegion** — tom `caution` e avisos empilhados.
+7. **Reduced-motion** — BusyBar estático e diálogo sem fade.
+8. **Largura &lt;640px** — o label do ThemeToggle some.
+9. **Disabled** — no TemplatePicker, se existir no componente.
+10. **RTL** — N/A (só en/pt-BR).
+11. **StudioNav vertical e os outros tamanhos de BrandMark/BrandLockup**.
+
+Também no backlog do QA (não bloqueante): chunk do harness no bundle de produção; snapshot fixo da contagem de células; congelar animações na baseline; confirmar fontes locais.
+
+---
+
+## Criteria (from U-F0-7a)
+
+- Synthetic fixtures only — no personal data, no live keys.
+- Product components are imported, not copied.
+- Axe serious/critical stays on the component PR (U-F0-7a helper) and on `AXE_PAGE_ROUTES`. This page is listed in `AXE_EXCLUDED_SURFACES` (`dev-harness`).
+- The harness grid test still runs `axe.run` on all 144 cells. Known product findings are named exceptions (U-F0-8); a new node or an orphan selector fails.
+- New component PRs add a row to `HARNESS_COMPONENTS` and a branch in `HarnessSpecimen.svelte`.
+
+---
+
+## Axe no grid (U-F0-8)
+
+`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper do #87). Do **not** fix these product components in this PR.
+
+| Id         | Rule                          | Células / nós                                                                         | Follow-up |
+| ---------- | ----------------------------- | ------------------------------------------------------------------------------------- | --------- |
+| QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
+| QA-AXE-004 | `aria-input-field-name`       | LetterEditor default/empty × 3 temas (6 nós TipTap)                                   | U-F0-8    |
+| QA-AXE-005 | `aria-progressbar-name`       | BusyBar loading × 3 temas (3 nós)                                                     | U-F0-8    |
+| QA-AXE-006 | `color-contrast`              | `field-input--error--dark` (label) e `chip-btn--error--dark`                          | U-F0-8    |
+
+---
+
+## Tests
+
+```bash
+bun run test src/lib/harness
+bun run test:component -- --run src/lib/harness/HarnessGrid.svelte.test.ts
+bun run test:e2e:visual
+```
+
+1. Route is 404 when `!dev`.
+2. Every matrix cell is in the document with the data-attributes above.
+3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
+4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light` and +1px padding on `chip-btn--default--light` fail with a pixel-diff (not a missing snapshot).

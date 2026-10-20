@@ -71,4 +71,4 @@ Generate-quality track: [generate-quality backlog](../backlog/generate-quality.m
 
 ## Need help?
 
-Maintainer contact is on the root [README](../../README.md#contact--maintainer). Prefer GitHub Issues for bugs so others can find the answer.
+Maintainer contact is on the root [README](../../README.md#contact--security). Prefer GitHub Issues for bugs so others can find the answer.

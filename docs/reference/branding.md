@@ -1,11 +1,10 @@
 # Branding & marketing — Intro
 
-**Status:** Em revisão — as regras abaixo ainda descrevem a identidade v1 em vigor na `main`; **não** foram reescritas neste PR.  
-**Proposta:** [ADR 003 — Adotar Material 3 padrão como sistema de design do Intro](../decisions/003-material-3-padrao.md) (U-F0-1). Visual M3 + tipografia da UI + semente: **Aceito no merge**. Biblioteca: Caminho A escolhido pelo Jordy (16/10/2026 ~16:51 PT); status **Proposto** até o gate Tauri/WebKit.
+**Status:** Identidade visual **B** — Material 3 padrão, Roboto Flex, sem serifa. **Aceito** no [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). A `main` ainda serve o kit v1 em código até U-F2-\*. Biblioteca (caminho A): **Proposto** até o gate Tauri/WebKit.
 
 **Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
 
-Companion: [`ai-connection.md`](./ai-connection.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md) · [`ux-conventions.md`](./ux-conventions.md)
+Companion: [`ai-connection.md`](./ai-connection.md) · [`m3-tokens.md`](./m3-tokens.md) · [`../design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`../design/STACK.md`](../design/STACK.md) · [`ux-conventions.md`](./ux-conventions.md) · [ADR 003](../decisions/003-material-3-padrao.md)
 
 ---
 
@@ -52,35 +51,35 @@ Channel default: demos and open-source distribution; EN first with PT support in
 
 ---
 
-## Visual kit (v1)
+## Visual kit (opção B — Material 3)
 
-Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
+Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flux e do roxo “AI SaaS”. A `main` ainda aplica o kit v1 em `src/app.css` até U-F2-\*.
 
-| Element                | Rule                                                                                                                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Metaphor**           | Document desk — ink, paper, first line of a letter                                                                                                                                                                          |
-| **Canvas**             | Warm paper / vellum (`--canvas`) with a cool ink wash — not flat white, not cream-terracotta cliché                                                                                                                         |
-| **Ink (primary text)** | Deep slate / near-black (`--ink`)                                                                                                                                                                                           |
-| **Accent**             | Steel-blue / ink-blue (`--accent`, e.g. `#1e4d6b` light) — restrained, print-adjacent                                                                                                                                       |
-| **Dark mode**          | Same desk metaphor at night: slate canvas (`data-theme="dark"`), lighter steel accent, warm paper ink. Preference: System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. |
-| **Secondary**          | Soft rule lines / hairline borders (`--rule`) for letter geometry, not card grids                                                                                                                                           |
-| **Type — brand**       | Expressive display serif for the wordmark and landing hero (e.g. Newsreader)                                                                                                                                                |
-| **Type — UI**          | Same serif family for body, controls, and buttons — one letter-desk voice. Avoid Inter / Roboto / Arial.                                                                                                                    |
-| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon.                                                                                                                |
-| **Atmosphere**         | Subtle paper grain or soft radial ink wash; full-bleed only on marketing hero if imagery is used                                                                                                                            |
-| **Motion**             | Landing hero fades in 200ms (opacity only). Working screens stay still. A change fades on the element that changed. Respect `prefers-reduced-motion`. No Lottie, GSAP, or WebGL.                                            |
-| **Controls**           | Editorial: primary = solid ink/accent rectangle (sharp corners); secondary = underline rule, not bordered pill                                                                                                              |
-| **Errors**             | Quiet status notes (left hairline + short label). Never solid filled danger bars; no invisible text on `--danger`                                                                                                           |
+| Element                | Rule                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Metaphor**           | Narrativa de produto (mesa de documentos), não regra visual                                                                                            |
+| **Canvas**             | Superfícies tonais geradas da semente (`surface`, `surface-container*`). Aliases `--canvas` na transição                                               |
+| **Ink (primary text)** | `on-surface` (gerador). Alias `--ink` na transição                                                                                                     |
+| **Accent**             | Semente do esquema M3: `#1e4d6b` no claro (o `primary` gerado **não** é o hex da semente)                                                              |
+| **Dark mode**          | Toggle System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. Values from the generator after U-F2-2 |
+| **Secondary**          | `outline-variant` + tonal containers; cards allowed                                                                                                    |
+| **Type — brand**       | UI and landing: Roboto Flex (M3 scale). **Wordmark / favicon tile: open** (ADR 003)                                                                    |
+| **Type — UI**          | Roboto Flex, M3 type scale, **no serif**. Implementation: U-F2-3 (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host)                              |
+| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. Glifo/lockup: em aberto no ADR            |
+| **Atmosphere**         | Optional paper grain / ink wash on the landing only                                                                                                    |
+| **Motion**             | Keep `prefers-reduced-motion` and short durations; M3 container/state transitions allowed. No Lottie, GSAP, or WebGL                                   |
+| **Controls**           | M3 buttons (filled, tonal, outlined, text, elevated) and M3 shape scale                                                                                |
+| **Errors**             | Error container allowed (`error-container` / `on-error-container`)                                                                                     |
 
 ### Hard rules
 
 1. **No purple / indigo AI gradients**, glow orbs, or “powered by AI” hero badges.
 2. **No Flux teal reuse** — Intro must not look like a Flux reskin.
 3. **Brand-first landing:** first viewport = mark + Intro + one headline + one support + CTA group. No stat strips or feature card walls in the hero.
-4. **Cards sparingly** — default no cards; cards only when they contain a user interaction (e.g. provider picker).
+4. **Cards** — allowed (selectable, list) and FAB where they make sense. The old “cards only with an interaction” rule is revoked (ADR 003).
 5. One mark system — do not fork “AI mode” vs “manual mode” logos.
 
-### Token sketch (implement in theme CSS)
+### Token sketch (aliases atuais na `main`; mapa M3 em [`m3-tokens.md`](./m3-tokens.md))
 
 ```text
 --canvas:        warm paper
@@ -97,20 +96,40 @@ Distinct from Flux teal-on-paper and from purple “AI SaaS” chrome.
 --caution-wash:  soft mix for caution notes and notices
 ```
 
-Dark (`html[data-theme="dark"]`): slate night desk + lighter accent; `--on-accent` flips for contrast. `.paper-sheet` re-applies light paper tokens for CV/letter surfaces.
+Dark (`html[data-theme="dark"]`): night scheme from the generator after U-F2-2; `--on-accent` flips for contrast. `.paper-sheet` re-applies light paper tokens for CV/letter surfaces.
 
-**Direction:** minimalist ink-on-vellum over ornate decoration. Atmosphere from paper + type + hairlines — not illustration chrome.
+**Direction:** Material 3 default (option B). Seed keeps steel/ink blue so hard rule 1 still holds. Map and lint: [`m3-tokens.md`](./m3-tokens.md).
+
+---
+
+## Tokens M3 e regras de CSS
+
+Detalhe e locks: [`m3-tokens.md`](./m3-tokens.md). O CSS gerado **não** é importado pelo app (U-F2-2).
+
+### Gerador
+
+`bun run gen:m3-tokens` escreve `src/lib/theme/m3-tokens.generated.css` e [`m3-contrast.generated.md`](./m3-contrast.generated.md). **Não editar à mão** — regenerar o par. `--contrast` (−1…1) só com `--stdout` ou `--report-stdout`; o artefato commitado fica em contraste **0**.
+
+### `outline-variant` (WCAG 1.4.11)
+
+Só decorativo (divisores). Borda funcional (input, botão, chip, foco) usa `outline`. Exceção medida no escuro: `outline` / `surface-variant` = **2,956:1** (piso 3:1) — não usar `outline` como borda funcional sobre `surface-variant` no escuro.
+
+Lint: `src/lib/theme/outline-variant-lint.test.ts`. Allowlist **por ocorrência** (arquivo + elemento + linha + propriedade + token). Exceção órfã (alvo sumiu, arquivo fora do scan) **falha**.
+
+### `color-mix` (Safari ≥ 16.2)
+
+Custom property: só hex (a cascata não vale). Propriedade direta: fallback sólido **imediatamente antes**, ou `@supports` que testa `color-mix` (não `@supports not`). Teste: `src/lib/theme/color-mix-fallback.test.ts`. WebKitGTK 2.36: não verificado.
 
 ---
 
 ## Logotype (L1 + L2)
 
-| Unit             | Treatment                           | Primary uses                                                |
-| ---------------- | ----------------------------------- | ----------------------------------------------------------- |
-| **Glyph (flat)** | Accent `currentColor`, no tile      | Shell, mobile header                                        |
-| **Tile**         | Accent rounded square + light glyph | Favicon / app icons (radius ≈ 20–25% of side, not a circle) |
-| **Wordmark**     | Display serif, tracking tight       | Beside glyph; landing hero oversized                        |
-| **Lockup**       | Glyph left + wordmark right         | Default nav / setup headers                                 |
+| Unit             | Treatment                                     | Primary uses                                                |
+| ---------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| **Glyph (flat)** | Accent `currentColor`, no tile                | Shell, mobile header                                        |
+| **Tile**         | Accent rounded square + light glyph           | Favicon / app icons (radius ≈ 20–25% of side, not a circle) |
+| **Wordmark**     | **Open** (serif SVG vs Roboto Flex — ADR 003) | Beside glyph; landing hero oversized                        |
+| **Lockup**       | Glyph left + wordmark right                   | Default nav / setup headers                                 |
 
 Clear space ≥ ⅛ mark width. Min glyph 16 CSS px. Assets live under `static/brand/` (or framework equivalent) once designed.
 
