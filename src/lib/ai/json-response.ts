@@ -22,27 +22,36 @@ export function extractJson(text: string): unknown {
 	}
 }
 
+/** HTTP status codes mapped by LLM adapters (completeJson). */
+export type LlmHttpErrorCode = 'unauthorized' | 'model_not_found' | 'rate_limited' | 'unreachable';
+
+function httpError(message: string, code: LlmHttpErrorCode): Error & { code: LlmHttpErrorCode } {
+	return Object.assign(new Error(message), { code });
+}
+
 export function mapHttpError(
 	status: number,
 	body: string,
 	providerLabel: string
-): Error & { code: string } {
+): Error & { code: LlmHttpErrorCode } {
 	if (status === 401 || status === 403) {
-		return Object.assign(new Error('Unauthorized — check your API key.'), {
-			code: 'unauthorized'
-		});
+		return httpError('Unauthorized — check your API key.', 'unauthorized');
 	}
 	if (status === 404) {
-		return Object.assign(
-			new Error(
-				`Model not found (${providerLabel}). Check the model id, or list models for your key.`
-			),
-			{ code: 'model_not_found' }
+		return httpError(
+			`Model not found (${providerLabel}). Check the model id, or list models for your key.`,
+			'model_not_found'
 		);
 	}
-	return Object.assign(
-		new Error(`${providerLabel} request failed (${status}): ${body.slice(0, 200)}`),
-		{ code: 'unreachable' }
+	if (status === 429) {
+		return httpError(
+			`${providerLabel} request failed (429): ${body.slice(0, 200)}`,
+			'rate_limited'
+		);
+	}
+	return httpError(
+		`${providerLabel} request failed (${status}): ${body.slice(0, 200)}`,
+		'unreachable'
 	);
 }
 

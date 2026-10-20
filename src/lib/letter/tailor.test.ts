@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
+import { createGeminiProvider } from '$lib/ai/gemini';
+import { createOllamaProvider } from '$lib/ai/ollama';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import {
 	buildLetterDeterministic,
 	isBulletWallParagraph,
@@ -379,4 +382,49 @@ describe('tailorLetter', () => {
 			expect(translated.plainText).toMatch(/Engenheiro de Backend|Backend Engineer/);
 		}
 	);
+});
+
+describe('tailorLetter with a real HTTP 429', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	function stubHttp429() {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+	}
+
+	it('OpenAI-compatible 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(
+			letterInput(),
+			createOpenAiProvider({ apiKey: 'sk-test', model: 'gpt-4.1-mini' })
+		);
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
+
+	it('Gemini 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(
+			letterInput(),
+			createGeminiProvider({ apiKey: 'test-key', model: 'gemini-flash-latest' })
+		);
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
+
+	it('Ollama 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(letterInput(), createOllamaProvider({ model: 'llama3.2' }));
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
 });

@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { createApplication } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { resolveProvider } from '$lib/ai/registry';
+import { createGeminiProvider } from '$lib/ai/gemini';
+import { createOllamaProvider } from '$lib/ai/ollama';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import { hashPrompt } from '$lib/ai/prompts/hash';
 import { buildLetterDeterministic } from '$lib/letter/build';
 import { POST } from './+server';
@@ -294,5 +297,65 @@ describe('POST /api/generate/letter', () => {
 			errorCode: 'invalid_json'
 		});
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	describe('real HTTP 429 from adapters', () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		function stubHttp429() {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn().mockResolvedValue({
+					ok: false,
+					status: 429,
+					text: async () => 'Too Many Requests'
+				})
+			);
+		}
+
+		it('OpenAI-compatible 429 returns errorCode rate_limited and fallbackReason error', async () => {
+			stubHttp429();
+			vi.mocked(resolveProvider).mockReturnValue(
+				createOpenAiProvider({ apiKey: TEST_API_KEY, model: 'gpt-4.1-mini' })
+			);
+			const { status, json } = await postLetter({
+				application: applicationWith({}),
+				profile,
+				connection: readyConnection()
+			});
+			expect(status).toBe(200);
+			expect(json.fallbackReason).toBe('error');
+			expect(json.errorCode).toBe('rate_limited');
+		});
+
+		it('Gemini 429 returns errorCode rate_limited and fallbackReason error', async () => {
+			stubHttp429();
+			vi.mocked(resolveProvider).mockReturnValue(
+				createGeminiProvider({ apiKey: TEST_API_KEY, model: 'gemini-flash-latest' })
+			);
+			const { status, json } = await postLetter({
+				application: applicationWith({}),
+				profile,
+				connection: readyConnection()
+			});
+			expect(status).toBe(200);
+			expect(json.fallbackReason).toBe('error');
+			expect(json.errorCode).toBe('rate_limited');
+		});
+
+		it('Ollama 429 returns errorCode rate_limited and fallbackReason error', async () => {
+			stubHttp429();
+			vi.mocked(resolveProvider).mockReturnValue(createOllamaProvider({ model: 'llama3.2' }));
+			const { status, json } = await postLetter({
+				application: applicationWith({}),
+				profile,
+				connection: readyConnection()
+			});
+			expect(status).toBe(200);
+			expect(json.fallbackReason).toBe('error');
+			expect(json.errorCode).toBe('rate_limited');
+		});
 	});
 });

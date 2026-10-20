@@ -66,4 +66,22 @@ describe('ollama provider', () => {
 			})
 		).rejects.toMatchObject({ code: 'model_not_found' });
 	});
+
+	it('maps HTTP 429 to rate_limited', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+		const provider = createOllamaProvider({ model: 'llama3.2' });
+		await expect(
+			provider.completeJson({
+				messages: [{ role: 'user', content: 'x' }],
+				schema: { type: 'object' }
+			})
+		).rejects.toMatchObject({ code: 'rate_limited' });
+	});
 });
