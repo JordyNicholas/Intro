@@ -11,24 +11,22 @@ describe('harness theme tokens', () => {
 	it('derives light from :root and dark from :root[data-theme=dark]', () => {
 		const light = harnessThemeVars(appCss, 'light');
 		const dark = harnessThemeVars(appCss, 'dark');
-		expect(light['--canvas']).toBe('#f3efe6');
-		expect(light['--ink']).toBe('#1a2330');
+		expect(light['--canvas']).toBe('var(--md-sys-color-surface)');
+		expect(light['--ink']).toBe('var(--md-sys-color-on-surface)');
 		expect(light['color-scheme']).toBe('light');
-		expect(dark['--canvas']).toBe('#12161c');
-		expect(dark['--ink']).toBe('#e8e4dc');
-		expect(dark['--accent']).toBe('#7eb0cc');
+		expect(dark['--canvas']).toBe('var(--md-sys-color-surface)');
+		expect(dark['--backdrop']).not.toBe(light['--backdrop']);
 		expect(dark['color-scheme']).toBe('dark');
 		expect(Object.keys(light)).toEqual([...HARNESS_THEME_PROPS]);
 		expect(Object.keys(dark)).toEqual([...HARNESS_THEME_PROPS]);
 	});
 
-	it('light and dark stay independent of each other', () => {
-		const light = harnessThemeVars(appCss, 'light');
-		const dark = harnessThemeVars(appCss, 'dark');
-		expect(light['--canvas']).not.toBe(dark['--canvas']);
-		expect(harnessThemeStyle(appCss, 'light')).toContain('--canvas: #f3efe6');
-		expect(harnessThemeStyle(appCss, 'paper-sheet')).toContain('--canvas: #f3efe6');
-		expect(harnessThemeStyle(appCss, 'dark')).toContain('--canvas: #12161c');
+	it('paper-sheet uses intro-paper aliases; light/dark share md-sys vars', () => {
+		expect(harnessThemeStyle(appCss, 'light')).toContain('--canvas: var(--md-sys-color-surface)');
+		expect(harnessThemeStyle(appCss, 'paper-sheet')).toContain(
+			'--canvas: var(--intro-paper-canvas)'
+		);
+		expect(harnessThemeStyle(appCss, 'dark')).toContain('--canvas: var(--md-sys-color-surface)');
 	});
 
 	it('grid applies derived tokens and does not copy hex ramps', () => {

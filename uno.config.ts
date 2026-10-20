@@ -19,7 +19,7 @@ export default defineConfig({
 		fontFamily: {
 			display: 'var(--font-display)',
 			serif: 'var(--font-serif)',
-			sans: 'var(--font-serif)'
+			sans: 'var(--font-sans)'
 		},
 		borderRadius: {
 			md: '2px'

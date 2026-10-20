@@ -64,7 +64,7 @@ Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flu
 | **Dark mode**          | Toggle System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. Values from the generator after U-F2-2 |
 | **Secondary**          | `outline-variant` + tonal containers; cards allowed                                                                                                    |
 | **Type — brand**       | UI and landing: Roboto Flex (M3 scale). **Wordmark / favicon tile: open** (ADR 003)                                                                    |
-| **Type — UI**          | Roboto Flex, M3 type scale, **no serif**. Implementation: U-F2-3 (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host)                              |
+| **Type — UI**          | Roboto Flex, M3 type scale, **no serif** (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host, latin + latin-ext) |
 | **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. Glifo/lockup: em aberto no ADR            |
 | **Atmosphere**         | Optional paper grain / ink wash on the landing only                                                                                                    |
 | **Motion**             | Keep `prefers-reduced-motion` and short durations; M3 container/state transitions allowed. No Lottie, GSAP, or WebGL                                   |
@@ -79,24 +79,26 @@ Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flu
 4. **Cards** — allowed (selectable, list) and FAB where they make sense. The old “cards only with an interaction” rule is revoked (ADR 003).
 5. One mark system — do not fork “AI mode” vs “manual mode” logos.
 
-### Token sketch (aliases atuais na `main`; mapa M3 em [`m3-tokens.md`](./m3-tokens.md))
+### Token sketch (aliases → M3; mapa em [`m3-tokens.md`](./m3-tokens.md))
 
 ```text
---canvas:        warm paper
---canvas-muted:  slightly deeper paper
---ink:           deep slate
---ink-muted:     secondary text
---accent:        steel / ink blue
---accent-soft:   washed accent for focus rings
---on-accent:     text on filled accent controls
---rule:          hairline border
---danger:        ink for failure labels
---danger-wash:   soft mix for status notes (not solid bars)
---caution:       warm ink for a caution (not a traffic-light amber)
---caution-wash:  soft mix for caution notes and notices
+--canvas        → --md-sys-color-surface
+--canvas-muted  → --md-sys-color-surface-container-low
+--surface       → --md-sys-color-surface-container
+--ink           → --md-sys-color-on-surface
+--ink-muted     → --md-sys-color-on-surface-variant
+--accent        → --md-sys-color-primary
+--accent-soft   → --md-sys-color-primary-container
+--on-accent     → --md-sys-color-on-primary
+--rule          → --md-sys-color-outline
+--danger        → --md-sys-color-error
+--danger-wash   → --md-sys-color-error-container
+--caution       → --intro-caution (tertiary)
+--caution-wash  → --intro-caution-container
+--ok-wash       → --md-sys-color-secondary-container
 ```
 
-Dark (`html[data-theme="dark"]`): night scheme from the generator after U-F2-2; `--on-accent` flips for contrast. `.paper-sheet` re-applies light paper tokens for CV/letter surfaces.
+Dark (`html[data-theme="dark"]`): night scheme from the generator. `.paper-sheet` re-applies `--intro-paper-*` for CV/letter surfaces.
 
 **Direction:** Material 3 default (option B). Seed keeps steel/ink blue so hard rule 1 still holds. Map and lint: [`m3-tokens.md`](./m3-tokens.md).
 
@@ -104,7 +106,7 @@ Dark (`html[data-theme="dark"]`): night scheme from the generator after U-F2-2; 
 
 ## Tokens M3 e regras de CSS
 
-Detalhe e locks: [`m3-tokens.md`](./m3-tokens.md). O CSS gerado **não** é importado pelo app (U-F2-2).
+Detalhe e locks: [`m3-tokens.md`](./m3-tokens.md). O CSS gerado é importado; aliases em `src/app.css`.
 
 ### Gerador
 

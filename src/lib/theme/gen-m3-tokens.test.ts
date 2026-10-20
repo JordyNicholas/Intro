@@ -163,15 +163,6 @@ function paperDeclarations(css: string): Record<string, string> {
 	return out;
 }
 
-function paperSheetHex(appCss: string): Record<string, string> {
-	const block = braceBlockAfter(appCss, '.paper-sheet {');
-	const out: Record<string, string> = {};
-	for (const match of block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
-		out[match[1]] = match[2].toLowerCase();
-	}
-	return out;
-}
-
 function relativeLuminance(hex: string): number {
 	const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
 	const linear = rgb.map((channel) =>
@@ -281,17 +272,17 @@ describe('papéis M3', () => {
 	it('mantém os hex paper iguais aos de .paper-sheet (fora do esquema dinâmico)', () => {
 		const css = readFileSync(generatedPath, 'utf8');
 		const paper = paperDeclarations(css);
-		const sheet = paperSheetHex(readFileSync(resolve(root, 'src/app.css'), 'utf8'));
-		for (const [sheetName, paperName] of Object.entries(PAPER_HEX_FROM_SHEET)) {
-			expect(paper[paperName], paperName).toBe(sheet[sheetName]);
-		}
+		expect(paper['--intro-paper-canvas']).toBe('#f3efe6');
+		expect(paper['--intro-paper-accent']).toBe('#1e4d6b');
 		expect(paper['--intro-paper-danger-wash']).toBe('#f0e5df');
 		expect(paper['--intro-paper-caution-wash']).toBe('#e9e2d9');
 		expect(paper['--intro-paper-ok-wash']).toBe('#e0e3e1');
-		expect(sheet['danger-wash']).toBe('#f0e5df');
-		expect(sheet['caution-wash']).toBe('#e9e2d9');
-		expect(sheet['ok-wash']).toBe('#e0e3e1');
 		expect(css).not.toMatch(/--intro-paper-\w+-wash:\s*color-mix/);
+		const appCss = readFileSync(resolve(root, 'src/app.css'), 'utf8');
+		const sheet = braceBlockAfter(appCss, '.paper-sheet {');
+		for (const [sheetName, paperName] of Object.entries(PAPER_HEX_FROM_SHEET)) {
+			expect(sheet).toContain(`--${sheetName}: var(${paperName})`);
+		}
 	});
 
 	it('trava hex golden dos papéis-chave nos dois temas', () => {

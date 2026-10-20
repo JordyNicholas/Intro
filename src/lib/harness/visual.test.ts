@@ -51,7 +51,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 	});
 
 	it('locks subtle negative cases and rejects missing-baseline / timeout', () => {
-		expect(HARNESS_VISUAL_NEGATIVE_ACCENT).toBe('#3a6a8a');
+		expect(HARNESS_VISUAL_NEGATIVE_ACCENT).toBe('#4384a8');
 		expect(HARNESS_VISUAL_NEGATIVE_ACCENT_CELL).toBe('btn-primary--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_PADDING_CELL).toBe('chip-btn--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_MARGIN_CELL).toBe('sample-cv-dialog--default--light');

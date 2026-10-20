@@ -1,5 +1,6 @@
 <script lang="ts">
-	import '@fontsource-variable/newsreader';
+	import '@fontsource-variable/roboto-flex';
+	import '$lib/theme/m3-tokens.generated.css';
 	import 'virtual:uno.css';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';

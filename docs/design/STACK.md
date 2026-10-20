@@ -16,7 +16,7 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../
 | **Language**          | TypeScript                        | Shared domain types                                                                                                           |
 | **Runtime (dev/app)** | **Bun**                           | Install/run/test; Node-compatible fallback OK if needed                                                                       |
 | **UI styling**        | CSS variables + **UnoCSS**        | Tokens from branding doc / `src/app.css`                                                                                      |
-| **Fonts**             | Newsreader (serif) for brand + UI | One letter-desk voice; see branding kit                                                                                       |
+| **Fonts**             | Roboto Flex (UI, M3 type scale); Times on `.paper-sheet` | Self-hosted `@fontsource-variable/roboto-flex`; documents stay serif paper |
 | **Validation**        | **Valibot**                       | Not Zod                                                                                                                       |
 | **DB**                | **Drizzle** + **libSQL / Turso**  | Opt-in `INTRO_DATABASE_URL`; dual-write + pull-on-empty; browser localStorage + session/keychain                              |
 | **Editor**            | **TipTap**                        | Shared editor for CV + letter HTML                                                                                            |
@@ -65,9 +65,7 @@ SvelteKit is the app at the repo root. The former Next.js letter desk is archive
 
 ## UI layer (proposta)
 
-A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1): o visual M3 + fonte da UI + semente ficam **Aceitos no merge** desse ADR; o Jordy escolheu o **Caminho A** (16/10/2026 ~16:51 PT), que permanece **Proposto** até o gate Tauri/WebKit. Este arquivo **não** declara a migração feita: as linhas _UI styling_ e _Fonts_ da tabela acima ainda descrevem o que está em vigor na `main` (CSS variables + UnoCSS; Newsreader).
-
-O gerador U-F2-1 (`scripts/gen-m3-tokens.mjs`) emite tokens `--md-sys-color-*` **não importados** pelo app. Tokens paper (`--intro-paper-*`) são **hex fixos** de `.paper-sheet`, não cópia do tema claro M3. Ver [`../reference/m3-tokens.md`](../reference/m3-tokens.md).
+A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1). U-F2-2 liga os tokens gerados (`--md-sys-color-*`) via aliases em `src/app.css` e Roboto Flex na UI. Tokens paper (`--intro-paper-*`) são **hex fixos** de `.paper-sheet`, não cópia do tema claro M3. Ver [`../reference/m3-tokens.md`](../reference/m3-tokens.md).
 
 ---
 

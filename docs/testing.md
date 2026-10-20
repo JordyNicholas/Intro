@@ -65,6 +65,6 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 
 Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).
 
-Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells, plus `QA-AXE-004` (LetterEditor name), `QA-AXE-005` (BusyBar name), `QA-AXE-006` (dark error contrast). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#axe-no-grid-u-f0-8).
+Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells, plus `QA-AXE-004` (LetterEditor name), `QA-AXE-005` (BusyBar name), `QA-AXE-006` (dark error chip only; the field-input label was cleared by M3 tokens). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#axe-no-grid-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).

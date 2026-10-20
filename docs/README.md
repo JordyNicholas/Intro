@@ -24,7 +24,7 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | [howto/cli-providers.md](./howto/cli-providers.md)           | Shared CLI integration + Cursor models     |
 | [howto/04-use-the-app.md](./howto/04-use-the-app.md)         | Profile → generate → export                |
 | [reference/branding.md](./reference/branding.md)             | Name, positioning, visual tokens           |
-| [reference/m3-tokens.md](./reference/m3-tokens.md)           | M3 token generator (U-F2-1; CSS not wired) |
+| [reference/m3-tokens.md](./reference/m3-tokens.md)           | M3 token generator + app aliases (U-F2-2) |
 | [reference/ux-conventions.md](./reference/ux-conventions.md) | Confirm-before-interrupt, wizard drafts    |
 
 ## AI

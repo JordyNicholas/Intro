@@ -2,7 +2,7 @@
 export const HARNESS_VISUAL_VIEWPORT = { width: 1280, height: 800 } as const;
 
 /**
- * Low ratio for Linux Chromium antialiasing of Newsreader Variable.
+ * Low ratio for Linux Chromium antialiasing of Roboto Flex Variable.
  * A 264×128 cell is 33_792 pixels; 0.2% is ~67.6 fringe pixels.
  * A wide sample-cv-dialog cell is far larger, so this ratio alone
  * would hide a +2px margin on a component `<p>`.
@@ -24,8 +24,8 @@ export const HARNESS_VISUAL_MAX_DIFF_PIXELS = 64;
 
 /**
  * pixelmatch YIQ threshold. Playwright default is 0.2, which lets
- * `--accent` #1e4d6b → #3a6a8a pass. 0.1 is the top of the 0.05–0.1
- * band that fails that token shift (QA #91) without treating Newsreader
+ * `--accent` #276389 → #4384a8 pass. 0.1 is the top of the 0.05–0.1
+ * band that fails that token shift (QA #91) without treating Roboto Flex
  * fringe as a full-pixel change.
  */
 export const HARNESS_VISUAL_THRESHOLD = 0.1;
@@ -33,7 +33,7 @@ export const HARNESS_VISUAL_THRESHOLD = 0.1;
 export const HARNESS_VISUAL_NEGATIVE_ACCENT_CELL = 'btn-primary--default--light';
 export const HARNESS_VISUAL_NEGATIVE_PADDING_CELL = 'chip-btn--default--light';
 export const HARNESS_VISUAL_NEGATIVE_MARGIN_CELL = 'sample-cv-dialog--default--light';
-export const HARNESS_VISUAL_NEGATIVE_ACCENT = '#3a6a8a';
+export const HARNESS_VISUAL_NEGATIVE_ACCENT = '#4384a8';
 /** chip-btn uses Uno `px-3` (0.75rem); this is +1px on every side. */
 export const HARNESS_VISUAL_NEGATIVE_CHIP_PADDING = '1px calc(0.75rem + 1px)';
 /** Extra block margin on a product `<p>` inside the wide dialog cell. */

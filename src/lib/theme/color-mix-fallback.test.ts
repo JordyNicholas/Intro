@@ -411,8 +411,9 @@ describe('color-mix fallback Safari 16.0', () => {
 		const appCss = readFileSync(join(root, 'src/app.css'), 'utf8');
 		const dialog = readFileSync(join(root, 'src/lib/components/cv/SampleCvDialog.svelte'), 'utf8');
 		const hexes = [...appCss.matchAll(/--backdrop:\s*(#[0-9a-fA-F]{8})\b/g)].map((m) => m[1]);
+		expect(hexes).toContain('#181c2073');
+		expect(hexes).toContain('#e0e3e873');
 		expect(hexes).toContain('#1a233073');
-		expect(hexes).toContain('#e8e4dc73');
 		for (const hex of hexes) {
 			const alpha = Number.parseInt(hex.slice(7, 9), 16) / 255;
 			expect(alpha, hex).toBeLessThan(1);
@@ -426,8 +427,8 @@ describe('color-mix fallback Safari 16.0', () => {
 			appCss.indexOf(":root[data-theme='dark']"),
 			appCss.indexOf('.paper-sheet')
 		);
-		expect(light).toMatch(/--backdrop:\s*#1a233073/);
-		expect(dark).toMatch(/--backdrop:\s*#e8e4dc73/);
+		expect(light).toMatch(/--backdrop:\s*#181c2073/);
+		expect(dark).toMatch(/--backdrop:\s*#e0e3e873/);
 		expect(dialog).toMatch(
 			/background:\s*var\(--backdrop\);\s*background:\s*color-mix\(in srgb, var\(--ink\) 45%, transparent\)/
 		);

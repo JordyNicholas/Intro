@@ -54,11 +54,8 @@ export const HARNESS_AXE_EXCEPTIONS: readonly AxeException[] = [
 		id: 'QA-AXE-006',
 		ruleId: 'color-contrast',
 		routeId: 'HarnessGrid',
-		selector: [
-			'[data-harness-cell="field-input--error--dark"] .status-note__label',
-			'[data-harness-cell="chip-btn--error--dark"] .chip-btn'
-		],
+		selector: ['[data-harness-cell="chip-btn--error--dark"] .chip-btn'],
 		reason:
-			'Danger ink on the dark desk fails contrast on the field-input error label and the error chip. Follow-up U-F0-8.'
+			'M3 tokens cleared the field-input error label. The error chip still fails in this component test (native dark button face vs --danger, 3.13:1). Product Uno bg-transparent on --canvas is AA. Follow-up U-F0-8.'
 	}
 ];
