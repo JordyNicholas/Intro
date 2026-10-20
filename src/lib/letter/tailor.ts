@@ -2,6 +2,11 @@ import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
+import {
+	errorCodeFrom,
+	type GenerationErrorCode,
+	type GenerationTrace
+} from '$lib/ai/generation-trace';
 import { getLetterTemplate } from '$lib/domain/letter-template';
 import {
 	buildLetterDeterministic,
@@ -33,6 +38,8 @@ export type TailorLetterResult = BuiltLetter & {
 	via: 'deterministic' | 'llm';
 	companyBriefing?: CompanyBriefing;
 	fallbackReason?: TailorFallbackReason;
+	errorCode?: GenerationErrorCode;
+	trace?: GenerationTrace;
 };
 
 /**
@@ -86,11 +93,14 @@ export async function tailorLetter(
 
 	const { min, max } = template.targetParagraphs;
 
+	const startedAt = Date.now();
+	let promptVersion: string | undefined;
+	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('letter', template.id);
 		const jobSpec = buildJobSpec(job);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
-		const { messages, schema } = buildPrompt('tailor_letter', {
+		const built = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
 			templateName: template.name,
@@ -114,10 +124,12 @@ export async function tailorLetter(
 			allowlist: claims,
 			draftParagraphs: base.paragraphs
 		});
+		promptVersion = built.version;
+		promptHash = built.hash;
 
 		const result = await provider.completeJson<{ paragraphs?: string[] }>({
-			messages,
-			schema,
+			messages: built.messages,
+			schema: built.schema,
 			timeoutMs: 45_000
 		});
 
@@ -127,16 +139,45 @@ export async function tailorLetter(
 			.filter((p) => !isSkillsInventoryParagraph(p) && !isBulletWallParagraph(p))
 			.slice(0, max);
 
+		const latencyMs = Math.max(0, Date.now() - startedAt);
 		const role = job.jobTitle?.trim() ?? '';
 		if (paragraphs.length < min || !letterNamesJobTitle(paragraphs, role)) {
-			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'incomplete' };
+			return {
+				...base,
+				via: 'deterministic',
+				companyBriefing,
+				fallbackReason: 'incomplete',
+				trace: {
+					step: 'tailor_letter',
+					promptVersion: built.version,
+					promptHash: built.hash,
+					providerId: provider.id,
+					latencyMs,
+					via: 'deterministic',
+					fallbackReason: 'incomplete'
+				}
+			};
 		}
 
 		const mixed = keepDraftParagraphsWhenUngrounded(paragraphs, base.paragraphs, claims, vocab);
 		const safe = mixed.map((p) => p.text);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
 		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {
-			return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'ungrounded' };
+			return {
+				...base,
+				via: 'deterministic',
+				companyBriefing,
+				fallbackReason: 'ungrounded',
+				trace: {
+					step: 'tailor_letter',
+					promptVersion: built.version,
+					promptHash: built.hash,
+					providerId: provider.id,
+					latencyMs,
+					via: 'deterministic',
+					fallbackReason: 'ungrounded'
+				}
+			};
 		}
 
 		const rendered = renderLetterDocument({
@@ -153,9 +194,37 @@ export async function tailorLetter(
 			paragraphs: safe,
 			templateId: template.id,
 			via: 'llm',
-			companyBriefing
+			companyBriefing,
+			trace: {
+				step: 'tailor_letter',
+				promptVersion: built.version,
+				promptHash: built.hash,
+				providerId: provider.id,
+				latencyMs,
+				via: 'llm'
+			}
 		};
-	} catch {
-		return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'error' };
+	} catch (err) {
+		const errorCode = errorCodeFrom(err);
+		return {
+			...base,
+			via: 'deterministic',
+			companyBriefing,
+			fallbackReason: 'error',
+			errorCode,
+			trace:
+				promptVersion && promptHash
+					? {
+							step: 'tailor_letter',
+							promptVersion,
+							promptHash,
+							providerId: provider.id,
+							latencyMs: Math.max(0, Date.now() - startedAt),
+							via: 'deterministic',
+							fallbackReason: 'error',
+							errorCode
+						}
+					: undefined
+		};
 	}
 }

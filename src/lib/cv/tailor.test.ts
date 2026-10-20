@@ -3,6 +3,7 @@ import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { getTemplate } from '$lib/domain/template';
 import { emptyProfile } from '$lib/domain/profile';
+import type { GenerationErrorCode } from '$lib/ai/generation-trace';
 import { tailorCv } from './tailor';
 
 const job: JobTarget = {
@@ -69,6 +70,15 @@ function providerReturning(payload: unknown): LlmProvider {
 		id: 'noop',
 		async completeJson<T>(_req: CompleteJsonInput) {
 			return payload as T;
+		}
+	};
+}
+
+function providerThrowing(error: unknown): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(_req: CompleteJsonInput): Promise<T> {
+			throw error;
 		}
 	};
 }
@@ -166,5 +176,37 @@ describe('tailorCv grounding', () => {
 		expect(result.html).toContain('Acme Cloud');
 		expect(result.html).toContain('Contoso Health');
 		expect(result.via).toBe('llm');
+	});
+
+	it('maps each provider error class to fallbackReason error and the matching errorCode', async () => {
+		const cases: { error: unknown; errorCode: GenerationErrorCode }[] = [
+			{ error: Object.assign(new Error('x'), { code: 'timeout' }), errorCode: 'timeout' },
+			{ error: Object.assign(new Error('x'), { code: 'unauthorized' }), errorCode: 'unauthorized' },
+			{
+				error: Object.assign(new Error('x'), { code: 'model_not_found' }),
+				errorCode: 'model_not_found'
+			},
+			{ error: Object.assign(new Error('x'), { code: 'unreachable' }), errorCode: 'unreachable' },
+			{ error: Object.assign(new Error('x'), { code: 'invalid_json' }), errorCode: 'invalid_json' },
+			{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }), errorCode: 'aborted' },
+			{ error: Object.assign(new Error('429'), { status: 429 }), errorCode: 'rate_limited' },
+			{ error: new Error('x'), errorCode: 'unknown' }
+		];
+		for (const { error, errorCode } of cases) {
+			const result = await tailorCv(
+				{
+					profile,
+					template: getTemplate('harvard-college'),
+					job,
+					lang: 'en',
+					companyBriefing: briefing,
+					approvedFacts: []
+				},
+				providerThrowing(error)
+			);
+			expect(result.via).toBe('deterministic');
+			expect(result.fallbackReason).toBe('error');
+			expect(result.errorCode).toBe(errorCode);
+		}
 	});
 });

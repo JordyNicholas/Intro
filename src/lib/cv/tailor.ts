@@ -2,6 +2,11 @@ import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
+	errorCodeFrom,
+	type GenerationErrorCode,
+	type GenerationTrace
+} from '$lib/ai/generation-trace';
+import {
 	allowlistFromProfileJobFacts,
 	keepDraftSectionsWhenUngrounded,
 	textLooksGrounded,
@@ -33,6 +38,8 @@ export type TailorCvResult = {
 	lang: 'en' | 'pt';
 	companyBriefing?: CompanyBriefing;
 	fallbackReason?: TailorFallbackReason;
+	errorCode?: GenerationErrorCode;
+	trace?: GenerationTrace;
 };
 
 /**
@@ -93,11 +100,14 @@ export async function tailorCv(
 	if (companyBriefing.summary) claims.push(companyBriefing.summary);
 	claims.push(...companyBriefing.themes);
 
+	const startedAt = Date.now();
+	let promptVersion: string | undefined;
+	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('cv', template.id);
 		const jobSpec = buildJobSpec(job);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
-		const { messages, schema } = buildPrompt('tailor_cv', {
+		const built = buildPrompt('tailor_cv', {
 			lang,
 			templateId: template.id,
 			templateName: template.name,
@@ -119,13 +129,15 @@ export async function tailorCv(
 			draftSections: draft.sections,
 			headerLines: draft.headerLines
 		});
+		promptVersion = built.version;
+		promptHash = built.hash;
 
 		const result = await provider.completeJson<{
 			headerLines?: string[];
 			sections?: { id?: string; body?: string }[];
 		}>({
-			messages,
-			schema,
+			messages: built.messages,
+			schema: built.schema,
 			timeoutMs: 60_000
 		});
 
@@ -141,6 +153,15 @@ export async function tailorCv(
 			.filter((s) => s.id && s.body.length > 8)
 			.slice(0, 12);
 
+		const latencyMs = Math.max(0, Date.now() - startedAt);
+		const traceBase = {
+			step: 'tailor_cv' as const,
+			promptVersion: built.version,
+			promptHash: built.hash,
+			providerId: provider.id,
+			latencyMs
+		};
+
 		if (headerLines.length < 1 || sections.length < 1) {
 			return {
 				html: deterministic,
@@ -148,7 +169,8 @@ export async function tailorCv(
 				templateId: template.id,
 				lang,
 				companyBriefing,
-				fallbackReason: 'incomplete'
+				fallbackReason: 'incomplete',
+				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'incomplete' }
 			};
 		}
 
@@ -162,7 +184,8 @@ export async function tailorCv(
 				templateId: template.id,
 				lang,
 				companyBriefing,
-				fallbackReason: 'ungrounded'
+				fallbackReason: 'ungrounded',
+				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
 			};
 		}
 
@@ -174,7 +197,8 @@ export async function tailorCv(
 				templateId: template.id,
 				lang,
 				companyBriefing,
-				fallbackReason: 'ungrounded'
+				fallbackReason: 'ungrounded',
+				trace: { ...traceBase, via: 'deterministic', fallbackReason: 'ungrounded' }
 			};
 		}
 
@@ -185,15 +209,37 @@ export async function tailorCv(
 			sections: merged
 		});
 
-		return { html, via: 'llm', templateId: template.id, lang, companyBriefing };
-	} catch {
+		return {
+			html,
+			via: 'llm',
+			templateId: template.id,
+			lang,
+			companyBriefing,
+			trace: { ...traceBase, via: 'llm' }
+		};
+	} catch (err) {
+		const errorCode = errorCodeFrom(err);
 		return {
 			html: deterministic,
 			via: 'deterministic',
 			templateId: template.id,
 			lang,
 			companyBriefing,
-			fallbackReason: 'error'
+			fallbackReason: 'error',
+			errorCode,
+			trace:
+				promptVersion && promptHash
+					? {
+							step: 'tailor_cv',
+							promptVersion,
+							promptHash,
+							providerId: provider.id,
+							latencyMs: Math.max(0, Date.now() - startedAt),
+							via: 'deterministic',
+							fallbackReason: 'error',
+							errorCode
+						}
+					: undefined
 		};
 	}
 }

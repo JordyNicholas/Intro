@@ -81,4 +81,22 @@ describe('openai-compatible providers', () => {
 			})
 		).rejects.toMatchObject({ code: 'unauthorized' });
 	});
+
+	it('maps HTTP 429 to rate_limited', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+		const provider = createOpenAiProvider({ apiKey: 'sk-test', model: 'gpt-4.1-mini' });
+		await expect(
+			provider.completeJson({
+				messages: [{ role: 'user', content: 'x' }],
+				schema: { type: 'object' }
+			})
+		).rejects.toMatchObject({ code: 'rate_limited' });
+	});
 });

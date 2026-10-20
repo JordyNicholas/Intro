@@ -69,6 +69,11 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 							code: 'model_not_found'
 						});
 					}
+					if (response.status === 429) {
+						throw Object.assign(new Error(`Gemini request failed (429): ${body.slice(0, 200)}`), {
+							code: 'rate_limited'
+						});
+					}
 					throw Object.assign(
 						new Error(`Gemini request failed (${response.status}): ${body.slice(0, 200)}`),
 						{ code: 'unreachable' }

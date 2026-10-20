@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
+import { createApplication } from '$lib/domain/application';
+import { emptyProfile } from '$lib/domain/profile';
+import { resolveProvider } from '$lib/ai/registry';
+import { hashPrompt } from '$lib/ai/prompts/hash';
+import { POST } from './+server';
+
+vi.mock('$lib/ai/registry', () => ({
+	resolveProvider: vi.fn()
+}));
+
+const TEST_API_KEY = 'TEST_KEY_NOT_REAL';
+
+const job: JobTarget = {
+	source: 'paste',
+	rawText: 'Acme Cloud hiring Platform Engineer',
+	companyName: 'Acme Cloud',
+	jobTitle: 'Platform Engineer',
+	keywords: ['platform']
+};
+
+const profile = emptyProfile({
+	identity: { fullName: 'Jordan Example', headline: 'Platform Engineer' },
+	experience: [
+		{
+			id: 'e1',
+			company: 'Acme Cloud',
+			title: 'SWE',
+			bullets: ['Shipped the billing API in TypeScript']
+		}
+	],
+	skills: ['TypeScript']
+});
+
+const briefing: CompanyBriefing = {
+	summary: 'Acme Cloud builds data platforms.',
+	themes: ['platforms'],
+	via: 'deterministic',
+	updatedAt: new Date().toISOString(),
+	lang: 'en'
+};
+
+function providerThrowing(
+	error: unknown,
+	sink?: { messages?: CompleteJsonInput['messages'] }
+): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(req: CompleteJsonInput): Promise<T> {
+			if (sink) sink.messages = req.messages;
+			throw error;
+		}
+	};
+}
+
+function promptHashFromMessages(messages: CompleteJsonInput['messages'] | undefined): string {
+	const system = messages?.find((m) => m.role === 'system')?.content ?? '';
+	const user = messages?.find((m) => m.role === 'user')?.content ?? '';
+	return hashPrompt(system, user);
+}
+
+function applicationWith() {
+	const application = createApplication({
+		job,
+		outputs: ['letter'],
+		letterTemplateId: 'harvard-mcs',
+		lang: 'en',
+		profileId: profile.id
+	});
+	application.companyBriefing = briefing;
+	return application;
+}
+
+function readyConnection(): AiConnection {
+	return {
+		kind: 'api',
+		provider: 'openai',
+		model: 'gpt-4.1-mini',
+		apiKey: TEST_API_KEY,
+		status: 'ready'
+	};
+}
+
+async function postRevise(body: unknown) {
+	const request = new Request('http://localhost/api/revise', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: typeof body === 'string' ? body : JSON.stringify(body)
+	});
+	const response = await POST({ request } as never);
+	return { status: response.status, json: await response.json() };
+}
+
+describe('POST /api/revise', () => {
+	beforeEach(() => {
+		vi.mocked(resolveProvider).mockReset();
+	});
+
+	it('returns errorCode timeout and a trace whose promptHash matches buildPrompt', async () => {
+		const sink: { messages?: CompleteJsonInput['messages'] } = {};
+		vi.mocked(resolveProvider).mockReturnValue(
+			providerThrowing(Object.assign(new Error('x'), { code: 'timeout' }), sink)
+		);
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			documentKind: 'letter',
+			selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'unchanged',
+			fallbackReason: 'error',
+			errorCode: 'timeout'
+		});
+		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
+		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
+		expect(JSON.stringify(json.trace)).not.toContain(TEST_API_KEY);
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns errorCode unauthorized with a secret-free trace', async () => {
+		const sink: { messages?: CompleteJsonInput['messages'] } = {};
+		vi.mocked(resolveProvider).mockReturnValue(
+			providerThrowing(Object.assign(new Error('x'), { code: 'unauthorized' }), sink)
+		);
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			documentKind: 'letter',
+			selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+		});
+		expect(status).toBe(200);
+		expect(json.errorCode).toBe('unauthorized');
+		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
+		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
+		expect(JSON.stringify(json.trace)).not.toContain(TEST_API_KEY);
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns errorCode invalid_json when the body is not JSON', async () => {
+		const { status, json } = await postRevise('not-json{');
+		expect(status).toBe(400);
+		expect(json).toMatchObject({
+			ok: false,
+			code: 'invalid_json',
+			errorCode: 'invalid_json'
+		});
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+});

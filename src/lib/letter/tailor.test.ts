@@ -1,13 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
+import { createGeminiProvider } from '$lib/ai/gemini';
+import { createOllamaProvider } from '$lib/ai/ollama';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import {
 	buildLetterDeterministic,
 	isBulletWallParagraph,
 	isSkillsInventoryParagraph,
 	letterNamesJobTitle
 } from './build';
+import type { GenerationErrorCode } from '$lib/ai/generation-trace';
 import { tailorLetter, type TailorLetterInput } from './tailor';
 
 const job: JobTarget = {
@@ -236,31 +240,48 @@ describe('tailorLetter', () => {
 			const result = await tailorLetter(letterInput(), providerThrowing(error));
 			expect(result.via).toBe('deterministic');
 			expect(result.fallbackReason).toBe('error');
-			expect(result).not.toHaveProperty('errorCode');
 		}
 	});
 
-	it.fails(
-		'G5: errorCode distinto por classe de erro (timeout/unauthorized/rate limit)',
-		async () => {
-			// Hoje o catch final ignora o erro e só devolve fallbackReason: 'error', sem errorCode.
-			const timeout = await tailorLetter(
-				letterInput(),
-				providerThrowing(Object.assign(new Error('x'), { code: 'timeout' }))
-			);
-			const unauthorized = await tailorLetter(
-				letterInput(),
-				providerThrowing(Object.assign(new Error('x'), { code: 'unauthorized' }))
-			);
-			const rateLimit = await tailorLetter(letterInput(), providerThrowing(new Error('429')));
-			expect(timeout).toMatchObject({ fallbackReason: 'error', errorCode: 'timeout' });
-			expect(unauthorized).toMatchObject({
-				fallbackReason: 'error',
-				errorCode: 'unauthorized'
-			});
-			expect(rateLimit).toMatchObject({ fallbackReason: 'error', errorCode: 'rate_limit' });
+	it('G5: errorCode distinto por classe de erro (timeout/unauthorized/rate limit)', async () => {
+		const timeout = await tailorLetter(
+			letterInput(),
+			providerThrowing(Object.assign(new Error('x'), { code: 'timeout' }))
+		);
+		const unauthorized = await tailorLetter(
+			letterInput(),
+			providerThrowing(Object.assign(new Error('x'), { code: 'unauthorized' }))
+		);
+		const rateLimit = await tailorLetter(letterInput(), providerThrowing(new Error('429')));
+		expect(timeout).toMatchObject({ fallbackReason: 'error', errorCode: 'timeout' });
+		expect(unauthorized).toMatchObject({
+			fallbackReason: 'error',
+			errorCode: 'unauthorized'
+		});
+		expect(rateLimit).toMatchObject({ fallbackReason: 'error', errorCode: 'rate_limited' });
+	});
+
+	it('maps each provider error class to fallbackReason error and the matching errorCode', async () => {
+		const cases: { error: unknown; errorCode: GenerationErrorCode }[] = [
+			{ error: Object.assign(new Error('x'), { code: 'timeout' }), errorCode: 'timeout' },
+			{ error: Object.assign(new Error('x'), { code: 'unauthorized' }), errorCode: 'unauthorized' },
+			{
+				error: Object.assign(new Error('x'), { code: 'model_not_found' }),
+				errorCode: 'model_not_found'
+			},
+			{ error: Object.assign(new Error('x'), { code: 'unreachable' }), errorCode: 'unreachable' },
+			{ error: Object.assign(new Error('x'), { code: 'invalid_json' }), errorCode: 'invalid_json' },
+			{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }), errorCode: 'aborted' },
+			{ error: Object.assign(new Error('429'), { status: 429 }), errorCode: 'rate_limited' },
+			{ error: new Error('x'), errorCode: 'unknown' }
+		];
+		for (const { error, errorCode } of cases) {
+			const result = await tailorLetter(letterInput(), providerThrowing(error));
+			expect(result.via).toBe('deterministic');
+			expect(result.fallbackReason).toBe('error');
+			expect(result.errorCode).toBe(errorCode);
 		}
-	);
+	});
 
 	it('merges swapped LLM paragraphs by index, so a reverted slot follows the array position', async () => {
 		const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
@@ -361,4 +382,49 @@ describe('tailorLetter', () => {
 			expect(translated.plainText).toMatch(/Engenheiro de Backend|Backend Engineer/);
 		}
 	);
+});
+
+describe('tailorLetter with a real HTTP 429', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	function stubHttp429() {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+	}
+
+	it('OpenAI-compatible 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(
+			letterInput(),
+			createOpenAiProvider({ apiKey: 'sk-test', model: 'gpt-4.1-mini' })
+		);
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
+
+	it('Gemini 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(
+			letterInput(),
+			createGeminiProvider({ apiKey: 'test-key', model: 'gemini-flash-latest' })
+		);
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
+
+	it('Ollama 429 ends as rate_limited with fallbackReason error', async () => {
+		stubHttp429();
+		const result = await tailorLetter(letterInput(), createOllamaProvider({ model: 'llama3.2' }));
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('rate_limited');
+	});
 });

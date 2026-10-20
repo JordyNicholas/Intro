@@ -36,4 +36,25 @@ describe('createGeminiProvider', () => {
 		expect(headers['X-goog-api-key']).toBe('test-key');
 		expect(headers['Content-Type']).toBe('application/json');
 	});
+
+	it('maps HTTP 429 to rate_limited', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+		const provider = createGeminiProvider({
+			apiKey: 'test-key',
+			model: 'gemini-flash-latest'
+		});
+		await expect(
+			provider.completeJson({
+				messages: [{ role: 'user', content: 'x' }],
+				schema: { type: 'object' }
+			})
+		).rejects.toMatchObject({ code: 'rate_limited' });
+	});
 });

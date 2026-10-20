@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractJson } from './json-response';
+import { extractJson, mapHttpError } from './json-response';
 
 describe('extractJson', () => {
 	it('parses fenced and bare JSON', () => {
@@ -14,5 +14,13 @@ describe('extractJson', () => {
 		} catch (error) {
 			expect(error).toMatchObject({ code: 'invalid_json', rawText: 'not json at all' });
 		}
+	});
+});
+
+describe('mapHttpError', () => {
+	it('maps HTTP 429 to rate_limited', () => {
+		expect(mapHttpError(429, 'Too Many Requests', 'OpenAI')).toMatchObject({
+			code: 'rate_limited'
+		});
 	});
 });
