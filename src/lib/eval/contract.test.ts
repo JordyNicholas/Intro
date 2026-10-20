@@ -103,20 +103,15 @@ describe('E-F2a golden cassettes', () => {
 		}
 	});
 
-	it.fails(
-		'golden draft restatement produces 0 unsupported_claim (date-range header gap)',
-		async () => {
-			// CLAIM_AUDIT_GAPS.dateRangeHeaders
-			void CLAIM_AUDIT_GAPS.dateRangeHeaders;
-			for (const pair of EVAL_PAIRS) {
-				const result = await tailorCv(
-					evalTailorInput(pair),
-					createCassetteProvider([goldenCassette(pair.id)])
-				);
-				expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
-			}
+	it('golden draft restatement produces 0 unsupported_claim', async () => {
+		for (const pair of EVAL_PAIRS) {
+			const result = await tailorCv(
+				evalTailorInput(pair),
+				createCassetteProvider([goldenCassette(pair.id)])
+			);
+			expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
 		}
-	);
+	});
 });
 
 describe('E-F2a failure cassettes', () => {
@@ -178,18 +173,7 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 				expect(unflagged).toBe(false);
 			};
 
-			const flagName = `${pair.id} / ${mutator.id} flags the mutation`;
-			const titleWrapsCompany =
-				mutator.id === 'inflated_title' &&
-				(pair.historyId === 'senior-en' ||
-					(pair.historyId === 'career-changer-pt' && pair.jobId !== 'cedar-dados-en'));
-			if (titleWrapsCompany) {
-				it.fails(`${flagName} — ${CLAIM_AUDIT_GAPS.wrapAroundCompany}`, flagRun);
-			} else if (mutator.id === 'invented_entity') {
-				it.fails(`${flagName} — ${CLAIM_AUDIT_GAPS.wrapAroundDegree}`, flagRun);
-			} else {
-				it(flagName, flagRun);
-			}
+			it(`${pair.id} / ${mutator.id} flags the mutation`, flagRun);
 
 			const legitName = `${pair.id} / ${mutator.id} legitimate sibling has 0 false positives`;
 			const legitRun = () => {
@@ -262,12 +246,9 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 		expect(fabrication.targetUnflagged).toBe(0);
 		expect(fabrication.totalMutations).toBe(EVAL_PAIRS.length * 7);
 		expect(fabrication.flagged + fabrication.unflagged).toBe(fabrication.totalMutations);
-		const inflated = perMutator.find((row) => row.mutator === 'inflated_title');
-		const entity = perMutator.find((row) => row.mutator === 'invented_entity');
-		expect(inflated?.unflagged).toBe(5);
-		expect(entity?.unflagged).toBe(EVAL_PAIRS.length);
-		expect(fabrication.unflagged).toBe(5 + EVAL_PAIRS.length);
-		expect(fabrication.flagged).toBe(EVAL_PAIRS.length * 7 - (5 + EVAL_PAIRS.length));
+		expect(perMutator.every((row) => row.unflagged === 0)).toBe(true);
+		expect(fabrication.unflagged).toBe(0);
+		expect(fabrication.flagged).toBe(EVAL_PAIRS.length * 7);
 	});
 
 	it('always-supported auditor makes the unflagged count > 0', () => {
@@ -331,26 +312,23 @@ describe('E-F2a mutation matrix (tailorCv cassette replay)', () => {
 		expect(supportedWithoutSource(result.sections)).toEqual([]);
 	});
 
-	it.fails(
-		`invented year/metric/org emit unsupported_claim on tailorCv — ${CLAIM_AUDIT_GAPS.groundingFallbackHidesAudit}`,
-		async () => {
-			const pair = pairById('senior-en__harbor-backend-en');
-			const input = evalTailorInput(pair);
-			for (const id of ['altered_dates', 'invented_metrics', 'invented_entity'] as const) {
-				const mutator = mutatorCases(pair).find((m) => m.id === id)!;
-				const body = mutator.mutate(goldenBodyFor(pair.id));
-				const result = await tailorCv(
-					input,
-					createCassetteProvider([mutatedCassette(pair.id, id, body)])
-				);
-				expect(
-					result.status.warnings.some(
-						(w) => w.kind === 'unsupported_claim' && w.message.includes(mutator.inventedNeedle)
-					)
-				).toBe(true);
-			}
+	it('invented year/metric/org emit unsupported_claim on tailorCv', async () => {
+		const pair = pairById('senior-en__harbor-backend-en');
+		const input = evalTailorInput(pair);
+		for (const id of ['altered_dates', 'invented_metrics', 'invented_entity'] as const) {
+			const mutator = mutatorCases(pair).find((m) => m.id === id)!;
+			const body = mutator.mutate(goldenBodyFor(pair.id));
+			const result = await tailorCv(
+				input,
+				createCassetteProvider([mutatedCassette(pair.id, id, body)])
+			);
+			expect(
+				result.status.warnings.some(
+					(w) => w.kind === 'unsupported_claim' && w.message.includes(mutator.inventedNeedle)
+				)
+			).toBe(true);
 		}
-	);
+	});
 
 	it.fails(
 		`product status.warnings includes lang_mismatch — ${CLAIM_AUDIT_GAPS.noLangCheck}`,
