@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { forbiddenHarnessMeasures } from './css-rules';
 import {
 	HARNESS_BODY_MIN_HEIGHT_PX,
 	HARNESS_CAPTION_LINE_PX,
@@ -19,23 +20,23 @@ import {
 	HARNESS_SECTION_GAP_PX,
 	HARNESS_TITLE_LINE_PX,
 	HARNESS_TITLE_SIZE_PX,
-	HARNESS_INTEGER_HEIGHT_CSS,
 	fractionalRectKeys,
-	installHarnessIntegerHeightCss,
 	isIntegerNumber,
 	overflowSides,
 	rectHasFraction,
-	snapElementToIntegerRect,
 	unionSides
 } from './layout';
 
 const root = resolve(import.meta.dirname, '../../..');
-const grid = readFileSync(resolve(root, 'src/lib/harness/HarnessGrid.svelte'), 'utf8');
+const harnessDir = resolve(root, 'src/lib/harness');
+const grid = readFileSync(resolve(harnessDir, 'HarnessGrid.svelte'), 'utf8');
+const gridCss = readFileSync(resolve(harnessDir, 'grid.css'), 'utf8');
 const page = readFileSync(resolve(root, 'src/routes/dev/harness/+page.svelte'), 'utf8');
+const pageCss = readFileSync(resolve(harnessDir, 'page.css'), 'utf8');
 const spec = readFileSync(resolve(root, 'e2e/harness-visual.spec.ts'), 'utf8');
 
 describe('harness integer-px layout', () => {
-	it('locks integer constants used by the grid and the page', () => {
+	it('locks integer constants used by the imported CSS', () => {
 		const constants = [
 			HARNESS_CELL_WIDTH_PX,
 			HARNESS_CELL_GAP_PX,
@@ -60,21 +61,52 @@ describe('harness integer-px layout', () => {
 			expect(value).toBeGreaterThan(0);
 		}
 		expect(HARNESS_CELL_WIDTH_PX).toBe(264);
-		expect(grid).toContain('HARNESS_CELL_WIDTH_PX');
-		expect(grid).toContain('snapHarnessCellRects');
-		expect(grid).toContain('data-harness-snapped');
-		expect(grid).toContain('data-harness-snap-corrections');
-		expect(page).toContain('HARNESS_PAGE_WIDTH_PX');
-		expect(page).toContain('HARNESS_PAGE_PAD_X_PX');
-		expect(page).toContain('line-height: 20px');
-		expect(grid).not.toContain('minmax(16rem, 1fr)');
-		expect(grid).not.toMatch(/font-size:\s*[\d.]+rem/);
-		expect(grid).not.toMatch(/min-height:\s*[\d.]+rem/);
+		expect(grid).toContain("import './grid.css'");
+		expect(grid).not.toContain('<style');
 		expect(grid).not.toContain('{@html}');
-		expect(grid).toContain('installHarnessIntegerHeightCss');
-		expect(HARNESS_INTEGER_HEIGHT_CSS).toContain('height:calc-size(auto,round(nearest,size,1px))');
-		expect(page).toContain('height: 36px');
-		expect(page).toContain('margin: 0');
+		expect(grid).not.toContain('calc-size');
+		expect(grid).not.toContain('snapHarnessCellRects');
+		expect(grid).not.toContain('data-harness-snapped');
+		expect(page).toContain('$lib/harness/page.css');
+		expect(page).not.toContain('<style');
+		expect(gridCss).toContain(`--harness-cell-width: ${HARNESS_CELL_WIDTH_PX}px`);
+		expect(gridCss).toContain(`height: ${HARNESS_CELL_MIN_HEIGHT_PX}px`);
+		expect(pageCss).toContain(`width: ${HARNESS_PAGE_WIDTH_PX}px`);
+		expect(pageCss).toContain(`padding: ${HARNESS_PAGE_PAD_Y_PX}px ${HARNESS_PAGE_PAD_X_PX}px`);
+		expect(pageCss).toContain('line-height: 20px');
+		expect(pageCss).toContain('height: 36px');
+		expect(pageCss).toContain('margin: 0');
+		expect(gridCss).not.toContain('minmax(16rem, 1fr)');
+		expect(gridCss).not.toContain('calc-size');
+	});
+
+	it('fails when harness CSS uses rem, em, % or a fractional measure', () => {
+		expect(
+			forbiddenHarnessMeasures(
+				'.cell { padding: 0.85rem; margin: 1em; width: 50%; height: 128.5px; }'
+			)
+		).toEqual([
+			'.cell { padding: 0.85rem } (rem)',
+			'.cell { margin: 1em } (em)',
+			'.cell { width: 50% } (%)',
+			'.cell { height: 128.5px } (fractional px)'
+		]);
+		expect(forbiddenHarnessMeasures('.cell { line-height: 1.55; }')).toEqual([
+			'.cell { line-height: 1.55 } (fractional line-height)'
+		]);
+		expect(
+			forbiddenHarnessMeasures(
+				'.cell { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }'
+			)
+		).toEqual([]);
+
+		const cssFiles = readdirSync(harnessDir).filter((name) => name.endsWith('.css'));
+		expect(cssFiles.sort()).toEqual(['forced-hover.css', 'grid.css', 'page.css']);
+		const issues = cssFiles.flatMap((name) => {
+			const css = readFileSync(resolve(harnessDir, name), 'utf8');
+			return forbiddenHarnessMeasures(css).map((issue) => `${name}: ${issue}`);
+		});
+		expect(issues, issues.join('\n')).toEqual([]);
 	});
 
 	it('detects a fractional getBoundingClientRect', () => {
@@ -119,49 +151,8 @@ describe('harness integer-px layout', () => {
 		expect(spec).toContain('overflowSides');
 		expect(spec).toContain('overflowLeft');
 		expect(spec).toContain('overflowTop');
-		expect(spec).toContain('data-harness-snap-corrections');
-		expect(spec).toContain("toBe('0')");
-	});
-
-	it('installs the integer-height CSS once', () => {
-		const appended: Array<{ dataset: Record<string, string>; textContent: string }> = [];
-		const style = { dataset: {} as Record<string, string>, textContent: '' };
-		const doc = {
-			querySelector: (sel: string) =>
-				sel === 'style[data-harness-integer-height]' && appended.length > 0 ? style : null,
-			createElement: () => style,
-			head: { appendChild: (el: typeof style) => appended.push(el) }
-		} as unknown as Document;
-		installHarnessIntegerHeightCss(doc);
-		installHarnessIntegerHeightCss(doc);
-		expect(appended).toHaveLength(1);
-		expect(style.dataset.harnessIntegerHeight).toBe('');
-		expect(style.textContent).toBe(HARNESS_INTEGER_HEIGHT_CSS);
-	});
-
-	it('records a snap correction on the element when the box has a fraction', () => {
-		const style: Record<string, string> = {};
-		const dataset: Record<string, string | undefined> = {};
-		let rect = {
-			x: 24.4,
-			y: 80,
-			width: 264,
-			height: 128,
-			top: 80,
-			left: 24.4,
-			bottom: 208,
-			right: 288.4
-		};
-		const el = {
-			getBoundingClientRect: () => rect,
-			style,
-			dataset
-		} as unknown as HTMLElement;
-		expect(snapElementToIntegerRect(el)).toBe(true);
-		expect(dataset.harnessSnapCorrected).toBe('1');
-		expect(style.width).toBe('264px');
-		rect = { x: 24, y: 80, width: 264, height: 128, top: 80, left: 24, bottom: 208, right: 288 };
-		expect(snapElementToIntegerRect(el)).toBe(false);
-		expect(dataset.harnessSnapCorrected).toBeUndefined();
+		expect(spec).not.toContain('data-harness-snap-corrections');
+		expect(spec).not.toContain('data-harness-snapped');
+		expect(spec).not.toContain('snapElementToIntegerRect');
 	});
 });

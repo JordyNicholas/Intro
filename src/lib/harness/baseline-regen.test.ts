@@ -17,6 +17,9 @@ const contributing = readFileSync(resolve(root, 'CONTRIBUTING.md'), 'utf8');
 const harnessDoc = readFileSync(resolve(root, 'docs/reference/visual-harness.md'), 'utf8');
 const adr = readFileSync(resolve(root, 'docs/decisions/004-checkpoint-fase-0.md'), 'utf8');
 
+const regenJob = workflow.slice(workflow.indexOf('\n  regen:'), workflow.indexOf('\n  commit:'));
+const commitJob = workflow.slice(workflow.indexOf('\n  commit:'));
+
 describe('baseline regen (recomendação c)', () => {
 	it('rejects main and empty branches', () => {
 		expect(normalizeRegenBranch(' refs/heads/ux/foo ')).toBe('ux/foo');
@@ -60,11 +63,12 @@ describe('baseline regen (recomendação c)', () => {
 		expect(ci).toContain('bunx playwright install chromium --with-deps');
 	});
 
-	it('passes the branch through env, pins actions by SHA, and never trusts the target tree', () => {
+	it('splits regen (read + artifact) from commit (write, no branch code)', () => {
 		expect(workflow).toContain('BRANCH: ${{ inputs.branch }}');
 		expect(workflow).toContain('git check-ref-format --branch');
-		expect(workflow).toContain('"$BRANCH"');
+		expect(workflow).toContain('"${BRANCH#refs/heads/}"');
 		expect(workflow).toContain('"$name"');
+		expect(workflow).toContain('"HEAD:refs/heads/${BRANCH}"');
 		expect(workflow).not.toContain('guard "${{ inputs.branch }}"');
 		expect(workflow).not.toContain('commit "${{ inputs.branch }}"');
 		expect(workflow).not.toContain('baseline-regen.mjs');
@@ -72,14 +76,37 @@ describe('baseline regen (recomendação c)', () => {
 		expect(workflow).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # v4/);
 		expect(workflow).toMatch(/uses: oven-sh\/setup-bun@[0-9a-f]{40} # v2/);
 		expect(workflow).toMatch(/uses: actions\/cache@[0-9a-f]{40} # v4/);
+		expect(workflow).toMatch(/uses: actions\/upload-artifact@[0-9a-f]{40} # v4/);
+		expect(workflow).toMatch(/uses: actions\/download-artifact@[0-9a-f]{40} # v4/);
 		expect(workflow).not.toMatch(/uses: actions\/checkout@v\d/);
 		expect(workflow).not.toMatch(/uses: actions\/cache@v\d/);
 		expect(workflow).not.toMatch(/uses: oven-sh\/setup-bun@v\d/);
-		const pushIdx = workflow.lastIndexOf('- name: Push');
-		const commitIdx = workflow.lastIndexOf('- name: Commit changed *-linux.png');
+		expect(workflow).not.toMatch(/uses: actions\/upload-artifact@v\d/);
+		expect(workflow).not.toMatch(/uses: actions\/download-artifact@v\d/);
+
+		expect(regenJob).toContain('contents: read');
+		expect(regenJob).toContain('bun run test:e2e:visual:update');
+		expect(regenJob).toContain('upload-artifact');
+		expect(regenJob).toContain('*-linux.png');
+		expect(regenJob).not.toContain('git commit');
+		expect(regenJob).not.toContain('git push');
+		expect(regenJob).not.toContain('contents: write');
+
+		expect(commitJob).toContain('needs: regen');
+		expect(commitJob).toContain('contents: write');
+		expect(commitJob).toContain('git check-ref-format --branch');
+		expect(commitJob).toContain('download-artifact');
+		expect(commitJob).toContain('e2e/*-snapshots/*-linux.png');
+		expect(commitJob).toContain('core.hooksPath=/dev/null');
+		expect(commitJob).toContain('commit --no-verify');
+		expect(commitJob).not.toMatch(/\bbun\b/);
+		expect(commitJob).not.toContain('baseline-regen.mjs');
+		expect(commitJob).not.toContain('bun run');
+		const pushIdx = commitJob.lastIndexOf('- name: Push');
+		const commitIdx = commitJob.lastIndexOf('- name: Filter and commit');
 		expect(pushIdx).toBeGreaterThan(commitIdx);
-		expect(workflow.slice(pushIdx)).toContain('GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}');
-		expect(workflow.slice(0, pushIdx)).not.toContain('git push');
+		expect(commitJob.slice(pushIdx)).toContain('GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}');
+		expect(commitJob.slice(0, pushIdx)).not.toContain('git push');
 		expect(adr).toContain('GITHUB_TOKEN');
 		expect(harnessDoc).toContain('GITHUB_TOKEN');
 		expect(contributing).toContain('GITHUB_TOKEN');

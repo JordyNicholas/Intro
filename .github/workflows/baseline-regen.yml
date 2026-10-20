@@ -1,10 +1,12 @@
 # Maintainer-only Linux baseline regen (ADR 004, recomendação c).
 # Actions → Baseline regen → Run workflow. Never on pull_request / push.
-# Commits only changed e2e/harness-visual.spec.ts-snapshots/*-linux.png
-# onto the input branch. Never main.
+# Commits only changed e2e/**-snapshots/*-linux.png onto the input branch.
+# Never main.
 #
-# Guard, PNG filter and commit are inline in this file (workflow ref).
-# They never run from the target branch. Push is the last step.
+# Two jobs: regen (contents: read) runs the target branch and uploads
+# *-linux.png. commit (contents: write) checks out the branch cleanly,
+# revalidates the original input, downloads the artifact, filters, and
+# commits. No target-branch code runs in commit. Push is the last step.
 # A push with GITHUB_TOKEN does not start new workflows — re-run CI
 # via workflow_dispatch on the same branch (see CONTRIBUTING.md).
 name: Baseline regen
@@ -18,7 +20,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: baseline-regen-${{ inputs.branch }}
@@ -30,6 +32,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
     env:
       BRANCH: ${{ inputs.branch }}
     steps:
@@ -47,21 +52,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          fetch-depth: 0
+          ref: ${{ env.BRANCH }}
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.3'
-
-      - name: Check out the input branch
-        run: |
-          set -euo pipefail
-          git fetch origin
-          if git rev-parse --verify "origin/${BRANCH}" >/dev/null 2>&1; then
-            git checkout -B "$BRANCH" "origin/${BRANCH}"
-          else
-            git checkout -B "$BRANCH"
-          fi
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -84,27 +79,70 @@ jobs:
         env:
           CI: '1'
 
-      - name: Commit changed *-linux.png
+      - name: Upload *-linux.png
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: harness-linux-pngs
+          path: e2e/harness-visual.spec.ts-snapshots/*-linux.png
+          if-no-files-found: error
+
+  commit:
+    name: commit
+    needs: regen
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - name: Revalidate branch from the original input
         run: |
           set -euo pipefail
-          SNAP_DIR="e2e/harness-visual.spec.ts-snapshots"
-          git add -- "$SNAP_DIR"
+          name="${BRANCH#refs/heads/}"
+          git check-ref-format --branch "$name"
+          if [ "$name" = "main" ] || [ "$name" = "origin/main" ]; then
+            echo "::error::regeneração nunca na main" >&2
+            exit 1
+          fi
+          echo "BRANCH=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ env.BRANCH }}
+
+      - name: Download *-linux.png
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: harness-linux-pngs
+          path: .
+
+      - name: Filter and commit *-linux.png
+        run: |
+          set -euo pipefail
+          git config core.hooksPath /dev/null
           while IFS= read -r -d '' path; do
             [ -z "$path" ] && continue
+            rel="${path#./}"
             keep=0
-            case "$path" in
-              "$SNAP_DIR"/*-linux.png)
-                rest="${path#"$SNAP_DIR"/}"
-                case "$rest" in
+            case "$rel" in
+              e2e/*-snapshots/*-linux.png)
+                rest="${rel#e2e/}"
+                file="${rest#*/}"
+                case "$file" in
                   */*) ;;
-                  *) keep=1 ;;
+                  *-linux.png) keep=1 ;;
                 esac
                 ;;
             esac
-            if [ "$keep" -eq 0 ]; then
-              git reset -q HEAD -- "$path"
+            if [ "$keep" -eq 1 ]; then
+              git add -- "$rel"
             fi
-          done < <(git diff --cached --name-only -z)
+          done < <(find e2e -name '*-linux.png' -print0 2>/dev/null)
           remaining="$(git diff --cached --name-only)"
           if [ -z "$remaining" ]; then
             echo "no *-linux.png changes"
@@ -115,27 +153,32 @@ jobs:
           count=0
           while IFS= read -r path; do
             [ -z "$path" ] && continue
-            rest="${path#"$SNAP_DIR"/}"
+            ok=0
             case "$path" in
-              "$SNAP_DIR"/*-linux.png)
-                case "$rest" in
-                  */*) bad="${bad}${path}"$'\n' ;;
-                  *) count=$((count + 1)) ;;
+              e2e/*-snapshots/*-linux.png)
+                rest="${path#e2e/}"
+                file="${rest#*/}"
+                case "$file" in
+                  */*) ;;
+                  *-linux.png) ok=1 ;;
                 esac
                 ;;
-              *)
-                bad="${bad}${path}"$'\n'
-                ;;
             esac
+            if [ "$ok" -eq 1 ]; then
+              count=$((count + 1))
+            else
+              bad="${bad}${path}"$'\n'
+            fi
           done < <(printf '%s\n' "$remaining")
           if [ -n "$bad" ]; then
             echo "::error::staged non-linux png:"$'\n'"$bad" >&2
             exit 1
           fi
           git \
+            -c core.hooksPath=/dev/null \
             -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "test(ux): atualizar ${count} PNGs Linux do harness"
+            commit --no-verify -m "test(ux): atualizar ${count} PNGs Linux do harness"
           echo "did_commit=1" >> "$GITHUB_ENV"
 
       - name: Push

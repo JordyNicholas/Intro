@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 /**
- * Local maintainer helpers that mirror `.github/workflows/baseline-regen.yml`.
- * CI inlines guard / PNG filter / commit in the workflow YAML so those steps
- * never run from the target branch. Usage:
+ * Local maintainer helpers. CI uses two jobs in baseline-regen.yml: regen
+ * runs this tree; commit is inline YAML (filter / --no-verify / push) and
+ * never executes target-branch code. Usage:
  *   bun ./scripts/baseline-regen.mjs guard <branch>
  *   bun ./scripts/baseline-regen.mjs commit <branch>
  */
