@@ -49,13 +49,5 @@ export const HARNESS_AXE_EXCEPTIONS: readonly AxeException[] = [
 		],
 		reason:
 			'BusyBar exposes role="progressbar" with aria-valuetext but no accessible name. Follow-up U-F0-8.'
-	},
-	{
-		id: 'QA-AXE-006',
-		ruleId: 'color-contrast',
-		routeId: 'HarnessGrid',
-		selector: ['[data-harness-cell="chip-btn--error--dark"] .chip-btn'],
-		reason:
-			'M3 tokens cleared the field-input error label. The error chip still fails in this component test (native dark button face vs --danger, 3.13:1). Product Uno bg-transparent on --canvas is AA. Follow-up U-F0-8.'
 	}
 ];

@@ -187,7 +187,6 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 | QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
 | QA-AXE-004 | `aria-input-field-name`       | LetterEditor default/empty × 3 temas (6 nós TipTap)                                   | U-F0-8    |
 | QA-AXE-005 | `aria-progressbar-name`       | BusyBar loading × 3 temas (3 nós)                                                     | U-F0-8    |
-| QA-AXE-006 | `color-contrast`              | `chip-btn--error--dark` only (field-input label cleared by M3 tokens)                 | U-F0-8    |
 
 ---
 

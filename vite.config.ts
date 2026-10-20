@@ -20,7 +20,11 @@ export default defineConfig({
 						enabled: true,
 						headless: true,
 						provider: playwright(),
-						instances: [{ browser: 'chromium' }]
+						instances: [{ browser: 'chromium' }],
+						// Vitest default is 414×896. At that width TemplatePicker
+						// stacks and the "CV template" heading paints onto the next
+						// cell (axe color-contrast). Match the visual harness.
+						viewport: { width: 1280, height: 800 }
 					},
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 					setupFiles: ['./src/lib/testing/vitest-setup-client.ts']

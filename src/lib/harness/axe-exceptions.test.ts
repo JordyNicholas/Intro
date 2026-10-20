@@ -11,8 +11,7 @@ describe('harness axe exceptions', () => {
 		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).toEqual([
 			'QA-AXE-002',
 			'QA-AXE-004',
-			'QA-AXE-005',
-			'QA-AXE-006'
+			'QA-AXE-005'
 		]);
 		expect(new Set(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).size).toBe(
 			HARNESS_AXE_EXCEPTIONS.length
