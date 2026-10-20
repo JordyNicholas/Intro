@@ -7,7 +7,7 @@
 
 Só documentação. Nada em `src/`, testes, CI ou dependências.
 
-**Aprovação:** Jordy, **20/10/2026 09:04 BRT:** "Aprovo o checkpoint U-F0-12 com as três recomendações".
+**Aprovação:** Jordy, **diretamente no chat do especialista UX**, numa resposta escrita de próprio punho, **20/10/2026 09:04 BRT:** "Aprovo o checkpoint U-F0-12 com as três recomendações".
 
 ---
 
@@ -23,9 +23,9 @@ A baseline Linux Chromium das 144 células está em `main` ([#91](https://github
 
 Três recomendações, aceitas na aprovação acima:
 
-1. **Esforço UX caminho A:** manter **196,55 d** (plano v3.8 [E]). Faixa de acompanhamento **±25%** (147,41–245,69 d). Não é reescrita do total do plano.
+1. **Esforço UX caminho A:** manter **196,55 d** (plano v3.8 [E]). Faixa de acompanhamento **±25%** (147,41–245,69 d). Não é reescrita do total do plano. O **lado de cima** da faixa ficou **mais provável**: houve retrabalho em **10 de 24** rodadas de QA e o U-F2-1 virou **6 PRs** (recomendação **A1** do checkpoint).
 2. **Baseline WebKit:** depois do **U-F2-2** e **antes da Fase 3**. Chromium Linux permanece o conjunto atual.
-3. **Regeneração e bot:** antes do U-F2-2, **regeneração mínima via CI** e **células do harness em px inteiros**. O **bot completo** fica no **U-F4-6**.
+3. **Regeneração e bot:** antes do U-F2-2, **regeneração mínima via CI** e **células do harness em px inteiros**. A regeneração mínima é disparada **só por mantenedor** (`workflow_dispatch`), roda no **ubuntu-24.04** e usa o label `baseline-update`. Esse label **ainda não existe** no repo; será criado no PR da recomendação **(c)**. O **bot completo** fica no **U-F4-6**.
 
 ---
 
@@ -41,7 +41,7 @@ Trilha Material 3 / harness até este checkpoint. Spike U-F0-2 não teve PR.
 | U-F2-1 gerador de tokens       | [#81](https://github.com/JordyNicholas/Intro/pull/81)                                             | 19/10/2026 17:01    |
 | U-F2-1b acompanhamento         | [#82](https://github.com/JordyNicholas/Intro/pull/82)                                             | 19/10/2026 17:11    |
 | U-F2-1c R10 + S1–S7            | [#83](https://github.com/JordyNicholas/Intro/pull/83)                                             | 19/10/2026 17:28    |
-| U-F2-1d T1–T5                  | [#84](https://github.com/JordyNicholas/Intro/pull/84)                                             | 19/10/2026 17:41    |
+| U-F2-1d T1–T3 e T5             | [#84](https://github.com/JordyNicholas/Intro/pull/84)                                             | 19/10/2026 17:41    |
 | U-F2-1e L1–L5                  | [#85](https://github.com/JordyNicholas/Intro/pull/85)                                             | 19/10/2026 17:56    |
 | U-F2-1f M1–M5                  | [#86](https://github.com/JordyNicholas/Intro/pull/86)                                             | 19/10/2026 18:07    |
 | U-F0-7a infra de componente    | [#87](https://github.com/JordyNicholas/Intro/pull/87)                                             | 19/10/2026 18:25    |
@@ -69,8 +69,12 @@ Itens da Fase 0 **sem entrega verificada** neste checkout (sem PR que cumpra o c
 | **U-F0-11**                          | Labels, template de PR e convenção de branches — sem PR                                                                                                                                                                                                  |
 | Wordmark e tipografia dos documentos | Em aberto no ADR 003                                                                                                                                                                                                                                     |
 | Pendências 1–11 do harness           | Abertas em [`visual-harness.md`](../reference/visual-harness.md#pendências-para-u-f0-5)                                                                                                                                                                  |
+| **T4**                               | Plano v3.9 (fora do repo). O [#84](https://github.com/JordyNicholas/Intro/pull/84) entregou T1–T3 e T5; **T4 não foi entregue**                                                                                                                          |
+| **Q-F8**                             | Harness de export (dono QA) — sem PR                                                                                                                                                                                                                     |
+| **F-PII-b**                          | Histórico PII; autorização em princípio; confirmação final do Jordy pendente                                                                                                                                                                             |
+| **#80**                              | Draft até o F-1b — [#80](https://github.com/JordyNicholas/Intro/pull/80)                                                                                                                                                                                 |
 
-U-F0-0 (CI / E-F-1) e PII (F-PII-a / a2) seguem na trilha Eng; não são reabertos aqui.
+U-F0-0 (CI / E-F-1) e PII HEAD (F-PII-a / a2) seguem na trilha Eng; não são reabertos aqui.
 
 ---
 
@@ -82,7 +86,7 @@ O merge deste ADR **não** libera U-F2-2.
 | -------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Q-F0-T** roteiro **manual** (Tauri 2 em Ubuntu 22.04 / webkit2gtk, WKWebView, WebView2; 12 linhas, claro e escuro) | **QA** | **Pendente.** [#88](https://github.com/JordyNicholas/Intro/pull/88) cobriu fallbacks `color-mix` no CSS; suporte no webkit2gtk 2.36 **não verificado**. Sem o gate, a biblioteca (caminho A) permanece **Proposto** no ADR 003. |
 | Células do harness em **px inteiros**                                                                                | UX     | Antes do U-F2-2 (decisão 3)                                                                                                                                                                                                     |
-| Regeneração mínima via CI                                                                                            | UX     | Antes do U-F2-2 (decisão 3)                                                                                                                                                                                                     |
+| Regeneração mínima via CI                                                                                            | UX     | Antes do U-F2-2 (decisão 3): só mantenedor (`workflow_dispatch`), ubuntu-24.04; label `baseline-update` no PR da recomendação (c)                                                                                               |
 
 A baseline WebKit (decisão 2) **não** é gate do U-F2-2: vem **depois** dele e **antes da Fase 3**.
 

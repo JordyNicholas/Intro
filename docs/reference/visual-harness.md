@@ -121,7 +121,7 @@ Pendências 1–11 below stay open (lang, long text, extra focus, selected/activ
 
 Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy, 20/10/2026 09:04 BRT):
 
-- **Regeneração mínima via CI** antes do U-F2-2: atualizar só as PNGs que o job Linux mudar; não regenerar o conjunto inteiro por deslocamento de subpixel.
+- **Regeneração mínima via CI** antes do U-F2-2. A regra “atualizar só as PNGs que o job Linux mudar” é **proposta**, a ser definida no PR da recomendação (c). Não regenerar o conjunto inteiro por deslocamento de subpixel.
 - **Células do harness em px inteiros** antes do U-F2-2, para o origin Y não oscilar entre 1px / antialias.
 - **Bot completo** de snapshots fica no **U-F4-6**.
 - **Baseline WebKit** depois do U-F2-2 e antes da Fase 3. Até lá o conjunto é Chromium Linux (este U-F0-5).
