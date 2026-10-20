@@ -42,6 +42,7 @@
 
 	type EditorProps = {
 		html: string;
+		ariaLabel: string;
 		onChange?: (html: string) => void;
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
@@ -1023,7 +1024,7 @@
 										</div>
 										{#if app.cvHtml}
 											{#if busyCv}
-												<BusyBar label="Generating the CV…" />
+												<BusyBar label={d.generatingCv} />
 											{/if}
 											{#if cvPageWarn}
 												<p class="status-note" role="status">
@@ -1034,6 +1035,7 @@
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.cvHtml}
+													ariaLabel={d.cvDraft}
 													onChange={onCvChange}
 													{reviseEnabled}
 													onReviseSelection={reviseCvSelection}
@@ -1055,7 +1057,7 @@
 											{/if}
 										{:else if busyCv}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
-												<BusyBar label="Generating the CV…" />
+												<BusyBar label={d.generatingCv} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the CV draft is ready.
@@ -1099,11 +1101,12 @@
 										</div>
 										{#if app.letterHtml}
 											{#if busy}
-												<BusyBar label="Generating the letter…" />
+												<BusyBar label={d.generatingLetter} />
 											{/if}
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.letterHtml}
+													ariaLabel={d.letterDraft}
 													onChange={onLetterChange}
 													{reviseEnabled}
 													onReviseSelection={reviseLetterSelection}
@@ -1125,7 +1128,7 @@
 											{/if}
 										{:else if busy}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
-												<BusyBar label="Generating the letter…" />
+												<BusyBar label={d.generatingLetter} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the letter draft is ready.

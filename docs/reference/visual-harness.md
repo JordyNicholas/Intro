@@ -180,13 +180,11 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 
 ## Axe no grid (U-F0-8)
 
-`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper do #87). Do **not** fix these product components in this PR.
+`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper do #87). `QA-AXE-004` (LetterEditor `aria-label` on the TipTap contenteditable) and `QA-AXE-005` (BusyBar `aria-label` on the progressbar) are fixed in the product components. Remaining named findings:
 
 | Id         | Rule                          | Células / nós                                                                         | Follow-up |
 | ---------- | ----------------------------- | ------------------------------------------------------------------------------------- | --------- |
 | QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
-| QA-AXE-004 | `aria-input-field-name`       | LetterEditor default/empty × 3 temas (6 nós TipTap)                                   | U-F0-8    |
-| QA-AXE-005 | `aria-progressbar-name`       | BusyBar loading × 3 temas (3 nós)                                                     | U-F0-8    |
 
 ---
 

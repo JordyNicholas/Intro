@@ -131,11 +131,13 @@ describe('wait on the section that is waiting', () => {
 
 		const cvWait = between(desk, '{:else if busyCv}', 'd.cvEmptyTitle');
 		expect(cvWait.match(/<BusyBar/g)).toHaveLength(1);
+		expect(cvWait).toContain('label={d.generatingCv}');
 		expect(cvWait).toContain('d.generating');
 		expect(cvWait).not.toContain('<button');
 
 		const letterWait = between(desk, '{:else if busy}', 'd.letterEmptyTitle');
 		expect(letterWait.match(/<BusyBar/g)).toHaveLength(1);
+		expect(letterWait).toContain('label={d.generatingLetter}');
 		expect(letterWait).toContain('d.generating');
 		expect(letterWait).not.toContain('<button');
 
@@ -148,5 +150,9 @@ describe('wait on the section that is waiting', () => {
 		expect(desk).toContain('d.letterEmptyTitle');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('The CV draft will appear here');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('The letter draft will appear here');
+		expect(desk).toContain('ariaLabel={d.cvDraft}');
+		expect(desk).toContain('ariaLabel={d.letterDraft}');
+		expect(desk).not.toContain('Generating the CV…');
+		expect(desk).not.toContain('Generating the letter…');
 	});
 });
