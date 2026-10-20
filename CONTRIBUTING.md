@@ -21,7 +21,7 @@ bun run test:e2e
 bun run lint
 ```
 
-Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md). Dev-only visual grid: [docs/reference/visual-harness.md](docs/reference/visual-harness.md) (`/dev/harness` while `bun run dev` is running).
+Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md). Dev-only visual grid + Linux baseline: [docs/reference/visual-harness.md](docs/reference/visual-harness.md) (`/dev/harness`; `bun run test:e2e:visual:update` on Ubuntu 24.04).
 
 Desktop (optional): Rust toolchain + WebKitGTK on Linux — see [src-tauri/README.md](src-tauri/README.md).
 

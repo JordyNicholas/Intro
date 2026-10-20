@@ -18,6 +18,8 @@
 		"test:component": "vitest --project client",
 		"test": "vitest --project server --run",
 		"test:e2e": "playwright test",
+		"test:e2e:visual": "playwright test e2e/harness-visual.spec.ts",
+		"test:e2e:visual:update": "playwright test e2e/harness-visual.spec.ts --update-snapshots",
 		"bump-version": "bun ./scripts/bump-version.mjs",
 		"gen:m3-tokens": "bun ./scripts/gen-m3-tokens.mjs",
 		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",

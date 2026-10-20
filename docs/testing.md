@@ -41,7 +41,7 @@ Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright 
 4. If it is not a document UI (API handler, **dev-only harness**, etc.), add `AXE_EXCLUDED_SURFACES` instead. An exact `+page.svelte` glob is kept on disk and dropped from `AXE_PAGE_ROUTES`.
 5. `src/lib/testing/axe-routes.test.ts` fails when a document `+page.svelte` is missing from `AXE_PAGE_ROUTES`.
 
-Dev-only visual grid (U-F0-7b): [`reference/visual-harness.md`](./reference/visual-harness.md) — `/dev/harness` while `bun run dev` is running; 404 when `!dev`.
+Dev-only visual grid (U-F0-7b) + Linux PNG baseline (U-F0-5): [`reference/visual-harness.md`](./reference/visual-harness.md) — `/dev/harness` while `bun run dev` is running; 404 when `!dev`. Update snapshots with `bun run test:e2e:visual:update` on Ubuntu 24.04, then review the PNG diff.
 
 ### Register an axe exception
 
@@ -65,6 +65,6 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 
 Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).
 
-Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells, plus `QA-AXE-004` (LetterEditor name), `QA-AXE-005` (BusyBar name), `QA-AXE-006` (dark error contrast). Follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#axe-no-grid-u-f0-8).
+Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells, plus `QA-AXE-004` (LetterEditor name), `QA-AXE-005` (BusyBar name), `QA-AXE-006` (dark error contrast). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#axe-no-grid-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).

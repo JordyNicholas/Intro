@@ -5,6 +5,7 @@ import {
 	HARNESS_COMPONENTS,
 	HARNESS_DATA_ATTRS,
 	HARNESS_STATES,
+	HARNESS_CELL_COUNT,
 	HARNESS_THEMES,
 	harnessCellId,
 	harnessCells
@@ -49,6 +50,7 @@ describe('harness matrix (U-F0-7b)', () => {
 			0
 		);
 		expect(cells).toHaveLength(expected);
+		expect(cells).toHaveLength(HARNESS_CELL_COUNT);
 		expect(new Set(cells.map((cell) => cell.id)).size).toBe(cells.length);
 		for (const cell of cells) {
 			expect(cell.id).toBe(harnessCellId(cell.component, cell.state, cell.theme));

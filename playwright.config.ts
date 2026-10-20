@@ -5,6 +5,15 @@ const config = {
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
+	snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}-{platform}{ext}',
+	expect: {
+		toHaveScreenshot: {
+			animations: 'disabled',
+			caret: 'hide',
+			maxDiffPixelRatio: 0.002,
+			scale: 'css'
+		}
+	},
 	use: {
 		baseURL: 'http://127.0.0.1:4317',
 		trace: 'on-first-retry',

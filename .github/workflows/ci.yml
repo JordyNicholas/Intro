@@ -87,9 +87,9 @@ jobs:
             if (typeof tests !== "number" || !Number.isFinite(files)) {
               throw new Error(`unexpected vitest json keys: ${Object.keys(report).join(",")}`);
             }
-            if (tests < 383 || files < 75 || skipped !== 0) {
+            if (tests < 386 || files < 76 || skipped !== 0) {
               throw new Error(
-                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=75 files, >=383 tests, 0 skipped)`
+                `inventory ${files} files / ${tests} tests / ${skipped} skipped (need >=76 files, >=386 tests, 0 skipped)`
               );
             }
             console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
@@ -146,7 +146,11 @@ jobs:
 
   e2e:
     name: e2e
-    runs-on: ubuntu-latest
+    # Pin 24.04 so harness PNGs match the Linux baseline (same family as the
+    # generator). Visual spec also sets reducedMotion, animations:disabled,
+    # caret:hide, local fonts, and blocks non-localhost network.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

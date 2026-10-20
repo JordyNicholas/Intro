@@ -30,4 +30,13 @@ describe('harness axe exceptions', () => {
 		expect(gridTest).toContain('orphanSelectors');
 		expect(gridTest).toContain('partitionAxeViolations');
 	});
+
+	it('uses data-harness-cell selectors and no svelte hashes', () => {
+		for (const row of HARNESS_AXE_EXCEPTIONS) {
+			for (const selector of exceptionSelectors(row)) {
+				expect(selector).toContain('[data-harness-cell="');
+				expect(selector).not.toMatch(/\.svelte-/i);
+			}
+		}
+	});
 });

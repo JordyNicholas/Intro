@@ -168,6 +168,9 @@ export function harnessCellId(
 	return `${component}--${state}--${theme}`;
 }
 
+/** Locked U-F0-5 inventory. Adding a state or theme must update this and the PNGs. */
+export const HARNESS_CELL_COUNT = 144;
+
 export function harnessCells(): HarnessCell[] {
 	return HARNESS_COMPONENTS.flatMap((spec) =>
 		spec.states.flatMap((state) =>

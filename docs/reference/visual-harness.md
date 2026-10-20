@@ -1,9 +1,9 @@
 # Visual harness — `/dev/harness`
 
-**Status:** Dev-only (U-F0-7b). 404 in production and Tauri release.  
+**Status:** Dev-only grid (U-F0-7b) + Linux visual baseline (U-F0-5). 404 in production and Tauri release.  
 **Companions:** [`../testing.md`](../testing.md) · [`ux-conventions.md`](./ux-conventions.md) · U-F0-7a (#87)
 
-A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and U-F0-5 can pin a baseline later. It does **not** import generated M3 tokens and does not change product visuals.
+A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and Playwright can pin a PNG per `[data-harness-cell]`. It does **not** import generated M3 tokens and does not change product visuals.
 
 ---
 
@@ -68,9 +68,45 @@ Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/ha
 
 ---
 
+## Baseline visual (U-F0-5)
+
+`e2e/harness-visual.spec.ts` takes one `toHaveScreenshot` per cell (144), located by `[data-harness-cell="{id}"]`. The inventory is locked at `HARNESS_CELL_COUNT = 144` — a new state or theme fails the unit test and the e2e count.
+
+Playwright settings (spec + `playwright.config.ts`):
+
+- `animations: 'disabled'`
+- `reducedMotion: 'reduce'`
+- viewport **1280×800**
+- `caret: 'hide'`
+- `scale: 'css'`
+- `document.fonts.ready` after load (Newsreader Variable from `@fontsource-variable/newsreader`, no network)
+- non-localhost requests aborted
+- snapshot path `{arg}-{platform}{ext}` under `e2e/harness-visual.spec.ts-snapshots/` (Linux only; other OS skip)
+
+**Tolerance:** `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 320×200 cell is 64 000 pixels; 0.2% is ~128 pixels. A real color or padding change fails — the negative test paints `btn-primary--default--light` magenta and pads it, and expects a mismatch.
+
+Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, now pinned to `ubuntu-24.04`). There is no Docker in this environment; the official Playwright image (`mcr.microsoft.com/playwright:v1.63.0-noble`) is the fallback if a future runner drifts.
+
+### Atualizar a baseline
+
+1. On Linux (Ubuntu 24.04, or the Playwright 1.63 image):
+
+```bash
+bun run test:e2e:visual:update
+```
+
+2. Open the Playwright HTML report (or `git diff --stat e2e/harness-visual.spec.ts-snapshots/`) and review **every** changed PNG. Accept only intended visual changes.
+3. Commit the PNGs in the same PR as the code that caused them. Do not regenerate on macOS/Windows — those platforms skip the spec.
+
+A negative proof lives in the same file: if that test starts passing, the screenshots are no longer sensitive.
+
+Pendências 1–11 below stay open (lang, long text, extra focus, selected/active, ThemeToggle prefs, caution/stack, reduced-motion cells, &lt;640px, disabled pickers, RTL N/A, StudioNav vertical / Brand sizes). They are not new PNGs in this PR.
+
+---
+
 ## Pendências para U-F0-5
 
-Lista do QA do #90 — não entra neste PR:
+Lista do QA do #90 — ainda não cobertas por células extras:
 
 1. **pt-BR** — nenhuma célula em PT. Dimensão `lang` (en/pt-BR) ao menos para StudioNav, StudioLangToggle, ThemeToggle, NoticeRegion (Dismiss/Dispensar), pickers, SampleCvDialog, field/btn.
 2. **Texto longo** — notice com mensagem longa, label de field e chip longos, nome de template longo, StudioNav estreito.
@@ -116,8 +152,10 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 ```bash
 bun run test src/lib/harness
 bun run test:component -- --run src/lib/harness/HarnessGrid.svelte.test.ts
+bun run test:e2e:visual
 ```
 
 1. Route is 404 when `!dev`.
 2. Every matrix cell is in the document with the data-attributes above.
 3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
+4. 144 Linux PNGs match; a color/padding mutation on `btn-primary--default--light` fails.

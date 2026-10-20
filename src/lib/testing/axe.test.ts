@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Result } from 'axe-core';
 import {
+	axeTargetMatches,
 	formatAxeExceptions,
 	formatAxeViolations,
 	formatOrphanSelectors,
+	harnessCellIdFromAxeTarget,
 	isFailingAxeImpact,
 	partitionAxeViolations,
 	type AxeException
@@ -127,5 +129,49 @@ describe('axe helper', () => {
 			'QA-AXE-001: orphan selector button.gone @ landing'
 		);
 		expect(formatAxeExceptions(exceptions)).toContain(listed);
+	});
+
+	it('matches hashed axe targets to data-harness-cell selectors', () => {
+		const hashed =
+			'div[data-harness-cell="letter-editor--default--light"] > .harness-cell__body.svelte-17os1qu > .tiptap.ProseMirror.letter-editor';
+		const inferred =
+			'div[data-harness-component="letter-editor"][data-harness-state="default"][data-harness-theme="paper-sheet"] > .letter-editor-surface.svelte-176l7aj > .tiptap.ProseMirror.letter-editor';
+		expect(
+			axeTargetMatches(
+				hashed,
+				'[data-harness-cell="letter-editor--default--light"] .tiptap.ProseMirror.letter-editor'
+			)
+		).toBe(true);
+		expect(harnessCellIdFromAxeTarget(inferred)).toBe('letter-editor--default--paper-sheet');
+		expect(
+			axeTargetMatches(
+				inferred,
+				'[data-harness-cell="letter-editor--default--paper-sheet"] .tiptap.ProseMirror.letter-editor'
+			)
+		).toBe(true);
+		expect(
+			axeTargetMatches(
+				hashed,
+				'[data-harness-cell="letter-editor--empty--light"] .tiptap.ProseMirror.letter-editor'
+			)
+		).toBe(false);
+
+		const exceptions: AxeException[] = [
+			{
+				id: 'QA-AXE-004',
+				ruleId: 'aria-input-field-name',
+				routeId: 'HarnessGrid',
+				selector:
+					'[data-harness-cell="letter-editor--default--light"] .tiptap.ProseMirror.letter-editor',
+				reason: 'U-F0-8'
+			}
+		];
+		const { failing, orphanSelectors } = partitionAxeViolations(
+			[violation({ id: 'aria-input-field-name', impact: 'serious', targets: [hashed] })],
+			exceptions,
+			{ routeId: 'HarnessGrid' }
+		);
+		expect(failing).toEqual([]);
+		expect(orphanSelectors).toEqual([]);
 	});
 });
