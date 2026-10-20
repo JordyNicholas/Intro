@@ -3,7 +3,8 @@ import type { AxeException } from '$lib/testing/axe';
 /**
  * Named serious/critical waivers for the /dev/harness grid.
  * Selectors use `[data-harness-cell]` — no hashed Svelte classes.
- * Follow-up: U-F0-8.
+ * QA-AXE-004 (LetterEditor name) and QA-AXE-005 (BusyBar name) were fixed in U-F0-8.
+ * QA-AXE-006 (dark error contrast) was cleared by M3 tokens + Uno in U-F2-2.
  */
 export const HARNESS_AXE_EXCEPTIONS: readonly AxeException[] = [
 	{
@@ -23,31 +24,5 @@ export const HARNESS_AXE_EXCEPTIONS: readonly AxeException[] = [
 		],
 		reason:
 			'TemplatePreview buttons use aria-label "Preview sample CV for {name}" while visible text is the Jane Doe sample (same as templates / application-desk). Follow-up U-F0-8.'
-	},
-	{
-		id: 'QA-AXE-004',
-		ruleId: 'aria-input-field-name',
-		routeId: 'HarnessGrid',
-		selector: [
-			'[data-harness-cell="letter-editor--default--light"] .tiptap.ProseMirror.letter-editor',
-			'[data-harness-cell="letter-editor--default--dark"] .tiptap.ProseMirror.letter-editor',
-			'[data-harness-cell="letter-editor--default--paper-sheet"] .tiptap.ProseMirror.letter-editor',
-			'[data-harness-cell="letter-editor--empty--light"] .tiptap.ProseMirror.letter-editor',
-			'[data-harness-cell="letter-editor--empty--dark"] .tiptap.ProseMirror.letter-editor',
-			'[data-harness-cell="letter-editor--empty--paper-sheet"] .tiptap.ProseMirror.letter-editor'
-		],
-		reason: 'TipTap contenteditable in LetterEditor has no accessible name. Follow-up U-F0-8.'
-	},
-	{
-		id: 'QA-AXE-005',
-		ruleId: 'aria-progressbar-name',
-		routeId: 'HarnessGrid',
-		selector: [
-			'[data-harness-cell="busy-bar--loading--light"] .busy-bar',
-			'[data-harness-cell="busy-bar--loading--dark"] .busy-bar',
-			'[data-harness-cell="busy-bar--loading--paper-sheet"] .busy-bar'
-		],
-		reason:
-			'BusyBar exposes role="progressbar" with aria-valuetext but no accessible name. Follow-up U-F0-8.'
 	}
 ];

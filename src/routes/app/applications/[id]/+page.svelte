@@ -34,6 +34,8 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
+	import GenerationView from '$lib/components/GenerationView.svelte';
+	import { runningView, viewFromOutcome, type GenerationViewModel } from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
@@ -42,6 +44,7 @@
 
 	type EditorProps = {
 		html: string;
+		ariaLabel: string;
 		onChange?: (html: string) => void;
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
@@ -59,6 +62,8 @@
 	let cvSlow = $state(false);
 	let letterWait: ReturnType<typeof openWait> | null = null;
 	let cvWait: ReturnType<typeof openWait> | null = null;
+	let cvView = $state<GenerationViewModel | null>(null);
+	let letterView = $state<GenerationViewModel | null>(null);
 	/** Whole-application language — briefing, CV, letter, revise. */
 	let lang = $state<ApplicationLang>('en');
 	let templates = $state<CvTemplate[]>([]);
@@ -325,6 +330,7 @@
 		busy = true;
 		clearError();
 		notice = null;
+		letterView = runningView('tailor_letter');
 		letterWait?.finish();
 		letterWait = openWait((slow) => {
 			letterSlow = slow;
@@ -338,6 +344,17 @@
 				signal: letterWait.signal
 			});
 			const data = await res.json();
+			letterView = viewFromOutcome({
+				ok: Boolean(data.ok),
+				via: data.via,
+				errorCode: data.errorCode,
+				title: d.coverLetter,
+				html: data.html,
+				step: 'tailor_letter',
+				sections: data.sections,
+				status: data.status,
+				stages: data.stages
+			});
 			if (!data.ok) {
 				reportError('letter', deskFailure(copy.letterFailed, data.message), letterGenerateButton);
 				return;
@@ -362,7 +379,14 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) {
+			if (isAbortError(err)) {
+				letterView = viewFromOutcome({ aborted: true, step: 'tailor_letter' });
+			} else {
+				letterView = viewFromOutcome({
+					ok: false,
+					errorCode: 'unreachable',
+					step: 'tailor_letter'
+				});
 				reportError('letter', copy.letterUnreachable, letterGenerateButton);
 			}
 		} finally {
@@ -397,6 +421,7 @@
 		busyCv = true;
 		clearError();
 		notice = null;
+		cvView = runningView();
 		cvWait?.finish();
 		cvWait = openWait((slow) => {
 			cvSlow = slow;
@@ -417,6 +442,17 @@
 				signal: cvWait.signal
 			});
 			const data = await res.json();
+			cvView = viewFromOutcome({
+				ok: Boolean(data.ok),
+				via: data.via,
+				errorCode: data.errorCode,
+				title: 'CV',
+				html: data.html,
+				step: 'tailor_cv',
+				sections: data.sections,
+				status: data.status,
+				stages: data.stages
+			});
 			if (!data.ok) {
 				reportError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
 				return;
@@ -440,7 +476,14 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) {
+			if (isAbortError(err)) {
+				cvView = viewFromOutcome({ aborted: true, step: 'tailor_cv' });
+			} else {
+				cvView = viewFromOutcome({
+					ok: false,
+					errorCode: 'unreachable',
+					step: 'tailor_cv'
+				});
 				reportError('cv', copy.cvUnreachable, cvGenerateButton);
 			}
 		} finally {
@@ -929,7 +972,17 @@
 											</p>
 										{/if}
 										{#if busyCv && cvSlow}
-											<button type="button" class="btn-outline" onclick={cancelCv}>Cancel</button>
+											<button type="button" class="btn-outline" onclick={cancelCv}
+												>{ui.cancel}</button
+											>
+										{/if}
+										{#if cvView}
+											<GenerationView
+												view={cvView}
+												scope="cv"
+												lang={studioLang.current}
+												onCancel={cancelCv}
+											/>
 										{/if}
 									</div>
 								{/if}
@@ -975,8 +1028,16 @@
 										{/if}
 										{#if busy && letterSlow}
 											<button type="button" class="btn-outline" onclick={cancelLetter}
-												>Cancel</button
+												>{ui.cancel}</button
 											>
+										{/if}
+										{#if letterView}
+											<GenerationView
+												view={letterView}
+												scope="letter"
+												lang={studioLang.current}
+												onCancel={cancelLetter}
+											/>
 										{/if}
 									</div>
 								{/if}
@@ -1023,7 +1084,7 @@
 										</div>
 										{#if app.cvHtml}
 											{#if busyCv}
-												<BusyBar label="Generating the CV…" />
+												<BusyBar label={d.generatingCv} />
 											{/if}
 											{#if cvPageWarn}
 												<p class="status-note" role="status">
@@ -1034,6 +1095,7 @@
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.cvHtml}
+													ariaLabel={d.cvDraft}
 													onChange={onCvChange}
 													{reviseEnabled}
 													onReviseSelection={reviseCvSelection}
@@ -1055,7 +1117,7 @@
 											{/if}
 										{:else if busyCv}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
-												<BusyBar label="Generating the CV…" />
+												<BusyBar label={d.generatingCv} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the CV draft is ready.
@@ -1099,11 +1161,12 @@
 										</div>
 										{#if app.letterHtml}
 											{#if busy}
-												<BusyBar label="Generating the letter…" />
+												<BusyBar label={d.generatingLetter} />
 											{/if}
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.letterHtml}
+													ariaLabel={d.letterDraft}
 													onChange={onLetterChange}
 													{reviseEnabled}
 													onReviseSelection={reviseLetterSelection}
@@ -1125,7 +1188,7 @@
 											{/if}
 										{:else if busy}
 											<div class="border border-dashed border-rule/80 px-4 py-8 text-sm">
-												<BusyBar label="Generating the letter…" />
+												<BusyBar label={d.generatingLetter} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
 													This stays here until the letter draft is ready.

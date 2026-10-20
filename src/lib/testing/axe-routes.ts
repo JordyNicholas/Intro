@@ -14,6 +14,10 @@ export const AXE_STORAGE_KEYS = {
 
 export const AXE_SAMPLE_APP_ID = 'axe-sample-app';
 
+/** Synthetic drafts for the U-F0-8 desk axe scan — Jane Doe / Acme Cloud, no personal data. */
+export const AXE_SAMPLE_CV_HTML = '<p>Jane Doe — Platform Engineer at Acme Cloud.</p>';
+export const AXE_SAMPLE_LETTER_HTML = '<p>Dear Acme Cloud hiring team,</p>';
+
 export type AxeRouteSetup = 'none' | 'manual-studio';
 
 /** Q-F0-4 — current document UI routes that Playwright axe must visit. */
@@ -224,5 +228,25 @@ export function axeManualStudioState(theme: AxeTheme): Record<string, string> {
 export function axePublicState(theme: AxeTheme): Record<string, string> {
 	return {
 		[AXE_STORAGE_KEYS.theme]: theme
+	};
+}
+
+/** Same studio session with CV and letter HTML so LetterEditor mounts on the desk. */
+export function axeManualStudioDraftState(theme: AxeTheme): Record<string, string> {
+	const state = axeManualStudioState(theme);
+	const apps = JSON.parse(state[AXE_STORAGE_KEYS.applications]) as Array<Record<string, unknown>>;
+	const [first] = apps;
+	if (!first) {
+		throw new Error('axe sample application is missing');
+	}
+	apps[0] = {
+		...first,
+		status: 'generated',
+		cvHtml: AXE_SAMPLE_CV_HTML,
+		letterHtml: AXE_SAMPLE_LETTER_HTML
+	};
+	return {
+		...state,
+		[AXE_STORAGE_KEYS.applications]: JSON.stringify(apps)
 	};
 }

@@ -5,7 +5,13 @@ import {
 	AXE_EXCLUDED_SURFACES,
 	AXE_PAGE_ROUTES,
 	AXE_ROUTE_EXCEPTIONS,
-	AXE_WIZARD_NARROW_VIEWPORT
+	AXE_SAMPLE_APP_ID,
+	AXE_SAMPLE_CV_HTML,
+	AXE_SAMPLE_LETTER_HTML,
+	AXE_STORAGE_KEYS,
+	AXE_WIZARD_NARROW_VIEWPORT,
+	axeManualStudioDraftState,
+	axeManualStudioState
 } from './axe-routes';
 
 const root = join(import.meta.dirname, '../../..');
@@ -63,5 +69,34 @@ describe('Q-F0-4 axe route inventory', () => {
 		expect(AXE_EXCLUDED_SURFACES.some((row) => row.glob === 'src/routes/api/**/+server.ts')).toBe(
 			true
 		);
+	});
+
+	it('seeds a synthetic CV and letter draft for the named-editor scan', () => {
+		const empty = JSON.parse(
+			axeManualStudioState('light')[AXE_STORAGE_KEYS.applications]
+		) as Array<{
+			id: string;
+			cvHtml?: string;
+			letterHtml?: string;
+			status: string;
+		}>;
+		expect(empty[0]?.id).toBe(AXE_SAMPLE_APP_ID);
+		expect(empty[0]?.cvHtml).toBeUndefined();
+		expect(empty[0]?.letterHtml).toBeUndefined();
+		expect(empty[0]?.status).toBe('ready_to_generate');
+
+		const draft = JSON.parse(
+			axeManualStudioDraftState('dark')[AXE_STORAGE_KEYS.applications]
+		) as Array<{
+			id: string;
+			cvHtml?: string;
+			letterHtml?: string;
+			status: string;
+		}>;
+		expect(draft[0]?.id).toBe(AXE_SAMPLE_APP_ID);
+		expect(draft[0]?.cvHtml).toBe(AXE_SAMPLE_CV_HTML);
+		expect(draft[0]?.letterHtml).toBe(AXE_SAMPLE_LETTER_HTML);
+		expect(draft[0]?.status).toBe('generated');
+		expect(axeManualStudioDraftState('dark')[AXE_STORAGE_KEYS.theme]).toBe('dark');
 	});
 });

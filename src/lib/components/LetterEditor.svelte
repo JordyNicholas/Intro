@@ -10,16 +10,19 @@
 
 	type Props = {
 		html: string;
+		/** Accessible name for the TipTap contenteditable (QA-AXE-004). */
+		ariaLabel: string;
 		onChange?: (html: string) => void;
 		/** When set, show a Rewrite control for selections (Phase 4 A1). */
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
 	};
 
-	let { html, onChange, onReviseSelection, reviseEnabled = false }: Props = $props();
+	let { html, ariaLabel, onChange, onReviseSelection, reviseEnabled = false }: Props = $props();
 	let element: HTMLDivElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
 	let editor: Editor | null = null;
+	let editorReady = $state(false);
 	let hasSelection = $state(false);
 	let selectionPreview = $state('');
 	let revising = $state(false);
@@ -61,7 +64,8 @@
 			content: html || '<p></p>',
 			editorProps: {
 				attributes: {
-					class: 'letter-editor min-h-80 outline-none px-1 py-1'
+					class: 'letter-editor min-h-80 outline-none px-1 py-1',
+					'aria-label': ariaLabel
 				}
 			},
 			onUpdate: ({ editor: ed }) => {
@@ -82,6 +86,12 @@
 				}
 			}
 		});
+		editorReady = true;
+	});
+
+	$effect(() => {
+		if (!editorReady || !editor) return;
+		editor.view.dom.setAttribute('aria-label', ariaLabel);
 	});
 
 	$effect(() => {

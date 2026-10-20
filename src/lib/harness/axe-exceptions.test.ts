@@ -7,12 +7,11 @@ import { HARNESS_AXE_EXCEPTIONS } from './axe-exceptions';
 const gridTest = readFileSync(resolve(import.meta.dirname, './HarnessGrid.svelte.test.ts'), 'utf8');
 
 describe('harness axe exceptions', () => {
-	it('names each known finding and points the fix at U-F0-8', () => {
-		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).toEqual([
-			'QA-AXE-002',
-			'QA-AXE-004',
-			'QA-AXE-005'
-		]);
+	it('keeps the remaining named findings and points the fix at U-F0-8', () => {
+		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).toEqual(['QA-AXE-002']);
+		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).not.toContain('QA-AXE-004');
+		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).not.toContain('QA-AXE-005');
+		expect(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).not.toContain('QA-AXE-006');
 		expect(new Set(HARNESS_AXE_EXCEPTIONS.map((row) => row.id)).size).toBe(
 			HARNESS_AXE_EXCEPTIONS.length
 		);

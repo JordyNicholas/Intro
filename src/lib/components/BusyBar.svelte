@@ -2,4 +2,9 @@
 	let { label = 'Working…' }: { label?: string } = $props();
 </script>
 
-<div class="busy-bar motion-indicator" role="progressbar" aria-valuetext={label}></div>
+<div
+	class="busy-bar motion-indicator"
+	role="progressbar"
+	aria-label={label}
+	aria-valuetext={label}
+></div>

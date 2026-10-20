@@ -11,6 +11,7 @@
 	import StudioLangToggle from '$lib/components/studio/StudioLangToggle.svelte';
 	import StudioNav from '$lib/components/studio/StudioNav.svelte';
 	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
+	import { studioCopy } from '$lib/ux/studio-copy';
 	import {
 		harnessBlankCvTemplate,
 		harnessCvTemplate,
@@ -27,6 +28,7 @@
 	let { component, state: specimenState }: { component: HarnessComponentId; state: HarnessState } =
 		$props();
 
+	const copy = studioCopy('en');
 	const cv = harnessCvTemplate();
 	const blank = harnessBlankCvTemplate();
 	const letter = harnessLetterTemplate();
@@ -45,7 +47,7 @@
 {:else if component === 'brand-lockup'}
 	<BrandLockup size="md" />
 {:else if component === 'busy-bar'}
-	<BusyBar label="Working…" />
+	<BusyBar label={copy.desk.generating} />
 {:else if component === 'notice-region'}
 	{#if specimenState === 'empty'}
 		<NoticeRegion previewItems={[]} />
@@ -76,7 +78,10 @@
 	<SampleCvDialog template={cv} open={specimenState !== 'empty'} onClose={() => undefined} />
 {:else if component === 'letter-editor'}
 	<div class="paper-sheet p-3">
-		<LetterEditor html={specimenState === 'empty' ? '' : harnessLetterHtml()} />
+		<LetterEditor
+			html={specimenState === 'empty' ? '' : harnessLetterHtml()}
+			ariaLabel={copy.desk.letterDraft}
+		/>
 	</div>
 {:else if component === 'btn-primary'}
 	<button type="button" class="btn-primary" disabled={specimenState === 'disabled'}>Continue</button
