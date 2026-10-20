@@ -5,8 +5,10 @@ import {
 	HARNESS_COMPONENTS,
 	HARNESS_DATA_ATTRS,
 	HARNESS_STATES,
+	HARNESS_CELL_COUNT,
 	HARNESS_THEMES,
 	harnessCellId,
+	harnessCellSpansRow,
 	harnessCells
 } from './matrix';
 
@@ -49,6 +51,7 @@ describe('harness matrix (U-F0-7b)', () => {
 			0
 		);
 		expect(cells).toHaveLength(expected);
+		expect(cells).toHaveLength(HARNESS_CELL_COUNT);
 		expect(new Set(cells.map((cell) => cell.id)).size).toBe(cells.length);
 		for (const cell of cells) {
 			expect(cell.id).toBe(harnessCellId(cell.component, cell.state, cell.theme));
@@ -75,6 +78,35 @@ describe('harness matrix (U-F0-7b)', () => {
 			expect(specimen, spec.id).toContain(`component === '${spec.id}'`);
 		}
 		expect(specimen).toContain('previewPreference="light"');
+	});
+
+	it('spans StudioNav, default TemplatePicker, and open SampleCvDialog', () => {
+		const spanned = harnessCells().filter(harnessCellSpansRow);
+		expect(spanned).toHaveLength(15);
+		expect(
+			spanned.every((cell) => cell.component === 'studio-nav' || cell.state === 'default')
+		).toBe(true);
+		expect(
+			spanned.filter((cell) => cell.component === 'studio-nav').map((cell) => cell.id)
+		).toHaveLength(9);
+		expect(
+			spanned.filter((cell) => cell.component === 'template-picker').map((cell) => cell.id)
+		).toEqual([
+			'template-picker--default--light',
+			'template-picker--default--dark',
+			'template-picker--default--paper-sheet'
+		]);
+		expect(
+			spanned.filter((cell) => cell.component === 'sample-cv-dialog').map((cell) => cell.id)
+		).toEqual([
+			'sample-cv-dialog--default--light',
+			'sample-cv-dialog--default--dark',
+			'sample-cv-dialog--default--paper-sheet'
+		]);
+		const grid = readFileSync(join(root, 'src/lib/harness/HarnessGrid.svelte'), 'utf8');
+		expect(grid).toContain('harness-cell--span');
+		expect(grid).toContain('grid-column: 1 / -1');
+		expect(grid).toContain('id="harness-{cell.id}"');
 	});
 
 	it('omits field-input hover (no real :hover)', () => {

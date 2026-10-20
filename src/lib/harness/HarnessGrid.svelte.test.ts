@@ -41,6 +41,27 @@ describe('HarnessGrid', () => {
 			expect(node?.getAttribute(HARNESS_DATA_ATTRS.theme)).toBe(cell.theme);
 		}
 
+		expect(
+			screen.container
+				.querySelector('[data-harness-cell="studio-nav--default--light"]')
+				?.getAttribute('data-harness-span')
+		).toBe('row');
+		expect(
+			screen.container
+				.querySelector('[data-harness-cell="template-picker--default--light"]')
+				?.getAttribute('data-harness-span')
+		).toBe('row');
+		expect(
+			screen.container
+				.querySelector('[data-harness-cell="sample-cv-dialog--default--light"]')
+				?.classList.contains('harness-cell--span')
+		).toBe(true);
+		expect(
+			screen.container
+				.querySelector('[data-harness-cell="sample-cv-dialog--empty--light"]')
+				?.getAttribute('data-harness-span')
+		).toBeNull();
+
 		const results = await axe.run(screen.container);
 		const { failing, orphanSelectors } = partitionAxeViolations(
 			results.violations,

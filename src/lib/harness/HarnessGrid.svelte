@@ -2,7 +2,13 @@
 	import appCss from '../../app.css?raw';
 	import './forced-hover.css';
 	import HarnessSpecimen from './HarnessSpecimen.svelte';
-	import { HARNESS_COMPONENTS, HARNESS_THEMES, harnessCells, type HarnessTheme } from './matrix';
+	import {
+		HARNESS_COMPONENTS,
+		HARNESS_THEMES,
+		harnessCellSpansRow,
+		harnessCells,
+		type HarnessTheme
+	} from './matrix';
 	import { harnessThemeStyle } from './theme-tokens';
 
 	let { themes = HARNESS_THEMES }: { themes?: readonly HarnessTheme[] } = $props();
@@ -23,13 +29,16 @@
 				{#each cells.filter((cell) => cell.component === spec.id) as cell (cell.id)}
 					<div
 						class="harness-cell"
+						class:harness-cell--span={harnessCellSpansRow(cell)}
 						class:paper-sheet={cell.theme === 'paper-sheet'}
 						hidden={!visible.has(cell.theme)}
 						style={harnessThemeStyle(appCss, cell.theme)}
+						id="harness-{cell.id}"
 						data-harness-cell={cell.id}
 						data-harness-component={cell.component}
 						data-harness-state={cell.state}
 						data-harness-theme={cell.theme}
+						data-harness-span={harnessCellSpansRow(cell) ? 'row' : undefined}
 					>
 						<p class="harness-cell__caption">
 							<span>{cell.state}</span>
@@ -80,6 +89,10 @@
 		color: var(--ink);
 	}
 
+	.harness-cell--span {
+		grid-column: 1 / -1;
+	}
+
 	.harness-cell[hidden] {
 		display: none;
 	}
@@ -100,21 +113,25 @@
 		flex: 1;
 	}
 
-	.harness-cell[data-harness-component='sample-cv-dialog'] {
-		min-height: 22rem;
-		overflow: auto;
+	.harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {
+		isolation: isolate;
+		min-height: 0;
+		overflow: visible;
 	}
 
 	.harness-cell[data-harness-component='sample-cv-dialog'] :global(.sample-cv-dialog) {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		padding: 0.5rem;
-		overflow: auto;
+		position: relative !important;
+		inset: auto !important;
+		z-index: 1 !important;
+		width: 100%;
+		height: auto;
+		min-height: 0;
+		overflow: visible;
 	}
 
 	.harness-cell[data-harness-component='sample-cv-dialog'] :global(.sample-cv-dialog__backdrop) {
-		position: absolute;
+		position: absolute !important;
+		inset: 0;
 	}
 
 	.harness-cell[data-harness-component='notice-region'] :global(.notice-region) {

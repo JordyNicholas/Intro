@@ -20,9 +20,11 @@ export type AxeException = {
 	/** Omit to apply in every theme. */
 	theme?: AxeTheme;
 	/**
-	 * Exact axe `node.target` string(s) this waiver covers.
-	 * A new node of the same rule/route outside this list fails the scan.
-	 * A selector with no matching node is an orphan and also fails.
+	 * Exact axe `node.target` string, or a `[data-harness-cell]` selector
+	 * (hashes `.svelte-xxxx` are ignored). One selector covers at most one
+	 * node; CSS classes match as whole tokens (`.chip-btn` ≠ `.chip-btn-active`).
+	 * A new node of the same rule/route outside this list fails. A selector
+	 * with no matching node is an orphan.
 	 */
 	selector: string | readonly string[];
 	reason: string;
@@ -43,6 +45,57 @@ export function exceptionSelectors(exception: AxeException): string[] {
 
 export function targetToString(target: Result['nodes'][number]['target']): string {
 	return target.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' ');
+}
+
+const SVELTE_HASH = /\.svelte-[a-z0-9]+/gi;
+
+export function stripSvelteHashes(selector: string): string {
+	return selector.replace(SVELTE_HASH, '');
+}
+
+/** Cell id from an axe target that used data-harness-cell, #harness-id, or component/state/theme. */
+export function harnessCellIdFromAxeTarget(target: string): string | null {
+	const cell = /data-harness-cell="([^"]+)"/.exec(target);
+	if (cell) return cell[1];
+	const byId = /(?:#harness-|\[id="harness-)([a-z0-9-]+)/.exec(target);
+	if (byId) return byId[1];
+	const component = /data-harness-component="([^"]+)"/.exec(target);
+	const state = /data-harness-state="([^"]+)"/.exec(target);
+	const theme = /data-harness-theme="([^"]+)"/.exec(target);
+	if (component && state && theme) return `${component[1]}--${state[1]}--${theme[1]}`;
+	return null;
+}
+
+/**
+ * Exact target, hash-stripped equality, or `[data-harness-cell="id"] inner`.
+ * Route exceptions stay exact; harness exceptions drop `.svelte-xxxx`.
+ */
+export function cssClassTokens(selector: string): string[] {
+	return [...selector.matchAll(/\.((?:[a-zA-Z_-]|\\:)[\w-]*)/g)].map((match) =>
+		match[1].replace(/\\/g, '')
+	);
+}
+
+export function hasWholeCssClass(target: string, className: string): boolean {
+	const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return new RegExp(`\\.${escaped}(?![\\w-])`).test(target);
+}
+
+export function axeTargetMatches(target: string, selector: string): boolean {
+	if (target === selector) return true;
+	if (stripSvelteHashes(target) === stripSvelteHashes(selector)) return true;
+	const cellMatch = /\[data-harness-cell="([^"]+)"\]/.exec(selector);
+	if (!cellMatch) return false;
+	if (harnessCellIdFromAxeTarget(target) !== cellMatch[1]) return false;
+	const inner = stripSvelteHashes(selector.slice(cellMatch.index + cellMatch[0].length))
+		.replace(/^[\s>]+/, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!inner) return true;
+	const strippedTarget = stripSvelteHashes(target).replace(/\s+/g, ' ');
+	const tokens = cssClassTokens(inner);
+	if (tokens.length === 0) return strippedTarget.includes(inner);
+	return tokens.every((cls) => hasWholeCssClass(strippedTarget, cls));
 }
 
 function exceptionApplies(
@@ -109,12 +162,16 @@ export function partitionAxeViolations(
 
 		for (const node of violation.nodes) {
 			const target = targetToString(node.target);
-			const hit = scoped.find(
-				(exception) =>
-					exception.ruleId === violation.id && exceptionSelectors(exception).includes(target)
-			);
-			if (hit) {
-				used.add(`${hit.id}\0${target}`);
+			let matchedSelector: string | undefined;
+			const hit = scoped.find((exception) => {
+				if (exception.ruleId !== violation.id) return false;
+				matchedSelector = exceptionSelectors(exception).find(
+					(sel) => axeTargetMatches(target, sel) && !used.has(`${exception.id}\0${sel}`)
+				);
+				return matchedSelector !== undefined;
+			});
+			if (hit && matchedSelector) {
+				used.add(`${hit.id}\0${matchedSelector}`);
 				matched.push(node);
 			} else {
 				unmatched.push(node);

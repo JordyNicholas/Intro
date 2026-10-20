@@ -37,13 +37,13 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 
 ## Architecture
 
-| Doc                                                          | Role                              |
-| ------------------------------------------------------------ | --------------------------------- |
-| [design/STACK.md](./design/STACK.md)                         | Locked stack                      |
-| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md)     | Domain model & pipelines          |
-| [testing.md](./testing.md)                                   | Unit, component, e2e axe          |
-| [reference/visual-harness.md](./reference/visual-harness.md) | Dev-only `/dev/harness` (U-F0-7b) |
-| [decisions/](./decisions/)                                   | ADRs (Tauri, Drizzle)             |
+| Doc                                                          | Role                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------- |
+| [design/STACK.md](./design/STACK.md)                         | Locked stack                                          |
+| [design/SOLUTION_DESIGN.md](./design/SOLUTION_DESIGN.md)     | Domain model & pipelines                              |
+| [testing.md](./testing.md)                                   | Unit, component, e2e axe                              |
+| [reference/visual-harness.md](./reference/visual-harness.md) | Dev-only `/dev/harness` + Linux PNG baseline (U-F0-5) |
+| [decisions/](./decisions/)                                   | ADRs (Tauri, Drizzle)                                 |
 
 ## Desktop & templates
 

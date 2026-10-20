@@ -168,6 +168,21 @@ export function harnessCellId(
 	return `${component}--${state}--${theme}`;
 }
 
+/** Locked U-F0-5 inventory. Adding a state or theme must update this and the PNGs. */
+export const HARNESS_CELL_COUNT = 144;
+
+/**
+ * Wide product layouts that clip in a 264px `minmax(16rem, 1fr)` cell
+ * (QA #91). They take the full section row so the PNG matches the app.
+ * Empty SampleCvDialog stays a compact cell — the dialog is closed.
+ */
+export function harnessCellSpansRow(cell: Pick<HarnessCell, 'component' | 'state'>): boolean {
+	if (cell.component === 'studio-nav') return true;
+	if (cell.component === 'template-picker' && cell.state === 'default') return true;
+	if (cell.component === 'sample-cv-dialog' && cell.state === 'default') return true;
+	return false;
+}
+
 export function harnessCells(): HarnessCell[] {
 	return HARNESS_COMPONENTS.flatMap((spec) =>
 		spec.states.flatMap((state) =>
