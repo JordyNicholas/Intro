@@ -65,7 +65,7 @@ SvelteKit is the app at the repo root. The former Next.js letter desk is archive
 
 ## UI layer (proposta)
 
-A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1). U-F2-2 liga os tokens gerados (`--md-sys-color-*`) via aliases em `src/app.css` e Roboto Flex na UI. Tokens paper (`--intro-paper-*`) são **hex fixos** de `.paper-sheet`, não cópia do tema claro M3. Ver [`../reference/m3-tokens.md`](../reference/m3-tokens.md).
+A camada de UI está no [ADR 003 — Adotar Material 3 padrão](../decisions/003-material-3-padrao.md) (U-F0-1). U-F2-2 liga os tokens gerados (`--md-sys-color-*`) via aliases em `src/app.css` e Roboto Flex na UI. Tokens paper (`--intro-paper-*`) são **hex fixos** de `.paper-sheet`, não cópia do tema claro M3. Ver [`../reference/m3-tokens.md`](../reference/m3-tokens.md). O wizard de nova candidatura usa Button, Field e Dialog no estilo M3 sobre [bits-ui](https://www.bits-ui.com/) 2.19.5 (caminho A: Dialog/Label/Button headless; Field próprio). Roboto Flex OFL-1.1 está em `NOTICE` e `third_party/roboto-flex/OFL.txt`.
 
 ---
 

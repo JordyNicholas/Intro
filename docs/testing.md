@@ -29,7 +29,7 @@ Shared axe helper: `src/lib/testing/axe.ts`. It fails on `serious` / `critical` 
 
 ## Route axe (Q-F0-4)
 
-Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright walks each route in light and dark (`e2e/axe-routes.spec.ts`). Studio pages seed the existing **Manual only** session plus a Jane Doe fixture — no API key.
+Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright walks each route in light and dark (`e2e/axe-routes.spec.ts`). Studio pages seed the existing **Manual only** session plus a Jane Doe fixture — no API key. The new-application wizard is also scanned at **414×896** (`AXE_WIZARD_NARROW_VIEWPORT`).
 
 `/api/*` is listed in `AXE_EXCLUDED_SURFACES` (JSON handlers; LLM routes stay on unit tests + Manual e2e).
 

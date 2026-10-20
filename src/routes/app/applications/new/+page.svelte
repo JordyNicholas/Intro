@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount } from 'svelte';
+	import ApplicationWizard from '$lib/components/ApplicationWizard.svelte';
 	import {
 		createApplication,
 		type ApplicationLang,
@@ -35,25 +36,17 @@
 	} from '$lib/letter/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
-	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
-	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
-	import { confirmInterrupt, wizardHasProgress } from '$lib/ux/confirm-interrupt';
+	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
-	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { loadStudioLang, STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
+	import type { WizardStepId } from '$lib/ux/wizard-validate';
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
 	const t = $derived(copy.wizard);
 
-	const STEP_META = [
-		{ id: 'job' as const, key: 'job' as const },
-		{ id: 'company' as const, key: 'company' as const },
-		{ id: 'outputs' as const, key: 'outputs' as const }
-	];
-
-	let step = $state<'job' | 'company' | 'outputs'>('job');
+	let step = $state<WizardStepId>('job');
 	let jobUrl = $state('');
 	let jobPaste = $state('');
 	let manualTitle = $state('');
@@ -363,10 +356,7 @@
 		goto(resolve(`/app/applications/${app.id}#facts`));
 	}
 
-	function cancelWizard() {
-		if (wizardHasProgress(snapshot()) && !confirmInterrupt(t.unfinished)) {
-			return;
-		}
+	function leave() {
 		clearWizardDraft();
 		goto(resolve('/app'));
 	}
@@ -376,248 +366,36 @@
 	<title>{t.title}</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
-	<div class="space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-		<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
-		<p class="text-ink-muted leading-relaxed">{t.lead}</p>
-	</div>
-
-	<ol class="wizard-steps" aria-label={t.stepsAria}>
-		{#each STEP_META as s, i (s.id)}
-			<li
-				class="wizard-steps__item"
-				data-active={step === s.id}
-				data-done={STEP_META.findIndex((x) => x.id === step) > i}
-			>
-				<span class="wizard-steps__num">{i + 1}. {t[s.key]}</span>
-				<span class="wizard-steps__bar" aria-hidden="true"></span>
-			</li>
-		{/each}
-	</ol>
-
-	{#if warning}
-		<div class="status-note" role="status">
-			<span class="status-note__label">{t.note}</span>
-			{warning}
-		</div>
-	{/if}
-
-	{#if step === 'job'}
-		<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
-			{#if busy}
-				<BusyBar label={t.fetchingJob} />
-			{/if}
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">{t.jobUrl}</span>
-				<input class="field-input" type="url" placeholder="https://…" bind:value={jobUrl} />
-			</label>
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">{t.jobTitle}</span>
-				<input class="field-input" bind:value={manualTitle} placeholder={t.jobTitlePlaceholder} />
-				<span class="block text-xs text-ink-muted">{t.jobTitleHint}</span>
-			</label>
-			<label class="block space-y-1.5">
-				<span class="text-sm font-medium">{t.jobPaste}</span>
-				<textarea
-					class="field-input min-h-40 py-3"
-					placeholder={t.jobPastePlaceholder}
-					bind:value={jobPaste}></textarea>
-			</label>
-			<label class="flex items-start gap-3 text-sm text-ink">
-				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
-				<span>
-					{t.assistJob}
-					<span class="block text-ink-muted">
-						{#if canAssist}
-							{t.assistJobOn}
-						{:else}
-							{t.assistOff}
-						{/if}
-					</span>
-				</span>
-			</label>
-			<div class="flex flex-wrap gap-3">
-				<button
-					type="button"
-					class="btn-primary"
-					bind:this={actionButton}
-					disabled={busy || (!jobUrl.trim() && jobPaste.trim().length < 40)}
-					onclick={ingestJob}
-				>
-					{busy ? t.fetching : copy.continue}
-				</button>
-				<button type="button" class="btn-outline" onclick={cancelWizard}>{copy.cancel}</button>
-				{#if busy && stepSlow}
-					<button type="button" class="btn-outline" onclick={cancelStep}>{t.stopFetch}</button>
-				{/if}
-			</div>
-			{#if error}
-				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">{copy.issue}</span>
-					{error}
-				</p>
-			{/if}
-		</div>
-	{:else if step === 'company'}
-		<div class="space-y-5" aria-busy={busy}>
-			{#if busy}
-				<BusyBar label={t.researching} />
-			{/if}
-			{#if job}
-				<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
-					<label class="block space-y-1.5">
-						<span class="text-sm font-medium">{t.jobTitle}</span>
-						<input
-							class="field-input"
-							bind:value={manualTitle}
-							oninput={() => {
-								if (job) job = { ...job, jobTitle: manualTitle.trim() || undefined };
-							}}
-						/>
-					</label>
-					<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
-				</div>
-			{/if}
-			<div class="space-y-5">
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">{t.companySite}</span>
-					<input
-						class="field-input"
-						type="url"
-						placeholder="https://company.com"
-						bind:value={companyWebsite}
-					/>
-				</label>
-				<label class="block space-y-1.5">
-					<span class="text-sm font-medium">{t.notes}</span>
-					<textarea
-						class="field-input min-h-28 py-3"
-						placeholder={t.notesPlaceholder}
-						bind:value={companyNotes}></textarea>
-				</label>
-				<label class="flex items-start gap-3 text-sm text-ink">
-					<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
-					<span>
-						{t.assistFacts}
-						<span class="block text-ink-muted">
-							{#if canAssist}
-								{t.assistFactsOn}
-							{:else}
-								{t.assistFactsOff}
-							{/if}
-						</span>
-					</span>
-				</label>
-				<div class="flex flex-wrap gap-3">
-					<button type="button" class="btn-secondary" onclick={() => (step = 'job')}
-						>{copy.back}</button
-					>
-					<button type="button" class="btn-secondary" disabled={busy} onclick={skipCompany}>
-						{t.skip}
-					</button>
-					<button
-						type="button"
-						class="btn-primary"
-						bind:this={actionButton}
-						disabled={busy}
-						onclick={researchCompany}
-					>
-						{busy ? t.researchingBtn : t.gather}
-					</button>
-					{#if busy && stepSlow}
-						<button type="button" class="btn-outline" onclick={cancelStep}>{t.stopResearch}</button>
-					{/if}
-				</div>
-				{#if error}
-					<p
-						id="wizard-action-error"
-						tabindex="-1"
-						class="status-note"
-						data-tone="fail"
-						role="alert"
-					>
-						<span class="status-note__label">{copy.issue}</span>
-						{error}
-					</p>
-				{/if}
-			</div>
-		</div>
-	{:else}
-		<div class="space-y-6">
-			<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
-
-			<div class="space-y-2">
-				<p class="text-sm font-medium text-ink">{t.appLang}</p>
-				<p class="text-xs text-ink-muted">{t.appLangHint}</p>
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-						aria-pressed={lang === 'en'}
-						onclick={() => setLang('en')}
-					>
-						{t.english}
-					</button>
-					<button
-						type="button"
-						class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-						aria-pressed={lang === 'pt'}
-						onclick={() => setLang('pt')}
-					>
-						{t.portuguese}
-					</button>
-				</div>
-			</div>
-
-			<div class="flex flex-wrap gap-3">
-				{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
-					<button
-						type="button"
-						class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
-						onclick={() => toggleOutput(opt.id)}
-					>
-						{opt.label}
-					</button>
-				{/each}
-			</div>
-
-			{#if outputs.includes('letter')}
-				<div class="border-t border-rule/70 pt-5">
-					<LetterTemplatePicker
-						templates={letterTemplates}
-						selectedId={letterTemplateId}
-						onSelect={selectLetterTemplate}
-					/>
-				</div>
-			{/if}
-
-			{#if outputs.includes('cv')}
-				<div class="border-t border-rule/70 pt-5">
-					<TemplatePicker
-						{templates}
-						selectedId={templateId}
-						onSelect={selectTemplate}
-						browseHref="/app/templates?return=/app/applications/new"
-						browseLabel={t.browseTemplates}
-					/>
-				</div>
-			{/if}
-
-			<div class="flex flex-wrap gap-3">
-				<button type="button" class="btn-secondary" onclick={() => (step = 'company')}
-					>{copy.back}</button
-				>
-				<button type="button" class="btn-primary" bind:this={actionButton} onclick={create}>
-					{t.create}
-				</button>
-			</div>
-			{#if error}
-				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">{copy.issue}</span>
-					{error}
-				</p>
-			{/if}
-		</div>
-	{/if}
-</div>
+<ApplicationWizard
+	bind:step
+	bind:jobUrl
+	bind:jobPaste
+	bind:manualTitle
+	bind:companyWebsite
+	bind:companyNotes
+	bind:job
+	{facts}
+	bind:outputs
+	{templates}
+	{letterTemplates}
+	{templateId}
+	{letterTemplateId}
+	bind:lang
+	bind:assist
+	{canAssist}
+	{busy}
+	{stepSlow}
+	{error}
+	{warning}
+	bind:actionButton
+	{ingestJob}
+	{researchCompany}
+	{skipCompany}
+	{create}
+	{cancelStep}
+	{leave}
+	{toggleOutput}
+	{selectTemplate}
+	{selectLetterTemplate}
+	{setLang}
+/>

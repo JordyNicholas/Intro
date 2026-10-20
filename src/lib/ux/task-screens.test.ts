@@ -18,26 +18,30 @@ function between(source: string, start: string, end: string): string {
 
 describe('new application task', () => {
 	const page = read('src/routes/app/applications/new/+page.svelte');
+	const wizard = read('src/lib/components/ApplicationWizard.svelte');
 
 	it('keeps one step and puts the failure on the button that failed', () => {
-		expect(page).not.toContain('next screen');
-		expect(page).not.toContain('reviewable');
-		expect(page).toContain('t.proposed');
+		expect(wizard).not.toContain('next screen');
+		expect(wizard).not.toContain('reviewable');
+		expect(wizard).toContain('t.proposed');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens that review');
 		expect(page).toContain('goto(resolve(`/app/applications/${app.id}#facts`))');
+		expect(page).not.toContain('window.confirm');
+		expect(page).not.toContain('confirmInterrupt(');
+		expect(wizard).toContain('<Dialog');
 
 		for (const [start, end, action] of [
-			["step === 'job'", "step === 'company'", 'onclick={ingestJob}'],
+			["step === 'job'", "step === 'company'", 'onclick={goNextJob}'],
 			["step === 'company'", 't.proposed', 'onclick={researchCompany}']
 		] as const) {
-			const step = between(page, start, end);
+			const step = between(wizard, start, end);
 			expect(step.indexOf('wizard-action-error')).toBeGreaterThan(step.indexOf(action));
 			expect(step).toContain('aria-busy={busy}');
 			expect(step.match(/<BusyBar/g)).toHaveLength(1);
 		}
 
-		const outputs = page.slice(page.indexOf('t.proposed'));
-		expect(outputs.match(/btn-primary/g)).toHaveLength(1);
+		const outputs = wizard.slice(wizard.indexOf('t.proposed'));
+		expect(outputs.match(/variant="filled"/g)).toHaveLength(1);
 		expect(outputs).not.toContain('<BusyBar');
 	});
 });
