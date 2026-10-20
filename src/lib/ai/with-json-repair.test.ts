@@ -15,9 +15,9 @@ describe('withJsonRepair', () => {
 		expect(completeJson).toHaveBeenCalledTimes(1);
 	});
 
-	it('retries once on invalid_json and returns repair result', async () => {
+	it('retries once on schema_invalid and returns repair result', async () => {
 		const bad = Object.assign(new Error('bad json'), {
-			code: 'invalid_json',
+			code: 'schema_invalid',
 			rawText: '{not json'
 		});
 		const completeJson = vi
@@ -37,6 +37,22 @@ describe('withJsonRepair', () => {
 		};
 		expect(second.messages.at(-1)?.content).toContain('not valid JSON');
 		expect(second.messages.at(-1)?.content).toContain('{not json');
+	});
+
+	it('does not retry when skipRepair is set', async () => {
+		const completeJson = vi
+			.fn()
+			.mockRejectedValue(Object.assign(new Error('bad json'), { code: 'schema_invalid' }));
+		const provider: LlmProvider = { id: 'test', completeJson };
+		const wrapped = withJsonRepair(provider);
+		await expect(
+			wrapped.completeJson({
+				messages: [{ role: 'user', content: 'ping' }],
+				schema: { type: 'object' },
+				skipRepair: true
+			})
+		).rejects.toMatchObject({ code: 'schema_invalid' });
+		expect(completeJson).toHaveBeenCalledTimes(1);
 	});
 
 	it('does not retry non-json errors', async () => {

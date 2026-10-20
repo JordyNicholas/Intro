@@ -40,58 +40,62 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 			// Match Google AI Studio’s sample: path + X-goog-api-key (not ?key=).
 			const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
 
-			return withTimeout(timeoutMs, async (signal) => {
-				const response = await fetch(url, {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						'X-goog-api-key': options.apiKey
-					},
-					signal,
-					body: JSON.stringify({
-						contents: [{ role: 'user', parts: [{ text: prompt }] }],
-						generationConfig: {
-							temperature: 0,
-							responseMimeType: 'application/json'
-						}
-					})
-				});
-
-				if (!response.ok) {
-					const body = await response.text();
-					if (response.status === 401 || response.status === 403) {
-						throw Object.assign(new Error('Unauthorized — check your API key.'), {
-							code: 'unauthorized'
-						});
-					}
-					if (response.status === 404) {
-						throw Object.assign(new Error(geminiModelNotFoundMessage(model)), {
-							code: 'model_not_found'
-						});
-					}
-					if (response.status === 429) {
-						throw Object.assign(new Error(`Gemini request failed (429): ${body.slice(0, 200)}`), {
-							code: 'rate_limited'
-						});
-					}
-					throw Object.assign(
-						new Error(`Gemini request failed (${response.status}): ${body.slice(0, 200)}`),
-						{ code: 'unreachable' }
-					);
-				}
-
-				const payload = (await response.json()) as {
-					candidates?: { content?: { parts?: { text?: string }[] } }[];
-				};
-				const text =
-					payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-				if (!text.trim()) {
-					throw Object.assign(new Error('Gemini returned an empty response.'), {
-						code: 'invalid_json'
+			return withTimeout(
+				timeoutMs,
+				async (signal) => {
+					const response = await fetch(url, {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-goog-api-key': options.apiKey
+						},
+						signal,
+						body: JSON.stringify({
+							contents: [{ role: 'user', parts: [{ text: prompt }] }],
+							generationConfig: {
+								temperature: 0,
+								responseMimeType: 'application/json'
+							}
+						})
 					});
-				}
-				return extractJson(text) as T;
-			});
+
+					if (!response.ok) {
+						const body = await response.text();
+						if (response.status === 401 || response.status === 403) {
+							throw Object.assign(new Error('Unauthorized — check your API key.'), {
+								code: 'unauthorized'
+							});
+						}
+						if (response.status === 404) {
+							throw Object.assign(new Error(geminiModelNotFoundMessage(model)), {
+								code: 'model_not_found'
+							});
+						}
+						if (response.status === 429) {
+							throw Object.assign(new Error(`Gemini request failed (429): ${body.slice(0, 200)}`), {
+								code: 'rate_limited'
+							});
+						}
+						throw Object.assign(
+							new Error(`Gemini request failed (${response.status}): ${body.slice(0, 200)}`),
+							{ code: 'unreachable' }
+						);
+					}
+
+					const payload = (await response.json()) as {
+						candidates?: { content?: { parts?: { text?: string }[] } }[];
+					};
+					const text =
+						payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+					if (!text.trim()) {
+						throw Object.assign(new Error('Gemini returned an empty response.'), {
+							code: 'schema_invalid'
+						});
+					}
+					return extractJson(text) as T;
+				},
+				input.signal
+			);
 		}
 	};
 }

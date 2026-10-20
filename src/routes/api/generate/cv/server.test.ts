@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { createApplication } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { resolveProvider } from '$lib/ai/registry';
 import { hashPrompt } from '$lib/ai/prompts/hash';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import { POST } from './+server';
 
 vi.mock('$lib/ai/registry', () => ({
@@ -156,5 +157,51 @@ describe('POST /api/generate/cv', () => {
 			errorCode: 'invalid_json'
 		});
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	describe('request abort', () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it('propagates request AbortSignal to provider fetch and returns aborted', async () => {
+			const controller = new AbortController();
+			const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+				controller.abort();
+				expect(init?.signal).toBeDefined();
+				expect(init?.signal?.aborted).toBe(true);
+				return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+			});
+			vi.stubGlobal('fetch', fetchMock);
+			vi.mocked(resolveProvider).mockReturnValue(
+				createOpenAiProvider({ apiKey: TEST_API_KEY, model: 'gpt-4.1-mini' })
+			);
+
+			const request = new Request('http://localhost/api/generate/cv', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					application: applicationWith(),
+					profile,
+					connection: readyConnection()
+				}),
+				signal: controller.signal
+			});
+			const response = await POST({ request } as never);
+			const json = await response.json();
+
+			expect(fetchMock).toHaveBeenCalled();
+			const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+			expect(init?.signal?.aborted).toBe(true);
+			expect(json).toMatchObject({
+				ok: true,
+				via: 'deterministic',
+				fallbackReason: 'error',
+				errorCode: 'aborted',
+				status: { source: 'fallback', code: 'aborted' },
+				stages: [{ step: 'tailor_cv', state: 'error', errorCode: 'aborted' }]
+			});
+			expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+		});
 	});
 });

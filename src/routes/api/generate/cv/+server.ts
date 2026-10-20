@@ -76,7 +76,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			approvedFacts: approvedFacts(application),
 			companyFacts: application.companyFacts,
 			companyBriefing: application.companyBriefing,
-			userNotes: application.companyNotes
+			userNotes: application.companyNotes,
+			signal: request.signal
 		},
 		provider
 	);
@@ -91,6 +92,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		latencyMs: Date.now() - started,
 		companyBriefing: result.companyBriefing,
 		errorCode: result.errorCode,
-		trace: result.trace
+		trace: result.trace,
+		sections: result.sections,
+		status: result.status,
+		stages: result.stages
 	});
 };

@@ -27,6 +27,7 @@ export type ReviseInPlaceInput = {
 	surroundingText?: string;
 	templateId?: string;
 	letterTemplateId?: string;
+	signal?: AbortSignal;
 };
 
 export type ReviseInPlaceResult = {
@@ -98,7 +99,8 @@ export async function reviseInPlace(
 		const result = await provider.completeJson<{ text?: string }>({
 			messages: built.messages,
 			schema: built.schema,
-			timeoutMs: 45_000
+			timeoutMs: 45_000,
+			signal: input.signal
 		});
 
 		const latencyMs = Math.max(0, Date.now() - startedAt);

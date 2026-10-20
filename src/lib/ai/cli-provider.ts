@@ -98,15 +98,19 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 						timeoutMs: payload.timeoutMs
 					}));
 
-			return withTimeout(timeoutMs, async () => {
-				const text = await invoke({
-					binaryPath: options.binaryPath,
-					model: options.model,
-					prompt,
-					timeoutMs
-				});
-				return extractJson(text) as T;
-			});
+			return withTimeout(
+				timeoutMs,
+				async () => {
+					const text = await invoke({
+						binaryPath: options.binaryPath,
+						model: options.model,
+						prompt,
+						timeoutMs
+					});
+					return extractJson(text) as T;
+				},
+				input.signal
+			);
 		}
 	};
 }

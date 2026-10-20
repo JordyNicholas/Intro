@@ -105,7 +105,8 @@ type ConnectionTestResult =
 | `unreachable`      | Endpoint / daemon / binary missing      |
 | `unauthorized`     | Bad API key                             |
 | `model_not_found`  | Model id unknown                        |
-| `invalid_json`     | Model returned non-JSON / failed schema |
+| `invalid_json`     | Request body was not JSON (routes only) |
+| `schema_invalid`   | Model returned non-JSON / failed schema |
 | `timeout`          | Exceeded timeout                        |
 | `external_blocked` | CLI needs `allowExternal`               |
 

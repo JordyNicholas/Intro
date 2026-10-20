@@ -34,74 +34,78 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 
 			const messages = [...toChatMessages(input.messages), { role: 'user', content: schemaHint }];
 
-			return withTimeout(timeoutMs, async (signal) => {
-				let response: Response;
-				try {
-					response = await fetch(`${base}/api/chat`, {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						signal,
-						body: JSON.stringify({
-							model: options.model,
-							messages,
-							stream: false,
-							format: 'json',
-							options: { temperature: 0 }
-						})
-					});
-				} catch (error) {
-					if (error instanceof Error && error.name === 'AbortError') throw error;
-					throw Object.assign(
-						new Error(
-							`Ollama unreachable at ${base}. Is the daemon running? ${
-								error instanceof Error ? error.message : ''
-							}`.trim()
-						),
-						{ code: 'unreachable' }
-					);
-				}
-
-				if (!response.ok) {
-					const body = await response.text();
-					if (response.status === 404) {
+			return withTimeout(
+				timeoutMs,
+				async (signal) => {
+					let response: Response;
+					try {
+						response = await fetch(`${base}/api/chat`, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							signal,
+							body: JSON.stringify({
+								model: options.model,
+								messages,
+								stream: false,
+								format: 'json',
+								options: { temperature: 0 }
+							})
+						});
+					} catch (error) {
+						if (error instanceof Error && error.name === 'AbortError') throw error;
 						throw Object.assign(
 							new Error(
-								`Ollama model not found: ${options.model}. Pull it first (ollama pull ${options.model}).`
+								`Ollama unreachable at ${base}. Is the daemon running? ${
+									error instanceof Error ? error.message : ''
+								}`.trim()
 							),
-							{ code: 'model_not_found' }
+							{ code: 'unreachable' }
 						);
 					}
-					throw mapHttpError(response.status, body, 'Ollama');
-				}
 
-				const payload = (await response.json()) as {
-					message?: { content?: string };
-					error?: string;
-				};
-
-				if (payload.error) {
-					const err = payload.error.toLowerCase();
-					if (err.includes('not found') || err.includes('pull')) {
-						throw Object.assign(
-							new Error(
-								`Ollama model not found: ${options.model}. Pull it first (ollama pull ${options.model}).`
-							),
-							{ code: 'model_not_found' }
-						);
+					if (!response.ok) {
+						const body = await response.text();
+						if (response.status === 404) {
+							throw Object.assign(
+								new Error(
+									`Ollama model not found: ${options.model}. Pull it first (ollama pull ${options.model}).`
+								),
+								{ code: 'model_not_found' }
+							);
+						}
+						throw mapHttpError(response.status, body, 'Ollama');
 					}
-					throw Object.assign(new Error(`Ollama error: ${payload.error}`), {
-						code: 'unreachable'
-					});
-				}
 
-				const text = payload.message?.content ?? '';
-				if (!text.trim()) {
-					throw Object.assign(new Error('Ollama returned an empty response.'), {
-						code: 'invalid_json'
-					});
-				}
-				return extractJson(text) as T;
-			});
+					const payload = (await response.json()) as {
+						message?: { content?: string };
+						error?: string;
+					};
+
+					if (payload.error) {
+						const err = payload.error.toLowerCase();
+						if (err.includes('not found') || err.includes('pull')) {
+							throw Object.assign(
+								new Error(
+									`Ollama model not found: ${options.model}. Pull it first (ollama pull ${options.model}).`
+								),
+								{ code: 'model_not_found' }
+							);
+						}
+						throw Object.assign(new Error(`Ollama error: ${payload.error}`), {
+							code: 'unreachable'
+						});
+					}
+
+					const text = payload.message?.content ?? '';
+					if (!text.trim()) {
+						throw Object.assign(new Error('Ollama returned an empty response.'), {
+							code: 'schema_invalid'
+						});
+					}
+					return extractJson(text) as T;
+				},
+				input.signal
+			);
 		}
 	};
 }

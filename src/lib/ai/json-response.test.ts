@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractJson, mapHttpError } from './json-response';
+import { extractJson, mapHttpError, withTimeout } from './json-response';
 
 describe('extractJson', () => {
 	it('parses fenced and bare JSON', () => {
@@ -7,13 +7,44 @@ describe('extractJson', () => {
 		expect(extractJson('```json\n{"b":2}\n```')).toEqual({ b: 2 });
 	});
 
-	it('attaches rawText on invalid_json errors', () => {
+	it('attaches rawText on schema_invalid errors', () => {
 		try {
 			extractJson('not json at all');
 			expect.unreachable();
 		} catch (error) {
-			expect(error).toMatchObject({ code: 'invalid_json', rawText: 'not json at all' });
+			expect(error).toMatchObject({ code: 'schema_invalid', rawText: 'not json at all' });
 		}
+	});
+});
+
+describe('withTimeout', () => {
+	it('maps a timer abort to timeout', async () => {
+		await expect(
+			withTimeout(20, (signal) => {
+				return new Promise((_resolve, reject) => {
+					signal.addEventListener('abort', () => {
+						reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+					});
+				});
+			})
+		).rejects.toMatchObject({ code: 'timeout' });
+	});
+
+	it('maps an external abort to aborted', async () => {
+		const external = new AbortController();
+		const pending = withTimeout(
+			5_000,
+			(signal) => {
+				return new Promise((_resolve, reject) => {
+					signal.addEventListener('abort', () => {
+						reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+					});
+				});
+			},
+			external.signal
+		);
+		external.abort();
+		await expect(pending).rejects.toMatchObject({ code: 'aborted' });
 	});
 });
 

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { getTemplate } from '$lib/domain/template';
 import { emptyProfile } from '$lib/domain/profile';
 import type { GenerationErrorCode } from '$lib/ai/generation-trace';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import { tailorCv } from './tailor';
 
 const job: JobTarget = {
@@ -83,8 +84,50 @@ function providerThrowing(error: unknown): LlmProvider {
 	};
 }
 
+function providerSequence(payloads: unknown[]): LlmProvider {
+	let i = 0;
+	return {
+		id: 'noop',
+		async completeJson<T>(_req: CompleteJsonInput): Promise<T> {
+			const next = payloads[Math.min(i, payloads.length - 1)];
+			i += 1;
+			if (next instanceof Error) throw next;
+			return next as T;
+		}
+	};
+}
+
+const groundedPayload = {
+	headerLines: ['Jordan Example', 'Platform Engineer'],
+	sections: [
+		{ id: 'education', title: 'Education', content: 'B.Sc. CS · State University' },
+		{
+			id: 'experience',
+			title: 'Experience',
+			content: [
+				'Platform Engineer · Acme Cloud',
+				'2022 – Present',
+				'- Implemented partner integrations',
+				'',
+				'Software Engineer · Contoso Health',
+				'2020 – 2022',
+				'- Built REST APIs for internal operators'
+			].join('\n'),
+			claims: [
+				{ text: 'Implemented partner integrations', supported: true, sourceRef: 'experience[0]' },
+				{
+					text: 'Built REST APIs for internal operators',
+					supported: true,
+					sourceRef: 'experience[1]'
+				}
+			]
+		},
+		{ id: 'skills', title: 'Skills', content: 'TypeScript\nPostgreSQL' }
+	]
+};
+
 describe('tailorCv grounding', () => {
-	it('keeps JD wording in experience when employers and facts stay on the profile', async () => {
+	it('does not copy JD wording as candidate facts', async () => {
 		const result = await tailorCv(
 			{
 				profile,
@@ -118,9 +161,63 @@ describe('tailorCv grounding', () => {
 			})
 		);
 		expect(result.via).toBe('llm');
-		expect(result.html).toContain('Spring Boot');
 		expect(result.html).toContain('Acme Cloud');
 		expect(result.html).toContain('Contoso Health');
+		const claims = result.sections.flatMap((section) => section.claims);
+		for (const skill of ['Spring Boot', 'Kafka', 'Kubernetes']) {
+			const hits = claims.filter((claim) => claim.text.toLowerCase().includes(skill.toLowerCase()));
+			expect(hits.every((claim) => claim.supported === false)).toBe(true);
+		}
+		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+		expect(result.stages).toEqual([{ step: 'tailor_cv', state: 'ok' }]);
+	});
+
+	it('never marks a job-required skill absent from candidate history as supported', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerReturning({
+				headerLines: ['Jordan Example', 'Platform Engineer'],
+				sections: [
+					{ id: 'education', title: 'Education', content: 'B.Sc. CS · State University' },
+					{
+						id: 'experience',
+						title: 'Experience',
+						content: [
+							'Platform Engineer · Acme Cloud',
+							'2022 – Present',
+							'- Implemented partner integrations'
+						].join('\n')
+					},
+					{
+						id: 'skills',
+						title: 'Skills',
+						content: 'TypeScript\nPostgreSQL\nKubernetes',
+						claims: [
+							{ text: 'TypeScript', supported: true, sourceRef: 'skills[0]' },
+							{ text: 'PostgreSQL', supported: true, sourceRef: 'skills[1]' },
+							{ text: 'Kubernetes', supported: true, sourceRef: 'skills[9]' }
+						]
+					}
+				]
+			})
+		);
+		const kube = result.sections
+			.flatMap((section) => section.claims)
+			.filter((claim) => /kubernetes/i.test(claim.text));
+		expect(kube.length).toBeGreaterThan(0);
+		expect(kube.every((claim) => claim.supported === false)).toBe(true);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
 	});
 
 	it('does not omit experience when the LLM rewrite invents an employer', async () => {
@@ -187,7 +284,14 @@ describe('tailorCv grounding', () => {
 				errorCode: 'model_not_found'
 			},
 			{ error: Object.assign(new Error('x'), { code: 'unreachable' }), errorCode: 'unreachable' },
-			{ error: Object.assign(new Error('x'), { code: 'invalid_json' }), errorCode: 'invalid_json' },
+			{
+				error: Object.assign(new Error('x'), { code: 'schema_invalid' }),
+				errorCode: 'schema_invalid'
+			},
+			{
+				error: Object.assign(new Error('x'), { code: 'invalid_json' }),
+				errorCode: 'schema_invalid'
+			},
 			{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }), errorCode: 'aborted' },
 			{ error: Object.assign(new Error('429'), { status: 429 }), errorCode: 'rate_limited' },
 			{ error: new Error('x'), errorCode: 'unknown' }
@@ -207,6 +311,122 @@ describe('tailorCv grounding', () => {
 			expect(result.via).toBe('deterministic');
 			expect(result.fallbackReason).toBe('error');
 			expect(result.errorCode).toBe(errorCode);
+			expect(result.status.source).toBe('fallback');
+			expect(result.stages[0]).toMatchObject({
+				step: 'tailor_cv',
+				state: 'error',
+				errorCode
+			});
+		}
+	});
+
+	it('returns structured sections when the LLM payload is schema-valid', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerReturning(groundedPayload)
+		);
+		expect(result.via).toBe('llm');
+		expect(result.status.source).toBe('llm');
+		expect(result.status.code).toBeNull();
+		expect(
+			result.sections.some((s) => s.id === 'experience' && s.content.includes('Acme Cloud'))
+		).toBe(true);
+		expect(result.stages).toEqual([{ step: 'tailor_cv', state: 'ok' }]);
+	});
+
+	it('repairs once after a schema failure and then succeeds', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerSequence([{ not: 'a cv' }, groundedPayload])
+		);
+		expect(result.via).toBe('llm');
+		expect(result.status.source).toBe('llm');
+		expect(result.status.warnings.some((w) => w.kind === 'schema_repaired')).toBe(true);
+		expect(result.sections.flatMap((s) => s.claims).every((c) => c.span == null)).toBe(true);
+	});
+
+	it('falls back with schema_invalid when repair still fails the schema', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerSequence([{ not: 'a cv' }, { still: 'invalid' }])
+		);
+		expect(result.via).toBe('deterministic');
+		expect(result.fallbackReason).toBe('error');
+		expect(result.errorCode).toBe('schema_invalid');
+		expect(result.status).toMatchObject({ source: 'fallback', code: 'schema_invalid' });
+		expect(result.stages).toEqual([
+			{ step: 'tailor_cv', state: 'error', errorCode: 'schema_invalid' }
+		]);
+	});
+
+	it('maps unparseable LLM JSON to schema_invalid', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerThrowing(
+				Object.assign(new Error('Model response was not valid JSON.'), {
+					code: 'schema_invalid',
+					rawText: 'not json at all'
+				})
+			)
+		);
+		expect(result.errorCode).toBe('schema_invalid');
+		expect(result.status.source).toBe('fallback');
+	});
+
+	it('maps HTTP 429 to rate_limited and does not treat it as schema_invalid', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 429,
+				text: async () => 'Too Many Requests'
+			})
+		);
+		try {
+			const result = await tailorCv(
+				{
+					profile,
+					template: getTemplate('harvard-college'),
+					job,
+					lang: 'en',
+					companyBriefing: briefing,
+					approvedFacts: []
+				},
+				createOpenAiProvider({ apiKey: 'sk-test', model: 'gpt-4.1-mini' })
+			);
+			expect(result.fallbackReason).toBe('error');
+			expect(result.errorCode).toBe('rate_limited');
+			expect(result.status.code).toBe('rate_limited');
+		} finally {
+			vi.unstubAllGlobals();
 		}
 	});
 });
