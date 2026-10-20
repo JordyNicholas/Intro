@@ -145,6 +145,17 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 
 	test('every cell box is integer px', async ({ page }) => {
 		await openHarness(page);
+		const corrections = await page
+			.locator('.harness-grid')
+			.getAttribute('data-harness-snap-corrections');
+		const snapBefore = await page.evaluate(() =>
+			[...document.querySelectorAll<HTMLElement>('[data-harness-snap-corrected]')].map((cell) => {
+				const id = cell.getAttribute('data-harness-cell') ?? '';
+				return `${id} before=${cell.dataset.harnessSnapBefore}`;
+			})
+		);
+		expect(snapBefore, snapBefore.join('\n')).toEqual([]);
+		expect(corrections, 'CSS must land on integer px without snap corrections').toBe('0');
 		const bad = await page.evaluate(() =>
 			[...document.querySelectorAll<HTMLElement>('[data-harness-cell]')].flatMap((cell) => {
 				const box = cell.getBoundingClientRect();

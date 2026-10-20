@@ -28,7 +28,9 @@ Component tests, route axe, and how to register an axe exception: [docs/testing.
 Chromium Linux, Ubuntu 24.04, Playwright 1.63.0. Ver [docs/reference/visual-harness.md](docs/reference/visual-harness.md#estratégia-de-baseline) e [ADR 004](docs/decisions/004-checkpoint-fase-0.md).
 
 1. **e2e** (`.github/workflows/ci.yml`) — em todo PR. Compara as 144 `*-linux.png`. **Não** escreve snapshots.
-2. **baseline-regen** (`.github/workflows/baseline-regen.yml`) — **só mantenedor**, `workflow_dispatch`. Roda `--update-snapshots` e grava **só** as `*-linux.png` que o job Linux mudar numa branch do input. **Nunca na `main`**.
+2. **baseline-regen** (`.github/workflows/baseline-regen.yml`) — **só mantenedor**, `workflow_dispatch`. Roda `--update-snapshots` e grava **só** as `*-linux.png` que o job Linux mudar numa branch do input. **Nunca na `main`**. Guard, filtro de PNG e commit são **inline no YAML** (ref do workflow), não scripts da branch-alvo. O `git push` é o último passo.
+
+Um push com o `GITHUB_TOKEN` **não** dispara novos workflows (proteção do GitHub contra recursão). Depois do commit das PNGs, rode **CI** via `workflow_dispatch` na mesma branch (Actions → CI → Run workflow) ou um commit vazio com um PAT pessoal. Não use o `GITHUB_TOKEN` para forçar o e2e.
 
 O PR que leva essas PNGs deve ter o label `baseline-update`. O **mantenedor cria** o label no GitHub (Settings → Labels: nome `baseline-update`, descrição `PR que só atualiza a baseline visual Linux`). Este repositório **não** cria o label por API.
 

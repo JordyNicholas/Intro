@@ -52,3 +52,43 @@
 		<HarnessGrid {themes} />
 	</div>
 </div>
+
+<style>
+	.harness-page {
+		font-size: 16px;
+		line-height: 20px;
+	}
+	.harness-page :global(h1),
+	.harness-page :global(p),
+	.harness-page :global(fieldset),
+	.harness-page :global(legend) {
+		margin: 0;
+	}
+	.harness-page :global(.text-3xl) {
+		font-size: 30px;
+		line-height: 36px;
+		height: 36px;
+		overflow: hidden;
+		margin-top: 8px;
+	}
+	.harness-page :global(.text-sm) {
+		font-size: 14px;
+		line-height: 20px;
+	}
+	.harness-page :global(.text-xs) {
+		font-size: 12px;
+		line-height: 16px;
+	}
+	.harness-page :global(.mt-2) {
+		margin-top: 8px;
+	}
+	.harness-page :global(.mt-6) {
+		margin-top: 24px;
+	}
+	.harness-page :global(.mt-8) {
+		margin-top: 32px;
+	}
+	.harness-page :global(.min-h-11) {
+		min-height: 44px;
+	}
+</style>

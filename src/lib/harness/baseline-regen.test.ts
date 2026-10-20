@@ -51,8 +51,6 @@ describe('baseline regen (recomendação c)', () => {
 		expect(workflow).toContain("bun-version: '1.4.3'");
 		expect(workflow).toContain('bunx playwright install chromium --with-deps');
 		expect(workflow).toContain('bun run test:e2e:visual:update');
-		expect(workflow).toContain('baseline-regen.mjs guard');
-		expect(workflow).toContain('baseline-regen.mjs commit');
 		expect(workflow).toContain('contents: write');
 		expect(workflow).not.toContain('branches: [main]');
 		expect(workflow).not.toContain('git push origin main');
@@ -60,6 +58,31 @@ describe('baseline regen (recomendação c)', () => {
 		expect(script).toContain('assertRegenBranch');
 		expect(ci).toContain('ubuntu-24.04');
 		expect(ci).toContain('bunx playwright install chromium --with-deps');
+	});
+
+	it('passes the branch through env, pins actions by SHA, and never trusts the target tree', () => {
+		expect(workflow).toContain('BRANCH: ${{ inputs.branch }}');
+		expect(workflow).toContain('git check-ref-format --branch');
+		expect(workflow).toContain('"$BRANCH"');
+		expect(workflow).toContain('"$name"');
+		expect(workflow).not.toContain('guard "${{ inputs.branch }}"');
+		expect(workflow).not.toContain('commit "${{ inputs.branch }}"');
+		expect(workflow).not.toContain('baseline-regen.mjs');
+		expect(workflow).toContain('persist-credentials: false');
+		expect(workflow).toMatch(/uses: actions\/checkout@[0-9a-f]{40} # v4/);
+		expect(workflow).toMatch(/uses: oven-sh\/setup-bun@[0-9a-f]{40} # v2/);
+		expect(workflow).toMatch(/uses: actions\/cache@[0-9a-f]{40} # v4/);
+		expect(workflow).not.toMatch(/uses: actions\/checkout@v\d/);
+		expect(workflow).not.toMatch(/uses: actions\/cache@v\d/);
+		expect(workflow).not.toMatch(/uses: oven-sh\/setup-bun@v\d/);
+		const pushIdx = workflow.lastIndexOf('- name: Push');
+		const commitIdx = workflow.lastIndexOf('- name: Commit changed *-linux.png');
+		expect(pushIdx).toBeGreaterThan(commitIdx);
+		expect(workflow.slice(pushIdx)).toContain('GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}');
+		expect(workflow.slice(0, pushIdx)).not.toContain('git push');
+		expect(adr).toContain('GITHUB_TOKEN');
+		expect(harnessDoc).toContain('GITHUB_TOKEN');
+		expect(contributing).toContain('GITHUB_TOKEN');
 	});
 
 	it('documents the two workflows, the label, T4 = U-F2-2c, and the PNG rule', () => {

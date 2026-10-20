@@ -8,6 +8,14 @@ export const HARNESS_SECTION_GAP_PX = 40;
 export const HARNESS_PAGE_WIDTH_PX = 1152;
 export const HARNESS_PAGE_PAD_X_PX = 24;
 export const HARNESS_PAGE_PAD_Y_PX = 32;
+export const HARNESS_LINE_HEIGHT_PX = 24;
+export const HARNESS_TITLE_SIZE_PX = 20;
+export const HARNESS_TITLE_LINE_PX = 24;
+export const HARNESS_META_SIZE_PX = 13;
+export const HARNESS_META_LINE_PX = 16;
+export const HARNESS_CAPTION_SIZE_PX = 11;
+export const HARNESS_CAPTION_LINE_PX = 16;
+export const HARNESS_BODY_MIN_HEIGHT_PX = 64;
 
 export type IntegerBox = {
 	x: number;
@@ -70,7 +78,10 @@ export function snapElementToIntegerRect(el: HTMLElement): boolean {
 		width: before.width,
 		height: before.height
 	};
-	if (!rectHasFraction(box)) return false;
+	if (!rectHasFraction(box)) {
+		delete el.dataset.harnessSnapCorrected;
+		return false;
+	}
 
 	const x = Math.round(before.x);
 	const y = Math.round(before.y);
@@ -85,5 +96,16 @@ export function snapElementToIntegerRect(el: HTMLElement): boolean {
 	if (dx !== 0 || dy !== 0) {
 		el.style.transform = `translate(${dx}px, ${dy}px)`;
 	}
+	el.dataset.harnessSnapCorrected = '1';
+	el.dataset.harnessSnapBefore = `${box.x},${box.y},${box.width},${box.height}`;
 	return true;
+}
+
+/** Apply snap to every harness cell and return how many needed a correction. */
+export function snapHarnessCellRects(root: ParentNode): number {
+	let corrections = 0;
+	for (const el of root.querySelectorAll<HTMLElement>('[data-harness-cell]')) {
+		if (snapElementToIntegerRect(el)) corrections += 1;
+	}
+	return corrections;
 }

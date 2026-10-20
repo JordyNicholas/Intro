@@ -82,6 +82,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(spec).toContain('harnessOverflowException');
 		expect(spec).toContain('data-harness-span');
 		expect(spec).toContain('data-harness-snapped');
+		expect(spec).toContain('data-harness-snap-corrections');
 		for (const row of HARNESS_OVERFLOW_EXCEPTIONS) {
 			expect(row.id.length, row.cell).toBeGreaterThan(0);
 			expect(row.reason.length, row.id).toBeGreaterThan(0);

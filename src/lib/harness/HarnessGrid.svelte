@@ -4,13 +4,20 @@
 	import './forced-hover.css';
 	import HarnessSpecimen from './HarnessSpecimen.svelte';
 	import {
+		HARNESS_BODY_MIN_HEIGHT_PX,
+		HARNESS_CAPTION_LINE_PX,
+		HARNESS_CAPTION_SIZE_PX,
 		HARNESS_CELL_GAP_PX,
 		HARNESS_CELL_INNER_GAP_PX,
 		HARNESS_CELL_MIN_HEIGHT_PX,
 		HARNESS_CELL_PADDING_PX,
 		HARNESS_CELL_WIDTH_PX,
+		HARNESS_META_LINE_PX,
+		HARNESS_META_SIZE_PX,
 		HARNESS_SECTION_GAP_PX,
-		snapElementToIntegerRect
+		HARNESS_TITLE_LINE_PX,
+		HARNESS_TITLE_SIZE_PX,
+		snapHarnessCellRects
 	} from './layout';
 	import {
 		HARNESS_COMPONENTS,
@@ -26,6 +33,7 @@
 	const cells = harnessCells();
 	const visible = $derived(new Set(themes));
 	let snapped = $state(false);
+	let snapCorrections = $state(0);
 
 	const gridVars = [
 		`--harness-section-gap:${HARNESS_SECTION_GAP_PX}px`,
@@ -33,20 +41,35 @@
 		`--harness-cell-gap:${HARNESS_CELL_GAP_PX}px`,
 		`--harness-cell-padding:${HARNESS_CELL_PADDING_PX}px`,
 		`--harness-cell-inner-gap:${HARNESS_CELL_INNER_GAP_PX}px`,
-		`--harness-cell-min-height:${HARNESS_CELL_MIN_HEIGHT_PX}px`
+		`--harness-cell-min-height:${HARNESS_CELL_MIN_HEIGHT_PX}px`,
+		`--harness-title-size:${HARNESS_TITLE_SIZE_PX}px`,
+		`--harness-title-line:${HARNESS_TITLE_LINE_PX}px`,
+		`--harness-meta-size:${HARNESS_META_SIZE_PX}px`,
+		`--harness-meta-line:${HARNESS_META_LINE_PX}px`,
+		`--harness-caption-size:${HARNESS_CAPTION_SIZE_PX}px`,
+		`--harness-caption-line:${HARNESS_CAPTION_LINE_PX}px`,
+		`--harness-body-min-height:${HARNESS_BODY_MIN_HEIGHT_PX}px`
 	].join(';');
 
 	onMount(() => {
 		void document.fonts.ready.then(() => {
-			for (const el of document.querySelectorAll<HTMLElement>('[data-harness-cell]')) {
-				snapElementToIntegerRect(el);
-			}
+			snapCorrections = snapHarnessCellRects(document);
 			snapped = true;
 		});
 	});
 </script>
 
-<div class="harness-grid" style={gridVars} data-harness-snapped={snapped ? '1' : '0'}>
+<svelte:head>
+	<!-- Svelte/lightningcss strips CSS round(); keep it unprocessed. -->
+	{@html '<style data-harness-integer-height>.harness-section__cells{align-items:start}.harness-cell{height:calc-size(auto,round(nearest,size,1px))}</style>'}
+</svelte:head>
+
+<div
+	class="harness-grid"
+	style={gridVars}
+	data-harness-snapped={snapped ? '1' : '0'}
+	data-harness-snap-corrections={snapCorrections}
+>
 	{#each HARNESS_COMPONENTS as spec (spec.id)}
 		<section class="harness-section" aria-labelledby="harness-{spec.id}">
 			<h2 id="harness-{spec.id}" class="harness-section__title">{spec.label}</h2>
@@ -91,13 +114,15 @@
 	}
 
 	.harness-section__title {
-		margin: 0 0 0.25rem;
-		font-size: 1.25rem;
+		margin: 0 0 4px;
+		font-size: var(--harness-title-size);
+		line-height: var(--harness-title-line);
 	}
 
 	.harness-section__meta {
-		margin: 0 0 1rem;
-		font-size: 0.8rem;
+		margin: 0 0 16px;
+		font-size: var(--harness-meta-size);
+		line-height: var(--harness-meta-line);
 		color: var(--ink-muted);
 	}
 
@@ -133,7 +158,8 @@
 		display: flex;
 		justify-content: space-between;
 		margin: 0;
-		font-size: 0.7rem;
+		font-size: var(--harness-caption-size);
+		line-height: var(--harness-caption-line);
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		color: var(--ink-muted);
@@ -141,7 +167,7 @@
 
 	.harness-cell__body {
 		position: relative;
-		min-height: 4rem;
+		min-height: var(--harness-body-min-height);
 		flex: 1;
 	}
 

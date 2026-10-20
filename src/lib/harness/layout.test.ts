@@ -2,19 +2,28 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+	HARNESS_BODY_MIN_HEIGHT_PX,
+	HARNESS_CAPTION_LINE_PX,
+	HARNESS_CAPTION_SIZE_PX,
 	HARNESS_CELL_GAP_PX,
 	HARNESS_CELL_INNER_GAP_PX,
 	HARNESS_CELL_MIN_HEIGHT_PX,
 	HARNESS_CELL_PADDING_PX,
 	HARNESS_CELL_WIDTH_PX,
+	HARNESS_LINE_HEIGHT_PX,
+	HARNESS_META_LINE_PX,
+	HARNESS_META_SIZE_PX,
 	HARNESS_PAGE_PAD_X_PX,
 	HARNESS_PAGE_PAD_Y_PX,
 	HARNESS_PAGE_WIDTH_PX,
 	HARNESS_SECTION_GAP_PX,
+	HARNESS_TITLE_LINE_PX,
+	HARNESS_TITLE_SIZE_PX,
 	fractionalRectKeys,
 	isIntegerNumber,
 	overflowSides,
 	rectHasFraction,
+	snapElementToIntegerRect,
 	unionSides
 } from './layout';
 
@@ -34,7 +43,15 @@ describe('harness integer-px layout', () => {
 			HARNESS_SECTION_GAP_PX,
 			HARNESS_PAGE_WIDTH_PX,
 			HARNESS_PAGE_PAD_X_PX,
-			HARNESS_PAGE_PAD_Y_PX
+			HARNESS_PAGE_PAD_Y_PX,
+			HARNESS_LINE_HEIGHT_PX,
+			HARNESS_TITLE_SIZE_PX,
+			HARNESS_TITLE_LINE_PX,
+			HARNESS_META_SIZE_PX,
+			HARNESS_META_LINE_PX,
+			HARNESS_CAPTION_SIZE_PX,
+			HARNESS_CAPTION_LINE_PX,
+			HARNESS_BODY_MIN_HEIGHT_PX
 		];
 		for (const value of constants) {
 			expect(isIntegerNumber(value)).toBe(true);
@@ -42,11 +59,18 @@ describe('harness integer-px layout', () => {
 		}
 		expect(HARNESS_CELL_WIDTH_PX).toBe(264);
 		expect(grid).toContain('HARNESS_CELL_WIDTH_PX');
-		expect(grid).toContain('snapElementToIntegerRect');
+		expect(grid).toContain('snapHarnessCellRects');
 		expect(grid).toContain('data-harness-snapped');
+		expect(grid).toContain('data-harness-snap-corrections');
 		expect(page).toContain('HARNESS_PAGE_WIDTH_PX');
 		expect(page).toContain('HARNESS_PAGE_PAD_X_PX');
+		expect(page).toContain('line-height: 20px');
 		expect(grid).not.toContain('minmax(16rem, 1fr)');
+		expect(grid).not.toMatch(/font-size:\s*[\d.]+rem/);
+		expect(grid).not.toMatch(/min-height:\s*[\d.]+rem/);
+		expect(grid).toContain('height:calc-size(auto,round(nearest,size,1px))');
+		expect(page).toContain('height: 36px');
+		expect(page).toContain('margin: 0');
 	});
 
 	it('detects a fractional getBoundingClientRect', () => {
@@ -91,5 +115,33 @@ describe('harness integer-px layout', () => {
 		expect(spec).toContain('overflowSides');
 		expect(spec).toContain('overflowLeft');
 		expect(spec).toContain('overflowTop');
+		expect(spec).toContain('data-harness-snap-corrections');
+		expect(spec).toContain("toBe('0')");
+	});
+
+	it('records a snap correction on the element when the box has a fraction', () => {
+		const style: Record<string, string> = {};
+		const dataset: Record<string, string | undefined> = {};
+		let rect = {
+			x: 24.4,
+			y: 80,
+			width: 264,
+			height: 128,
+			top: 80,
+			left: 24.4,
+			bottom: 208,
+			right: 288.4
+		};
+		const el = {
+			getBoundingClientRect: () => rect,
+			style,
+			dataset
+		} as unknown as HTMLElement;
+		expect(snapElementToIntegerRect(el)).toBe(true);
+		expect(dataset.harnessSnapCorrected).toBe('1');
+		expect(style.width).toBe('264px');
+		rect = { x: 24, y: 80, width: 264, height: 128, top: 80, left: 24, bottom: 208, right: 288 };
+		expect(snapElementToIntegerRect(el)).toBe(false);
+		expect(dataset.harnessSnapCorrected).toBeUndefined();
 	});
 });

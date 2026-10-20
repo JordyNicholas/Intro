@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /**
- * Maintainer helpers for `.github/workflows/baseline-regen.yml`.
- * Usage:
+ * Local maintainer helpers that mirror `.github/workflows/baseline-regen.yml`.
+ * CI inlines guard / PNG filter / commit in the workflow YAML so those steps
+ * never run from the target branch. Usage:
  *   bun ./scripts/baseline-regen.mjs guard <branch>
  *   bun ./scripts/baseline-regen.mjs commit <branch>
  */
