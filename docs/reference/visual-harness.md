@@ -130,6 +130,7 @@ Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy,
 
 - A regra **só as PNGs que o job Linux mudar** está em vigor (deixou de ser proposta). Não regenerar o conjunto inteiro por deslocamento de subpixel.
 - Células do harness em **px inteiros** no CSS importado (`src/lib/harness/grid.css`, `page.css`): largura, altura e posição. Sem `calc-size`, sem `<style>` injetado, sem snap em tempo de execução. O spec exige `getBoundingClientRect` inteiro (x/y/width/height). Um teste unitário falha se o CSS do harness tiver `rem`, `em`, `%` ou valor fracionário em medidas. O spec também falha se o conteúdo transbordar à esquerda / ao topo / à direita / embaixo.
+- O GitHub só despacha este workflow depois que o YAML está na `main`. Antes disso, `gh workflow run --ref` devolve HTTP 404. Sem `on:` extra: depois do merge, rode numa branch descartável (`-f branch=<não-main>`) e apague-a.
 - Um push com o `GITHUB_TOKEN` **não** dispara o CI. Depois do regen, rode o workflow **CI** via `workflow_dispatch` na mesma branch (Actions → CI → Run workflow) ou um commit vazio com PAT pessoal.
 - Label `baseline-update` no PR das PNGs. O **mantenedor cria** o label no GitHub (Settings → Labels). Este repo não o cria por API.
 - **Bot completo** de snapshots fica no **U-F4-6**.

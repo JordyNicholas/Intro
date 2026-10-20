@@ -129,8 +129,10 @@ describe('baseline regen (recomendação c)', () => {
 		expect(contributing).toContain('baseline-update');
 		expect(contributing).toContain('workflow_dispatch');
 		expect(contributing.toLowerCase()).toContain('nunca na `main`');
+		expect(contributing).toContain('HTTP 404');
 		expect(harnessDoc).toContain('baseline-regen.yml');
 		expect(harnessDoc).toContain('só as PNGs que o job Linux mudar');
+		expect(harnessDoc).toContain('HTTP 404');
 		expect(harnessDoc).not.toContain('é **proposta**');
 		expect(adr).toContain('T4 = U-F2-2c');
 		expect(adr).toContain('baseline-regen.yml');
