@@ -100,3 +100,13 @@ A baseline WebKit (decisão 2) **não** é gate do U-F2-2: vem **depois** dele e
 - Biblioteca caminho A, wordmark, tipografia de PDF/DOCX e parecer de licença **não** mudam neste ADR.
 - Processo de atualização das PNGs: [`visual-harness.md`](../reference/visual-harness.md#estratégia-de-baseline) e [`CONTRIBUTING.md`](../../CONTRIBUTING.md). Dois workflows (e2e compara; baseline-regen escreve só `*-linux.png` numa branch ≠ `main`).
 - **T4 = U-F2-2c** (caution + container) permanece pendente até o U-F2-2.
+
+---
+
+## Seguimento — fidelidade do harness
+
+Não altera as três recomendações aceitas. Depois do #93 (merge `4b1a249`):
+
+1. **Isolamento de CSS.** Chrome do harness só em classes `harness-page__*` / `harness-cell__*` / `harness-section__*`. `.harness-page p` (e `h1` / `fieldset` / `legend`) vazava `margin: 0` e `letter-spacing: 0` para os `<p>` dos componentes (especificidade 0,1,1 contra utilitários Uno 0,1,0). A `letter-spacing: 1px` da caption no `grid.css` era regra morta sob esse vazamento e foi removida. Teste unitário falha se um seletor de chrome atingir descendentes de `.harness-cell__body`. Hooks de specimen (`[data-harness-state]` / `[data-harness-component]`) continuam a pinagem de hover/foco e do diálogo in-cell.
+2. **`maxDiffPixels: 64`** junto do `maxDiffPixelRatio: 0.002`. Playwright 1.63 combina com `Math.min` dos dois orçamentos; nas células do harness o teto efetivo é 64. Sem o absoluto, o ratio numa célula larga (sample-cv-dialog) engole um `+2px` de margin num `<p>` do produto.
+3. **Caso negativo largo:** `sample-cv-dialog--default--light` com `+2px` de `margin-top` em `.sample-cv-dialog p` deve falhar com pixel-diff.

@@ -71,7 +71,7 @@
 }
 
 .harness-cell[data-harness-component='letter-template-picker'][data-harness-state='default'] {
-	height: 392px;
+	height: 412px;
 }
 
 .harness-cell[data-harness-component='notice-region'][data-harness-state='default'] {
@@ -83,7 +83,7 @@
 }
 
 .harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {
-	height: 884px;
+	height: 892px;
 	isolation: isolate;
 	min-height: 0;
 	overflow: visible;
@@ -103,7 +103,6 @@
 	margin: 0;
 	font-size: var(--harness-caption-size);
 	line-height: var(--harness-caption-line);
-	letter-spacing: 1px;
 	text-transform: uppercase;
 	color: var(--ink-muted);
 }

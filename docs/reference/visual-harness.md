@@ -72,7 +72,7 @@ Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/ha
 
 `e2e/harness-visual.spec.ts` takes one `toHaveScreenshot` per cell (144), located by `[data-harness-cell="{id}"]`. The inventory is locked at `HARNESS_CELL_COUNT = 144` — a new state or theme fails the unit test and the e2e count.
 
-Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell grows with its content (`overflow: visible`, no `inset: 0` clip). Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
+Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell is **892px** tall (`overflow: visible`, no `inset: 0` clip). Default **LetterTemplatePicker** is **412px**. Those two heights grew when chrome stopped zeroing product `<p>` margin/tracking. Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
 
 Playwright settings (spec + `playwright.config.ts`):
 
@@ -86,15 +86,23 @@ Playwright settings (spec + `playwright.config.ts`):
 - snapshot path `{arg}-{platform}{ext}` under `e2e/harness-visual.spec.ts-snapshots/` (Linux only; other OS skip)
 - `expect.soft` in the 144-cell loop so one mismatch still reports the rest
 
-**Tolerance (two knobs):**
+**Tolerance (three knobs):**
 
-- `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 320×200 cell is 64 000 pixels; 0.2% is ~128 pixels.
+- `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 264×128 cell is 33 792 pixels; 0.2% is ~67.6 pixels. A full-row `sample-cv-dialog` cell is orders of magnitude larger, so the ratio **alone** would swallow a +2px margin on a product `<p>`.
+- `maxDiffPixels: 64`. Absolute cap, just under that 264×128 ratio budget. Playwright **1.63.0** (`playwright-core` `compareImages`) combines the two as **`Math.min(maxDiffPixels, width × height × maxDiffPixelRatio)`** — both must pass; the stricter budget wins. On every harness cell that min is **64**.
 - `threshold: 0.1` (pixelmatch YIQ, per pixel). Playwright’s default is `0.2`, which treats `#1e4d6b` → `#3a6a8a` as the same color (QA #91). `0.1` is the top of the 0.05–0.1 band that fails that token shift without counting Newsreader fringe as a full-pixel change. Do not raise it if a cell oscillates — investigate the render.
 
-A real color or padding change must fail. The negative test applies two subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
+Calibration (Ubuntu 24.04 + Playwright 1.63 Chromium, after this regen): three full 144-cell compares passed, and a fourth run with `maxDiffPixels: 0` and `maxDiffPixelRatio: 0` also passed — **observed max mismatch 0**. 64 is headroom under the 264×128 ratio budget (≈67.6), not a measured noise floor. Raise only with evidence of antialias above ~32; do not drop the absolute knob.
+
+A real color, padding, or product-`<p>` margin change must fail. The negative test applies three subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
 
 1. `--accent: #3a6a8a` on `btn-primary--default--light`
 2. `+1px` padding on `.chip-btn` in `chip-btn--default--light` (`1px calc(0.75rem + 1px)`)
+3. `+2px` `margin-top` on `.sample-cv-dialog p` in the wide cell `sample-cv-dialog--default--light`
+
+### Chrome vs cell interior
+
+Harness stylesheets (`page.css`, `grid.css`, `forced-hover.css`) must not style descendants of `.harness-cell__body` except specimen hooks that carry `[data-harness-state]` or `[data-harness-component]` (forced hover/focus, in-cell dialog containment). Page chrome uses `harness-page__*` classes — **not** `.harness-page p` / `h1` / `fieldset` / `legend`, which leaked `margin` and `letter-spacing` into product `<p>` (Uno utilities lost on specificity 0,1,1 vs 0,1,0). `.harness-cell__caption` does not set `letter-spacing`; the previous `1px` never applied under that leak. A unit test fails if a chrome selector can match inside `.harness-cell__body`.
 
 Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, pinned to `ubuntu-24.04`). If a machine is not Ubuntu 24.04, regenerate inside `mcr.microsoft.com/playwright:v1.63.0-noble`.
 
@@ -194,4 +202,4 @@ bun run test:e2e:visual
 1. Route is 404 when `!dev`.
 2. Every matrix cell is in the document with the data-attributes above.
 3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
-4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light` and +1px padding on `chip-btn--default--light` fail with a pixel-diff (not a missing snapshot).
+4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light`, +1px padding on `chip-btn--default--light`, and +2px margin on a `<p>` in `sample-cv-dialog--default--light` fail with a pixel-diff (not a missing snapshot).

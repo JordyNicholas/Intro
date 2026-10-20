@@ -4,9 +4,12 @@ import { overflowSides, rectHasFraction } from '../src/lib/harness/layout';
 import {
 	harnessOverflowException,
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
+	HARNESS_VISUAL_MAX_DIFF_PIXELS,
 	HARNESS_VISUAL_NEGATIVE_ACCENT,
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
 	HARNESS_VISUAL_NEGATIVE_CHIP_PADDING,
+	HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
+	HARNESS_VISUAL_NEGATIVE_P_MARGIN,
 	HARNESS_VISUAL_NEGATIVE_PADDING_CELL,
 	HARNESS_VISUAL_THRESHOLD,
 	HARNESS_VISUAL_VIEWPORT
@@ -15,6 +18,7 @@ import {
 const screenshotOpts = {
 	animations: 'disabled' as const,
 	caret: 'hide' as const,
+	maxDiffPixels: HARNESS_VISUAL_MAX_DIFF_PIXELS,
 	maxDiffPixelRatio: HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
 	threshold: HARNESS_VISUAL_THRESHOLD,
 	scale: 'css' as const
@@ -198,6 +202,11 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 				name: 'padding',
 				cell: HARNESS_VISUAL_NEGATIVE_PADDING_CELL,
 				css: `[data-harness-cell="${HARNESS_VISUAL_NEGATIVE_PADDING_CELL}"] .chip-btn { padding: ${HARNESS_VISUAL_NEGATIVE_CHIP_PADDING} !important; }`
+			},
+			{
+				name: 'wide-margin',
+				cell: HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
+				css: `[data-harness-cell="${HARNESS_VISUAL_NEGATIVE_MARGIN_CELL}"] .sample-cv-dialog p { margin-top: ${HARNESS_VISUAL_NEGATIVE_P_MARGIN} !important; }`
 			}
 		] as const;
 

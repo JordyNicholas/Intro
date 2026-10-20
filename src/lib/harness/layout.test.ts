@@ -76,6 +76,8 @@ describe('harness integer-px layout', () => {
 		expect(pageCss).toContain('line-height: 20px');
 		expect(pageCss).toContain('height: 36px');
 		expect(pageCss).toContain('margin: 0');
+		expect(pageCss).not.toMatch(/\.harness-page\s+p\b/);
+		expect(pageCss).not.toMatch(/\.harness-page\s+h1\b/);
 		expect(gridCss).not.toContain('minmax(16rem, 1fr)');
 		expect(gridCss).not.toContain('calc-size');
 	});

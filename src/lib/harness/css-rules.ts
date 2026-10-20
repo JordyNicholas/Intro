@@ -153,3 +153,108 @@ export function forbiddenHarnessMeasures(css: string): string[] {
 	}
 	return issues;
 }
+
+const SPECIMEN_HOOK_ATTR = /\[data-harness-(?:state|component)\s*=/;
+const HARNESS_CHROME_CLASS = /\.harness-[\w-]+/;
+
+/**
+ * Split a single CSS selector into compounds and combinators.
+ * Depth-aware so `:not()` / `[attr=…]` stay inside a compound.
+ */
+export function splitCssSelector(selector: string): {
+	compounds: string[];
+	combinators: string[];
+} {
+	const compounds: string[] = [];
+	const combinators: string[] = [];
+	let current = '';
+	let depth = 0;
+	const flush = () => {
+		const piece = current.replace(/\s+/g, ' ').trim();
+		if (piece) compounds.push(piece);
+		current = '';
+	};
+	for (let i = 0; i < selector.length; i++) {
+		const ch = selector[i] ?? '';
+		if (ch === '(' || ch === '[') {
+			depth++;
+			current += ch;
+			continue;
+		}
+		if (ch === ')' || ch === ']') {
+			depth = Math.max(0, depth - 1);
+			current += ch;
+			continue;
+		}
+		if (depth === 0 && (ch === '>' || ch === '+' || ch === '~')) {
+			flush();
+			combinators.push(ch);
+			while (selector[i + 1] === ' ') i++;
+			continue;
+		}
+		if (depth === 0 && ch === ' ') {
+			while (selector[i + 1] === ' ') i++;
+			const next = selector[i + 1] ?? '';
+			if (next === '>' || next === '+' || next === '~') continue;
+			flush();
+			combinators.push(' ');
+			continue;
+		}
+		current += ch;
+	}
+	flush();
+	return { compounds, combinators };
+}
+
+export function isHarnessChromeCompound(compound: string): boolean {
+	return HARNESS_CHROME_CLASS.test(compound);
+}
+
+/**
+ * Hover / focus / dialog-containment pins. They style product nodes on purpose
+ * and must keep `[data-harness-state|component]` on an ancestor compound.
+ */
+export function isHarnessSpecimenHookSelector(selector: string): boolean {
+	return SPECIMEN_HOOK_ATTR.test(selector);
+}
+
+/**
+ * True when a selector can match a node inside `.harness-cell__body`
+ * (generic type/class descendants of page/grid/cell chrome).
+ * Specimen-state hooks return false — they are not chrome leaks.
+ */
+export function harnessSelectorReachesCellBodyDescendants(selector: string): boolean {
+	const cleaned = selector.replace(/::[\w-]+(?:\([^)]*\))?/g, '').trim();
+	if (!cleaned) return false;
+	if (isHarnessSpecimenHookSelector(cleaned)) return false;
+
+	const { compounds, combinators } = splitCssSelector(cleaned);
+	if (compounds.length === 0) return false;
+	const subject = compounds[compounds.length - 1] ?? '';
+	if (isHarnessChromeCompound(subject)) return false;
+
+	if (
+		compounds.length === 2 &&
+		combinators[0] === '>' &&
+		/^\.harness-page(?:$|[:[])/.test(compounds[0] ?? '')
+	) {
+		return false;
+	}
+
+	if (compounds.length === 1) {
+		return /(?:^|[^\w.-])(?:p|h[1-6]|div|span|button|a|ul|ol|li|fieldset|legend|label|input|textarea|section|article|header|footer|nav)\b/i.test(
+			subject
+		);
+	}
+
+	return compounds.some((compound, index) => {
+		if (index === compounds.length - 1) return false;
+		return /\.harness-(?:page|grid|section|cell)(?:$|[^\w-]|__body)/.test(compound);
+	});
+}
+
+export function forbiddenHarnessCellBodySelectors(css: string): string[] {
+	return cssRules(css).flatMap((rule) =>
+		rule.selectors.filter((sel) => harnessSelectorReachesCellBodyDescendants(sel))
+	);
+}
