@@ -34,6 +34,8 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
+	import GenerationView from '$lib/components/GenerationView.svelte';
+	import { runningView, viewFromOutcome, type GenerationViewModel } from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
@@ -60,6 +62,8 @@
 	let cvSlow = $state(false);
 	let letterWait: ReturnType<typeof openWait> | null = null;
 	let cvWait: ReturnType<typeof openWait> | null = null;
+	let cvView = $state<GenerationViewModel | null>(null);
+	let letterView = $state<GenerationViewModel | null>(null);
 	/** Whole-application language — briefing, CV, letter, revise. */
 	let lang = $state<ApplicationLang>('en');
 	let templates = $state<CvTemplate[]>([]);
@@ -326,6 +330,7 @@
 		busy = true;
 		clearError();
 		notice = null;
+		letterView = runningView();
 		letterWait?.finish();
 		letterWait = openWait((slow) => {
 			letterSlow = slow;
@@ -339,6 +344,15 @@
 				signal: letterWait.signal
 			});
 			const data = await res.json();
+			letterView = viewFromOutcome({
+				lang: studioLang.current,
+				ok: Boolean(data.ok),
+				via: data.via,
+				code: data.code,
+				errorCode: data.errorCode,
+				title: d.coverLetter,
+				html: data.html
+			});
 			if (!data.ok) {
 				reportError('letter', deskFailure(copy.letterFailed, data.message), letterGenerateButton);
 				return;
@@ -363,7 +377,14 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) {
+			if (isAbortError(err)) {
+				letterView = viewFromOutcome({ lang: studioLang.current, aborted: true });
+			} else {
+				letterView = viewFromOutcome({
+					lang: studioLang.current,
+					ok: false,
+					code: 'unknown'
+				});
 				reportError('letter', copy.letterUnreachable, letterGenerateButton);
 			}
 		} finally {
@@ -398,6 +419,7 @@
 		busyCv = true;
 		clearError();
 		notice = null;
+		cvView = runningView();
 		cvWait?.finish();
 		cvWait = openWait((slow) => {
 			cvSlow = slow;
@@ -418,6 +440,15 @@
 				signal: cvWait.signal
 			});
 			const data = await res.json();
+			cvView = viewFromOutcome({
+				lang: studioLang.current,
+				ok: Boolean(data.ok),
+				via: data.via,
+				code: data.code,
+				errorCode: data.errorCode,
+				title: 'CV',
+				html: data.html
+			});
 			if (!data.ok) {
 				reportError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
 				return;
@@ -441,7 +472,14 @@
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
 		} catch (err) {
-			if (!isAbortError(err)) {
+			if (isAbortError(err)) {
+				cvView = viewFromOutcome({ lang: studioLang.current, aborted: true });
+			} else {
+				cvView = viewFromOutcome({
+					lang: studioLang.current,
+					ok: false,
+					code: 'unknown'
+				});
 				reportError('cv', copy.cvUnreachable, cvGenerateButton);
 			}
 		} finally {
@@ -930,7 +968,12 @@
 											</p>
 										{/if}
 										{#if busyCv && cvSlow}
-											<button type="button" class="btn-outline" onclick={cancelCv}>Cancel</button>
+											<button type="button" class="btn-outline" onclick={cancelCv}
+												>{ui.cancel}</button
+											>
+										{/if}
+										{#if cvView}
+											<GenerationView view={cvView} lang={studioLang.current} onCancel={cancelCv} />
 										{/if}
 									</div>
 								{/if}
@@ -976,8 +1019,15 @@
 										{/if}
 										{#if busy && letterSlow}
 											<button type="button" class="btn-outline" onclick={cancelLetter}
-												>Cancel</button
+												>{ui.cancel}</button
 											>
+										{/if}
+										{#if letterView}
+											<GenerationView
+												view={letterView}
+												lang={studioLang.current}
+												onCancel={cancelLetter}
+											/>
 										{/if}
 									</div>
 								{/if}

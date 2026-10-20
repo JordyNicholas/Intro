@@ -1,0 +1,137 @@
+<script lang="ts">
+	import {
+		documentWarnings,
+		generationCopy,
+		normalizeStatusCode,
+		renderSectionHtml,
+		statusMessage,
+		statusTone,
+		unsupportedWithoutSpan,
+		warningMessage,
+		warningsForSection,
+		type GenerationLang,
+		type GenerationViewModel
+	} from '$lib/ui/generation-view';
+
+	type Props = {
+		view: GenerationViewModel;
+		lang?: GenerationLang;
+		onCancel?: () => void;
+	};
+
+	let { view, lang = 'en', onCancel }: Props = $props();
+
+	const copy = $derived(generationCopy(lang));
+	const code = $derived(normalizeStatusCode(view.status.code));
+	const running = $derived(view.stages.some((stage) => stage.state === 'running'));
+	const showStatus = $derived(code !== 'ok' || view.status.source !== 'fallback');
+	const topWarnings = $derived(documentWarnings(view.warnings));
+</script>
+
+<section
+	class="generation-view space-y-4"
+	data-generation-view
+	data-source={view.status.source}
+	data-code={code}
+	aria-label={copy.stage.tailor_cv}
+>
+	{#if view.status.source === 'fallback' && code !== 'aborted'}
+		<p class="status-note" data-tone="caution" role="status" data-generation="fallback">
+			<span class="status-note__label">{lang === 'pt' ? 'Aviso' : 'Notice'}</span>
+			{copy.fallback}
+		</p>
+	{/if}
+
+	{#if showStatus && code !== 'ok'}
+		<p
+			class="status-note"
+			data-tone={statusTone(code)}
+			role={statusTone(code) === 'fail' ? 'alert' : 'status'}
+			data-generation="status"
+		>
+			<span class="status-note__label">{lang === 'pt' ? 'Estado' : 'Status'}</span>
+			{statusMessage(view.status.code, lang)}
+		</p>
+	{/if}
+
+	{#each topWarnings as warning (warning.code)}
+		<p class="status-note" data-tone="caution" role="status" data-generation-warning={warning.code}>
+			{warningMessage(warning.code, lang)}
+		</p>
+	{/each}
+
+	{#if view.stages.length}
+		<ol class="generation-stages space-y-2" data-generation="stages">
+			{#each view.stages as stage (stage.id)}
+				<li
+					class="flex flex-wrap items-baseline gap-2 text-sm"
+					data-stage={stage.id}
+					data-stage-state={stage.state}
+					aria-current={stage.state === 'running' ? 'step' : undefined}
+				>
+					<span class="font-medium text-ink">{copy.stage[stage.id]}</span>
+					<span class="text-ink-muted">{copy.stageState[stage.state]}</span>
+				</li>
+			{/each}
+		</ol>
+		{#if running && onCancel}
+			<button type="button" class="btn-outline" data-generation="cancel" onclick={onCancel}>
+				{copy.cancel}
+			</button>
+		{/if}
+	{/if}
+
+	{#each view.sections as section (section.id)}
+		<article class="space-y-2" data-generation-section={section.id}>
+			<h3 class="font-display text-lg font-semibold text-ink">{section.title}</h3>
+			{#each warningsForSection(view.warnings, section.id) as warning (`${section.id}-${warning.code}`)}
+				<p
+					class="status-note"
+					data-tone="caution"
+					role="status"
+					data-generation-warning={warning.code}
+				>
+					{warningMessage(warning.code, lang)}
+				</p>
+			{/each}
+			<div class="generation-view__md text-sm leading-relaxed text-ink">
+				{@html renderSectionHtml(section, lang)}
+			</div>
+			{#if unsupportedWithoutSpan(section.claims).length}
+				<div class="space-y-1" data-generation="unsupported-list">
+					<h4 class="text-sm font-medium text-ink">{copy.unsupportedList}</h4>
+					<ul class="list-disc space-y-1 pl-5 text-sm text-ink-muted">
+						{#each unsupportedWithoutSpan(section.claims) as claim (claim.id)}
+							<li>{claim.text}</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		</article>
+	{/each}
+</section>
+
+<style>
+	.generation-view :global(.generation-claim) {
+		background: var(--caution-wash);
+		color: var(--ink);
+		border-bottom: 2px solid var(--caution);
+		padding: 0 0.1em;
+	}
+
+	.generation-view :global(.generation-claim:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.generation-view :global(.sr-only) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		border: 0;
+	}
+</style>
