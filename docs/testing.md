@@ -2,6 +2,8 @@
 
 Unit tests (Vitest node), component tests (Vitest browser / Chromium), and Playwright e2e. No live network and no personal data in fixtures — use synthetic names (`Jane Doe`, `Acme Cloud`, `example.com`).
 
+E-F2a structured `tailor_cv` contract fixtures live under `src/lib/eval/`: 3 synthetic histories × 3 job posts, hand-written cassettes keyed by `step` + `promptHash`, a replay-only cassette `LlmProvider`, mutation cases with legitimate siblings, and eval-only `jd_vocab_leak` / `lang_mismatch` checks. They run in the existing Vitest `server` project (`bun run test`). Synthetic fixtures only, no PII.
+
 ## How to run
 
 ```bash
