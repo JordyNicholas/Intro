@@ -28,6 +28,7 @@ export type ReviseInPlaceContext = {
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	step: 'revise_in_place',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',

@@ -32,6 +32,7 @@ export type TailorCvContext = {
 
 export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 	step: 'tailor_cv',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a CV for this specific application.',

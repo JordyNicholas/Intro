@@ -30,6 +30,7 @@ export type TailorLetterContext = {
 
 export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	step: 'tailor_letter',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',

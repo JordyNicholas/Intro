@@ -8,6 +8,7 @@ export type ExtractJobContext = {
 
 export const extractJobPrompt: PromptModule<ExtractJobContext> = {
 	step: 'extract_job',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Extract structured job fields from a posting (map the job).',

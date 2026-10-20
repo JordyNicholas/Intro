@@ -16,6 +16,7 @@ export type BriefCompanyContext = {
 
 export const briefCompanyPrompt: PromptModule<BriefCompanyContext> = {
 	step: 'brief_company',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Build a company briefing for a job application.',
