@@ -51,6 +51,9 @@ describe('M3 Dialog', () => {
 		await userEvent.click(opener);
 		const dialog = page.getByRole('dialog', { name: 'This application draft is not finished.' });
 		await expect.element(dialog).toBeVisible();
+		await expect
+			.poll(() => document.activeElement?.closest('[role="dialog"]') ?? null)
+			.not.toBeNull();
 
 		await userEvent.keyboard('{Escape}');
 		await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
