@@ -5,12 +5,16 @@ import { HARNESS_CELL_COUNT } from './matrix';
 import {
 	HARNESS_OVERFLOW_EXCEPTIONS,
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
+	HARNESS_VISUAL_MAX_DIFF_PIXELS,
 	HARNESS_VISUAL_NEGATIVE_ACCENT,
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
 	HARNESS_VISUAL_NEGATIVE_CHIP_PADDING,
+	HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
+	HARNESS_VISUAL_NEGATIVE_P_MARGIN,
 	HARNESS_VISUAL_NEGATIVE_PADDING_CELL,
 	HARNESS_VISUAL_THRESHOLD,
-	HARNESS_VISUAL_VIEWPORT
+	HARNESS_VISUAL_VIEWPORT,
+	harnessVisualPixelBudget
 } from './visual';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -26,6 +30,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(HARNESS_CELL_COUNT).toBe(144);
 		expect(HARNESS_VISUAL_VIEWPORT).toEqual({ width: 1280, height: 800 });
 		expect(HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO).toBe(0.002);
+		expect(HARNESS_VISUAL_MAX_DIFF_PIXELS).toBe(64);
 		expect(HARNESS_VISUAL_THRESHOLD).toBe(0.1);
 		expect(HARNESS_VISUAL_THRESHOLD).toBeGreaterThanOrEqual(0.05);
 		expect(HARNESS_VISUAL_THRESHOLD).toBeLessThanOrEqual(0.1);
@@ -40,6 +45,8 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(spec).toContain('HARNESS_VISUAL_THRESHOLD');
 		expect(playwright).toContain('{arg}-{platform}{ext}');
 		expect(playwright).toContain('HARNESS_VISUAL_THRESHOLD');
+		expect(playwright).toContain('HARNESS_VISUAL_MAX_DIFF_PIXELS');
+		expect(spec).toContain('HARNESS_VISUAL_MAX_DIFF_PIXELS');
 		expect(playwright).toContain("['html', { open: 'never' }]");
 	});
 
@@ -47,9 +54,13 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(HARNESS_VISUAL_NEGATIVE_ACCENT).toBe('#3a6a8a');
 		expect(HARNESS_VISUAL_NEGATIVE_ACCENT_CELL).toBe('btn-primary--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_PADDING_CELL).toBe('chip-btn--default--light');
+		expect(HARNESS_VISUAL_NEGATIVE_MARGIN_CELL).toBe('sample-cv-dialog--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_CHIP_PADDING).toBe('1px calc(0.75rem + 1px)');
+		expect(HARNESS_VISUAL_NEGATIVE_P_MARGIN).toBe('2px');
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_ACCENT_CELL');
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_PADDING_CELL');
+		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_MARGIN_CELL');
+		expect(spec).toContain('.sample-cv-dialog p');
 		expect(spec).toContain('isPixelDiffError');
 		expect(spec).toContain("Snapshot doesn't exist");
 		expect(spec).toContain('\\d+ pixels? \\(ratio [\\d.]+ of all image pixels\\) are different');
@@ -96,5 +107,21 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(regen).toContain('workflow_dispatch:');
 		expect(regen).toContain('bun run test:e2e:visual:update');
 		expect(regen).toContain('ubuntu-24.04');
+	});
+
+	it('Playwright 1.63 takes the stricter of maxDiffPixels and the ratio budget', () => {
+		const core = readFileSync(
+			resolve(root, 'node_modules/playwright-core/lib/coreBundle.js'),
+			'utf8'
+		);
+		expect(pkg).toContain('"@playwright/test": "1.63.0"');
+		expect(core).toContain('maxDiffPixels = Math.min(maxDiffPixels1, maxDiffPixels2)');
+		expect(core).toContain(
+			'options.maxDiffPixelRatio !== void 0 ? expected.width * expected.height * options.maxDiffPixelRatio'
+		);
+		expect(harnessVisualPixelBudget(264, 128)).toBe(64);
+		expect(harnessVisualPixelBudget(264, 128)).toBeLessThan(264 * 128 * 0.002);
+		expect(harnessVisualPixelBudget(1104, 884)).toBe(64);
+		expect(1104 * 884 * 0.002).toBeGreaterThan(64);
 	});
 });

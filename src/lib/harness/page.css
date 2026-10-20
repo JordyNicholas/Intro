@@ -10,14 +10,6 @@
 	letter-spacing: 0;
 }
 
-.harness-page h1,
-.harness-page p,
-.harness-page fieldset,
-.harness-page legend {
-	margin: 0;
-	letter-spacing: 0;
-}
-
 .harness-page__kicker {
 	margin: 0;
 	font-size: 12px;

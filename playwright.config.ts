@@ -1,5 +1,6 @@
 import {
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
+	HARNESS_VISUAL_MAX_DIFF_PIXELS,
 	HARNESS_VISUAL_THRESHOLD
 } from './src/lib/harness/visual';
 
@@ -16,6 +17,7 @@ const config = {
 		toHaveScreenshot: {
 			animations: 'disabled',
 			caret: 'hide',
+			maxDiffPixels: HARNESS_VISUAL_MAX_DIFF_PIXELS,
 			maxDiffPixelRatio: HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
 			threshold: HARNESS_VISUAL_THRESHOLD,
 			scale: 'css'
