@@ -270,7 +270,32 @@ function supportAtomic(
 	});
 }
 
-/** Title · company · school lines: every middot part must match on its own. */
+function tokensEqual(left: readonly string[], right: readonly string[]): boolean {
+	return left.length === right.length && left.every((token, i) => token === right[i]);
+}
+
+/**
+ * A middot part is a restatement of one whole field (title, org, school,
+ * date range, location) — not a consecutive fragment of a longer title.
+ * Org-suffix wrap around that field is still allowed (Example University, Inc.).
+ */
+function supportCompositePart(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
+	const claimTokens = historyTokens(text);
+	if (!claimTokens.length) return undefined;
+
+	const exact = history.find((entry) => tokensEqual(historyTokens(entry.text), claimTokens));
+	if (exact) return exact;
+
+	const licensedByRef = tokensBySourceRef(history);
+	return history.find((entry) => {
+		const histTokens = historyTokens(entry.text);
+		if (histTokens.length < 2) return false;
+		if (!hasConsecutiveTokens(claimTokens, histTokens)) return false;
+		return wrapExtrasGrounded(claimTokens, licensedByRef.get(entry.sourceRef) ?? new Set());
+	});
+}
+
+/** Title · company · school lines split on middot. */
 function middotParts(text: string): string[] {
 	if (!text.includes('·')) return [];
 	return text
@@ -279,12 +304,22 @@ function middotParts(text: string): string[] {
 		.filter(Boolean);
 }
 
+/**
+ * Title · org · school · date · location: every part must match the same
+ * history entry (same sourceRef). Cross-entry composites are unsupported.
+ * The returned sourceRef is that single entry.
+ */
 export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
 	const parts = middotParts(text);
 	if (parts.length >= 2) {
-		const matches = parts.map((part) => supportAtomic(part, history, true));
-		if (matches.some((match) => !match)) return undefined;
-		return matches[0];
+		const seen = new Set<string>();
+		for (const entry of history) {
+			if (seen.has(entry.sourceRef)) continue;
+			seen.add(entry.sourceRef);
+			const subset = history.filter((item) => item.sourceRef === entry.sourceRef);
+			if (parts.every((part) => supportCompositePart(part, subset))) return entry;
+		}
+		return undefined;
 	}
 	return supportAtomic(text, history);
 }

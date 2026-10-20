@@ -364,6 +364,16 @@ describe('composite title · org · school · date claims', () => {
 				bullets: ['Shipped billing APIs']
 			}
 		],
+		leadership: [
+			{
+				id: 'l0',
+				title: 'President',
+				company: 'Campus Coding Club',
+				start: '2014',
+				end: '2016',
+				bullets: ['Ran weekly workshops']
+			}
+		],
 		education: [
 			{
 				id: 'ed0',
@@ -500,8 +510,89 @@ describe('composite title · org · school · date claims', () => {
 		).toBeUndefined();
 	});
 
+	it('does not support Senior Software Engineer · Acme Cloud when title and company are different jobs', () => {
+		expect(historySupports('Senior Software Engineer · Acme Cloud', seniorHist)).toBeUndefined();
+		const { sections, warnings } = auditClaim('Senior Software Engineer · Acme Cloud', senior);
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not support Software Engineer · Northwind Labs when title and company are different jobs', () => {
+		expect(historySupports('Software Engineer · Northwind Labs', seniorHist)).toBeUndefined();
+		const { sections, warnings } = auditClaim('Software Engineer · Northwind Labs', senior);
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not support President · Acme Cloud when the title is a different history entry', () => {
+		expect(historySupports('President · Acme Cloud', seniorHist)).toBeUndefined();
+		const { sections, warnings } = auditClaim('President · Acme Cloud', senior);
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not support Software Engineer · Acme Cloud · 2021 – Present when the dates belong to another job', () => {
+		expect(
+			historySupports('Software Engineer · Acme Cloud · 2021 – Present', seniorHist)
+		).toBeUndefined();
+		const { sections, warnings } = auditClaim(
+			'Software Engineer · Acme Cloud · 2021 – Present',
+			senior
+		);
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not support Licenciatura em Matemática · Instituto Pixel when degree and school are different rows', () => {
+		expect(
+			historySupports('Licenciatura em Matemática · Instituto Pixel', careerHist)
+		).toBeUndefined();
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'education',
+					title: 'Education',
+					content: 'Licenciatura em Matemática · Instituto Pixel',
+					claims: [{ text: 'Licenciatura em Matemática · Instituto Pixel', supported: true }]
+				}
+			],
+			profile: career
+		});
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('supports Software Engineer · Acme Cloud with sourceRef experience[1], not experience[0]', () => {
+		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)?.sourceRef).toBe(
+			'experience[1]'
+		);
+		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)?.sourceRef).not.toBe(
+			'experience[0]'
+		);
+		const { sections, warnings } = auditClaim('Software Engineer · Acme Cloud', senior);
+		expect(sections[0]?.claims[0]?.supported).toBe(true);
+		expect(sections[0]?.claims[0]?.sourceRef).toBe('experience[1]');
+		expect(sections[0]?.claims[0]?.sourceRef).not.toBe('experience[0]');
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(false);
+	});
+
+	it('still supports a Title · Company line when both parts are on the same job', () => {
+		expect(
+			historySupports('Senior Software Engineer · Northwind Labs', seniorHist)?.sourceRef
+		).toBe('experience[0]');
+		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)?.sourceRef).toBe(
+			'experience[1]'
+		);
+		const { sections, warnings } = auditClaim('Senior Software Engineer · Northwind Labs', senior);
+		expect(sections[0]?.claims[0]?.supported).toBe(true);
+		expect(sections[0]?.claims[0]?.sourceRef).toBe('experience[0]');
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(false);
+	});
+
 	it('still supports the real Title · Company and Degree · School lines', () => {
-		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)).toBeDefined();
+		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)?.sourceRef).toBe(
+			'experience[1]'
+		);
 		expect(
 			historySupports('B.S. Computer Science · Example University', seniorHist)?.sourceRef
 		).toBe('education[0]');
