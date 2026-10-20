@@ -1,5 +1,93 @@
 import { describe, expect, it } from 'vitest';
-import { buildPrompt, listPromptSteps, CORE_GUARDRAILS, PRODUCT_PREFACE } from './index';
+import {
+	buildPrompt,
+	listPromptSteps,
+	CORE_GUARDRAILS,
+	PRODUCT_PREFACE,
+	getPromptModule
+} from './index';
+import type { PromptStep } from './types';
+
+const HEX_HASH = /^[0-9a-f]+$/;
+
+/** Previous factory shape: messages + schema only (pre version/hash). */
+function previousBuild(step: PromptStep, input: unknown) {
+	const mod = getPromptModule(step);
+	const context = mod.buildContext(input);
+	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(Boolean);
+	return {
+		step,
+		messages: [
+			{ role: 'system' as const, content: systemParts.join('\n\n') },
+			{ role: 'user' as const, content: JSON.stringify(context) }
+		],
+		schema: mod.schema
+	};
+}
+
+const STEP_FIXTURES: Record<PromptStep, unknown> = {
+	connection_test: {},
+	normalize_profile: {
+		partialProfile: { identity: { fullName: 'Ada Lovelace' } },
+		lang: 'en' as const
+	},
+	extract_job: {
+		source: 'paste' as const,
+		rawText: 'Acme is hiring an Engineer in Remote. TypeScript required.'
+	},
+	extract_company: {
+		notes: 'Acme builds data platforms for mid-market SaaS.',
+		jobCompanyName: 'Acme'
+	},
+	brief_company: {
+		lang: 'en' as const,
+		companyName: 'Acme',
+		jobTitle: 'Engineer',
+		factClaims: ['Acme builds reliable data platforms for mid-market SaaS.'],
+		allowlist: ['Acme', 'data platforms']
+	},
+	tailor_cv: {
+		lang: 'en' as const,
+		templateId: 'harvard-college',
+		templateName: 'Harvard College',
+		sectionOrder: ['education', 'experience'] as const,
+		templateGuidance: ['Target a tight one-page feel: short bullets, no fluff paragraphs.'],
+		candidateName: 'Jane Doe',
+		jobTitle: 'Engineer',
+		companyName: 'Acme',
+		allowlist: ['Acme'],
+		headerLines: ['Jane Doe'],
+		draftSections: [
+			{ id: 'education' as const, heading: 'Education', body: 'Example University' },
+			{ id: 'experience' as const, heading: 'Experience', body: '- Shipped APIs at Acme' }
+		]
+	},
+	tailor_letter: {
+		lang: 'en' as const,
+		templateId: 'harvard-mcs',
+		templateName: 'Harvard MCS',
+		templateGuidance: ['One page max; concise and factual — avoid flowery language (Harvard MCS).'],
+		length: 'standard' as const,
+		slots: ['opening', 'proof', 'why_company'],
+		targetParagraphs: { min: 3, max: 5 },
+		jobTitle: 'Engineer',
+		companyName: 'Acme',
+		allowlist: ['Acme', 'TypeScript'],
+		draftParagraphs: ['I build reliable systems at Acme.'],
+		companyBriefing: {
+			summary: 'Acme builds data platforms for mid-market SaaS.',
+			themes: ['platforms', 'SaaS']
+		}
+	},
+	revise_in_place: {
+		lang: 'en' as const,
+		documentKind: 'letter' as const,
+		selectedText: 'I enjoy building reliable systems at Acme.',
+		allowlist: ['Acme', 'TypeScript'],
+		companyName: 'Acme',
+		jobTitle: 'Engineer'
+	}
+};
 
 describe('prompt factory', () => {
 	it('registers every pipeline step', () => {
@@ -234,5 +322,43 @@ describe('prompt factory', () => {
 		};
 		expect(reviseUser.templateInstruction).toMatch(/## Rules/);
 		expect(reviseUser.jobSpec.excerpt).toMatch(/Spring Boot/);
+	});
+
+	it('returns a non-empty version and hex hash for every pipeline step', () => {
+		for (const step of listPromptSteps()) {
+			const built = buildPrompt(step, STEP_FIXTURES[step]);
+			expect(built.version.length).toBeGreaterThan(0);
+			expect(built.hash).toMatch(HEX_HASH);
+			expect(built.hash.length).toBeGreaterThan(0);
+		}
+	});
+
+	it('keeps messages and schema identical to the previous factory shape', () => {
+		for (const step of listPromptSteps()) {
+			const input = STEP_FIXTURES[step];
+			const built = buildPrompt(step, input);
+			const previous = previousBuild(step, input);
+			expect(built.messages).toEqual(previous.messages);
+			expect(built.schema).toEqual(previous.schema);
+			expect(built.step).toBe(previous.step);
+		}
+	});
+
+	it('is stable across two identical builds of the same step', () => {
+		const first = buildPrompt('tailor_letter', STEP_FIXTURES.tailor_letter);
+		const second = buildPrompt('tailor_letter', STEP_FIXTURES.tailor_letter);
+		expect(first.hash).toMatch(HEX_HASH);
+		expect(second.hash).toBe(first.hash);
+		expect(second.version).toBe(first.version);
+		expect(second.messages).toEqual(first.messages);
+		expect(second.schema).toEqual(first.schema);
+	});
+
+	it('fingerprints the eight steps with distinct hashes', () => {
+		const hashes = listPromptSteps().map((step) => buildPrompt(step, STEP_FIXTURES[step]).hash);
+		for (const hash of hashes) {
+			expect(hash).toMatch(HEX_HASH);
+		}
+		expect(new Set(hashes).size).toBe(hashes.length);
 	});
 });

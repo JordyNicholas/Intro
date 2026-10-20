@@ -9,6 +9,7 @@ export type ExtractCompanyContext = {
 
 export const extractCompanyPrompt: PromptModule<ExtractCompanyContext> = {
 	step: 'extract_company',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Extract proposed CompanyFact claims from website text and/or user notes (map the company).',

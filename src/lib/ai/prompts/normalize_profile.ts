@@ -7,6 +7,7 @@ export type NormalizeProfileContext = {
 
 export const normalizeProfilePrompt: PromptModule<NormalizeProfileContext> = {
 	step: 'normalize_profile',
+	version: '1',
 	useGuardrails: true,
 	instructions: [
 		'Normalize a partial Profile into a consistent shape.',

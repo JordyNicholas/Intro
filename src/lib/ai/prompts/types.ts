@@ -20,6 +20,10 @@ export type BuiltPrompt = {
 	step: PromptStep;
 	messages: LlmMessage[];
 	schema: JsonSchema;
+	/** Author-bumped module version (string, e.g. `'1'`). */
+	version: string;
+	/** Hex fingerprint of normalized system+user text (see `hash.ts`). */
+	hash: string;
 };
 
 /**
@@ -27,6 +31,8 @@ export type BuiltPrompt = {
  */
 export type PromptModule<TContext = unknown> = {
 	step: PromptStep;
+	/** Author-bumped string; factory copies it onto `BuiltPrompt`. */
+	version: string;
 	/** Whether CORE_GUARDRAILS are prepended (false for tiny connection ping). */
 	useGuardrails: boolean;
 	instructions: string;

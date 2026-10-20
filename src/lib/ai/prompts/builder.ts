@@ -8,6 +8,7 @@ import { briefCompanyPrompt } from './brief_company';
 import { tailorCvPrompt } from './tailor_cv';
 import { tailorLetterPrompt } from './tailor_letter';
 import { reviseInPlacePrompt } from './revise_in_place';
+import { hashPrompt } from './hash';
 import type { BuiltPrompt, PromptModule, PromptStep } from './types';
 
 /**
@@ -46,14 +47,19 @@ export function buildPrompt<TContext>(step: PromptStep, input: TContext): BuiltP
 	const context = mod.buildContext(input);
 	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(Boolean);
 
+	const system = systemParts.join('\n\n');
+	const user = JSON.stringify(context);
+
 	const messages: LlmMessage[] = [
-		{ role: 'system', content: systemParts.join('\n\n') },
-		{ role: 'user', content: JSON.stringify(context) }
+		{ role: 'system', content: system },
+		{ role: 'user', content: user }
 	];
 
 	return {
 		step,
 		messages,
-		schema: mod.schema
+		schema: mod.schema,
+		version: mod.version,
+		hash: hashPrompt(system, user)
 	};
 }
