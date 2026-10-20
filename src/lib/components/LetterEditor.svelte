@@ -2,6 +2,9 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
+	import Button from '$lib/components/ui/Button.svelte';
+	import Field from '$lib/components/ui/Field.svelte';
+	import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
 
 	export type ReviseSelectionRequest = {
 		selectedText: string;
@@ -12,13 +15,25 @@
 		html: string;
 		/** Accessible name for the TipTap contenteditable (QA-AXE-004). */
 		ariaLabel: string;
+		lang?: TailorReviseLang;
+		reviseFieldId?: string;
 		onChange?: (html: string) => void;
 		/** When set, show a Rewrite control for selections (Phase 4 A1). */
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
 	};
 
-	let { html, ariaLabel, onChange, onReviseSelection, reviseEnabled = false }: Props = $props();
+	let {
+		html,
+		ariaLabel,
+		lang = 'en',
+		reviseFieldId = 'revise-selection',
+		onChange,
+		onReviseSelection,
+		reviseEnabled = false
+	}: Props = $props();
+
+	const copy = $derived(tailorReviseCopy(lang));
 	let element: HTMLDivElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
 	let editor: Editor | null = null;
@@ -148,16 +163,11 @@
 			class="revise-toolbar absolute z-10 items-center gap-2 rounded-md border border-rule bg-surface px-2 py-1 shadow-sm"
 			style={toolbarStyle}
 			role="toolbar"
-			aria-label="Rewrite selection"
+			aria-label={copy.rewriteToolbar}
 		>
-			<button
-				type="button"
-				class="chip-btn-active text-xs"
-				disabled={revising}
-				onclick={rewriteSelection}
-			>
-				{revising ? 'Rewriting…' : 'Rewrite'}
-			</button>
+			<Button variant="filled" disabled={revising} onclick={rewriteSelection}>
+				{revising ? copy.rewriting : copy.rewrite}
+			</Button>
 			{#if hasSelection && selectionPreview}
 				<span class="max-w-40 truncate text-[10px] text-ink-muted" title={selectionPreview}
 					>{selectionPreview}</span
@@ -167,9 +177,17 @@
 	{/if}
 	<div class="letter-editor-surface" bind:this={element}></div>
 	{#if reviseEnabled}
-		<p class="mt-2 text-xs text-ink-muted">
-			Select a sentence or paragraph, then <strong>Rewrite</strong> for a one-shot grounded edit (no chat).
-		</p>
+		<div class="mt-2">
+			<Field
+				id={reviseFieldId}
+				label={copy.selectionLabel}
+				hint={copy.selectionHint}
+				placeholder={copy.selectionPlaceholder}
+				value={selectionPreview}
+				multiline
+				disabled
+			/>
+		</div>
 	{/if}
 </div>
 

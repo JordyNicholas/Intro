@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Button from '$lib/components/ui/Button.svelte';
 	import {
 		claimKey,
 		documentWarnings,
@@ -93,13 +94,13 @@
 			{/each}
 		</ol>
 		{#if running && onCancel}
-			<button type="button" class="btn-outline" data-generation="cancel" onclick={onCancel}>
-				{copy.cancel}
-			</button>
+			<div data-generation="cancel">
+				<Button variant="outlined" onclick={onCancel}>{copy.cancel}</Button>
+			</div>
 		{/if}
 	{/if}
 
-	{#each view.sections as section (section.id)}
+	{#each view.sections as section, sectionIndex (section.id)}
 		<article class="space-y-2" data-generation-section={section.id}>
 			<h3 class="font-display text-lg font-semibold text-ink">{section.title}</h3>
 			{#each warningsForSection(view.status.warnings, section.id) as warning, index (`${section.id}-${warning.kind}-${index}`)}
@@ -114,13 +115,13 @@
 			{/each}
 			<div class="generation-view__md text-sm leading-relaxed text-ink">
 				<!-- eslint-disable-next-line svelte/no-at-html-tags — renderSectionHtml escapes text -->
-				{@html renderSectionHtml(section, lang, scope)}
+				{@html renderSectionHtml(section, lang, scope, sectionIndex)}
 			</div>
 			{#if unsupportedWithoutSpan(section.claims).length}
 				<div class="space-y-1" data-generation="unsupported-list">
 					<h4 class="text-sm font-medium text-ink">{copy.unsupportedList}</h4>
 					<ul class="list-disc space-y-1 pl-5 text-sm text-ink-muted">
-						{#each unsupportedWithoutSpan(section.claims) as claim, index (claimKey(claim, index, section.id, scope))}
+						{#each unsupportedWithoutSpan(section.claims) as claim, index (claimKey(claim, index, sectionIndex, scope))}
 							<li>{claim.text}</li>
 						{/each}
 					</ul>
