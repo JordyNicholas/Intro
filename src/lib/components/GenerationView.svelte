@@ -5,22 +5,26 @@
 		generationCopy,
 		normalizeStatusCode,
 		renderSectionHtml,
+		stageDisplayState,
+		stageStateMessage,
 		statusMessage,
 		statusTone,
 		unsupportedWithoutSpan,
 		warningMessage,
 		warningsForSection,
 		type GenerationLang,
+		type GenerationScope,
 		type GenerationViewModel
 	} from '$lib/ui/generation-view';
 
 	type Props = {
 		view: GenerationViewModel;
 		lang?: GenerationLang;
+		scope?: GenerationScope;
 		onCancel?: () => void;
 	};
 
-	let { view, lang = 'en', onCancel }: Props = $props();
+	let { view, lang = 'en', scope = 'cv', onCancel }: Props = $props();
 
 	const copy = $derived(generationCopy(lang));
 	const code = $derived(normalizeStatusCode(view.status.code));
@@ -76,13 +80,15 @@
 				</li>
 			{/if}
 			{#each view.stages as stage, index (`${stage.step}-${index}`)}
+				{@const displayState = stageDisplayState(stage)}
 				<li
 					class="flex flex-wrap items-baseline gap-2 text-sm"
 					data-stage={stage.step}
-					data-stage-state={stage.state}
+					data-stage-state={displayState}
+					data-tone={displayState === 'cancelled' ? 'neutral' : undefined}
 				>
 					<span class="font-medium text-ink">{copy.stage[stage.step]}</span>
-					<span class="text-ink-muted">{copy.stageState[stage.state]}</span>
+					<span class="text-ink-muted">{stageStateMessage(stage, lang)}</span>
 				</li>
 			{/each}
 		</ol>
@@ -108,13 +114,13 @@
 			{/each}
 			<div class="generation-view__md text-sm leading-relaxed text-ink">
 				<!-- eslint-disable-next-line svelte/no-at-html-tags — renderSectionHtml escapes text -->
-				{@html renderSectionHtml(section, lang)}
+				{@html renderSectionHtml(section, lang, scope)}
 			</div>
 			{#if unsupportedWithoutSpan(section.claims).length}
 				<div class="space-y-1" data-generation="unsupported-list">
 					<h4 class="text-sm font-medium text-ink">{copy.unsupportedList}</h4>
 					<ul class="list-disc space-y-1 pl-5 text-sm text-ink-muted">
-						{#each unsupportedWithoutSpan(section.claims) as claim, index (claimKey(claim, index))}
+						{#each unsupportedWithoutSpan(section.claims) as claim, index (claimKey(claim, index, section.id, scope))}
 							<li>{claim.text}</li>
 						{/each}
 					</ul>

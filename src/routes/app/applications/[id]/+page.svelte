@@ -977,7 +977,12 @@
 											>
 										{/if}
 										{#if cvView}
-											<GenerationView view={cvView} lang={studioLang.current} onCancel={cancelCv} />
+											<GenerationView
+												view={cvView}
+												scope="cv"
+												lang={studioLang.current}
+												onCancel={cancelCv}
+											/>
 										{/if}
 									</div>
 								{/if}
@@ -1029,6 +1034,7 @@
 										{#if letterView}
 											<GenerationView
 												view={letterView}
+												scope="letter"
 												lang={studioLang.current}
 												onCancel={cancelLetter}
 											/>

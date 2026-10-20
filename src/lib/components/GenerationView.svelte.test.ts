@@ -68,12 +68,26 @@ describe('GenerationView', () => {
 	});
 
 	it('treats aborted as a neutral cancelled status', async () => {
-		const screen = await mount(GENERATION_FIXTURES.aborted, 'pt');
-		expect(screen.container.querySelector('[data-generation="status"]')?.textContent).toContain(
+		const pt = await mount(GENERATION_FIXTURES.aborted, 'pt');
+		expect(pt.container.querySelector('[data-generation="status"]')?.textContent).toContain(
 			'Geração cancelada'
 		);
-		expect(screen.container.querySelector('[data-generation="fallback"]')).toBeNull();
-		await expectAxeClean(screen.container);
+		expect(pt.container.querySelector('[data-generation="fallback"]')).toBeNull();
+		const ptStep = pt.container.querySelector('[data-stage="tailor_cv"]');
+		expect(ptStep?.getAttribute('data-stage-state')).toBe('cancelled');
+		expect(ptStep?.getAttribute('data-tone')).toBe('neutral');
+		expect(ptStep?.textContent).toContain('Cancelada');
+		expect(ptStep?.textContent).not.toContain('Falhou');
+		await expectAxeClean(pt.container);
+		pt.unmount();
+
+		const en = await mount(GENERATION_FIXTURES.aborted, 'en');
+		const enStep = en.container.querySelector('[data-stage="tailor_cv"]');
+		expect(enStep?.getAttribute('data-stage-state')).toBe('cancelled');
+		expect(enStep?.getAttribute('data-tone')).toBe('neutral');
+		expect(enStep?.textContent).toContain('Cancelled');
+		expect(enStep?.textContent).not.toContain('Failed');
+		await expectAxeClean(en.container);
 	});
 
 	it('maps an unknown code to the generic error and never shows the raw code', async () => {

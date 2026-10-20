@@ -5,9 +5,11 @@ import { GENERATION_FIXTURES } from './generation-view.fixtures';
 import {
 	generationCopy,
 	htmlToMarkdown,
+	claimKey,
 	markUnsupportedClaims,
 	normalizeStatusCode,
 	renderSectionHtml,
+	stageStateMessage,
 	statusMessage,
 	unsupportedWithoutSpan,
 	viewFromOutcome,
@@ -62,9 +64,14 @@ describe('generation-view adapter', () => {
 		);
 		const html = renderSectionHtml(marked, 'pt');
 		expect(html).toContain('<mark');
-		expect(html).toContain('aria-describedby="c-span"');
+		expect(html).toContain('aria-describedby="claim-cv-summary-0"');
+		expect(html).toContain('id="claim-cv-summary-0"');
 		expect(html).toContain(generationCopy('pt').unsupportedMark);
 		expect(html).toContain('<strong>platform reliability</strong>');
+		expect(renderSectionHtml(marked, 'en', 'letter')).toContain(
+			'aria-describedby="claim-letter-summary-0"'
+		);
+		expect(claimKey(marked.claims[0]!, 0, 'sum mary', 'cv')).toBe('claim-cv-sum-mary-0');
 
 		const listed = GENERATION_FIXTURES.unsupportedList.sections[0];
 		expect(unsupportedWithoutSpan(listed.claims).map((claim) => claim.text)).toEqual([
@@ -86,9 +93,12 @@ describe('generation-view adapter', () => {
 		expect(envelope.status.code).toBeNull();
 		expect(envelope.stages).toEqual([{ step: 'tailor_cv', state: 'ok' }]);
 
-		expect(viewFromOutcome({ aborted: true }).status.code).toBe('aborted');
-		expect(viewFromOutcome({ aborted: true }).stages[0]?.state).toBe('error');
-		expect(viewFromOutcome({ aborted: true }).stages[0]?.errorCode).toBe('aborted');
+		const aborted = viewFromOutcome({ aborted: true });
+		expect(aborted.status.code).toBe('aborted');
+		expect(aborted.stages[0]?.state).toBe('error');
+		expect(aborted.stages[0]?.errorCode).toBe('aborted');
+		expect(stageStateMessage(aborted.stages[0]!, 'en')).toBe('Cancelled');
+		expect(stageStateMessage(aborted.stages[0]!, 'pt')).toBe('Cancelada');
 		expect(
 			viewFromOutcome({ ok: true, via: 'deterministic', html: '<p>Jane</p>' }).status.source
 		).toBe('fallback');
@@ -103,6 +113,8 @@ describe('generation-view adapter', () => {
 		expect(desk).toContain('signal: letterWait.signal');
 		expect(desk).toContain('onCancel={cancelCv}');
 		expect(desk).toContain('onCancel={cancelLetter}');
+		expect(desk).toContain('scope="cv"');
+		expect(desk).toContain('scope="letter"');
 		expect(desk).toContain('data.sections');
 		expect(desk).toContain('data.status');
 		expect(desk).toContain('data.stages');

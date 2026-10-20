@@ -59,7 +59,7 @@ export type GenerationCopy = {
 	unsupportedMark: string;
 	cancel: string;
 	stage: Record<GenerationStageStep, string>;
-	stageState: Record<GenerationStage['state'] | 'running', string>;
+	stageState: Record<GenerationStage['state'] | 'running' | 'cancelled', string>;
 	status: Record<DisplayStatusCode, string>;
 	warning: Record<GenerationWarningKind, string>;
 };
@@ -78,7 +78,8 @@ const EN: GenerationCopy = {
 		ok: 'Done',
 		fallback: 'Basic draft',
 		error: 'Failed',
-		running: 'In progress'
+		running: 'In progress',
+		cancelled: 'Cancelled'
 	},
 	status: {
 		ok: 'Generated with AI.',
@@ -113,7 +114,8 @@ const PT: GenerationCopy = {
 		ok: 'Concluído',
 		fallback: 'Rascunho básico',
 		error: 'Falhou',
-		running: 'Em andamento'
+		running: 'Em andamento',
+		cancelled: 'Cancelada'
 	},
 	status: {
 		ok: 'Gerado com IA.',
@@ -164,8 +166,28 @@ export function warningMessage(kind: GenerationWarningKind, lang: GenerationLang
 	return generationCopy(lang).warning[kind];
 }
 
-export function claimKey(claim: TailorClaim, index: number): string {
-	return claim.sourceRef ?? `claim-${index}`;
+export type GenerationScope = 'cv' | 'letter';
+
+function safeToken(value: string): string {
+	return value.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
+}
+
+export function claimKey(
+	_claim: TailorClaim,
+	index: number,
+	sectionId: string,
+	scope: GenerationScope = 'cv'
+): string {
+	return `claim-${scope}-${safeToken(sectionId)}-${index}`;
+}
+
+export function stageDisplayState(stage: GenerationStage): GenerationStage['state'] | 'cancelled' {
+	return stage.errorCode === 'aborted' ? 'cancelled' : stage.state;
+}
+
+export function stageStateMessage(stage: GenerationStage, lang: GenerationLang): string {
+	const copy = generationCopy(lang);
+	return stage.errorCode === 'aborted' ? copy.stageState.cancelled : copy.stageState[stage.state];
 }
 
 export function unsupportedWithoutSpan(claims: readonly TailorClaim[]): TailorClaim[] {
@@ -227,14 +249,18 @@ export function inlineMarkdown(value: string): string {
 		.replace(/\n/g, '<br>');
 }
 
-export function renderSectionHtml(section: TailorSection, lang: GenerationLang): string {
+export function renderSectionHtml(
+	section: TailorSection,
+	lang: GenerationLang,
+	scope: GenerationScope = 'cv'
+): string {
 	const copy = generationCopy(lang);
 	return markUnsupportedClaims(section.content, section.claims)
 		.map((part) => {
 			if (part.type === 'text') return inlineMarkdown(part.value);
-			const id = claimKey(part.claim, part.index);
+			const id = escapeHtml(claimKey(part.claim, part.index, section.id, scope));
 			return (
-				`<mark class="generation-claim" tabindex="0" data-claim="${escapeHtml(id)}" ` +
+				`<mark class="generation-claim" tabindex="0" data-claim="${id}" ` +
 				`title="${escapeHtml(copy.unsupportedMark)}" aria-describedby="${id}">` +
 				`${escapeHtml(part.value)}</mark>` +
 				`<span id="${id}" class="sr-only">${escapeHtml(copy.unsupportedMark)}</span>`
