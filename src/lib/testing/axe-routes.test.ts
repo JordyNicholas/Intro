@@ -1,7 +1,12 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AXE_EXCLUDED_SURFACES, AXE_PAGE_ROUTES, AXE_ROUTE_EXCEPTIONS } from './axe-routes';
+import {
+	AXE_EXCLUDED_SURFACES,
+	AXE_PAGE_ROUTES,
+	AXE_ROUTE_EXCEPTIONS,
+	AXE_WIZARD_NARROW_VIEWPORT
+} from './axe-routes';
 
 const root = join(import.meta.dirname, '../../..');
 
@@ -45,6 +50,11 @@ describe('Q-F0-4 axe route inventory', () => {
 	it('keeps unique follow-up ids on axe exceptions', () => {
 		const ids = AXE_ROUTE_EXCEPTIONS.map((row) => row.id);
 		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	it('pins the wizard narrow axe viewport at 414px', () => {
+		expect(AXE_WIZARD_NARROW_VIEWPORT).toEqual({ width: 414, height: 896 });
+		expect(AXE_PAGE_ROUTES.some((route) => route.id === 'application-new')).toBe(true);
 	});
 
 	it('documents API handlers as excluded non-document surfaces', () => {

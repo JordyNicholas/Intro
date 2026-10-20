@@ -1,0 +1,14 @@
+Third-party notices
+===================
+
+Roboto Flex
+-----------
+Copyright 2017 The Roboto Flex Project Authors
+https://github.com/googlefonts/roboto-flex
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1
+(OFL-1.1). The license text is at `third_party/roboto-flex/OFL.txt`.
+
+The UI self-hosts `@fontsource-variable/roboto-flex`. Documents on `.paper-sheet`
+and PDF export stay on Times / Newsreader and are covered separately under
+`src/lib/export/fonts/`.

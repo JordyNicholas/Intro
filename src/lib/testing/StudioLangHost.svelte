@@ -3,9 +3,10 @@
 	import type { ApplicationLang } from '$lib/domain/application';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 
-	let { children }: { children: Snippet } = $props();
+	let { children, lang: initial = 'en' }: { children: Snippet; lang?: ApplicationLang } = $props();
 
 	let lang = $state<ApplicationLang>('en');
+	lang = initial;
 	const ctx: StudioLangContext = {
 		get current() {
 			return lang;

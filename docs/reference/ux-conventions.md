@@ -20,7 +20,7 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 
 ## Confirm before interrupt
 
-Any action that **abandons in-progress work** asks once via `confirmInterrupt(reason)` (`src/lib/ux/confirm-interrupt.ts`).
+Any action that **abandons in-progress work** asks once. The new-application wizard uses the M3 `Dialog` (Bits UI). Other studio surfaces still use `confirmInterrupt(reason)` (`src/lib/ux/confirm-interrupt.ts` → `window.confirm`) until they adopt the same primitive.
 
 | Moment                                  | Example reason                                   |
 | --------------------------------------- | ------------------------------------------------ |
