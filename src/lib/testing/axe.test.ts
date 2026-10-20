@@ -155,6 +155,17 @@ describe('axe helper', () => {
 				'[data-harness-cell="letter-editor--empty--light"] .tiptap.ProseMirror.letter-editor'
 			)
 		).toBe(false);
+		expect(
+			harnessCellIdFromAxeTarget(
+				'.harness-cell--span[data-harness-component="template-picker"][data-harness-span="row"]:nth-child(1) > .template-preview--interactive'
+			)
+		).toBeNull();
+		expect(
+			axeTargetMatches(
+				'#harness-template-picker--default--light > .template-preview--interactive',
+				'[data-harness-cell="template-picker--default--light"] .template-preview--interactive'
+			)
+		).toBe(true);
 
 		const exceptions: AxeException[] = [
 			{
@@ -210,5 +221,38 @@ describe('axe helper', () => {
 		);
 		expect(allowed[0]?.nodes.map((item) => item.target)).toEqual([[first]]);
 		expect(failing[0]?.nodes.map((item) => item.target)).toEqual([[second]]);
+	});
+
+	it('tries the next unused selector when the first match is already used', () => {
+		const exceptions: AxeException[] = [
+			{
+				id: 'QA-AXE-002',
+				ruleId: 'label-content-name-mismatch',
+				routeId: 'HarnessGrid',
+				selector: [
+					'[data-harness-cell="template-picker--default--light"] .template-preview--interactive',
+					'[data-harness-cell="template-picker--default--light"] .extra'
+				],
+				reason: 'two selectors on the same cell'
+			}
+		];
+		const first =
+			'div[data-harness-cell="template-picker--default--light"] > button.template-preview--interactive.extra';
+		const second =
+			'div[data-harness-cell="template-picker--default--light"] > a.template-preview--interactive.extra';
+		const { failing, allowed, orphanSelectors } = partitionAxeViolations(
+			[
+				violation({
+					id: 'label-content-name-mismatch',
+					impact: 'serious',
+					targets: [first, second]
+				})
+			],
+			exceptions,
+			{ routeId: 'HarnessGrid' }
+		);
+		expect(orphanSelectors).toEqual([]);
+		expect(failing).toEqual([]);
+		expect(allowed[0]?.nodes.map((item) => item.target)).toEqual([[first], [second]]);
 	});
 });

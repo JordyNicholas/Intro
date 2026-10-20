@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HARNESS_CELL_COUNT } from './matrix';
 import {
+	HARNESS_OVERFLOW_EXCEPTIONS,
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
 	HARNESS_VISUAL_NEGATIVE_ACCENT,
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
@@ -50,8 +51,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_PADDING_CELL');
 		expect(spec).toContain('isPixelDiffError');
 		expect(spec).toContain("Snapshot doesn't exist");
-		expect(spec).toContain('pixels?[\\s\\S]{0,80}differ');
-		expect(spec).toContain('ratio \\d');
+		expect(spec).toContain('\\d+ pixels? \\(ratio [\\d.]+ of all image pixels\\) are different');
 		expect(spec).not.toContain('HARNESS_VISUAL_NEGATIVE_CELL');
 		expect(spec).not.toContain('background: #ff00ff');
 		expect(spec).not.toContain('padding: 48px');
@@ -67,5 +67,20 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(pkg).not.toContain('"@playwright/test": "^1.63.0"');
 		expect(sheet).toContain('144');
 		expect(sheet).toContain('contact-sheet');
+		expect(sheet).toContain('height: auto');
+		expect(sheet).toContain('align-items: start');
+	});
+
+	it('fails when cell content overflows, with named exceptions only', () => {
+		expect(spec).toContain('cell content does not overflow the cell box');
+		expect(spec).toContain('scrollWidth');
+		expect(spec).toContain('scrollHeight');
+		expect(spec).toContain('harnessOverflowException');
+		expect(spec).toContain('data-harness-span');
+		for (const row of HARNESS_OVERFLOW_EXCEPTIONS) {
+			expect(row.id.length, row.cell).toBeGreaterThan(0);
+			expect(row.reason.length, row.id).toBeGreaterThan(0);
+			expect(row.cell.length, row.id).toBeGreaterThan(0);
+		}
 	});
 });

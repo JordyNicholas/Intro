@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { HARNESS_CELL_COUNT, harnessCells } from '../src/lib/harness/matrix';
+import { HARNESS_CELL_COUNT, harnessCellSpansRow, harnessCells } from '../src/lib/harness/matrix';
 import {
+	harnessOverflowException,
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
 	HARNESS_VISUAL_NEGATIVE_ACCENT,
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
@@ -40,10 +41,8 @@ async function openHarness(page: Page) {
 
 function isPixelDiffError(err: unknown): boolean {
 	const text = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err);
-	const hasPixelDiff = /pixels?[\s\S]{0,80}differ|ratio \d/i.test(text);
-	if (!hasPixelDiff) return false;
 	if (/Snapshot doesn't exist|A snapshot doesn't exist/i.test(text)) return false;
-	return true;
+	return /\d+ pixels? \(ratio [\d.]+ of all image pixels\) are different/.test(text);
 }
 
 test.describe('harness visual baseline (U-F0-5)', () => {
@@ -56,6 +55,60 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 		baseURL: 'http://127.0.0.1:4317'
 	});
 
+	test('cell content does not overflow the cell box', async ({ page }) => {
+		await openHarness(page);
+		const rows = await page.evaluate(() => {
+			const tolerance = 1;
+			return [...document.querySelectorAll<HTMLElement>('[data-harness-cell]')].map((cell) => {
+				const body = cell.querySelector<HTMLElement>('.harness-cell__body') ?? cell;
+				const descendants = [...cell.querySelectorAll<HTMLElement>('*')];
+				const scrollWidth = Math.max(
+					cell.scrollWidth,
+					body.scrollWidth,
+					...descendants.map((node) => node.scrollWidth)
+				);
+				const scrollHeight = Math.max(
+					cell.scrollHeight,
+					body.scrollHeight,
+					...descendants.map((node) => node.scrollHeight)
+				);
+				return {
+					id: cell.getAttribute('data-harness-cell') ?? '',
+					span: cell.getAttribute('data-harness-span'),
+					clientWidth: cell.clientWidth,
+					clientHeight: cell.clientHeight,
+					scrollWidth,
+					scrollHeight,
+					overflowX: scrollWidth > cell.clientWidth + tolerance,
+					overflowY: scrollHeight > cell.clientHeight + tolerance
+				};
+			});
+		});
+
+		expect(rows).toHaveLength(HARNESS_CELL_COUNT);
+		const unexpected: string[] = [];
+		for (const row of rows) {
+			if (row.overflowX && !harnessOverflowException(row.id, 'x')) {
+				unexpected.push(
+					`${row.id}: scrollWidth ${row.scrollWidth} > clientWidth ${row.clientWidth}`
+				);
+			}
+			if (row.overflowY && !harnessOverflowException(row.id, 'y')) {
+				unexpected.push(
+					`${row.id}: scrollHeight ${row.scrollHeight} > clientHeight ${row.clientHeight}`
+				);
+			}
+		}
+		expect(unexpected, unexpected.join('\n')).toEqual([]);
+
+		const spanned = harnessCells().filter(harnessCellSpansRow);
+		expect(spanned).toHaveLength(15);
+		for (const cell of spanned) {
+			const row = rows.find((item) => item.id === cell.id);
+			expect(row?.span, cell.id).toBe('row');
+		}
+	});
+
 	test('every cell matches the committed PNG', async ({ page }) => {
 		test.setTimeout(180_000);
 		await openHarness(page);
@@ -65,6 +118,11 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 		for (const cell of cells) {
 			const loc = page.locator(`[data-harness-cell="${cell.id}"]`);
 			await loc.scrollIntoViewIfNeeded();
+			await loc.evaluate((el) => {
+				const top = el.getBoundingClientRect().top;
+				const frac = top - Math.round(top);
+				if (frac !== 0) window.scrollBy(0, frac);
+			});
 			await expect.soft(loc).toHaveScreenshot(`${cell.id}.png`, screenshotOpts);
 		}
 	});

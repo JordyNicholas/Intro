@@ -53,10 +53,12 @@ export function stripSvelteHashes(selector: string): string {
 	return selector.replace(SVELTE_HASH, '');
 }
 
-/** Cell id from an axe target that used data-harness-cell or component/state/theme. */
+/** Cell id from an axe target that used data-harness-cell, #harness-id, or component/state/theme. */
 export function harnessCellIdFromAxeTarget(target: string): string | null {
 	const cell = /data-harness-cell="([^"]+)"/.exec(target);
 	if (cell) return cell[1];
+	const byId = /(?:#harness-|\[id="harness-)([a-z0-9-]+)/.exec(target);
+	if (byId) return byId[1];
 	const component = /data-harness-component="([^"]+)"/.exec(target);
 	const state = /data-harness-state="([^"]+)"/.exec(target);
 	const theme = /data-harness-theme="([^"]+)"/.exec(target);
@@ -163,14 +165,13 @@ export function partitionAxeViolations(
 			let matchedSelector: string | undefined;
 			const hit = scoped.find((exception) => {
 				if (exception.ruleId !== violation.id) return false;
-				matchedSelector = exceptionSelectors(exception).find((sel) =>
-					axeTargetMatches(target, sel)
+				matchedSelector = exceptionSelectors(exception).find(
+					(sel) => axeTargetMatches(target, sel) && !used.has(`${exception.id}\0${sel}`)
 				);
 				return matchedSelector !== undefined;
 			});
-			const usedKey = hit && matchedSelector ? `${hit.id}\0${matchedSelector}` : '';
-			if (hit && matchedSelector && !used.has(usedKey)) {
-				used.add(usedKey);
+			if (hit && matchedSelector) {
+				used.add(`${hit.id}\0${matchedSelector}`);
 				matched.push(node);
 			} else {
 				unmatched.push(node);

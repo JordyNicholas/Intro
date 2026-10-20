@@ -36,9 +36,9 @@ const html = `<!doctype html>
   html, body { margin: 0; background: #1b1b1b; color: #f4efe4; font: 11px/1.25 ui-sans-serif, system-ui, sans-serif; }
   h1 { margin: 14px 16px 6px; font-size: 18px; font-weight: 600; }
   .meta { margin: 0 16px 14px; opacity: 0.72; }
-  .grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px; }
+  .grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px; align-items: start; }
   figure { margin: 0; background: #2a2a2a; border: 1px solid #444; padding: 6px; }
-  img { display: block; width: 100%; height: 80px; object-fit: contain; background: #fff; }
+  img { display: block; width: 100%; height: auto; object-fit: contain; background: #fff; }
   figcaption { margin-top: 5px; word-break: break-all; }
 </style>
 </head>

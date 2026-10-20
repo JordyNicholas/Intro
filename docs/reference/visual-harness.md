@@ -72,6 +72,8 @@ Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/ha
 
 `e2e/harness-visual.spec.ts` takes one `toHaveScreenshot` per cell (144), located by `[data-harness-cell="{id}"]`. The inventory is locked at `HARNESS_CELL_COUNT = 144` — a new state or theme fails the unit test and the e2e count.
 
+Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell grows with its content (`overflow: visible`, no `inset: 0` clip). Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
+
 Playwright settings (spec + `playwright.config.ts`):
 
 - `animations: 'disabled'`
@@ -96,7 +98,7 @@ A real color or padding change must fail. The negative test applies two subtle m
 
 Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, pinned to `ubuntu-24.04`). If a machine is not Ubuntu 24.04, regenerate inside `mcr.microsoft.com/playwright:v1.63.0-noble`.
 
-`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8×18 grid of the 144 Linux PNGs). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
+`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8-column grid of the 144 Linux PNGs, `height: auto` so tall cells keep their ratio). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
 
 ### Atualizar a baseline
 
@@ -110,6 +112,8 @@ bun run test:e2e:visual:update
 3. Commit the PNGs in the same PR as the code that caused them. Do not regenerate on macOS/Windows — those platforms skip the spec.
 
 A negative proof lives in the same file: if that test starts passing, the screenshots are no longer sensitive.
+
+Taller full-row sections (StudioNav, TemplatePicker, open SampleCvDialog) shift the document Y of cells below them. Chromium then rasterizes those later cells at a new subpixel origin (1px height or antialias). Those PNGs were regenerated on Ubuntu 24.04 after confirming the UI did not change. Cells above the first taller section stayed byte-identical.
 
 Pendências 1–11 below stay open (lang, long text, extra focus, selected/active, ThemeToggle prefs, caution/stack, reduced-motion cells, &lt;640px, disabled pickers, RTL N/A, StudioNav vertical / Brand sizes). They are not new PNGs in this PR.
 

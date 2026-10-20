@@ -20,3 +20,25 @@ export const HARNESS_VISUAL_NEGATIVE_PADDING_CELL = 'chip-btn--default--light';
 export const HARNESS_VISUAL_NEGATIVE_ACCENT = '#3a6a8a';
 /** chip-btn uses Uno `px-3` (0.75rem); this is +1px on every side. */
 export const HARNESS_VISUAL_NEGATIVE_CHIP_PADDING = '1px calc(0.75rem + 1px)';
+
+export type HarnessOverflowException = {
+	id: string;
+	cell: string;
+	axis: 'x' | 'y' | 'both';
+	reason: string;
+};
+
+/**
+ * Named waivers for the clip test. A cell whose content scrollWidth/Height
+ * exceeds the cell box fails unless listed here with a reason.
+ */
+export const HARNESS_OVERFLOW_EXCEPTIONS: readonly HarnessOverflowException[] = [];
+
+export function harnessOverflowException(
+	cellId: string,
+	axis: 'x' | 'y'
+): HarnessOverflowException | undefined {
+	return HARNESS_OVERFLOW_EXCEPTIONS.find(
+		(row) => row.cell === cellId && (row.axis === 'both' || row.axis === axis)
+	);
+}
