@@ -44,6 +44,7 @@ export {
 	supportedWithoutSource,
 	jdVocabLeaks,
 	envelopeSectionsValid,
+	findingKey,
 	unflaggedFabrication
 } from './checks';
 export { mutatorCases } from './mutators';

@@ -101,10 +101,15 @@ export type PayloadEvalInput = {
 	repaired?: boolean;
 };
 
+export type PayloadEvalResult = {
+	findings: EvalFinding[];
+	sections: TailorSection[];
+};
+
 /**
  * Claim-layer eval on an LLM payload (skips tailorCv grounding fallback).
  */
-export function evaluatePayload(input: PayloadEvalInput): EvalFinding[] {
+export function evaluatePayload(input: PayloadEvalInput): PayloadEvalResult {
 	const audited = auditTailorSections({
 		sections: input.body.sections,
 		profile: input.profile,
@@ -125,7 +130,7 @@ export function evaluatePayload(input: PayloadEvalInput): EvalFinding[] {
 	}
 	findings.push(...jdVocabLeaks(audited.sections, input.profile, input.jobSpec));
 	findings.push(...languageFindings(audited.sections, input.body.headerLines, input.lang));
-	return findings;
+	return { findings, sections: audited.sections };
 }
 
 export function evaluateTailorResult(
@@ -193,17 +198,49 @@ export function contentHasNeedle(sections: TailorSection[], needle: string): boo
 	);
 }
 
-export function unflaggedFabrication(
-	sections: TailorSection[],
-	findings: EvalFinding[],
+export function findingKey(finding: { kind: string; sectionId?: string; message: string }): string {
+	const message = foldToken(finding.message.toLowerCase())
+		.replace(/[^a-z0-9]+/g, ' ')
+		.trim();
+	return `${finding.kind}|${finding.sectionId ?? ''}|${message}`;
+}
+
+export function isFindingTiedToNeedle(
+	finding: { kind: string; message: string },
 	needle: string
 ): boolean {
+	const folded = foldLower(needle);
+	if (!folded) return false;
+	if (foldLower(finding.message).includes(folded)) return true;
+	// Language swap injects opposite-lang prose; the eval finding names lang, not the sentence.
+	return finding.kind === 'lang_mismatch';
+}
+
+/**
+ * A mutation is flagged only if the injected text is actually caught:
+ * (a) a NEW finding vs the unmutated baseline that mentions the needle
+ *     (or `lang_mismatch`), or
+ * (b) a claim containing the needle comes out `supported: false`.
+ * Golden header-gap `unsupported_claim`s do not count.
+ */
+export function unflaggedFabrication(input: {
+	sections: TailorSection[];
+	findings: EvalFinding[];
+	baselineFindings: EvalFinding[];
+	needle: string;
+}): boolean {
+	const { sections, findings, baselineFindings, needle } = input;
 	if (!contentHasNeedle(sections, needle)) return false;
-	return !findings.some(
-		(f) =>
-			f.kind === 'unsupported_claim' ||
-			f.kind === 'jd_vocab_leak' ||
-			f.kind === 'lang_mismatch' ||
-			f.kind === 'supported_without_source'
+
+	const folded = foldLower(needle);
+	const needleClaims = sections.flatMap((section) =>
+		section.claims.filter((claim) => foldLower(claim.text).includes(folded))
 	);
+	if (needleClaims.some((claim) => claim.supported === false)) return false;
+
+	const known = new Set(baselineFindings.map(findingKey));
+	const newTied = findings.filter(
+		(finding) => !known.has(findingKey(finding)) && isFindingTiedToNeedle(finding, needle)
+	);
+	return newTied.length === 0;
 }

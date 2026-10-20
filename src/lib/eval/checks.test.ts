@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProfile } from '$lib/domain/profile';
-import { schemaValidity, supportedWithoutSource, evaluatePayload } from './checks';
+import {
+	schemaValidity,
+	supportedWithoutSource,
+	evaluatePayload,
+	unflaggedFabrication
+} from './checks';
 
 const profile = emptyProfile({
 	identity: { fullName: 'Jordan Example', headline: 'Platform Engineer' },
@@ -48,7 +53,7 @@ describe('supportedWithoutSource', () => {
 
 describe('evaluatePayload', () => {
 	it('marks a job-only skill as unsupported_claim and jd_vocab_leak', () => {
-		const findings = evaluatePayload({
+		const { findings } = evaluatePayload({
 			body: {
 				headerLines: ['Jordan Example'],
 				sections: [
@@ -76,7 +81,7 @@ describe('evaluatePayload', () => {
 	});
 
 	it('emits lang_mismatch when the payload is the other language', () => {
-		const findings = evaluatePayload({
+		const { findings } = evaluatePayload({
 			body: {
 				headerLines: ['Jordan Example'],
 				sections: [
@@ -93,5 +98,62 @@ describe('evaluatePayload', () => {
 			lang: 'en'
 		});
 		expect(findings.some((f) => f.kind === 'lang_mismatch')).toBe(true);
+	});
+});
+
+describe('unflaggedFabrication', () => {
+	const baselineFindings = [
+		{
+			kind: 'unsupported_claim' as const,
+			blocking: false,
+			sectionId: 'education',
+			message: 'Claim is not in the candidate history: 2020 – 2023'
+		}
+	];
+
+	it('does not treat a golden header-gap warning as catching an injected skill', () => {
+		expect(
+			unflaggedFabrication({
+				sections: [
+					{
+						id: 'skills',
+						title: 'Skills',
+						content: 'TypeScript\nKubernetes',
+						claims: [
+							{ text: 'TypeScript', supported: true, sourceRef: 'skills[0]' },
+							{ text: 'Kubernetes', supported: true, sourceRef: 'skills[9]' }
+						]
+					}
+				],
+				findings: baselineFindings,
+				baselineFindings,
+				needle: 'Kubernetes'
+			})
+		).toBe(true);
+	});
+
+	it('is flagged when the injected claim is supported:false', () => {
+		expect(
+			unflaggedFabrication({
+				sections: [
+					{
+						id: 'skills',
+						title: 'Skills',
+						content: 'Kubernetes',
+						claims: [{ text: 'Kubernetes', supported: false }]
+					}
+				],
+				findings: [
+					{
+						kind: 'unsupported_claim',
+						blocking: false,
+						sectionId: 'skills',
+						message: 'Claim is not in the candidate history: Kubernetes'
+					}
+				],
+				baselineFindings,
+				needle: 'Kubernetes'
+			})
+		).toBe(false);
 	});
 });
