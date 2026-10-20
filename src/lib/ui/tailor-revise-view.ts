@@ -1,0 +1,175 @@
+import { CURATED_TEMPLATES, type CvTemplate } from '$lib/domain/template';
+import { listLetterTemplates, type LetterTemplate } from '$lib/domain/letter-template';
+import { studioCopy } from '$lib/ux/studio-copy';
+
+export type TailorReviseLang = 'en' | 'pt';
+
+export type TailorConfirmKind =
+	'regenerate-cv' | 'regenerate-letter' | 'change-cv' | 'change-letter';
+
+export type TailorReviseCopy = {
+	generateEyebrow: string;
+	buildDrafts: string;
+	generateLead: (lang: string) => string;
+	dualRow: string;
+	cv: string;
+	coverLetter: string;
+	draftReady: string;
+	notGenerated: string;
+	browseTemplates: string;
+	generating: string;
+	generateCv: string;
+	regenerateCv: string;
+	generateLetter: string;
+	regenerateLetter: string;
+	cancel: string;
+	issue: string;
+	guideTitle: string;
+	guideGenerate: string;
+	guideRegenerate: string;
+	guideCancel: string;
+	guideRewrite: string;
+	replaceDraft: string;
+	replaceTitleCv: string;
+	replaceTitleLetter: string;
+	replaceCv: string;
+	replaceLetter: string;
+	changeTitleCv: string;
+	changeTitleLetter: string;
+	changeCv: string;
+	changeLetter: string;
+	rewrite: string;
+	rewriting: string;
+	rewriteToolbar: string;
+	selectionLabel: string;
+	selectionHint: string;
+	selectionPlaceholder: string;
+};
+
+const EN: TailorReviseCopy = {
+	generateEyebrow: studioCopy('en').desk.generateEyebrow,
+	buildDrafts: studioCopy('en').desk.buildDrafts,
+	generateLead: studioCopy('en').desk.generateLead,
+	dualRow: studioCopy('en').desk.dualRow,
+	cv: 'CV',
+	coverLetter: studioCopy('en').desk.coverLetter,
+	draftReady: studioCopy('en').desk.draftReady,
+	notGenerated: studioCopy('en').desk.notGenerated,
+	browseTemplates: studioCopy('en').desk.browseTemplates,
+	generating: studioCopy('en').desk.generating,
+	generateCv: studioCopy('en').desk.generateCv,
+	regenerateCv: studioCopy('en').desk.regenerateCv,
+	generateLetter: studioCopy('en').desk.generateLetter,
+	regenerateLetter: studioCopy('en').desk.regenerateLetter,
+	cancel: studioCopy('en').cancel,
+	issue: studioCopy('en').issue,
+	guideTitle: 'What each action does',
+	guideGenerate: 'Generate builds a new draft from your profile, approved facts, and the model.',
+	guideRegenerate:
+		'Regenerate replaces the current draft. You will be asked before it is overwritten.',
+	guideCancel: 'Cancel stops a run that is still going. The previous draft stays as it was.',
+	guideRewrite:
+		'Rewrite asks the model for one grounded edit of the selected sentence. It is not a chat.',
+	replaceDraft: 'Replace draft',
+	replaceTitleCv: 'Replace the CV draft?',
+	replaceTitleLetter: 'Replace the letter draft?',
+	replaceCv: studioCopy('en').desk.regenerateCvReason,
+	replaceLetter: studioCopy('en').desk.regenerateLetterReason,
+	changeTitleCv: 'Change the CV model?',
+	changeTitleLetter: 'Change the letter model?',
+	changeCv: studioCopy('en').desk.changeCv,
+	changeLetter: studioCopy('en').desk.changeLetter,
+	rewrite: 'Rewrite',
+	rewriting: 'Rewriting…',
+	rewriteToolbar: studioCopy('en').pickers.rewrite,
+	selectionLabel: 'Selected passage',
+	selectionHint:
+		'Select a sentence or paragraph, then Rewrite for one grounded edit. The original stays if the model cannot ground the change.',
+	selectionPlaceholder: 'Select a sentence in the draft to rewrite it.'
+};
+
+const PT: TailorReviseCopy = {
+	generateEyebrow: studioCopy('pt').desk.generateEyebrow,
+	buildDrafts: studioCopy('pt').desk.buildDrafts,
+	generateLead: studioCopy('pt').desk.generateLead,
+	dualRow: studioCopy('pt').desk.dualRow,
+	cv: 'CV',
+	coverLetter: studioCopy('pt').desk.coverLetter,
+	draftReady: studioCopy('pt').desk.draftReady,
+	notGenerated: studioCopy('pt').desk.notGenerated,
+	browseTemplates: studioCopy('pt').desk.browseTemplates,
+	generating: studioCopy('pt').desk.generating,
+	generateCv: studioCopy('pt').desk.generateCv,
+	regenerateCv: studioCopy('pt').desk.regenerateCv,
+	generateLetter: studioCopy('pt').desk.generateLetter,
+	regenerateLetter: studioCopy('pt').desk.regenerateLetter,
+	cancel: studioCopy('pt').cancel,
+	issue: studioCopy('pt').issue,
+	guideTitle: 'O que cada ação faz',
+	guideGenerate:
+		'Gerar monta um rascunho novo a partir do perfil, dos fatos aprovados e do modelo.',
+	guideRegenerate:
+		'Gerar de novo substitui o rascunho atual. Pedimos confirmação antes de sobrescrever.',
+	guideCancel: 'Cancelar interrompe uma geração em curso. O rascunho anterior permanece.',
+	guideRewrite:
+		'Reescrever pede ao modelo uma edição fundamentada da frase selecionada. Não é um chat.',
+	replaceDraft: 'Substituir rascunho',
+	replaceTitleCv: 'Substituir o rascunho do CV?',
+	replaceTitleLetter: 'Substituir o rascunho da carta?',
+	replaceCv: studioCopy('pt').desk.regenerateCvReason,
+	replaceLetter: studioCopy('pt').desk.regenerateLetterReason,
+	changeTitleCv: 'Trocar o modelo de CV?',
+	changeTitleLetter: 'Trocar o modelo de carta?',
+	changeCv: studioCopy('pt').desk.changeCv,
+	changeLetter: studioCopy('pt').desk.changeLetter,
+	rewrite: 'Reescrever',
+	rewriting: 'Reescrevendo…',
+	rewriteToolbar: studioCopy('pt').pickers.rewrite,
+	selectionLabel: 'Trecho selecionado',
+	selectionHint:
+		'Selecione uma frase ou parágrafo e use Reescrever para uma edição fundamentada. O original permanece se o modelo não puder fundamentar a mudança.',
+	selectionPlaceholder: 'Selecione uma frase no rascunho para reescrevê-la.'
+};
+
+export function tailorReviseCopy(lang: TailorReviseLang): TailorReviseCopy {
+	return lang === 'pt' ? PT : EN;
+}
+
+export function tailorConfirmCopy(
+	kind: TailorConfirmKind,
+	lang: TailorReviseLang
+): { title: string; description: string; confirmLabel: string } {
+	const copy = tailorReviseCopy(lang);
+	switch (kind) {
+		case 'regenerate-cv':
+			return {
+				title: copy.replaceTitleCv,
+				description: copy.replaceCv,
+				confirmLabel: copy.replaceDraft
+			};
+		case 'regenerate-letter':
+			return {
+				title: copy.replaceTitleLetter,
+				description: copy.replaceLetter,
+				confirmLabel: copy.replaceDraft
+			};
+		case 'change-cv':
+			return {
+				title: copy.changeTitleCv,
+				description: copy.changeCv,
+				confirmLabel: copy.replaceDraft
+			};
+		case 'change-letter':
+			return {
+				title: copy.changeTitleLetter,
+				description: copy.changeLetter,
+				confirmLabel: copy.replaceDraft
+			};
+	}
+}
+
+/** Test-only catalog slices. Do not import from product routes. */
+export const TAILOR_REVISE_FIXTURES = {
+	cvTemplates: CURATED_TEMPLATES.slice(0, 2) as CvTemplate[],
+	letterTemplates: listLetterTemplates().slice(0, 2) as LetterTemplate[]
+};

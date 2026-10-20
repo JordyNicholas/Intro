@@ -141,8 +141,8 @@ describe('wait on the section that is waiting', () => {
 		expect(letterWait).toContain('d.generating');
 		expect(letterWait).not.toContain('<button');
 
-		expect(desk).toContain('onclick={cancelCv}');
-		expect(desk).toContain('onclick={cancelLetter}');
+		expect(desk).toContain('onCancelCv={cancelCv}');
+		expect(desk).toContain('onCancelLetter={cancelLetter}');
 		expect(desk).toContain('aria-busy={busyCv}');
 		expect(desk).toContain('aria-busy={busy}');
 		expect(desk).not.toContain('paper-sheet');

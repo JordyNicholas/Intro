@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import LetterEditor from './LetterEditor.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
+import { AXE_TAILOR_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
 import { studioCopy } from '$lib/ux/studio-copy';
+import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 
 describe('LetterEditor', () => {
 	it('puts the bilingual draft name on the TipTap contenteditable', async () => {
@@ -43,5 +46,39 @@ describe('LetterEditor', () => {
 		expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
 		expect(failing).toEqual([]);
 		expect(results.violations.some((row) => row.id === 'aria-input-field-name')).toBe(false);
+	});
+
+	it('exposes the bilingual rewrite Field and stays axe-clean at 414px', async () => {
+		const en = tailorReviseCopy('en');
+		const screen = await render(LetterEditor, {
+			html: '<p>Jane Doe platform draft for Acme Cloud.</p>',
+			ariaLabel: studioCopy('en').desk.letterDraft,
+			lang: 'en',
+			reviseEnabled: true,
+			onReviseSelection: vi.fn()
+		});
+		await expect.element(screen.getByRole('textbox', { name: en.selectionLabel })).toBeVisible();
+		await expect.element(screen.getByText(en.selectionHint)).toBeVisible();
+		screen.unmount();
+
+		const pt = tailorReviseCopy('pt');
+		await page.viewport(AXE_TAILOR_NARROW_VIEWPORT.width, AXE_TAILOR_NARROW_VIEWPORT.height);
+		const ptScreen = await render(LetterEditor, {
+			html: '<p>Jane Doe na plataforma da Acme Cloud.</p>',
+			ariaLabel: studioCopy('pt').desk.letterDraft,
+			lang: 'pt',
+			reviseFieldId: 'revise-selection-letter',
+			reviseEnabled: true,
+			onReviseSelection: vi.fn()
+		});
+		await expect.element(ptScreen.getByRole('textbox', { name: pt.selectionLabel })).toBeVisible();
+		await expect.element(ptScreen.getByText(pt.selectionHint)).toBeVisible();
+		const results = await axe.run(ptScreen.container);
+		const { failing } = partitionAxeViolations(results.violations, [], {
+			routeId: 'LetterEditor-414'
+		});
+		expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
+		expect(failing).toEqual([]);
+		await page.viewport(1280, 800);
 	});
 });

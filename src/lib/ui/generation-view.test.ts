@@ -64,14 +64,22 @@ describe('generation-view adapter', () => {
 		);
 		const html = renderSectionHtml(marked, 'pt');
 		expect(html).toContain('<mark');
-		expect(html).toContain('aria-describedby="claim-cv-summary-0"');
-		expect(html).toContain('id="claim-cv-summary-0"');
+		expect(html).toContain('aria-describedby="claim-cv-0-0"');
+		expect(html).toContain('id="claim-cv-0-0"');
 		expect(html).toContain(generationCopy('pt').unsupportedMark);
 		expect(html).toContain('<strong>platform reliability</strong>');
-		expect(renderSectionHtml(marked, 'en', 'letter')).toContain(
-			'aria-describedby="claim-letter-summary-0"'
+		expect(renderSectionHtml(marked, 'en', 'letter', 0)).toContain(
+			'aria-describedby="claim-letter-0-0"'
 		);
-		expect(claimKey(marked.claims[0]!, 0, 'sum mary', 'cv')).toBe('claim-cv-sum-mary-0');
+		expect(claimKey(marked.claims[0]!, 0, 0, 'cv')).toBe('claim-cv-0-0');
+		expect(claimKey(marked.claims[0]!, 0, 0, 'cv')).not.toBe(
+			claimKey(marked.claims[0]!, 0, 1, 'cv')
+		);
+		const spaced = { ...marked, id: 'a b' };
+		const dashed = { ...marked, id: 'a-b' };
+		expect(renderSectionHtml(spaced, 'en', 'cv', 0)).toContain('id="claim-cv-0-0"');
+		expect(renderSectionHtml(dashed, 'en', 'cv', 1)).toContain('id="claim-cv-1-0"');
+		expect(renderSectionHtml(spaced, 'en', 'cv', 0)).not.toContain('claim-cv-a-b');
 
 		const listed = GENERATION_FIXTURES.unsupportedList.sections[0];
 		expect(unsupportedWithoutSpan(listed.claims).map((claim) => claim.text)).toEqual([
@@ -108,13 +116,11 @@ describe('generation-view adapter', () => {
 
 	it('wires the adapter into the application result desk', () => {
 		expect(desk).toContain("from '$lib/ui/generation-view'");
-		expect(desk).toContain('GenerationView');
+		expect(desk).toContain('TailorReviseView');
 		expect(desk).toContain('signal: cvWait.signal');
 		expect(desk).toContain('signal: letterWait.signal');
-		expect(desk).toContain('onCancel={cancelCv}');
-		expect(desk).toContain('onCancel={cancelLetter}');
-		expect(desk).toContain('scope="cv"');
-		expect(desk).toContain('scope="letter"');
+		expect(desk).toContain('onCancelCv={cancelCv}');
+		expect(desk).toContain('onCancelLetter={cancelLetter}');
 		expect(desk).toContain('data.sections');
 		expect(desk).toContain('data.status');
 		expect(desk).toContain('data.stages');

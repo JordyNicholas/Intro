@@ -5,6 +5,9 @@ export const AXE_THEMES = ['light', 'dark'] as const satisfies readonly AxeTheme
 /** Narrow phone width used for the new-application wizard axe pass. */
 export const AXE_WIZARD_NARROW_VIEWPORT = { width: 414, height: 896 } as const;
 
+/** Same 414px pass for tailor / revise (component + GenerationView). */
+export const AXE_TAILOR_NARROW_VIEWPORT = AXE_WIZARD_NARROW_VIEWPORT;
+
 export const AXE_STORAGE_KEYS = {
 	theme: 'intro-theme-v1',
 	connection: 'intro-ai-connection-v1',

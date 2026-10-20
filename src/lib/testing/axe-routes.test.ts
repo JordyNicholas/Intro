@@ -9,6 +9,7 @@ import {
 	AXE_SAMPLE_CV_HTML,
 	AXE_SAMPLE_LETTER_HTML,
 	AXE_STORAGE_KEYS,
+	AXE_TAILOR_NARROW_VIEWPORT,
 	AXE_WIZARD_NARROW_VIEWPORT,
 	axeManualStudioDraftState,
 	axeManualStudioState
@@ -61,6 +62,11 @@ describe('Q-F0-4 axe route inventory', () => {
 	it('pins the wizard narrow axe viewport at 414px', () => {
 		expect(AXE_WIZARD_NARROW_VIEWPORT).toEqual({ width: 414, height: 896 });
 		expect(AXE_PAGE_ROUTES.some((route) => route.id === 'application-new')).toBe(true);
+	});
+
+	it('pins the tailor/revise narrow axe viewport at 414px', () => {
+		expect(AXE_TAILOR_NARROW_VIEWPORT).toEqual({ width: 414, height: 896 });
+		expect(AXE_PAGE_ROUTES.some((route) => route.id === 'application-desk')).toBe(true);
 	});
 
 	it('documents API handlers as excluded non-document surfaces', () => {

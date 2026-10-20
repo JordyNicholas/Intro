@@ -11,8 +11,7 @@
 	import { loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
-	import TemplatePicker from '$lib/components/cv/TemplatePicker.svelte';
-	import LetterTemplatePicker from '$lib/components/letter/LetterTemplatePicker.svelte';
+	import TailorReviseView from '$lib/components/TailorReviseView.svelte';
 	import {
 		DEFAULT_LETTER_TEMPLATE_ID,
 		getLetterTemplate,
@@ -34,7 +33,6 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
-	import GenerationView from '$lib/components/GenerationView.svelte';
 	import { runningView, viewFromOutcome, type GenerationViewModel } from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
@@ -45,6 +43,8 @@
 	type EditorProps = {
 		html: string;
 		ariaLabel: string;
+		lang?: 'en' | 'pt';
+		reviseFieldId?: string;
 		onChange?: (html: string) => void;
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
@@ -272,9 +272,6 @@
 	function setTemplate(id: string) {
 		if (!app) return;
 		if (id === app.templateId) return;
-		if (app.cvHtml && !confirmInterrupt(d.changeCv)) {
-			return;
-		}
 		persist({ ...app, templateId: id });
 		notice = app.cvHtml
 			? 'CV model updated. Regenerate the CV column to apply the new structure.'
@@ -284,9 +281,6 @@
 	function setLetterTemplate(id: string) {
 		if (!app) return;
 		if (id === (app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID)) return;
-		if (app.letterHtml && !confirmInterrupt(d.changeLetter)) {
-			return;
-		}
 		persist({ ...app, letterTemplateId: id });
 		savePreferredLetterTemplateId(id);
 		notice = app.letterHtml ? d.letterModelUpdated : null;
@@ -318,9 +312,6 @@
 		}
 		if (!app.outputs.includes('letter')) {
 			reportError('letter', copy.noLetter, letterGenerateButton);
-			return;
-		}
-		if (app.letterHtml && !confirmInterrupt(d.regenerateLetterReason)) {
 			return;
 		}
 		if (!reviewDone) {
@@ -409,9 +400,6 @@
 		}
 		if (!app.outputs.includes('cv')) {
 			reportError('cv', copy.noCv, cvGenerateButton);
-			return;
-		}
-		if (app.cvHtml && !confirmInterrupt(d.regenerateCvReason)) {
 			return;
 		}
 		if (!reviewDone) {
@@ -914,135 +902,36 @@
 
 				{#if advanced}
 					<div class="desk-panes__primary space-y-8">
-						<section
-							id="generate"
-							class="scroll-mt-24 space-y-6 border-t border-rule/70 pt-8"
-							aria-labelledby="generate-heading"
-						>
-							<div class="space-y-1">
-								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-									2 · Generate
-								</p>
-								<h2 id="generate-heading" tabindex="-1" class="font-display text-xl font-semibold">
-									Build drafts
-								</h2>
-								<p class="text-sm text-ink-muted">
-									Pick a model, then generate in {lang.toUpperCase()}.
-									{#if dualOutputs}
-										CV and letter share a row on a wide window after both drafts exist.
-									{/if}
-								</p>
-							</div>
-
-							<div class="space-y-6">
-								{#if showCv}
-									<div class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0">
-										<div class="flex flex-wrap items-baseline justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">CV</h3>
-											<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
-												{app.cvHtml ? 'Draft ready' : 'Not generated'}
-											</p>
-										</div>
-										<TemplatePicker
-											{templates}
-											selectedId={app.templateId ?? 'harvard-college'}
-											onSelect={setTemplate}
-											browseHref="/app/templates"
-											browseLabel="Browse templates"
-										/>
-										<button
-											type="button"
-											class="btn-primary"
-											bind:this={cvGenerateButton}
-											disabled={busyCv || !reviewDone}
-											onclick={generateCv}
-										>
-											{busyCv ? d.generating : app.cvHtml ? d.regenerateCv : d.generateCv}
-										</button>
-										{#if error && errorScope === 'cv'}
-											<p
-												id="action-error-cv"
-												tabindex="-1"
-												class="status-note"
-												data-tone="fail"
-												role="alert"
-											>
-												<span class="status-note__label">Issue</span>
-												{error}
-											</p>
-										{/if}
-										{#if busyCv && cvSlow}
-											<button type="button" class="btn-outline" onclick={cancelCv}
-												>{ui.cancel}</button
-											>
-										{/if}
-										{#if cvView}
-											<GenerationView
-												view={cvView}
-												scope="cv"
-												lang={studioLang.current}
-												onCancel={cancelCv}
-											/>
-										{/if}
-									</div>
-								{/if}
-
-								{#if showLetter}
-									<div
-										class="min-w-0 space-y-3 border-t border-rule/40 pt-4 lg:border-t-0 lg:pt-0 {showCv &&
-										!dualOutputs
-											? 'border-t border-rule/50 pt-6'
-											: ''}"
-									>
-										<div class="flex flex-wrap items-baseline justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">Cover letter</h3>
-											<p class="text-xs uppercase tracking-[0.1em] text-ink-muted">
-												{app.letterHtml ? 'Draft ready' : 'Not generated'}
-											</p>
-										</div>
-										<LetterTemplatePicker
-											templates={letterTemplates}
-											selectedId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
-											onSelect={setLetterTemplate}
-										/>
-										<button
-											type="button"
-											class="btn-primary"
-											bind:this={letterGenerateButton}
-											disabled={busy || !reviewDone}
-											onclick={generateLetter}
-										>
-											{busy ? d.generating : app.letterHtml ? d.regenerateLetter : d.generateLetter}
-										</button>
-										{#if error && errorScope === 'letter'}
-											<p
-												id="action-error-letter"
-												tabindex="-1"
-												class="status-note"
-												data-tone="fail"
-												role="alert"
-											>
-												<span class="status-note__label">Issue</span>
-												{error}
-											</p>
-										{/if}
-										{#if busy && letterSlow}
-											<button type="button" class="btn-outline" onclick={cancelLetter}
-												>{ui.cancel}</button
-											>
-										{/if}
-										{#if letterView}
-											<GenerationView
-												view={letterView}
-												scope="letter"
-												lang={studioLang.current}
-												onCancel={cancelLetter}
-											/>
-										{/if}
-									</div>
-								{/if}
-							</div>
-						</section>
+						<TailorReviseView
+							lang={studioLang.current}
+							documentLang={lang}
+							{showCv}
+							{showLetter}
+							{dualOutputs}
+							{reviewDone}
+							cvHtml={app.cvHtml}
+							letterHtml={app.letterHtml}
+							{cvView}
+							{letterView}
+							{busyCv}
+							busyLetter={busy}
+							{cvSlow}
+							{letterSlow}
+							{error}
+							{errorScope}
+							{templates}
+							{letterTemplates}
+							selectedTemplateId={app.templateId ?? 'harvard-college'}
+							selectedLetterTemplateId={app.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID}
+							bind:cvGenerateButton
+							bind:letterGenerateButton
+							onSelectTemplate={setTemplate}
+							onSelectLetterTemplate={setLetterTemplate}
+							onGenerateCv={generateCv}
+							onGenerateLetter={generateLetter}
+							onCancelCv={cancelCv}
+							onCancelLetter={cancelLetter}
+						/>
 
 						<section class="space-y-4 border-t border-rule/70 pt-8" aria-labelledby="edit-heading">
 							<div class="space-y-1">
@@ -1096,6 +985,8 @@
 												<LetterEditor
 													html={app.cvHtml}
 													ariaLabel={d.cvDraft}
+													lang={studioLang.current}
+													reviseFieldId="revise-selection-cv"
 													onChange={onCvChange}
 													{reviseEnabled}
 													onReviseSelection={reviseCvSelection}
@@ -1167,6 +1058,8 @@
 												<LetterEditor
 													html={app.letterHtml}
 													ariaLabel={d.letterDraft}
+													lang={studioLang.current}
+													reviseFieldId="revise-selection-letter"
 													onChange={onLetterChange}
 													{reviseEnabled}
 													onReviseSelection={reviseLetterSelection}

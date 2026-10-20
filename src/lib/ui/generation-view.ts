@@ -168,17 +168,14 @@ export function warningMessage(kind: GenerationWarningKind, lang: GenerationLang
 
 export type GenerationScope = 'cv' | 'letter';
 
-function safeToken(value: string): string {
-	return value.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
-}
-
+/** K6 — section index, not a slug of `section.id`, so "a b" and "a-b" cannot collide. */
 export function claimKey(
 	_claim: TailorClaim,
 	index: number,
-	sectionId: string,
+	sectionIndex: number,
 	scope: GenerationScope = 'cv'
 ): string {
-	return `claim-${scope}-${safeToken(sectionId)}-${index}`;
+	return `claim-${scope}-${sectionIndex}-${index}`;
 }
 
 export function stageDisplayState(stage: GenerationStage): GenerationStage['state'] | 'cancelled' {
@@ -252,13 +249,14 @@ export function inlineMarkdown(value: string): string {
 export function renderSectionHtml(
 	section: TailorSection,
 	lang: GenerationLang,
-	scope: GenerationScope = 'cv'
+	scope: GenerationScope = 'cv',
+	sectionIndex = 0
 ): string {
 	const copy = generationCopy(lang);
 	return markUnsupportedClaims(section.content, section.claims)
 		.map((part) => {
 			if (part.type === 'text') return inlineMarkdown(part.value);
-			const id = escapeHtml(claimKey(part.claim, part.index, section.id, scope));
+			const id = escapeHtml(claimKey(part.claim, part.index, sectionIndex, scope));
 			return (
 				`<mark class="generation-claim" tabindex="0" data-claim="${id}" ` +
 				`title="${escapeHtml(copy.unsupportedMark)}" aria-describedby="${id}">` +

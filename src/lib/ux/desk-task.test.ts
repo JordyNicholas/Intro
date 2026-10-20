@@ -42,13 +42,18 @@ describe('application desk tasks', () => {
 		expect(desk.slice(primaryAt - 40, primaryAt)).toContain('{#if advanced}');
 		const primary = between(desk, 'desk-panes__primary', 'ui.backToStudio');
 		expect(facts).toContain('{#if !advanced}');
-		expect(primary).toContain('id="action-error-cv"');
-		expect(primary).toContain('id="action-error-letter"');
-		expect(primary).toContain('id="generate-heading"');
+		expect(primary).toContain('TailorReviseView');
 		expect(primary).toContain('id="edit-heading"');
-		expect(primary).toContain('aria-labelledby="generate-heading"');
 		expect(primary).toContain('aria-labelledby="edit-heading"');
 		expect(facts).toContain('aria-labelledby="facts-heading"');
+		expect(read('src/lib/components/TailorReviseView.svelte')).toContain('id="action-error-cv"');
+		expect(read('src/lib/components/TailorReviseView.svelte')).toContain(
+			'id="action-error-letter"'
+		);
+		expect(read('src/lib/components/TailorReviseView.svelte')).toContain('id="generate-heading"');
+		expect(read('src/lib/components/TailorReviseView.svelte')).toContain(
+			'aria-labelledby="generate-heading"'
+		);
 	});
 
 	it('leaves the empty editor without a second Generate', () => {
