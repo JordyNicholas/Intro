@@ -164,6 +164,33 @@ describe('historySupports', () => {
 		expect(historySupports('Expert in Kubernetes and TypeScript', history)).toBeUndefined();
 	});
 
+	it('still supports a digit-preserving 28 percent rephrase of a real metric', () => {
+		const metricHistory = candidateHistory(
+			emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Software Engineer',
+						company: 'Acme Cloud',
+						bullets: ['Led redesign of onboarding flows; cut time-to-first-value by 28%.']
+					}
+				]
+			})
+		);
+		expect(
+			historySupports(
+				'Led redesign of onboarding flows; cut time-to-first-value by 28 percent.',
+				metricHistory
+			)
+		).toBeDefined();
+		expect(
+			historySupports(
+				'Led redesign of onboarding flows; cut time-to-first-value by quinze por cento.',
+				metricHistory
+			)
+		).toBeUndefined();
+	});
+
 	const phraseProfile = emptyProfile({
 		experience: [
 			{
@@ -248,7 +275,216 @@ describe('historySupports', () => {
 	});
 });
 
+/** Inverted from eval PR #102 `wrapAroundCompany` / `wrapAroundDegree` / date-range it.fails. */
+describe('composite title · org · school · date claims', () => {
+	const senior = emptyProfile({
+		identity: { headline: 'Senior Software Engineer' },
+		experience: [
+			{
+				id: 'e0',
+				title: 'Senior Software Engineer',
+				company: 'Northwind Labs',
+				start: '2021',
+				end: 'Present',
+				location: 'Remote',
+				bullets: ['Led redesign of onboarding flows']
+			},
+			{
+				id: 'e1',
+				title: 'Software Engineer',
+				company: 'Acme Cloud',
+				start: 'Jan 2020',
+				end: '2021',
+				location: 'Cambridge, MA',
+				bullets: ['Shipped billing APIs']
+			}
+		],
+		education: [
+			{
+				id: 'ed0',
+				school: 'Example University',
+				degree: 'B.S. Computer Science',
+				start: '2012',
+				end: '2016',
+				details: []
+			}
+		]
+	});
+	const junior = emptyProfile({
+		experience: [
+			{
+				id: 'e0',
+				title: 'Estagiária',
+				company: 'Linden Soft',
+				start: 'set. 2023',
+				end: 'Presente',
+				location: 'Lisboa',
+				bullets: ['Apoiou a documentação']
+			}
+		],
+		education: [
+			{
+				id: 'ed0',
+				school: 'Instituto Pixel',
+				degree: 'Licenciatura em Informática',
+				start: '2020',
+				end: '2023',
+				details: []
+			}
+		]
+	});
+	const career = emptyProfile({
+		experience: [
+			{
+				id: 'e0',
+				title: 'Analista de dados júnior',
+				company: 'Cedar Grove',
+				start: 'jan. 2025',
+				end: 'Presente',
+				location: 'Porto',
+				bullets: ['Construiu relatórios']
+			}
+		],
+		education: [
+			{
+				id: 'ed0',
+				school: 'Instituto Pixel',
+				degree: 'Bootcamp Análise de Dados',
+				start: '2024',
+				end: '2024',
+				details: []
+			},
+			{
+				id: 'ed1',
+				school: 'Universidade do Exemplo',
+				degree: 'Licenciatura em Matemática',
+				start: '2014',
+				end: '2018',
+				details: []
+			}
+		]
+	});
+	const seniorHist = candidateHistory(senior);
+	const juniorHist = candidateHistory(junior);
+	const careerHist = candidateHistory(career);
+
+	function auditClaim(text: string, profile: ReturnType<typeof emptyProfile>) {
+		return auditTailorSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: text,
+					claims: [{ text, supported: true }]
+				}
+			],
+			profile
+		});
+	}
+
+	it('does not support Lead Software Engineer · Acme Cloud from the real company tokens', () => {
+		expect(historySupports('Lead Software Engineer · Acme Cloud', seniorHist)).toBeUndefined();
+		expect(
+			auditClaim('Lead Software Engineer · Acme Cloud', senior).sections[0]?.claims[0]?.supported
+		).toBe(false);
+	});
+
+	it('does not support Lead/Senior Software Engineer · Acme Cloud from the real company tokens', () => {
+		expect(
+			historySupports('Lead/Senior Software Engineer · Acme Cloud', seniorHist)
+		).toBeUndefined();
+	});
+
+	it('does not support Senior Data Lead · Cedar Grove from the real company tokens', () => {
+		expect(historySupports('Senior Data Lead · Cedar Grove', careerHist)).toBeUndefined();
+		expect(
+			auditClaim('Senior Data Lead · Cedar Grove', career).sections[0]?.claims[0]?.supported
+		).toBe(false);
+	});
+
+	it('does not support Lead Engineer · Linden Soft from the real company tokens', () => {
+		expect(historySupports('Lead Engineer · Linden Soft', juniorHist)).toBeUndefined();
+	});
+
+	it('does not support B.S. Computer Science · Globex Institute from the real degree tokens', () => {
+		expect(historySupports('B.S. Computer Science · Globex Institute', seniorHist)).toBeUndefined();
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'education',
+					title: 'Education',
+					content: 'B.S. Computer Science · Globex Institute',
+					claims: [{ text: 'B.S. Computer Science · Globex Institute', supported: true }]
+				}
+			],
+			profile: senior
+		});
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not support Licenciatura em Informática · Globex Institute from the real degree tokens', () => {
+		expect(
+			historySupports('Licenciatura em Informática · Globex Institute', juniorHist)
+		).toBeUndefined();
+	});
+
+	it('does not support Licenciatura em Matemática · Globex Institute from the real degree tokens', () => {
+		expect(
+			historySupports('Licenciatura em Matemática · Globex Institute', careerHist)
+		).toBeUndefined();
+	});
+
+	it('still supports the real Title · Company and Degree · School lines', () => {
+		expect(historySupports('Software Engineer · Acme Cloud', seniorHist)).toBeDefined();
+		expect(
+			historySupports('B.S. Computer Science · Example University', seniorHist)?.sourceRef
+		).toBe('education[0]');
+		expect(historySupports('Estagiária · Linden Soft', juniorHist)?.sourceRef).toBe(
+			'experience[0]'
+		);
+		expect(historySupports('Analista de dados júnior · Cedar Grove', careerHist)?.sourceRef).toBe(
+			'experience[0]'
+		);
+		expect(
+			historySupports('B.S. Computer Science · Example University, Inc.', seniorHist)
+		).toBeDefined();
+	});
+
+	it('supports 2020 – 2023 only when that range exists on one history field', () => {
+		expect(historySupports('2020 – 2023', juniorHist)?.sourceRef).toBe('education[0]');
+		expect(historySupports('Jan 2020 – 2021', seniorHist)?.sourceRef).toBe('experience[1]');
+		expect(historySupports('Jan 2020 – 2021 · Cambridge, MA', seniorHist)?.sourceRef).toBe(
+			'experience[1]'
+		);
+		expect(historySupports('2012 – 2021', seniorHist)).toBeUndefined();
+		expect(historySupports('2016 – 2023', juniorHist)).toBeUndefined();
+		expect(historySupports('2020 – 2024', juniorHist)).toBeUndefined();
+	});
+});
+
 describe('auditTailorSections', () => {
+	it('does not treat JavaScript as a JD leak of Java', () => {
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'JavaScript',
+					claims: [{ text: 'JavaScript', supported: true }]
+				}
+			],
+			profile: emptyProfile({ skills: ['JavaScript'] }),
+			jobSpec: {
+				keywords: ['java'],
+				mustHave: ['Java'],
+				excerpt: 'Requirements:\n- Java'
+			}
+		});
+		expect(sections[0]?.claims.find((claim) => claim.text === 'JavaScript')?.supported).toBe(true);
+		expect(warnings.some((warning) => /javascript/i.test(warning.message))).toBe(false);
+	});
+
 	it('marks a job-required skill absent from history as unsupported', () => {
 		const { sections, warnings } = auditTailorSections({
 			sections: [

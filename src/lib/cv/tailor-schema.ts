@@ -164,6 +164,10 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 		pushField(entries, ref, item.company);
 		pushField(entries, ref, item.start);
 		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
+		pushField(entries, ref, item.location);
 		for (const bullet of item.bullets) pushField(entries, ref, bullet);
 	});
 	profile.education.forEach((item, i) => {
@@ -172,6 +176,9 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 		pushField(entries, ref, item.degree);
 		pushField(entries, ref, item.start);
 		pushField(entries, ref, item.end);
+		if (item.start?.trim() && item.end?.trim()) {
+			pushField(entries, ref, `${item.start.trim()} – ${item.end.trim()}`);
+		}
 		for (const detail of item.details) pushField(entries, ref, detail);
 	});
 	profile.skills.forEach((skill, i) => pushField(entries, `skills[${i}]`, skill));
@@ -222,18 +229,32 @@ function historyTokenSet(history: HistoryEntry[]): Set<string> {
 }
 
 /** Extra wrap words must be history tokens or glue; digits/years/metrics must be in history. */
+const ORG_SUFFIXES = new Set('inc ltd llc lda gmbh plc corp sa'.split(' '));
+const MEASURE_WORDS = new Set('percent percentage por cento pct'.split(' '));
+
 function wrapExtrasGrounded(claimTokens: readonly string[], history: HistoryEntry[]): boolean {
 	const licensed = historyTokenSet(history);
 	for (const token of claimTokens) {
 		if (licensed.has(token)) continue;
 		if (/\d/.test(token)) return false;
-		if (WRAP_STOPWORDS.has(token) || WRAP_VERBS.has(token)) continue;
+		if (
+			WRAP_STOPWORDS.has(token) ||
+			WRAP_VERBS.has(token) ||
+			ORG_SUFFIXES.has(token) ||
+			MEASURE_WORDS.has(token)
+		) {
+			continue;
+		}
 		return false;
 	}
 	return true;
 }
 
-export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
+function supportAtomic(
+	text: string,
+	history: HistoryEntry[],
+	allowShortWrap = false
+): HistoryEntry | undefined {
 	const claimTokens = historyTokens(text);
 	if (!claimTokens.length) return undefined;
 
@@ -245,13 +266,32 @@ export function historySupports(text: string, history: HistoryEntry[]): HistoryE
 	// Wrap extra wording only around a 2+ word history field in the same span.
 	// Leftovers must come from history or a short stopword/verb list; invented
 	// years, metrics, orgs, and tools cannot ride along on a real company/title.
-	if (claimTokens.join('').length < 24) return undefined;
+	if (!allowShortWrap && claimTokens.join('').length < 24) return undefined;
 	if (!wrapExtrasGrounded(claimTokens, history)) return undefined;
 	return history.find((entry) => {
 		const histTokens = historyTokens(entry.text);
 		if (histTokens.length < 2) return false;
 		return hasConsecutiveTokens(claimTokens, histTokens);
 	});
+}
+
+/** Title · company · school lines: every middot part must match on its own. */
+function middotParts(text: string): string[] {
+	if (!text.includes('·')) return [];
+	return text
+		.split('·')
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
+	const parts = middotParts(text);
+	if (parts.length >= 2) {
+		const matches = parts.map((part) => supportAtomic(part, history, true));
+		if (matches.some((match) => !match)) return undefined;
+		return matches[0];
+	}
+	return supportAtomic(text, history);
 }
 
 function splitSkillTokens(content: string): string[] {
@@ -288,7 +328,7 @@ function jdTerms(jobSpec: JobSpec | null | undefined): string[] {
 }
 
 function contentHasTerm(content: string, term: string): boolean {
-	return foldLower(content).includes(foldLower(term));
+	return hasConsecutiveTokens(historyTokens(content), historyTokens(term));
 }
 
 /**
