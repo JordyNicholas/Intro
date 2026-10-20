@@ -4,9 +4,15 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
-	import type { Application, ApplicationLang, CompanyFact } from '$lib/domain/application';
+	import type {
+		Application,
+		ApplicationJobSpec,
+		ApplicationLang,
+		CompanyFact
+	} from '$lib/domain/application';
 	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
+	import JobSpecView from '$lib/components/JobSpecView.svelte';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
@@ -255,6 +261,11 @@
 		persistDraft.cancel();
 		app = next;
 		saveApplication(next);
+	}
+
+	function saveJobSpec(jobSpec: ApplicationJobSpec) {
+		if (!app) return;
+		persist({ ...app, jobSpec });
 	}
 
 	function setFactStatus(id: string, status: CompanyFact['status']) {
@@ -760,6 +771,14 @@
 							Type the role here. A fetched posting does not lock the job title.
 						</span>
 					</label>
+					{#key app.id}
+						<JobSpecView
+							job={app.job}
+							jobSpec={app.jobSpec}
+							lang={studioLang.current}
+							onSave={saveJobSpec}
+						/>
+					{/key}
 					{#if !app.companyFacts.length}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
 							No facts yet. Drafts will use your profile and the job title.
