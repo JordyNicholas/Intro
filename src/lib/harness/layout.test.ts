@@ -19,7 +19,9 @@ import {
 	HARNESS_SECTION_GAP_PX,
 	HARNESS_TITLE_LINE_PX,
 	HARNESS_TITLE_SIZE_PX,
+	HARNESS_INTEGER_HEIGHT_CSS,
 	fractionalRectKeys,
+	installHarnessIntegerHeightCss,
 	isIntegerNumber,
 	overflowSides,
 	rectHasFraction,
@@ -68,7 +70,9 @@ describe('harness integer-px layout', () => {
 		expect(grid).not.toContain('minmax(16rem, 1fr)');
 		expect(grid).not.toMatch(/font-size:\s*[\d.]+rem/);
 		expect(grid).not.toMatch(/min-height:\s*[\d.]+rem/);
-		expect(grid).toContain('height:calc-size(auto,round(nearest,size,1px))');
+		expect(grid).not.toContain('{@html}');
+		expect(grid).toContain('installHarnessIntegerHeightCss');
+		expect(HARNESS_INTEGER_HEIGHT_CSS).toContain('height:calc-size(auto,round(nearest,size,1px))');
 		expect(page).toContain('height: 36px');
 		expect(page).toContain('margin: 0');
 	});
@@ -117,6 +121,22 @@ describe('harness integer-px layout', () => {
 		expect(spec).toContain('overflowTop');
 		expect(spec).toContain('data-harness-snap-corrections');
 		expect(spec).toContain("toBe('0')");
+	});
+
+	it('installs the integer-height CSS once', () => {
+		const appended: Array<{ dataset: Record<string, string>; textContent: string }> = [];
+		const style = { dataset: {} as Record<string, string>, textContent: '' };
+		const doc = {
+			querySelector: (sel: string) =>
+				sel === 'style[data-harness-integer-height]' && appended.length > 0 ? style : null,
+			createElement: () => style,
+			head: { appendChild: (el: typeof style) => appended.push(el) }
+		} as unknown as Document;
+		installHarnessIntegerHeightCss(doc);
+		installHarnessIntegerHeightCss(doc);
+		expect(appended).toHaveLength(1);
+		expect(style.dataset.harnessIntegerHeight).toBe('');
+		expect(style.textContent).toBe(HARNESS_INTEGER_HEIGHT_CSS);
 	});
 
 	it('records a snap correction on the element when the box has a fraction', () => {

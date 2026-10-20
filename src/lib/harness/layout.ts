@@ -69,6 +69,24 @@ export function unionSides(boxes: readonly SidesBox[]): SidesBox | null {
 	};
 }
 
+/**
+ * Unprocessed CSS: Svelte/lightningcss strips `round()` / `calc-size()` from
+ * component `<style>` (and `{@html}` trips svelte/no-at-html-tags).
+ */
+export const HARNESS_INTEGER_HEIGHT_CSS =
+	'.harness-section__cells{align-items:start}.harness-cell{height:calc-size(auto,round(nearest,size,1px))}';
+
+/** Inject the integer-height rule into `doc.head` once. No-op without a document. */
+export function installHarnessIntegerHeightCss(doc?: Document): void {
+	const target = doc ?? (typeof document === 'undefined' ? undefined : document);
+	if (!target) return;
+	if (target.querySelector('style[data-harness-integer-height]')) return;
+	const style = target.createElement('style');
+	style.dataset.harnessIntegerHeight = '';
+	style.textContent = HARNESS_INTEGER_HEIGHT_CSS;
+	target.head.appendChild(style);
+}
+
 /** Snap an element's used size/position to integer CSS pixels. Returns true if it wrote styles. */
 export function snapElementToIntegerRect(el: HTMLElement): boolean {
 	const before = el.getBoundingClientRect();

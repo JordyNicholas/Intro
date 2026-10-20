@@ -17,6 +17,7 @@
 		HARNESS_SECTION_GAP_PX,
 		HARNESS_TITLE_LINE_PX,
 		HARNESS_TITLE_SIZE_PX,
+		installHarnessIntegerHeightCss,
 		snapHarnessCellRects
 	} from './layout';
 	import {
@@ -51,6 +52,8 @@
 		`--harness-body-min-height:${HARNESS_BODY_MIN_HEIGHT_PX}px`
 	].join(';');
 
+	installHarnessIntegerHeightCss();
+
 	onMount(() => {
 		void document.fonts.ready.then(() => {
 			snapCorrections = snapHarnessCellRects(document);
@@ -58,11 +61,6 @@
 		});
 	});
 </script>
-
-<svelte:head>
-	<!-- Svelte/lightningcss strips CSS round(); keep it unprocessed. -->
-	{@html '<style data-harness-integer-height>.harness-section__cells{align-items:start}.harness-cell{height:calc-size(auto,round(nearest,size,1px))}</style>'}
-</svelte:head>
 
 <div
 	class="harness-grid"
@@ -130,6 +128,7 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, var(--harness-cell-width));
 		gap: var(--harness-cell-gap);
+		align-items: start;
 	}
 
 	.harness-cell {
