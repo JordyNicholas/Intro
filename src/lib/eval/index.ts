@@ -50,4 +50,5 @@ export {
 } from './checks';
 export { isCrossEntryMutator, mutatorCases } from './mutators';
 export { summarizeMetrics } from './metrics';
+export { collectK10Report, RECORDED_K10, summarizeK10 } from './k10';
 export { CLAIM_AUDIT_GAPS } from './gaps';

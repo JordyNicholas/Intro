@@ -12,5 +12,5 @@ export const CLAIM_AUDIT_GAPS = {
 	noLangCheck:
 		'#101 status.warnings has no lang_mismatch; wrong-language output is eval-only unless the eval heuristic runs.',
 	crossEntryB2d:
-		'#101 B2d: words from one job entry support claims about another entry (title modifier, bullet word, metric, or verb).'
+		'#101 B2d remainder: a Title · Org line still supports when each middot part matches a different job entry (Senior Software Engineer · Acme Cloud).'
 } as const;

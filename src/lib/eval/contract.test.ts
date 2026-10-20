@@ -25,7 +25,8 @@ import {
 } from './cassettes';
 import { EVAL_PAIRS, evalTailorInput, pairById } from './fixtures/pairs';
 import { buildEvalTailorPrompt } from './prompt';
-import { isCrossEntryMutator, mutatorCases } from './mutators';
+import { mutatorCases } from './mutators';
+import { collectK10Report, RECORDED_K10 } from './k10';
 import { summarizeMetrics } from './metrics';
 import type { CaseOutcome, FailureCassetteId, FailureExpectation } from './types';
 import { CROSS_ENTRY_MUTATOR_IDS } from './types';
@@ -194,7 +195,7 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 				expect(extra).toEqual([]);
 			};
 
-			if (isCrossEntryMutator(mutator.id)) {
+			if (mutator.id === 'cross_entry_title' && pair.historyId === 'senior-en') {
 				it.fails(
 					`${pair.id} / ${mutator.id} flags the mutation — ${CLAIM_AUDIT_GAPS.crossEntryB2d}`,
 					flagRun
@@ -250,18 +251,28 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 			}
 		}
 		const { perMutator, fabrication } = summarizeMetrics(collected);
-		const crossEntryIds = new Set<string>(CROSS_ENTRY_MUTATOR_IDS);
-		const baselineRows = perMutator.filter((row) => !crossEntryIds.has(row.mutator));
-		const crossEntryRows = perMutator.filter((row) => crossEntryIds.has(row.mutator));
+		const titleRow = perMutator.find((row) => row.mutator === 'cross_entry_title');
 		expect(perMutator).toHaveLength(7 + CROSS_ENTRY_MUTATOR_IDS.length);
 		expect(fabrication.targetUnflagged).toBe(0);
 		expect(fabrication.totalMutations).toBe(collected.length);
 		expect(fabrication.flagged + fabrication.unflagged).toBe(fabrication.totalMutations);
-		expect(baselineRows.every((row) => row.unflagged === 0)).toBe(true);
-		expect(crossEntryRows.every((row) => row.unflagged === row.mutations)).toBe(true);
-		expect(fabrication.unflagged).toBe(24);
-		expect(fabrication.flagged).toBe(63);
+		expect(
+			perMutator
+				.filter((row) => row.mutator !== 'cross_entry_title')
+				.every((row) => row.unflagged === 0)
+		).toBe(true);
+		expect(titleRow?.unflagged).toBe(3);
+		expect(fabrication.unflagged).toBe(3);
+		expect(fabrication.flagged).toBe(84);
 		expect(fabrication.totalMutations).toBe(87);
+	});
+
+	it('records K10 false-positive warnings per pair and in total', () => {
+		const report = collectK10Report();
+		expect(report.perPair).toHaveLength(EVAL_PAIRS.length);
+		expect(report.perPair.map((row) => row.pairId)).toEqual(EVAL_PAIRS.map((pair) => pair.id));
+		expect(report).toEqual(RECORDED_K10);
+		expect(report.total).toBe(22);
 	});
 
 	it('always-supported auditor makes the unflagged count > 0', () => {
