@@ -18,7 +18,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		body = await request.json();
 	} catch {
 		return Response.json(
-			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
+			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.', errorCode: 'invalid_json' },
 			{ status: 400 }
 		);
 	}
@@ -95,6 +95,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		latencyMs: Date.now() - started,
 		lang,
 		letterTemplateId: letter.templateId,
-		companyBriefing: letter.companyBriefing
+		companyBriefing: letter.companyBriefing,
+		errorCode: letter.errorCode,
+		trace: letter.trace
 	});
 };

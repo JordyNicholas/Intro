@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
+import type { GenerationErrorCode } from './generation-trace';
 import { reviseInPlace } from './revise';
 
 const job: JobTarget = {
@@ -160,5 +161,44 @@ describe('reviseInPlace', () => {
 		expect(result.via).toBe('unchanged');
 		expect(result.fallbackReason).toBe('ungrounded');
 		expect(result.text).toBe(original);
+	});
+
+	it('maps each provider error class to fallbackReason error and the matching errorCode', async () => {
+		const original = 'I enjoy building reliable systems at Acme Cloud.';
+		const cases: { error: unknown; errorCode: GenerationErrorCode }[] = [
+			{ error: Object.assign(new Error('x'), { code: 'timeout' }), errorCode: 'timeout' },
+			{ error: Object.assign(new Error('x'), { code: 'unauthorized' }), errorCode: 'unauthorized' },
+			{
+				error: Object.assign(new Error('x'), { code: 'model_not_found' }),
+				errorCode: 'model_not_found'
+			},
+			{ error: Object.assign(new Error('x'), { code: 'unreachable' }), errorCode: 'unreachable' },
+			{ error: Object.assign(new Error('x'), { code: 'invalid_json' }), errorCode: 'invalid_json' },
+			{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }), errorCode: 'aborted' },
+			{ error: Object.assign(new Error('429'), { status: 429 }), errorCode: 'rate_limited' },
+			{ error: new Error('x'), errorCode: 'unknown' }
+		];
+		for (const { error, errorCode } of cases) {
+			const result = await reviseInPlace(
+				{
+					profile,
+					job,
+					approvedFacts: facts,
+					lang: 'en',
+					documentKind: 'letter',
+					selectedText: original
+				},
+				{
+					id: 'noop',
+					async completeJson<T>(): Promise<T> {
+						throw error;
+					}
+				}
+			);
+			expect(result.via).toBe('unchanged');
+			expect(result.fallbackReason).toBe('error');
+			expect(result.errorCode).toBe(errorCode);
+			expect(result.text).toBe(original);
+		}
 	});
 });

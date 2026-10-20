@@ -3,6 +3,11 @@ import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/applic
 import type { Profile } from '$lib/domain/profile';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
+	errorCodeFrom,
+	type GenerationErrorCode,
+	type GenerationTrace
+} from '$lib/ai/generation-trace';
+import {
 	allowlistFromProfileJobFacts,
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
@@ -28,6 +33,8 @@ export type ReviseInPlaceResult = {
 	text: string;
 	via: 'llm' | 'unchanged';
 	fallbackReason?: TailorFallbackReason;
+	errorCode?: GenerationErrorCode;
+	trace?: GenerationTrace;
 };
 
 /**
@@ -54,13 +61,16 @@ export async function reviseInPlace(
 	if (input.companyBriefing?.summary) claims.push(input.companyBriefing.summary);
 	claims.push(...(input.companyBriefing?.themes ?? []));
 
+	const startedAt = Date.now();
+	let promptVersion: string | undefined;
+	let promptHash: string | undefined;
 	try {
 		const instructionKind = input.documentKind === 'cv' ? 'cv' : 'letter';
 		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
 		const instruction = resolveInstruction(instructionKind, instructionId);
 		const jobSpec = buildJobSpec(input.job);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
-		const { messages, schema } = buildPrompt('revise_in_place', {
+		const built = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
 			selectedText: selected,
@@ -82,23 +92,82 @@ export async function reviseInPlace(
 				: undefined,
 			allowlist: claims
 		});
+		promptVersion = built.version;
+		promptHash = built.hash;
 
 		const result = await provider.completeJson<{ text?: string }>({
-			messages,
-			schema,
+			messages: built.messages,
+			schema: built.schema,
 			timeoutMs: 45_000
 		});
 
+		const latencyMs = Math.max(0, Date.now() - startedAt);
 		const rewritten = (result.text ?? '').trim();
 		if (rewritten.length < 12) {
-			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
+			return {
+				text: input.selectedText,
+				via: 'unchanged',
+				fallbackReason: 'incomplete',
+				trace: {
+					step: 'revise_in_place',
+					promptVersion: built.version,
+					promptHash: built.hash,
+					providerId: provider.id,
+					latencyMs,
+					via: 'unchanged',
+					fallbackReason: 'incomplete'
+				}
+			};
 		}
 		if (!textLooksGrounded(rewritten, claims, vocab)) {
-			return { text: input.selectedText, via: 'unchanged', fallbackReason: 'ungrounded' };
+			return {
+				text: input.selectedText,
+				via: 'unchanged',
+				fallbackReason: 'ungrounded',
+				trace: {
+					step: 'revise_in_place',
+					promptVersion: built.version,
+					promptHash: built.hash,
+					providerId: provider.id,
+					latencyMs,
+					via: 'unchanged',
+					fallbackReason: 'ungrounded'
+				}
+			};
 		}
 
-		return { text: rewritten, via: 'llm' };
-	} catch {
-		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'error' };
+		return {
+			text: rewritten,
+			via: 'llm',
+			trace: {
+				step: 'revise_in_place',
+				promptVersion: built.version,
+				promptHash: built.hash,
+				providerId: provider.id,
+				latencyMs,
+				via: 'llm'
+			}
+		};
+	} catch (err) {
+		const errorCode = errorCodeFrom(err);
+		return {
+			text: input.selectedText,
+			via: 'unchanged',
+			fallbackReason: 'error',
+			errorCode,
+			trace:
+				promptVersion && promptHash
+					? {
+							step: 'revise_in_place',
+							promptVersion,
+							promptHash,
+							providerId: provider.id,
+							latencyMs: Math.max(0, Date.now() - startedAt),
+							via: 'unchanged',
+							fallbackReason: 'error',
+							errorCode
+						}
+					: undefined
+		};
 	}
 }

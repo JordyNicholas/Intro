@@ -4,6 +4,7 @@ import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { createApplication } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { resolveProvider } from '$lib/ai/registry';
+import { hashPrompt } from '$lib/ai/prompts/hash';
 import { buildLetterDeterministic } from '$lib/letter/build';
 import { POST } from './+server';
 
@@ -65,6 +66,25 @@ function providerReturning(payload: unknown): LlmProvider {
 			return payload as T;
 		}
 	};
+}
+
+function providerThrowing(
+	error: unknown,
+	sink?: { messages?: CompleteJsonInput['messages'] }
+): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(req: CompleteJsonInput): Promise<T> {
+			if (sink) sink.messages = req.messages;
+			throw error;
+		}
+	};
+}
+
+function promptHashFromMessages(messages: CompleteJsonInput['messages'] | undefined): string {
+	const system = messages?.find((m) => m.role === 'system')?.content ?? '';
+	const user = messages?.find((m) => m.role === 'user')?.content ?? '';
+	return hashPrompt(system, user);
 }
 
 function applicationWith(overrides: {
@@ -172,8 +192,14 @@ describe('POST /api/generate/letter', () => {
 			connection: readyConnection()
 		});
 		expect(status).toBe(200);
-		expect(json).toMatchObject({ ok: true, via: 'llm' });
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'llm',
+			companyBriefing: briefing
+		});
 		expect(json.fallbackReason).toBeUndefined();
+		expect(json.html).toEqual(expect.any(String));
+		expect(String(json.html).length).toBeGreaterThan(0);
 		expect(vi.mocked(resolveProvider)).toHaveBeenCalledOnce();
 	});
 
@@ -204,7 +230,69 @@ describe('POST /api/generate/letter', () => {
 			connection: readyConnection()
 		});
 		expect(status).toBe(200);
-		expect(json.ok).toBe(true);
+		expect(json).toMatchObject({ ok: true, via: 'llm' });
+		expect(json.html).toEqual(expect.any(String));
+		expect(String(json.html).length).toBeGreaterThan(0);
+		expect(vi.mocked(resolveProvider)).toHaveBeenCalledWith(
+			expect.objectContaining({ apiKey: TEST_API_KEY })
+		);
+		expect(json).not.toHaveProperty('connection');
+		expect(json).not.toHaveProperty('apiKey');
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns errorCode timeout and a trace whose promptHash matches buildPrompt', async () => {
+		const sink: { messages?: CompleteJsonInput['messages'] } = {};
+		vi.mocked(resolveProvider).mockReturnValue(
+			providerThrowing(Object.assign(new Error('x'), { code: 'timeout' }), sink)
+		);
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'error',
+			errorCode: 'timeout'
+		});
+		expect(json.html).toEqual(expect.any(String));
+		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
+		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
+		expect(json.trace.promptHash).toMatch(/^[0-9a-f]+$/);
+		expect(JSON.stringify(json.trace)).not.toContain(TEST_API_KEY);
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns errorCode unauthorized with a secret-free trace', async () => {
+		const sink: { messages?: CompleteJsonInput['messages'] } = {};
+		vi.mocked(resolveProvider).mockReturnValue(
+			providerThrowing(Object.assign(new Error('x'), { code: 'unauthorized' }), sink)
+		);
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json.errorCode).toBe('unauthorized');
+		expect(json.fallbackReason).toBe('error');
+		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
+		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
+		expect(JSON.stringify(json.trace)).not.toContain(TEST_API_KEY);
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns errorCode invalid_json when the body is not JSON', async () => {
+		const { status, json } = await postLetter('not-json{');
+		expect(status).toBe(400);
+		expect(json).toMatchObject({
+			ok: false,
+			code: 'invalid_json',
+			errorCode: 'invalid_json'
+		});
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 	});
 });
