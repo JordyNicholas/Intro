@@ -103,6 +103,7 @@
 
 	let fieldError = $state<string | null>(null);
 	let leaveOpen = $state(false);
+	let leaveButton = $state<HTMLButtonElement | null>(null);
 
 	function clearFieldError() {
 		fieldError = null;
@@ -220,7 +221,9 @@
 				<Button variant="filled" bind:buttonEl={actionButton} disabled={busy} onclick={goNextJob}>
 					{busy ? t.fetching : copy.next}
 				</Button>
-				<Button variant="outlined" onclick={requestLeave}>{copy.cancel}</Button>
+				<Button variant="outlined" bind:buttonEl={leaveButton} onclick={requestLeave}
+					>{copy.cancel}</Button
+				>
 				{#if busy && stepSlow}
 					<Button variant="outlined" onclick={cancelStep}>{t.stopFetch}</Button>
 				{/if}
@@ -335,11 +338,17 @@
 				</div>
 			</div>
 
-			<div id={WIZARD_FIELD.outputs} class="flex flex-wrap gap-3" tabindex="-1">
+			<div
+				id={WIZARD_FIELD.outputs}
+				class="flex flex-wrap gap-3"
+				tabindex="-1"
+				aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
+			>
 				{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
 					<button
 						type="button"
 						class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
+						aria-pressed={outputs.includes(opt.id)}
 						onclick={() => toggleOutput(opt.id)}
 					>
 						{opt.label}
@@ -347,7 +356,7 @@
 				{/each}
 			</div>
 			{#if fieldError}
-				<p class="m3-field__error" role="alert">{fieldError}</p>
+				<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
 			{/if}
 
 			{#if outputs.includes('letter')}
@@ -390,6 +399,7 @@
 
 <Dialog
 	bind:open={leaveOpen}
+	restoreEl={leaveButton}
 	title={t.unfinished}
 	description={copy.leaveProgress}
 	confirmLabel={copy.continue}

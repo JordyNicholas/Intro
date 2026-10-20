@@ -8,6 +8,7 @@
 		description,
 		confirmLabel,
 		cancelLabel,
+		restoreEl = null,
 		onConfirm
 	}: {
 		open?: boolean;
@@ -15,20 +16,57 @@
 		description: string;
 		confirmLabel: string;
 		cancelLabel: string;
+		restoreEl?: HTMLElement | null;
 		onConfirm: () => void;
 	} = $props();
 
+	let opener: HTMLElement | null = null;
+	let confirming = false;
+
+	function rememberOpener() {
+		if (restoreEl) {
+			opener = restoreEl;
+			return;
+		}
+		const active = document.activeElement;
+		if (active instanceof HTMLElement && !active.closest('[role="dialog"]')) {
+			opener = active;
+		}
+	}
+
+	$effect(() => {
+		if (open) rememberOpener();
+	});
+
+	function restoreOpener() {
+		const target = opener;
+		queueMicrotask(() => {
+			if (target?.isConnected) target.focus();
+		});
+	}
+
 	function confirm() {
+		confirming = true;
 		open = false;
 		onConfirm();
 	}
 
 	function dismiss() {
 		open = false;
+		restoreOpener();
+	}
+
+	function onOpenChange(next: boolean) {
+		if (next) return;
+		if (confirming) {
+			confirming = false;
+			return;
+		}
+		restoreOpener();
 	}
 </script>
 
-<BitsDialog.Root bind:open>
+<BitsDialog.Root bind:open {onOpenChange}>
 	<BitsDialog.Portal>
 		<BitsDialog.Overlay class="m3-dialog__overlay" />
 		<BitsDialog.Content class="m3-dialog__content">

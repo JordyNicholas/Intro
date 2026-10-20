@@ -133,10 +133,35 @@ describe('ApplicationWizard steps', () => {
 		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
 			'Outputs'
 		);
+		expect(
+			screen.getByRole('button', { name: 'Cover letter' }).element().getAttribute('aria-pressed')
+		).toBe('true');
+		expect(screen.getByRole('button', { name: 'CV' }).element().getAttribute('aria-pressed')).toBe(
+			'false'
+		);
 		await expect.element(screen.getByRole('button', { name: 'Back' })).toBeVisible();
 		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
 		expect(create).toHaveBeenCalledOnce();
 		await expectAxeClean(screen.container, 'wizard-outputs');
+	});
+
+	it('outputs step describes the empty-output error', async () => {
+		const create = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			outputs: [],
+			job: emptyJobTarget({
+				companyName: 'Acme Cloud',
+				jobTitle: 'Platform Engineer',
+				rawText: 'Acme Cloud is hiring a Platform Engineer.'
+			}),
+			create
+		});
+		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
+		expect(create).not.toHaveBeenCalled();
+		const group = screen.container.querySelector('#wizard-field-outputs');
+		expect(group?.getAttribute('aria-describedby')).toBe('wizard-field-outputs-error');
+		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
 	});
 
 	it('opens the M3 dialog instead of window.confirm when leaving with progress', async () => {
@@ -155,5 +180,33 @@ describe('ApplicationWizard steps', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Continue' }));
 		expect(leave).toHaveBeenCalledOnce();
 		confirmSpy.mockRestore();
+	});
+
+	it('dialog Cancel and Escape do not leave and restore focus', async () => {
+		const leave = vi.fn();
+		const screen = await mount({
+			jobUrl: 'https://example.com/jobs/platform',
+			leave
+		});
+		const cancel = screen.getByRole('button', { name: 'Cancel' });
+		await userEvent.click(cancel);
+		const dialog = page.getByRole('dialog', {
+			name: studioCopy('en').wizard.unfinished
+		});
+		await expect.element(dialog).toBeVisible();
+
+		await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Cancel' }));
+		await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
+		expect(leave).not.toHaveBeenCalled();
+		await expect.element(cancel).toHaveFocus();
+
+		await userEvent.click(cancel);
+		await expect
+			.element(page.getByRole('dialog', { name: studioCopy('en').wizard.unfinished }))
+			.toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
+		expect(leave).not.toHaveBeenCalled();
+		await expect.element(cancel).toHaveFocus();
 	});
 });
