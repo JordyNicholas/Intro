@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, '../../..');
  * linhas). Em CSS, `element` é o seletor (ex.: `.row`), não a tag.
  * Uma entrada libera UMA ocorrência; dois <hr> iguais na mesma linha pedem
  * duas entradas. Arquivo inexistente ou fora do conjunto varrido é órfã (M1).
- * Hoje o CSS gerado não é importado: lista vazia; o teste deve passar.
+ * Allowlist vazia: o app ainda não usa outline-variant (aliases usam outline).
  */
 const DECORATIVE_ALLOWLIST: ReadonlyArray<{
 	file: string;
@@ -23,7 +23,7 @@ const DECORATIVE_ALLOWLIST: ReadonlyArray<{
 	token: string;
 	reason: string;
 }> = [
-	// Nenhum uso no app ainda (CSS gerado não importado). Exemplo futuro:
+	// Nenhum uso de outline-variant no app ainda. Exemplo futuro:
 	// {
 	// 	file: 'src/routes/app/+page.svelte',
 	// 	element: 'section',
@@ -980,7 +980,7 @@ describe('T1 falsos negativos (positivo falha, negativo passa)', () => {
 });
 
 describe('T1 ThemeToggle (--rule hoje vs U-F2-2)', () => {
-	it('não aponta ThemeToggle hoje: --rule ainda é hex, não outline-variant', () => {
+	it('não aponta ThemeToggle: --rule mapeia outline, não outline-variant', () => {
 		const file = join(root, 'src/lib/components/studio/ThemeToggle.svelte');
 		const hits = scanSource(
 			readFileSync(file, 'utf8'),
@@ -989,7 +989,7 @@ describe('T1 ThemeToggle (--rule hoje vs U-F2-2)', () => {
 		);
 		expect(hits).toEqual([]);
 		const css = readFileSync(join(root, 'src/app.css'), 'utf8');
-		expect(css).toMatch(/--rule:\s*#[0-9a-fA-F]{6}/);
+		expect(css).toMatch(/--rule:\s*var\(--md-sys-color-outline\)/);
 		expect(css).not.toMatch(/--rule:\s*var\(--md-sys-color-outline-variant\)/);
 	});
 });

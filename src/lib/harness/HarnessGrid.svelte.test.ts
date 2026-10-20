@@ -27,8 +27,10 @@ describe('HarnessGrid', () => {
 		const dark = screen.container.querySelector(
 			`[${HARNESS_DATA_ATTRS.cell}="theme-toggle--default--dark"]`
 		);
-		expect(light?.getAttribute('style')).toContain('--canvas: #f3efe6');
-		expect(dark?.getAttribute('style')).toContain('--canvas: #12161c');
+		expect(light?.getAttribute('style')).toContain('--canvas: var(--md-sys-color-surface)');
+		expect(dark?.getAttribute('style')).toContain('--canvas: var(--md-sys-color-surface)');
+		expect(dark?.getAttribute('data-theme')).toBe('dark');
+		expect(light?.getAttribute('data-theme')).toBe('light');
 		expect(light?.querySelector('.theme-toggle')?.getAttribute('aria-label')).toMatch(
 			/Theme: Light/
 		);
@@ -61,6 +63,11 @@ describe('HarnessGrid', () => {
 				.querySelector('[data-harness-cell="sample-cv-dialog--empty--light"]')
 				?.getAttribute('data-harness-span')
 		).toBeNull();
+
+		document.documentElement.dataset.theme = 'light';
+		document.documentElement.style.colorScheme = 'light';
+		document.body.style.background = 'var(--canvas)';
+		document.body.style.color = 'var(--ink)';
 
 		const results = await axe.run(screen.container);
 		const { failing, orphanSelectors } = partitionAxeViolations(

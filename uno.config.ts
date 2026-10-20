@@ -1,6 +1,9 @@
 import { defineConfig, presetUno, presetIcons, transformerDirectives } from 'unocss';
 
 export default defineConfig({
+	content: {
+		filesystem: ['src/**/*.svelte']
+	},
 	presets: [presetUno(), presetIcons({ scale: 1.1 })],
 	transformers: [transformerDirectives()],
 	theme: {
@@ -19,7 +22,7 @@ export default defineConfig({
 		fontFamily: {
 			display: 'var(--font-display)',
 			serif: 'var(--font-serif)',
-			sans: 'var(--font-serif)'
+			sans: 'var(--font-sans)'
 		},
 		borderRadius: {
 			md: '2px'

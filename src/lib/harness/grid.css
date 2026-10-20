@@ -83,7 +83,7 @@
 }
 
 .harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {
-	height: 892px;
+	height: 964px;
 	isolation: isolate;
 	min-height: 0;
 	overflow: visible;

@@ -1,4 +1,7 @@
 import 'vitest-browser-svelte';
+import '@fontsource-variable/roboto-flex';
+import '$lib/theme/m3-tokens.generated.css';
+import 'virtual:uno.css';
 import '../../app.css';
 import { beforeEach } from 'vitest';
 

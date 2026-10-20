@@ -35,6 +35,7 @@
 						hidden={!visible.has(cell.theme)}
 						style={harnessThemeStyle(appCss, cell.theme)}
 						id="harness-{cell.id}"
+						data-theme={cell.theme === 'dark' ? 'dark' : 'light'}
 						data-harness-cell={cell.id}
 						data-harness-component={cell.component}
 						data-harness-state={cell.state}

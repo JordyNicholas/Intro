@@ -1,46 +1,92 @@
 :root {
-	/* Ink-on-vellum — document desk, not SaaS chrome. Roles name the job; hex stays. */
-	--canvas: #f3efe6; /* Page background. Stays the desk, not a new surface ramp. */
-	--canvas-muted: #e8e2d6;
-	--surface: #faf7f1; /* Surface for the header, fields, and work areas. */
-	--ink: #1a2330; /* On-surface. */
-	--ink-muted: #5a6574; /* On-surface variant. */
-	--accent: #1e4d6b; /* Primary. The one high-emphasis action. */
-	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
-	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
-	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
-	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
-	--on-accent: #f3efe6; /* On-primary. */
-	/* Soft washes: hex sRGB (Safari 16.0; color-mix em custom property não cascateia) */
-	--danger-wash: #f0e5df;
-	--caution-wash: #e9e2d9;
-	--ok-wash: #e0e3e1;
-	--backdrop: #1a233073; /* Ink 45% — Safari 16.0 (color-mix em custom property não cascateia) */
+	/* Seed #1e4d6b. Aliases → generated --md-sys-color-* (U-F2-2). */
+	--intro-caution: var(--md-sys-color-tertiary);
+	--intro-caution-container: var(--md-sys-color-tertiary-container);
+	--canvas: var(--md-sys-color-surface);
+	--canvas-muted: var(--md-sys-color-surface-container-low);
+	--surface: var(--md-sys-color-surface-container);
+	--ink: var(--md-sys-color-on-surface);
+	--ink-muted: var(--md-sys-color-on-surface-variant);
+	--accent: var(--md-sys-color-primary);
+	--accent-soft: var(--md-sys-color-primary-container);
+	--rule: var(--md-sys-color-outline);
+	--danger: var(--md-sys-color-error);
+	--caution: var(--intro-caution);
+	--on-accent: var(--md-sys-color-on-primary);
+	--danger-wash: var(--md-sys-color-error-container);
+	--caution-wash: var(--intro-caution-container);
+	--ok-wash: var(--md-sys-color-secondary-container);
+	--backdrop: #181c2073;
 
-	--font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
-	--font-display: var(--font-serif);
-	/* Kept for rare monospace-like UI labels if needed; body is serif */
-	--font-sans: var(--font-serif);
+	--font-sans: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
+	--font-serif: var(--font-sans);
+	--font-display: var(--font-sans);
+
+	--md-sys-typescale-display-large-size: 3.5625rem;
+	--md-sys-typescale-display-large-line-height: 4rem;
+	--md-sys-typescale-display-large-tracking: -0.015625rem;
+	--md-sys-typescale-display-large-weight: 400;
+	--md-sys-typescale-display-medium-size: 2.8125rem;
+	--md-sys-typescale-display-medium-line-height: 3.25rem;
+	--md-sys-typescale-display-medium-tracking: 0;
+	--md-sys-typescale-display-medium-weight: 400;
+	--md-sys-typescale-display-small-size: 2.25rem;
+	--md-sys-typescale-display-small-line-height: 2.75rem;
+	--md-sys-typescale-display-small-tracking: 0;
+	--md-sys-typescale-display-small-weight: 400;
+	--md-sys-typescale-headline-large-size: 2rem;
+	--md-sys-typescale-headline-large-line-height: 2.5rem;
+	--md-sys-typescale-headline-large-tracking: 0;
+	--md-sys-typescale-headline-large-weight: 400;
+	--md-sys-typescale-headline-medium-size: 1.75rem;
+	--md-sys-typescale-headline-medium-line-height: 2.25rem;
+	--md-sys-typescale-headline-medium-tracking: 0;
+	--md-sys-typescale-headline-medium-weight: 400;
+	--md-sys-typescale-headline-small-size: 1.5rem;
+	--md-sys-typescale-headline-small-line-height: 2rem;
+	--md-sys-typescale-headline-small-tracking: 0;
+	--md-sys-typescale-headline-small-weight: 400;
+	--md-sys-typescale-title-large-size: 1.375rem;
+	--md-sys-typescale-title-large-line-height: 1.75rem;
+	--md-sys-typescale-title-large-tracking: 0;
+	--md-sys-typescale-title-large-weight: 400;
+	--md-sys-typescale-title-medium-size: 1rem;
+	--md-sys-typescale-title-medium-line-height: 1.5rem;
+	--md-sys-typescale-title-medium-tracking: 0.009375rem;
+	--md-sys-typescale-title-medium-weight: 500;
+	--md-sys-typescale-title-small-size: 0.875rem;
+	--md-sys-typescale-title-small-line-height: 1.25rem;
+	--md-sys-typescale-title-small-tracking: 0.00625rem;
+	--md-sys-typescale-title-small-weight: 500;
+	--md-sys-typescale-body-large-size: 1rem;
+	--md-sys-typescale-body-large-line-height: 1.5rem;
+	--md-sys-typescale-body-large-tracking: 0.03125rem;
+	--md-sys-typescale-body-large-weight: 400;
+	--md-sys-typescale-body-medium-size: 0.875rem;
+	--md-sys-typescale-body-medium-line-height: 1.25rem;
+	--md-sys-typescale-body-medium-tracking: 0.015625rem;
+	--md-sys-typescale-body-medium-weight: 400;
+	--md-sys-typescale-body-small-size: 0.75rem;
+	--md-sys-typescale-body-small-line-height: 1rem;
+	--md-sys-typescale-body-small-tracking: 0.025rem;
+	--md-sys-typescale-body-small-weight: 400;
+	--md-sys-typescale-label-large-size: 0.875rem;
+	--md-sys-typescale-label-large-line-height: 1.25rem;
+	--md-sys-typescale-label-large-tracking: 0.00625rem;
+	--md-sys-typescale-label-large-weight: 500;
+	--md-sys-typescale-label-medium-size: 0.75rem;
+	--md-sys-typescale-label-medium-line-height: 1rem;
+	--md-sys-typescale-label-medium-tracking: 0.03125rem;
+	--md-sys-typescale-label-medium-weight: 500;
+	--md-sys-typescale-label-small-size: 0.6875rem;
+	--md-sys-typescale-label-small-line-height: 1rem;
+	--md-sys-typescale-label-small-tracking: 0.03125rem;
+	--md-sys-typescale-label-small-weight: 500;
 	color-scheme: light;
 }
 
-/* Night desk — same metaphor, lamp-lit slate; no purple SaaS chrome */
 :root[data-theme='dark'] {
-	--canvas: #12161c; /* Page background. Stays the desk, not a new surface ramp. */
-	--canvas-muted: #1a2028;
-	--surface: #1c232c; /* Surface for the header, fields, and work areas. */
-	--ink: #e8e4dc; /* On-surface. */
-	--ink-muted: #9aa3b0; /* On-surface variant. */
-	--accent: #7eb0cc; /* Primary. The one high-emphasis action. */
-	--accent-soft: #2a4558; /* A wash. Not a focus ring and not the only edge of a control. */
-	--rule: #3a424e; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
-	--danger: #d07070; /* Error. Text and icons on the surface. No error-container fill. */
-	--caution: #d2b48c; /* Warm ink for a caution. Not a traffic-light amber. */
-	--on-accent: #12161c; /* On-primary. */
-	--danger-wash: #352e36;
-	--caution-wash: #393a3b;
-	--ok-wash: #2a3742;
-	--backdrop: #e8e4dc73;
+	--backdrop: #e0e3e873;
 	color-scheme: dark;
 }
 
@@ -50,20 +96,20 @@
  */
 .paper-sheet {
 	font-family: 'Times New Roman', Times, Georgia, serif;
-	--canvas: #f3efe6; /* Page background. Stays the desk, not a new surface ramp. */
-	--canvas-muted: #e8e2d6;
-	--surface: #faf7f1; /* Surface for the header, fields, and work areas. */
-	--ink: #1a2330; /* On-surface. */
-	--ink-muted: #5a6574; /* On-surface variant. */
-	--accent: #1e4d6b; /* Primary. The one high-emphasis action. */
-	--accent-soft: #c5d7e4; /* A wash. Not a focus ring and not the only edge of a control. */
-	--rule: #cfc6b6; /* Outline variant: decorative dividers, and only where something else already carries the meaning. */
-	--danger: #8b2e2e; /* Error. Text and icons on the surface. No error-container fill. */
-	--caution: #6e4b2a; /* Warm ink for a caution. Not a traffic-light amber. */
-	--on-accent: #f3efe6; /* On-primary. */
-	--danger-wash: #f0e5df;
-	--caution-wash: #e9e2d9;
-	--ok-wash: #e0e3e1;
+	--canvas: var(--intro-paper-canvas);
+	--canvas-muted: var(--intro-paper-canvas-muted);
+	--surface: var(--intro-paper-surface);
+	--ink: var(--intro-paper-ink);
+	--ink-muted: var(--intro-paper-ink-muted);
+	--accent: var(--intro-paper-accent);
+	--accent-soft: var(--intro-paper-accent-soft);
+	--rule: var(--intro-paper-rule);
+	--danger: var(--intro-paper-danger);
+	--caution: var(--intro-paper-caution);
+	--on-accent: var(--intro-paper-on-accent);
+	--danger-wash: var(--intro-paper-danger-wash);
+	--caution-wash: var(--intro-paper-caution-wash);
+	--ok-wash: var(--intro-paper-ok-wash);
 	--backdrop: #1a233073;
 	color: var(--ink);
 	background-color: var(--surface);
@@ -83,13 +129,15 @@ html {
 body {
 	margin: 0;
 	min-height: 100%;
-	font-family: var(--font-serif);
+	font-family: var(--font-sans);
 	font-optical-sizing: auto;
+	font-size: var(--md-sys-typescale-body-large-size);
+	font-weight: var(--md-sys-typescale-body-large-weight);
 	color: var(--ink);
 	background-color: var(--canvas);
 	background-image: none;
-	line-height: 1.55;
-	letter-spacing: 0.005em;
+	line-height: var(--md-sys-typescale-body-large-line-height);
+	letter-spacing: var(--md-sys-typescale-body-large-tracking);
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -117,6 +165,35 @@ h2,
 h3,
 h4 {
 	color: var(--ink);
+	font-family: var(--font-display);
+}
+
+h1 {
+	font-size: var(--md-sys-typescale-headline-large-size);
+	font-weight: var(--md-sys-typescale-headline-large-weight);
+	line-height: var(--md-sys-typescale-headline-large-line-height);
+	letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+}
+
+h2 {
+	font-size: var(--md-sys-typescale-headline-medium-size);
+	font-weight: var(--md-sys-typescale-headline-medium-weight);
+	line-height: var(--md-sys-typescale-headline-medium-line-height);
+	letter-spacing: var(--md-sys-typescale-headline-medium-tracking);
+}
+
+h3 {
+	font-size: var(--md-sys-typescale-headline-small-size);
+	font-weight: var(--md-sys-typescale-headline-small-weight);
+	line-height: var(--md-sys-typescale-headline-small-line-height);
+	letter-spacing: var(--md-sys-typescale-headline-small-tracking);
+}
+
+h4 {
+	font-size: var(--md-sys-typescale-title-large-size);
+	font-weight: var(--md-sys-typescale-title-large-weight);
+	line-height: var(--md-sys-typescale-title-large-line-height);
+	letter-spacing: var(--md-sys-typescale-title-large-tracking);
 }
 
 /* Interactive affordance — always show pointer on actionable controls */

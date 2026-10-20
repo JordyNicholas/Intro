@@ -3,7 +3,7 @@
 **Status:** Dev-only grid (U-F0-7b) + Linux visual baseline (U-F0-5). 404 in production and Tauri release.  
 **Companions:** [`../testing.md`](../testing.md) · [`ux-conventions.md`](./ux-conventions.md) · U-F0-7a (#87)
 
-A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and Playwright can pin a PNG per `[data-harness-cell]`. It does **not** import generated M3 tokens and does not change product visuals.
+A page that mounts the **real v1 components** in every applicable state × theme so QA can walk a fixed script and Playwright can pin a PNG per `[data-harness-cell]`. U-F2-2 wires generated M3 tokens (seed `#1e4d6b`) through app aliases and Roboto Flex; most PNGs change. Paper-sheet cells that only inherit Times + `--intro-paper-*` can stay byte-identical.
 
 ---
 
@@ -72,7 +72,7 @@ Each row × `light` / `dark` / `.paper-sheet`. Forced hover lives in `src/lib/ha
 
 `e2e/harness-visual.spec.ts` takes one `toHaveScreenshot` per cell (144), located by `[data-harness-cell="{id}"]`. The inventory is locked at `HARNESS_CELL_COUNT = 144` — a new state or theme fails the unit test and the e2e count.
 
-Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell is **892px** tall (`overflow: visible`, no `inset: 0` clip). Default **LetterTemplatePicker** is **412px**. Those two heights grew when chrome stopped zeroing product `<p>` margin/tracking. Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
+Wide product layouts clip in a 264px `minmax(16rem, 1fr)` cell. **StudioNav** (all 9), **TemplatePicker** default (3), and open **SampleCvDialog** (3) take `grid-column: 1 / -1` (`data-harness-span="row"`). The open dialog cell is **964px** tall (`overflow: visible`, no `inset: 0` clip; grew with Roboto Flex / M3 type scale). Default **LetterTemplatePicker** is **412px**. Product components are unchanged. The spec fails if any cell’s content `scrollWidth` / `scrollHeight` exceeds the cell `clientWidth` / `clientHeight`; exceptions must be named with a reason (`HARNESS_OVERFLOW_EXCEPTIONS`).
 
 Playwright settings (spec + `playwright.config.ts`):
 
@@ -81,22 +81,22 @@ Playwright settings (spec + `playwright.config.ts`):
 - viewport **1280×800**
 - `caret: 'hide'`
 - `scale: 'css'`
-- `document.fonts.ready` after load (Newsreader Variable from `@fontsource-variable/newsreader`, no network)
+- `document.fonts.ready` after load (Roboto Flex Variable from `@fontsource-variable/roboto-flex`, no network)
 - non-localhost requests aborted
 - snapshot path `{arg}-{platform}{ext}` under `e2e/harness-visual.spec.ts-snapshots/` (Linux only; other OS skip)
 - `expect.soft` in the 144-cell loop so one mismatch still reports the rest
 
 **Tolerance (three knobs):**
 
-- `maxDiffPixelRatio: 0.002` (0.2%). Newsreader Variable on Linux Chromium can shift a few antialiased fringe pixels. A 264×128 cell is 33 792 pixels; 0.2% is ~67.6 pixels. A full-row `sample-cv-dialog` cell is orders of magnitude larger, so the ratio **alone** would swallow a +2px margin on a product `<p>`.
+- `maxDiffPixelRatio: 0.002` (0.2%). Roboto Flex Variable on Linux Chromium can shift a few antialiased fringe pixels. A 264×128 cell is 33 792 pixels; 0.2% is ~67.6 pixels. A full-row `sample-cv-dialog` cell is orders of magnitude larger, so the ratio **alone** would swallow a +2px margin on a product `<p>`.
 - `maxDiffPixels: 64`. Absolute cap, just under that 264×128 ratio budget. Playwright **1.63.0** (`playwright-core` `compareImages`) combines the two as **`Math.min(maxDiffPixels, width × height × maxDiffPixelRatio)`** — both must pass; the stricter budget wins. On every harness cell that min is **64**.
-- `threshold: 0.1` (pixelmatch YIQ, per pixel). Playwright’s default is `0.2`, which treats `#1e4d6b` → `#3a6a8a` as the same color (QA #91). `0.1` is the top of the 0.05–0.1 band that fails that token shift without counting Newsreader fringe as a full-pixel change. Do not raise it if a cell oscillates — investigate the render.
+- `threshold: 0.1` (pixelmatch YIQ, per pixel). Playwright’s default is `0.2`, which treats `#276389` → `#4384a8` as the same color (QA #91). `0.1` is the top of the 0.05–0.1 band that fails that token shift without counting Roboto Flex fringe as a full-pixel change. Do not raise it if a cell oscillates — investigate the render.
 
 Calibration (Ubuntu 24.04 + Playwright 1.63 Chromium, after this regen): three full 144-cell compares passed, and a fourth run with `maxDiffPixels: 0` and `maxDiffPixelRatio: 0` also passed — **observed max mismatch 0**. 64 is headroom under the 264×128 ratio budget (≈67.6), not a measured noise floor. Raise only with evidence of antialias above ~32; do not drop the absolute knob.
 
 A real color, padding, or product-`<p>` margin change must fail. The negative test applies three subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
 
-1. `--accent: #3a6a8a` on `btn-primary--default--light`
+1. `--accent: #4384a8` on `btn-primary--default--light`
 2. `+1px` padding on `.chip-btn` in `chip-btn--default--light` (`1px calc(0.75rem + 1px)`)
 3. `+2px` `margin-top` on `.sample-cv-dialog p` in the wide cell `sample-cv-dialog--default--light`
 
@@ -187,7 +187,6 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 | QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
 | QA-AXE-004 | `aria-input-field-name`       | LetterEditor default/empty × 3 temas (6 nós TipTap)                                   | U-F0-8    |
 | QA-AXE-005 | `aria-progressbar-name`       | BusyBar loading × 3 temas (3 nós)                                                     | U-F0-8    |
-| QA-AXE-006 | `color-contrast`              | `field-input--error--dark` (label) e `chip-btn--error--dark`                          | U-F0-8    |
 
 ---
 
@@ -202,4 +201,4 @@ bun run test:e2e:visual
 1. Route is 404 when `!dev`.
 2. Every matrix cell is in the document with the data-attributes above.
 3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
-4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light`, +1px padding on `chip-btn--default--light`, and +2px margin on a `<p>` in `sample-cv-dialog--default--light` fail with a pixel-diff (not a missing snapshot).
+4. 144 Linux PNGs match. `--accent: #4384a8` on `btn-primary--default--light`, +1px padding on `chip-btn--default--light`, and +2px margin on a `<p>` in `sample-cv-dialog--default--light` fail with a pixel-diff (not a missing snapshot).

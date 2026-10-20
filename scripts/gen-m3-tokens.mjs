@@ -4,7 +4,7 @@
  * Uso: bun run gen:m3-tokens
  *      bun ./scripts/gen-m3-tokens.mjs --stdout
  *
- * Não importa o CSS no app (U-F2-2). Tokens paper são hex fixos, fora do esquema.
+ * O app importa o CSS em +layout (U-F2-2). Tokens paper são hex fixos, fora do esquema.
  */
 import {
 	argbFromHex,
@@ -277,7 +277,7 @@ export function generateCss(contrastLevel = DEFAULT_CONTRAST) {
  * esquema dinâmico. Sem aliases (--canvas etc.) e sem overrides de marca.
  * Washes (--intro-paper-*-wash) são hex sRGB pré-calculados (Safari 16.0;
  * color-mix em custom property não tem fallback de cascata).
- * Este arquivo não é importado pelo app (U-F2-2).
+ * O app importa este arquivo em src/routes/+layout.svelte (U-F2-2).
  *
  * Uso de outline (WCAG 1.4.11, contraste de não texto ≥ 3:1):
  * --md-sys-color-outline-variant é SOMENTE DECORATIVO (divisores; contornos

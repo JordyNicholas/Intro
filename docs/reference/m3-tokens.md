@@ -1,7 +1,7 @@
 # Tokens Material 3 (U-F2-1)
 
 Acompanhamento do gerador em `scripts/gen-m3-tokens.mjs`. O CSS
-`src/lib/theme/m3-tokens.generated.css` **não** é importado pelo app (U-F2-2).
+`src/lib/theme/m3-tokens.generated.css` é importado em `src/routes/+layout.svelte`. Aliases em `src/app.css` (`--canvas` → `--md-sys-color-surface`, …). `--rule` → `--md-sys-color-outline` (borda funcional). `--intro-caution` → `tertiary` (U-F2-2c).
 Semente: `#1e4d6b`. SchemeTonalSpot, contraste **0**. Sem overrides de marca.
 
 Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · ADR
@@ -54,14 +54,10 @@ Não tomar 0,5 como melhoria. Continua experimental (só stdout).
 
 ---
 
-## `--intro-caution` + container — pendente (U-F2-2c)
+## `--intro-caution` + container (U-F2-2c)
 
-§2.2 prevê uma cor caution harmonizada (`--intro-caution` + container). Não é
-critério da linha U-F2-1. Hoje só existe `--intro-paper-caution` (hex fixo do
-paper).
-
-Não inventar esse papel no gerador. **Dono: UX.** **ID: U-F2-2c** — definido
-junto com os aliases do U-F2-2. Pendente.
+`--intro-caution` → `tertiary`; `--intro-caution-container` → `tertiary-container`.
+Paper continua `--intro-paper-caution` (hex fixo). Não entra no gerador.
 
 ---
 
@@ -85,8 +81,8 @@ no repo). Varre `src/**/*.{svelte,css,ts}` e `uno.config.ts`. Falha se
 `divide` fora da **allowlist comentada** de divisores. Mapeamento do nome
 genérico `rule` → `outline-variant` também falha.
 
-O CSS gerado ainda **não** é importado: o teste passa hoje e protege o U-F2-2
-(aliases). App, `uno.config.ts` e aliases **não** mudam neste item.
+O app importa o CSS gerado (U-F2-2). `--rule` **não** mapeia para
+`outline-variant` (R10). Bordas funcionais usam `outline`.
 
 O lint cobre também `color-mix(…outline-variant…)` em `border`/`outline`, classes
 Uno arbitrárias `border-[…]` / `ring-[…]` / `outline-[…]` (e o prefixo de tipo

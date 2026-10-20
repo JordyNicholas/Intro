@@ -21,23 +21,36 @@ export const HARNESS_THEME_PROPS = [
 
 export type HarnessThemeScheme = 'light' | 'dark';
 
-export function harnessThemeVars(
-	appCss: string,
-	scheme: HarnessThemeScheme
+function pickThemeProps(
+	decls: Record<string, string>,
+	where: string
 ): Record<(typeof HARNESS_THEME_PROPS)[number], string> {
-	const selector = scheme === 'dark' ? ":root[data-theme='dark']" : ':root';
-	const decls = declarationsForSelector(appCss, selector);
 	const out = {} as Record<(typeof HARNESS_THEME_PROPS)[number], string>;
 	for (const prop of HARNESS_THEME_PROPS) {
 		const value = decls[prop];
-		if (!value) throw new Error(`missing ${prop} in ${selector}`);
+		if (!value) throw new Error(`missing ${prop} in ${where}`);
 		out[prop] = value;
 	}
 	return out;
 }
 
+export function harnessThemeVars(
+	appCss: string,
+	scheme: HarnessThemeScheme
+): Record<(typeof HARNESS_THEME_PROPS)[number], string> {
+	const light = declarationsForSelector(appCss, ':root');
+	if (scheme === 'light') return pickThemeProps(light, ':root');
+	const dark = declarationsForSelector(appCss, ":root[data-theme='dark']");
+	return pickThemeProps({ ...light, ...dark }, ":root[data-theme='dark']");
+}
+
 export function harnessThemeStyle(appCss: string, theme: 'light' | 'dark' | 'paper-sheet'): string {
-	const scheme: HarnessThemeScheme = theme === 'dark' ? 'dark' : 'light';
-	const vars = harnessThemeVars(appCss, scheme);
+	if (theme === 'paper-sheet') {
+		const paper = declarationsForSelector(appCss, '.paper-sheet');
+		const light = declarationsForSelector(appCss, ':root');
+		const vars = pickThemeProps({ ...light, ...paper }, '.paper-sheet');
+		return HARNESS_THEME_PROPS.map((prop) => `${prop}: ${vars[prop]}`).join('; ');
+	}
+	const vars = harnessThemeVars(appCss, theme === 'dark' ? 'dark' : 'light');
 	return HARNESS_THEME_PROPS.map((prop) => `${prop}: ${vars[prop]}`).join('; ');
 }

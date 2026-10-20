@@ -19,6 +19,7 @@ import {
 
 const root = resolve(import.meta.dirname, '../../..');
 const spec = readFileSync(resolve(root, 'e2e/harness-visual.spec.ts'), 'utf8');
+const viteConfig = readFileSync(resolve(root, 'vite.config.ts'), 'utf8');
 const playwright = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8');
 const ci = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8');
 const regen = readFileSync(resolve(root, '.github/workflows/baseline-regen.yml'), 'utf8');
@@ -29,6 +30,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 	it('locks the 144-cell inventory and Playwright stability knobs', () => {
 		expect(HARNESS_CELL_COUNT).toBe(144);
 		expect(HARNESS_VISUAL_VIEWPORT).toEqual({ width: 1280, height: 800 });
+		expect(viteConfig).toContain('viewport: { width: 1280, height: 800 }');
 		expect(HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO).toBe(0.002);
 		expect(HARNESS_VISUAL_MAX_DIFF_PIXELS).toBe(64);
 		expect(HARNESS_VISUAL_THRESHOLD).toBe(0.1);
@@ -51,7 +53,7 @@ describe('harness visual baseline (U-F0-5)', () => {
 	});
 
 	it('locks subtle negative cases and rejects missing-baseline / timeout', () => {
-		expect(HARNESS_VISUAL_NEGATIVE_ACCENT).toBe('#3a6a8a');
+		expect(HARNESS_VISUAL_NEGATIVE_ACCENT).toBe('#4384a8');
 		expect(HARNESS_VISUAL_NEGATIVE_ACCENT_CELL).toBe('btn-primary--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_PADDING_CELL).toBe('chip-btn--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_MARGIN_CELL).toBe('sample-cv-dialog--default--light');
