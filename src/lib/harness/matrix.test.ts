@@ -7,6 +7,7 @@ import {
 	HARNESS_STATES,
 	HARNESS_CELL_COUNT,
 	HARNESS_THEMES,
+	harnessCellChromeClass,
 	harnessCellId,
 	harnessCellSpansRow,
 	harnessCells
@@ -106,7 +107,13 @@ describe('harness matrix (U-F0-7b)', () => {
 		const grid = readFileSync(join(root, 'src/lib/harness/HarnessGrid.svelte'), 'utf8');
 		const gridCss = readFileSync(join(root, 'src/lib/harness/grid.css'), 'utf8');
 		expect(grid).toContain('harness-cell--span');
+		expect(grid).toContain('harnessCellChromeClass(cell)');
 		expect(gridCss).toContain('grid-column: 1 / -1');
+		expect(gridCss).not.toMatch(/\[data-harness-(?:state|component)/);
+		expect(harnessCellChromeClass({ component: 'sample-cv-dialog', state: 'default' })).toBe(
+			'harness-cell--h-dialog'
+		);
+		expect(harnessCellChromeClass({ component: 'sample-cv-dialog', state: 'empty' })).toBe('');
 		expect(grid).toContain('id="harness-{cell.id}"');
 	});
 

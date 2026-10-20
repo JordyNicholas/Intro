@@ -3,18 +3,21 @@
  * One labeled PNG grid of the 144 Linux harness baselines.
  * Usage: bun run test:e2e:visual:sheet
  */
-import { readdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import {
+	CONTACT_SHEET_MANIFEST,
+	contactSheetManifest,
+	linuxSnapshotNames
+} from '../src/lib/harness/contact-sheet.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const snapshotDir = resolve(root, 'e2e/harness-visual.spec.ts-snapshots');
 const outPath = resolve(root, 'e2e/harness-visual-contact-sheet.png');
 const htmlPath = resolve(snapshotDir, '.contact-sheet.html');
 
-const files = (await readdir(snapshotDir))
-	.filter((name) => name.endsWith('-linux.png') && !name.startsWith('.'))
-	.sort();
+const files = linuxSnapshotNames(snapshotDir);
 
 if (files.length !== 144) {
 	throw new Error(`expected 144 cell PNGs, got ${files.length}`);
@@ -44,7 +47,7 @@ const html = `<!doctype html>
 </head>
 <body>
   <h1>Harness visual baseline — 144 cells</h1>
-  <p class="meta">Linux Chromium · Playwright 1.63.0 · threshold 0.1 · maxDiffPixelRatio 0.002</p>
+  <p class="meta">Linux Chromium · Playwright 1.63.0 · threshold 0.1 · maxDiffPixels 64 · maxDiffPixelRatio 0.002</p>
   <div class="grid">${figures}</div>
 </body>
 </html>
@@ -71,5 +74,7 @@ try {
 	await unlink(htmlPath).catch(() => undefined);
 }
 
+await writeFile(resolve(root, CONTACT_SHEET_MANIFEST), contactSheetManifest(snapshotDir));
 const bytes = (await readFile(outPath)).byteLength;
 console.log(`wrote ${outPath} (${bytes} bytes, ${files.length} cells)`);
+console.log(`wrote ${CONTACT_SHEET_MANIFEST}`);

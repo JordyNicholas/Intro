@@ -36,8 +36,12 @@ export const HARNESS_VISUAL_NEGATIVE_MARGIN_CELL = 'sample-cv-dialog--default--l
 export const HARNESS_VISUAL_NEGATIVE_ACCENT = '#3a6a8a';
 /** chip-btn uses Uno `px-3` (0.75rem); this is +1px on every side. */
 export const HARNESS_VISUAL_NEGATIVE_CHIP_PADDING = '1px calc(0.75rem + 1px)';
-/** Extra block margin on a product `<p>` inside the wide dialog cell. */
-export const HARNESS_VISUAL_NEGATIVE_P_MARGIN = '2px';
+/** Single product `<p>` (Sample kicker) — not every p in the dialog. */
+export const HARNESS_VISUAL_NEGATIVE_P_SELECTOR = '.sample-cv-dialog p.text-xs';
+export const HARNESS_VISUAL_NEGATIVE_P_MUTATION = 'letter-spacing: 0.55em';
+/** Proof that maxDiffPixels 64 is the cap: this change must land in this band. */
+export const HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS = 100;
+export const HARNESS_VISUAL_NEGATIVE_P_MAX_PIXELS = 1778;
 
 /** Playwright 1.63 effective pixel budget when both knobs are set. */
 export function harnessVisualPixelBudget(width: number, height: number): number {

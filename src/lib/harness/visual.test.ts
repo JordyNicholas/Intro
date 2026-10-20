@@ -10,7 +10,10 @@ import {
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
 	HARNESS_VISUAL_NEGATIVE_CHIP_PADDING,
 	HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
-	HARNESS_VISUAL_NEGATIVE_P_MARGIN,
+	HARNESS_VISUAL_NEGATIVE_P_MAX_PIXELS,
+	HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS,
+	HARNESS_VISUAL_NEGATIVE_P_MUTATION,
+	HARNESS_VISUAL_NEGATIVE_P_SELECTOR,
 	HARNESS_VISUAL_NEGATIVE_PADDING_CELL,
 	HARNESS_VISUAL_THRESHOLD,
 	HARNESS_VISUAL_VIEWPORT,
@@ -56,11 +59,17 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(HARNESS_VISUAL_NEGATIVE_PADDING_CELL).toBe('chip-btn--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_MARGIN_CELL).toBe('sample-cv-dialog--default--light');
 		expect(HARNESS_VISUAL_NEGATIVE_CHIP_PADDING).toBe('1px calc(0.75rem + 1px)');
-		expect(HARNESS_VISUAL_NEGATIVE_P_MARGIN).toBe('2px');
+		expect(HARNESS_VISUAL_NEGATIVE_P_SELECTOR).toBe('.sample-cv-dialog p.text-xs');
+		expect(HARNESS_VISUAL_NEGATIVE_P_MUTATION).toContain('letter-spacing');
+		expect(HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS).toBe(100);
+		expect(HARNESS_VISUAL_NEGATIVE_P_MAX_PIXELS).toBe(1778);
+		expect(HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS).toBeGreaterThan(HARNESS_VISUAL_MAX_DIFF_PIXELS);
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_ACCENT_CELL');
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_PADDING_CELL');
 		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_MARGIN_CELL');
-		expect(spec).toContain('.sample-cv-dialog p');
+		expect(spec).toContain('HARNESS_VISUAL_NEGATIVE_P_SELECTOR');
+		expect(spec).toContain('pixelDiffCount');
+		expect(spec).not.toContain('.sample-cv-dialog p {');
 		expect(spec).toContain('isPixelDiffError');
 		expect(spec).toContain("Snapshot doesn't exist");
 		expect(spec).toContain('\\d+ pixels? \\(ratio [\\d.]+ of all image pixels\\) are different');
@@ -81,6 +90,9 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(sheet).toContain('contact-sheet');
 		expect(sheet).toContain('height: auto');
 		expect(sheet).toContain('align-items: start');
+		expect(sheet).toContain('maxDiffPixels 64');
+		expect(sheet).toContain('CONTACT_SHEET_MANIFEST');
+		expect(sheet).toContain('contactSheetManifest');
 	});
 
 	it('fails when cell content overflows, with named exceptions only', () => {

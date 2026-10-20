@@ -9,7 +9,10 @@ import {
 	HARNESS_VISUAL_NEGATIVE_ACCENT_CELL,
 	HARNESS_VISUAL_NEGATIVE_CHIP_PADDING,
 	HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
-	HARNESS_VISUAL_NEGATIVE_P_MARGIN,
+	HARNESS_VISUAL_NEGATIVE_P_MAX_PIXELS,
+	HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS,
+	HARNESS_VISUAL_NEGATIVE_P_MUTATION,
+	HARNESS_VISUAL_NEGATIVE_P_SELECTOR,
 	HARNESS_VISUAL_NEGATIVE_PADDING_CELL,
 	HARNESS_VISUAL_THRESHOLD,
 	HARNESS_VISUAL_VIEWPORT
@@ -48,6 +51,12 @@ function isPixelDiffError(err: unknown): boolean {
 	const text = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err);
 	if (/Snapshot doesn't exist|A snapshot doesn't exist/i.test(text)) return false;
 	return /\d+ pixels? \(ratio [\d.]+ of all image pixels\) are different/.test(text);
+}
+
+function pixelDiffCount(err: unknown): number | null {
+	const text = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err);
+	const match = /(\d+) pixels? \(ratio [\d.]+ of all image pixels\) are different/.exec(text);
+	return match ? Number(match[1]) : null;
 }
 
 test.describe('harness visual baseline (U-F0-5)', () => {
@@ -204,9 +213,9 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 				css: `[data-harness-cell="${HARNESS_VISUAL_NEGATIVE_PADDING_CELL}"] .chip-btn { padding: ${HARNESS_VISUAL_NEGATIVE_CHIP_PADDING} !important; }`
 			},
 			{
-				name: 'wide-margin',
+				name: 'wide-p',
 				cell: HARNESS_VISUAL_NEGATIVE_MARGIN_CELL,
-				css: `[data-harness-cell="${HARNESS_VISUAL_NEGATIVE_MARGIN_CELL}"] .sample-cv-dialog p { margin-top: ${HARNESS_VISUAL_NEGATIVE_P_MARGIN} !important; }`
+				css: `[data-harness-cell="${HARNESS_VISUAL_NEGATIVE_MARGIN_CELL}"] ${HARNESS_VISUAL_NEGATIVE_P_SELECTOR} { ${HARNESS_VISUAL_NEGATIVE_P_MUTATION} !important; }`
 			}
 		] as const;
 
@@ -226,6 +235,12 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 				isPixelDiffError(err),
 				`${row.name}: must be a pixel/ratio diff, not timeout or missing baseline\n${err instanceof Error ? err.message : String(err)}`
 			).toBe(true);
+			if (row.name === 'wide-p') {
+				const count = pixelDiffCount(err);
+				expect(count, `${row.name}: parse pixel count from ${String(err)}`).not.toBeNull();
+				expect(count!).toBeGreaterThanOrEqual(HARNESS_VISUAL_NEGATIVE_P_MIN_PIXELS);
+				expect(count!).toBeLessThanOrEqual(HARNESS_VISUAL_NEGATIVE_P_MAX_PIXELS);
+			}
 		}
 	});
 });

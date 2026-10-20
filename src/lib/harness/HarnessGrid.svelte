@@ -7,6 +7,7 @@
 	import {
 		HARNESS_COMPONENTS,
 		HARNESS_THEMES,
+		harnessCellChromeClass,
 		harnessCellSpansRow,
 		harnessCells,
 		type HarnessTheme
@@ -29,7 +30,7 @@
 			<div class="harness-section__cells">
 				{#each cells.filter((cell) => cell.component === spec.id) as cell (cell.id)}
 					<div
-						class="harness-cell"
+						class="harness-cell {harnessCellChromeClass(cell)}"
 						class:harness-cell--span={harnessCellSpansRow(cell)}
 						class:paper-sheet={cell.theme === 'paper-sheet'}
 						hidden={!visible.has(cell.theme)}

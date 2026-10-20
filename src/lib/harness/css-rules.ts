@@ -38,7 +38,7 @@ export function cssRules(css: string): CssRule[] {
 		}
 		const body = stripped.slice(open + 1, j - 1);
 		if (header.startsWith('@')) {
-			if (header.startsWith('@media') || header.startsWith('@supports')) {
+			if (/^@(?:media|supports|layer|container)\b/.test(header)) {
 				rules.push(...cssRules(body));
 			}
 		} else if (header) {
@@ -145,6 +145,7 @@ export function forbiddenHarnessMeasures(css: string): string[] {
 	for (const rule of cssRules(css)) {
 		for (const [prop, value] of Object.entries(rule.decls)) {
 			if (!isMeasureProp(prop, value)) continue;
+			if (isAppBodyFontReset(rule.selectors, prop, value)) continue;
 			const why = measureIssue(prop, value);
 			if (why) {
 				issues.push(`${rule.selectors.join(', ')} { ${prop}: ${value} } (${why})`);
@@ -154,8 +155,21 @@ export function forbiddenHarnessMeasures(css: string): string[] {
 	return issues;
 }
 
-const SPECIMEN_HOOK_ATTR = /\[data-harness-(?:state|component)\s*=/;
-const HARNESS_CHROME_CLASS = /\.harness-[\w-]+/;
+const FORBIDDEN_HARNESS_ATTR = /\[data-harness-(?:state|component)\b/;
+const HARNESS_CLASS = /\.harness-[\w-]+/;
+
+/** Copy of `body` in app.css — allowed only on `.harness-cell__body`. */
+export const HARNESS_BODY_FONT_RESET = {
+	'line-height': '1.55',
+	'letter-spacing': '0.005em'
+} as const;
+
+function isAppBodyFontReset(selectors: string[], prop: string, value: string): boolean {
+	if (!selectors.every((sel) => sel.replace(/\s+/g, ' ').trim() === '.harness-cell__body')) {
+		return false;
+	}
+	return (HARNESS_BODY_FONT_RESET as Record<string, string>)[prop] === value;
+}
 
 /**
  * Split a single CSS selector into compounds and combinators.
@@ -206,55 +220,32 @@ export function splitCssSelector(selector: string): {
 	return { compounds, combinators };
 }
 
-export function isHarnessChromeCompound(compound: string): boolean {
-	return HARNESS_CHROME_CLASS.test(compound);
+export function isHarnessClassCompound(compound: string): boolean {
+	return HARNESS_CLASS.test(compound);
+}
+
+function compoundIsUniversal(compound: string): boolean {
+	const bare = compound.replace(/::[\w-]+(?:\([^)]*\))?/g, '').trim();
+	return bare === '*' || /^\*(?:$|[:.[#\s[])/.test(bare);
 }
 
 /**
- * Hover / focus / dialog-containment pins. They style product nodes on purpose
- * and must keep `[data-harness-state|component]` on an ancestor compound.
+ * Allowlist: the subject must carry a `.harness-*` class, and the selector
+ * must not use `[data-harness-state|component]` or a universal `*`.
  */
-export function isHarnessSpecimenHookSelector(selector: string): boolean {
-	return SPECIMEN_HOOK_ATTR.test(selector);
-}
-
-/**
- * True when a selector can match a node inside `.harness-cell__body`
- * (generic type/class descendants of page/grid/cell chrome).
- * Specimen-state hooks return false — they are not chrome leaks.
- */
-export function harnessSelectorReachesCellBodyDescendants(selector: string): boolean {
+export function isApprovedHarnessSelector(selector: string): boolean {
 	const cleaned = selector.replace(/::[\w-]+(?:\([^)]*\))?/g, '').trim();
 	if (!cleaned) return false;
-	if (isHarnessSpecimenHookSelector(cleaned)) return false;
-
-	const { compounds, combinators } = splitCssSelector(cleaned);
+	if (FORBIDDEN_HARNESS_ATTR.test(cleaned)) return false;
+	const { compounds } = splitCssSelector(cleaned);
 	if (compounds.length === 0) return false;
+	if (compounds.some(compoundIsUniversal)) return false;
 	const subject = compounds[compounds.length - 1] ?? '';
-	if (isHarnessChromeCompound(subject)) return false;
-
-	if (
-		compounds.length === 2 &&
-		combinators[0] === '>' &&
-		/^\.harness-page(?:$|[:[])/.test(compounds[0] ?? '')
-	) {
-		return false;
-	}
-
-	if (compounds.length === 1) {
-		return /(?:^|[^\w.-])(?:p|h[1-6]|div|span|button|a|ul|ol|li|fieldset|legend|label|input|textarea|section|article|header|footer|nav)\b/i.test(
-			subject
-		);
-	}
-
-	return compounds.some((compound, index) => {
-		if (index === compounds.length - 1) return false;
-		return /\.harness-(?:page|grid|section|cell)(?:$|[^\w-]|__body)/.test(compound);
-	});
+	return isHarnessClassCompound(subject);
 }
 
-export function forbiddenHarnessCellBodySelectors(css: string): string[] {
+export function unapprovedHarnessSelectors(css: string): string[] {
 	return cssRules(css).flatMap((rule) =>
-		rule.selectors.filter((sel) => harnessSelectorReachesCellBodyDescendants(sel))
+		rule.selectors.filter((sel) => !isApprovedHarnessSelector(sel))
 	);
 }

@@ -98,6 +98,11 @@ describe('harness integer-px layout', () => {
 		]);
 		expect(
 			forbiddenHarnessMeasures(
+				'.harness-cell__body { line-height: 1.55; letter-spacing: 0.005em; }'
+			)
+		).toEqual([]);
+		expect(
+			forbiddenHarnessMeasures(
 				'.cell { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }'
 			)
 		).toEqual([]);

@@ -183,6 +183,26 @@ export function harnessCellSpansRow(cell: Pick<HarnessCell, 'component' | 'state
 	return false;
 }
 
+/** Height / overflow chrome. CSS must not use [data-harness-state|component]. */
+export function harnessCellChromeClass(cell: Pick<HarnessCell, 'component' | 'state'>): string {
+	if (cell.component === 'field-input' && cell.state === 'error')
+		return 'harness-cell--h-field-error';
+	if (cell.component === 'letter-editor') return 'harness-cell--h-letter-editor';
+	if (cell.component === 'letter-template-picker' && cell.state === 'default') {
+		return 'harness-cell--h-letter-picker';
+	}
+	if (cell.component === 'notice-region' && cell.state === 'default')
+		return 'harness-cell--h-notice';
+	if (cell.component === 'notice-region' && cell.state === 'error')
+		return 'harness-cell--h-notice-error';
+	if (cell.component === 'sample-cv-dialog' && cell.state === 'default')
+		return 'harness-cell--h-dialog';
+	if (cell.component === 'template-picker' && cell.state === 'default')
+		return 'harness-cell--h-picker';
+	if (cell.component === 'template-preview') return 'harness-cell--h-preview';
+	return '';
+}
+
 export function harnessCells(): HarnessCell[] {
 	return HARNESS_COMPONENTS.flatMap((spec) =>
 		spec.states.flatMap((state) =>

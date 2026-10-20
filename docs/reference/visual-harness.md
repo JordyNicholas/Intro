@@ -94,19 +94,23 @@ Playwright settings (spec + `playwright.config.ts`):
 
 Calibration (Ubuntu 24.04 + Playwright 1.63 Chromium, after this regen): three full 144-cell compares passed, and a fourth run with `maxDiffPixels: 0` and `maxDiffPixelRatio: 0` also passed — **observed max mismatch 0**. 64 is headroom under the 264×128 ratio budget (≈67.6), not a measured noise floor. Raise only with evidence of antialias above ~32; do not drop the absolute knob.
 
-A real color, padding, or product-`<p>` margin change must fail. The negative test applies three subtle mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
+A real color, padding, or product-`<p>` tracking change must fail. The negative test applies three mutations and asserts a **pixel-diff** message (`pixels … different` / `ratio`), not a missing baseline or a timeout:
 
 1. `--accent: #3a6a8a` on `btn-primary--default--light`
 2. `+1px` padding on `.chip-btn` in `chip-btn--default--light` (`1px calc(0.75rem + 1px)`)
-3. `+2px` `margin-top` on `.sample-cv-dialog p` in the wide cell `sample-cv-dialog--default--light`
+3. **One** `<p>` in the wide cell `sample-cv-dialog--default--light`: `.sample-cv-dialog p.text-xs` (the Sample kicker) with extra `letter-spacing`. The e2e asserts the reported pixel count is **100–1778**, which is above `maxDiffPixels: 64` and far below a full-cell shift.
 
 ### Chrome vs cell interior
 
-Harness stylesheets (`page.css`, `grid.css`, `forced-hover.css`) must not style descendants of `.harness-cell__body` except specimen hooks that carry `[data-harness-state]` or `[data-harness-component]` (forced hover/focus, in-cell dialog containment). Page chrome uses `harness-page__*` classes — **not** `.harness-page p` / `h1` / `fieldset` / `legend`, which leaked `margin` and `letter-spacing` into product `<p>` (Uno utilities lost on specificity 0,1,1 vs 0,1,0). `.harness-cell__caption` does not set `letter-spacing`; the previous `1px` never applied under that leak. A unit test fails if a chrome selector can match inside `.harness-cell__body`.
+Allowlist: every selector in `page.css`, `grid.css`, and `forced-hover.css` must have a `.harness-*` class on the **subject**. The test fails for `.paper-sheet p`, `[data-harness-theme] p`, `[data-harness-cell] p`, `*`, `div p`, any selector with `[data-harness-state]` or `[data-harness-component]`, and the same leaks nested in `@layer` / `@container`. Data attributes stay on the DOM for QA; cell heights use `harness-cell--h-*` classes. Hover/focus/dialog containment uses pin classes (`harness-pin-hover`, `harness-pin-focus`, `harness-pin-contained`) stamped onto the product node — not descendant CSS from the cell.
+
+`.harness-page` still uses `font-size: 16px; line-height: 20px; letter-spacing: 0` for **page chrome**. `.harness-cell__body` resets inheritable font properties to match `body` in `app.css` (`line-height: 1.55`, `letter-spacing: 0.005em`, `font-family: var(--font-serif)`), so specimens inherit like the product. The integer-px linter allows those two body values only on `.harness-cell__body`.
+
+This regen changed **48 / 144** Linux PNGs: text-heavy specimens (StudioNav, pickers, dialog, letter editor, notice, field-input error, paper-sheet lang/preview) pick up `line-height: 1.55` / `0.005em` tracking instead of the page chrome `20px` / `0`. Compact controls (buttons, brand, busy-bar, most toggles) were unchanged.
 
 Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same family as the CI `e2e` job, pinned to `ubuntu-24.04`). If a machine is not Ubuntu 24.04, regenerate inside `mcr.microsoft.com/playwright:v1.63.0-noble`.
 
-`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8-column grid of the 144 Linux PNGs, `height: auto` so tall cells keep their ratio). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
+`bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8-column grid of the 144 Linux PNGs, `height: auto` so tall cells keep their ratio) and `e2e/harness-visual-contact-sheet.manifest` (sha256 of each input PNG). A unit test fails if the manifest does not match the current `*-linux.png` set. After regenerating cell PNGs, run the sheet script again. CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
 
 ### Atualizar a baseline
 
@@ -202,4 +206,4 @@ bun run test:e2e:visual
 1. Route is 404 when `!dev`.
 2. Every matrix cell is in the document with the data-attributes above.
 3. Existing `outline-variant` and `color-mix` lints still scan `src/`.
-4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light`, +1px padding on `chip-btn--default--light`, and +2px margin on a `<p>` in `sample-cv-dialog--default--light` fail with a pixel-diff (not a missing snapshot).
+4. 144 Linux PNGs match. `--accent: #3a6a8a` on `btn-primary--default--light`, +1px padding on `chip-btn--default--light`, and extra tracking on **one** `<p>` in `sample-cv-dialog--default--light` fail with a pixel-diff of 100–1778 px (not a missing snapshot). The contact-sheet manifest matches the 144 Linux PNGs.

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { declarationsForSelector } from './css-rules';
+import { HARNESS_PIN_HOVER } from './pin';
 
 const root = resolve(import.meta.dirname, '../../..');
 
@@ -24,6 +25,7 @@ const templatePreview = styleBlock(
 );
 const fieldInput = readFileSync(resolve(root, 'uno.config.ts'), 'utf8');
 const matrix = readFileSync(resolve(root, 'src/lib/harness/matrix.ts'), 'utf8');
+const pin = readFileSync(resolve(root, 'src/lib/harness/pin.ts'), 'utf8');
 
 function pick(decls: Record<string, string>, props: string[]): Record<string, string> {
 	return Object.fromEntries(props.map((prop) => [prop, decls[prop]]));
@@ -31,22 +33,21 @@ function pick(decls: Record<string, string>, props: string[]): Record<string, st
 
 describe('harness forced hover parity', () => {
 	it('matches app.css state-layer :hover (buttons, chips, ThemeToggle overlay)', () => {
+		expect(forced).toContain(`.${HARNESS_PIN_HOVER}`);
+		expect(forced).not.toMatch(/\[data-harness-state/);
+		expect(pin).toContain('HARNESS_PIN_HOVER');
 		const pairs = [
 			[
 				'.btn-primary:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .btn-primary:not(:disabled)::after"
+				`.${HARNESS_PIN_HOVER}.btn-primary:not(:disabled)::after`
 			],
 			[
 				'.chip-btn:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .chip-btn:not(:disabled)::after"
-			],
-			[
-				'.chip-btn:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .studio-lang button:not(:disabled)::after"
+				`.${HARNESS_PIN_HOVER}.chip-btn:not(:disabled)::after`
 			],
 			[
 				'.theme-toggle:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::after"
+				`.${HARNESS_PIN_HOVER}.theme-toggle:not(:disabled)::after`
 			]
 		] as const;
 		for (const [real, forcedSel] of pairs) {
@@ -58,7 +59,7 @@ describe('harness forced hover parity', () => {
 
 	it('matches component :hover for ThemeToggle, StudioNav, TemplatePreview', () => {
 		expect(
-			pick(declarationsForSelector(forced, "[data-harness-state='hover'] .theme-toggle"), [
+			pick(declarationsForSelector(forced, `.${HARNESS_PIN_HOVER}.theme-toggle`), [
 				'color',
 				'border-color'
 			])
@@ -66,18 +67,13 @@ describe('harness forced hover parity', () => {
 			pick(declarationsForSelector(themeToggle, '.theme-toggle:hover'), ['color', 'border-color'])
 		);
 		expect(
-			pick(declarationsForSelector(forced, "[data-harness-state='hover'] .studio-nav__link"), [
-				'color'
-			])
+			pick(declarationsForSelector(forced, `.${HARNESS_PIN_HOVER}.studio-nav__link`), ['color'])
 		).toEqual(pick(declarationsForSelector(studioNav, '.studio-nav__link:hover'), ['color']));
 		expect(
-			pick(
-				declarationsForSelector(
-					forced,
-					"[data-harness-state='hover'] .template-preview--interactive"
-				),
-				['border-color', 'box-shadow']
-			)
+			pick(declarationsForSelector(forced, `.${HARNESS_PIN_HOVER}.template-preview--interactive`), [
+				'border-color',
+				'box-shadow'
+			])
 		).toEqual(
 			pick(declarationsForSelector(templatePreview, '.template-preview--interactive:hover'), [
 				'border-color',

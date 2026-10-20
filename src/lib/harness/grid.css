@@ -62,38 +62,38 @@
 	display: none;
 }
 
-.harness-cell[data-harness-component='field-input'][data-harness-state='error'] {
+.harness-cell--h-field-error {
 	height: 188px;
 }
 
-.harness-cell[data-harness-component='letter-editor'] {
+.harness-cell--h-letter-editor {
 	height: 424px;
 }
 
-.harness-cell[data-harness-component='letter-template-picker'][data-harness-state='default'] {
+.harness-cell--h-letter-picker {
 	height: 412px;
 }
 
-.harness-cell[data-harness-component='notice-region'][data-harness-state='default'] {
+.harness-cell--h-notice {
 	height: 147px;
 }
 
-.harness-cell[data-harness-component='notice-region'][data-harness-state='error'] {
+.harness-cell--h-notice-error {
 	height: 169px;
 }
 
-.harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {
+.harness-cell--h-dialog {
 	height: 892px;
 	isolation: isolate;
 	min-height: 0;
 	overflow: visible;
 }
 
-.harness-cell[data-harness-component='template-picker'][data-harness-state='default'] {
+.harness-cell--h-picker {
 	height: 300px;
 }
 
-.harness-cell[data-harness-component='template-preview'] {
+.harness-cell--h-preview {
 	height: 280px;
 }
 
@@ -111,9 +111,19 @@
 	position: relative;
 	min-height: var(--harness-body-min-height);
 	flex: 1;
+	font-family: var(--font-serif);
+	font-optical-sizing: auto;
+	color: var(--ink);
+	line-height: 1.55;
+	letter-spacing: 0.005em;
+	-webkit-font-smoothing: antialiased;
 }
 
-.harness-cell[data-harness-component='sample-cv-dialog'] .sample-cv-dialog {
+.harness-specimen {
+	min-height: 0;
+}
+
+.harness-pin-contained.sample-cv-dialog {
 	position: relative !important;
 	inset: auto !important;
 	z-index: 1 !important;
@@ -123,34 +133,34 @@
 	overflow: visible;
 }
 
-.harness-cell[data-harness-component='sample-cv-dialog'] .sample-cv-dialog__backdrop {
+.harness-pin-contained.sample-cv-dialog__backdrop {
 	position: absolute !important;
 	inset: 0;
 }
 
-.harness-cell[data-harness-component='notice-region'] .notice-region {
+.harness-pin-contained.notice-region {
 	position: static;
 	top: auto;
 	right: auto;
 	width: auto;
 }
 
-.harness-cell[data-harness-state='focus'] .btn-primary:not(:disabled),
-.harness-cell[data-harness-state='focus'] .btn-outline:not(:disabled),
-.harness-cell[data-harness-state='focus'] .btn-secondary:not(:disabled),
-.harness-cell[data-harness-state='focus'] .chip-btn:not(:disabled),
-.harness-cell[data-harness-state='focus'] .theme-toggle:not(:disabled),
-.harness-cell[data-harness-state='focus'] .field-input:not(:disabled),
-.harness-cell[data-harness-state='focus'] .studio-nav__link,
-.harness-cell[data-harness-state='focus'] .studio-lang button {
+.harness-pin-focus.btn-primary:not(:disabled),
+.harness-pin-focus.btn-outline:not(:disabled),
+.harness-pin-focus.btn-secondary:not(:disabled),
+.harness-pin-focus.chip-btn:not(:disabled),
+.harness-pin-focus.theme-toggle:not(:disabled),
+.harness-pin-focus.field-input:not(:disabled),
+.harness-pin-focus.studio-nav__link,
+.harness-pin-focus.chip-btn-active:not(:disabled) {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
 
-.harness-cell[data-harness-state='focus'] .btn-primary:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .btn-outline:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .btn-secondary:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .chip-btn:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .theme-toggle:not(:disabled)::after {
+.harness-pin-focus.btn-primary:not(:disabled)::after,
+.harness-pin-focus.btn-outline:not(:disabled)::after,
+.harness-pin-focus.btn-secondary:not(:disabled)::after,
+.harness-pin-focus.chip-btn:not(:disabled)::after,
+.harness-pin-focus.theme-toggle:not(:disabled)::after {
 	opacity: 0.1;
 }
