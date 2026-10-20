@@ -3,7 +3,7 @@
 **Status:** duas decisões, dois estados — ver tabela abaixo.  
 **Data:** 2026-10-16  
 **Item:** U-F0-1 (plano vigente de migração Intro → Material 3, §0.1–0.2; totais de esforço: v3.8)  
-**Companions:** [`../reference/branding.md`](../reference/branding.md) · [`../design/STACK.md`](../design/STACK.md) · spike [U-F0-2 @ `5670c92`](https://github.com/JordyNicholas/Intro/blob/5670c92/spike/u-f0-2/RELATORIO.md)
+**Companions:** [`../reference/branding.md`](../reference/branding.md) · [`../design/STACK.md`](../design/STACK.md) · spike [U-F0-2 @ `5670c92`](https://github.com/JordyNicholas/Intro/blob/5670c92/spike/u-f0-2/RELATORIO.md) · [ADR 004 — checkpoint U-F0-12](./004-checkpoint-fase-0.md)
 
 O ADR #74 e este follow-up (U-F0-1b) são só documentação. Nada em `src/`, testes, CI ou dependências.
 
