@@ -1,0 +1,228 @@
+# Maintainer-only Linux baseline regen (ADR 004, recomendação c).
+# Actions → Baseline regen → Run workflow. Never on pull_request / push.
+# Commits only changed e2e/**-snapshots/*-linux.png onto the input branch.
+# Never main.
+#
+# Two jobs: regen (contents: read) runs the target branch and uploads
+# *-linux.png. commit (contents: write) checks out the branch cleanly,
+# revalidates the original input, downloads the artifact to $RUNNER_TEMP,
+# copies only regular PNG files into the harness snapshot dir, and
+# commits. No target-branch code runs in commit. Push is the last step.
+# A push with GITHUB_TOKEN does not start new workflows — re-run CI
+# via workflow_dispatch on the same branch (see CONTRIBUTING.md).
+name: Baseline regen
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch that receives the *-linux.png commit (never main)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baseline-regen-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    name: regen
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - name: Refuse main and validate branch
+        run: |
+          set -euo pipefail
+          name="${BRANCH#refs/heads/}"
+          git check-ref-format --branch "$name"
+          if [ "$name" = "main" ] || [ "$name" = "origin/main" ]; then
+            echo "::error::regeneração nunca na main" >&2
+            exit 1
+          fi
+          echo "BRANCH=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ env.BRANCH }}
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.3'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright browser
+        run: bunx playwright install chromium --with-deps
+
+      - name: Update harness snapshots
+        run: bun run test:e2e:visual:update
+        env:
+          CI: '1'
+
+      - name: Upload *-linux.png
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: harness-linux-pngs
+          path: e2e/harness-visual.spec.ts-snapshots/*-linux.png
+          if-no-files-found: error
+
+  commit:
+    name: commit
+    needs: regen
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - name: Revalidate branch from the original input
+        run: |
+          set -euo pipefail
+          name="${BRANCH#refs/heads/}"
+          git check-ref-format --branch "$name"
+          if [ "$name" = "main" ] || [ "$name" = "origin/main" ]; then
+            echo "::error::regeneração nunca na main" >&2
+            exit 1
+          fi
+          echo "BRANCH=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ env.BRANCH }}
+
+      - name: Download *-linux.png
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: harness-linux-pngs
+          path: ${{ runner.temp }}/regen
+
+      - name: Filter and commit *-linux.png
+        run: |
+          set -euo pipefail
+          SNAP_DIR="e2e/harness-visual.spec.ts-snapshots"
+          SRC="${RUNNER_TEMP}/regen"
+          MAGIC="${RUNNER_TEMP}/png-magic"
+          printf '\x89PNG\r\n\x1a\n' > "$MAGIC"
+          if [ ! -d "$SRC" ]; then
+            echo "::error::artifact missing: $SRC" >&2
+            exit 1
+          fi
+          copied=0
+          rejected=0
+          while IFS= read -r -d '' path; do
+            [ -z "$path" ] && continue
+            echo "reject (not regular file): $path" >&2
+            rejected=$((rejected + 1))
+          done < <(find "$SRC" ! -type d ! -type f -print0)
+          while IFS= read -r -d '' path; do
+            [ -z "$path" ] && continue
+            base="$(basename -- "$path")"
+            reason=""
+            if [ -L "$path" ]; then
+              reason="symlink"
+            elif ! printf '%s\n' "$base" | grep -E -q '^[a-z0-9-]+-linux\.png$'; then
+              reason="name"
+            elif ! cmp -n 8 -s -- "$path" "$MAGIC"; then
+              reason="png signature"
+            fi
+            if [ -n "$reason" ]; then
+              echo "reject ($reason): $path" >&2
+              rejected=$((rejected + 1))
+              continue
+            fi
+            cp -f -- "$path" "$SNAP_DIR/$base"
+            copied=$((copied + 1))
+          done < <(find "$SRC" -type f -print0)
+          echo "copied $copied regular PNG(s), rejected $rejected"
+          if [ "$rejected" -ne 0 ]; then
+            echo "::error::rejected $rejected artifact path(s)" >&2
+            exit 1
+          fi
+          if [ "$copied" -eq 0 ]; then
+            echo "::error::no regular PNG files in the artifact" >&2
+            exit 1
+          fi
+          git add -- "$SNAP_DIR"
+          remaining="$(git diff --cached --name-only -- "$SNAP_DIR")"
+          extra=""
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              "$SNAP_DIR"/*) ;;
+              *) extra="${extra}${path}"$'\n' ;;
+            esac
+          done < <(git diff --cached --name-only)
+          if [ -n "$extra" ]; then
+            echo "::error::staged outside snapshot dir:"$'\n'"$extra" >&2
+            exit 1
+          fi
+          if [ -z "$remaining" ]; then
+            echo "no *-linux.png changes"
+            echo "did_commit=0" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          bad=""
+          count=0
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            base="${path##*/}"
+            ok=0
+            case "$path" in
+              "$SNAP_DIR"/*)
+                if printf '%s\n' "$base" | grep -E -q '^[a-z0-9-]+-linux\.png$'; then
+                  ok=1
+                fi
+                ;;
+            esac
+            if [ "$ok" -eq 1 ]; then
+              count=$((count + 1))
+            else
+              bad="${bad}${path}"$'\n'
+            fi
+          done < <(printf '%s\n' "$remaining")
+          if [ -n "$bad" ]; then
+            echo "::error::staged non-linux png:"$'\n'"$bad" >&2
+            exit 1
+          fi
+          git \
+            -c core.hooksPath=/dev/null \
+            -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --no-verify -m "test(ux): atualizar ${count} PNGs Linux do harness"
+          echo "did_commit=1" >> "$GITHUB_ENV"
+
+      - name: Push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${did_commit:-0}" != "1" ]; then
+            echo "nothing to push"
+            exit 0
+          fi
+          git -c core.hooksPath=/dev/null push --no-verify "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"

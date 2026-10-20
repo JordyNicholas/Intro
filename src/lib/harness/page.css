@@ -1,0 +1,82 @@
+/* Integer-px harness page chrome. Imported — not a Svelte <style> block. */
+
+.harness-page {
+	box-sizing: border-box;
+	width: 1152px;
+	margin: 0 auto;
+	padding: 32px 24px;
+	font-size: 16px;
+	line-height: 20px;
+	letter-spacing: 0;
+}
+
+.harness-page h1,
+.harness-page p,
+.harness-page fieldset,
+.harness-page legend {
+	margin: 0;
+	letter-spacing: 0;
+}
+
+.harness-page__kicker {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 16px;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+
+.harness-page__title {
+	margin: 8px 0 0;
+	height: 36px;
+	overflow: hidden;
+	font-family: var(--font-display);
+	font-size: 30px;
+	font-weight: 600;
+	line-height: 36px;
+}
+
+.harness-page__lead {
+	margin: 8px 0 0;
+	max-width: 672px;
+	font-size: 14px;
+	line-height: 20px;
+	color: var(--ink-muted);
+}
+
+.harness-page__themes {
+	margin: 24px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.harness-page__legend {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 16px;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	color: var(--ink-muted);
+}
+
+.harness-page__theme-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 0;
+}
+
+.harness-page__theme {
+	display: inline-flex;
+	min-height: 44px;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.harness-page__grid {
+	margin: 32px 0 0;
+}

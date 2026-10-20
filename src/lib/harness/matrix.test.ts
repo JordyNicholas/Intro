@@ -104,8 +104,9 @@ describe('harness matrix (U-F0-7b)', () => {
 			'sample-cv-dialog--default--paper-sheet'
 		]);
 		const grid = readFileSync(join(root, 'src/lib/harness/HarnessGrid.svelte'), 'utf8');
+		const gridCss = readFileSync(join(root, 'src/lib/harness/grid.css'), 'utf8');
 		expect(grid).toContain('harness-cell--span');
-		expect(grid).toContain('grid-column: 1 / -1');
+		expect(gridCss).toContain('grid-column: 1 / -1');
 		expect(grid).toContain('id="harness-{cell.id}"');
 	});
 

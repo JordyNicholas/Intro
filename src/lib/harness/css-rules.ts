@@ -59,3 +59,97 @@ export function declarationsForSelector(css: string, selector: string): Record<s
 	}
 	throw new Error(`no CSS rule for ${selector}`);
 }
+
+const MEASURE_PROPS = new Set([
+	'width',
+	'height',
+	'min-width',
+	'min-height',
+	'max-width',
+	'max-height',
+	'margin',
+	'margin-top',
+	'margin-right',
+	'margin-bottom',
+	'margin-left',
+	'padding',
+	'padding-top',
+	'padding-right',
+	'padding-bottom',
+	'padding-left',
+	'gap',
+	'row-gap',
+	'column-gap',
+	'top',
+	'right',
+	'bottom',
+	'left',
+	'inset',
+	'font-size',
+	'line-height',
+	'letter-spacing',
+	'word-spacing',
+	'outline',
+	'outline-width',
+	'outline-offset',
+	'border',
+	'border-width',
+	'border-top-width',
+	'border-right-width',
+	'border-bottom-width',
+	'border-left-width',
+	'border-radius',
+	'flex-basis',
+	'grid-template-columns',
+	'grid-template-rows',
+	'grid-auto-rows',
+	'grid-auto-columns',
+	'box-shadow',
+	'translate'
+]);
+
+function stripColorFunctions(value: string): string {
+	let out = value;
+	let prev = '';
+	while (out !== prev) {
+		prev = out;
+		out = out.replace(/color-mix\((?:[^()]|\([^()]*\))*\)/g, '');
+	}
+	return out
+		.replace(/rgba?\([^)]*\)/g, '')
+		.replace(/hsla?\([^)]*\)/g, '')
+		.replace(/#[0-9a-fA-F]{3,8}\b/g, '');
+}
+
+function isMeasureProp(prop: string, value: string): boolean {
+	if (MEASURE_PROPS.has(prop)) return true;
+	return prop.startsWith('--') && /(?:px|rem|em|%)/i.test(value);
+}
+
+function measureIssue(prop: string, value: string): string | null {
+	const cleaned = stripColorFunctions(value)
+		.replace(/!important/g, '')
+		.trim();
+	if (/\d*\.?\d+rem\b/.test(cleaned)) return 'rem';
+	if (/\d*\.?\d+em\b/.test(cleaned)) return 'em';
+	if (/\d*\.?\d+%/.test(cleaned)) return '%';
+	if (/\d*\.\d+px\b/.test(cleaned)) return 'fractional px';
+	if (prop === 'line-height' && /^(?:\d+\.\d+|\.\d+)$/.test(cleaned))
+		return 'fractional line-height';
+	return null;
+}
+
+/** Fail if a harness stylesheet uses rem/em/% or a fractional length. */
+export function forbiddenHarnessMeasures(css: string): string[] {
+	const issues: string[] = [];
+	for (const rule of cssRules(css)) {
+		for (const [prop, value] of Object.entries(rule.decls)) {
+			if (!isMeasureProp(prop, value)) continue;
+			const why = measureIssue(prop, value);
+			if (why) {
+				issues.push(`${rule.selectors.join(', ')} { ${prop}: ${value} } (${why})`);
+			}
+		}
+	}
+	return issues;
+}

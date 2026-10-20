@@ -102,14 +102,16 @@ Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same f
 
 ### Atualizar a baseline
 
-1. On Linux (Ubuntu 24.04, or `mcr.microsoft.com/playwright:v1.63.0-noble`):
+Dois caminhos (ver [estratégia](#estratégia-de-baseline)):
+
+1. **Mantenedor / CI:** Actions → Baseline regen → branch de destino (≠ `main`). O job ubuntu-24.04 escreve só as `*-linux.png` que mudaram. O PR leva o label `baseline-update` (o mantenedor cria o label).
+2. **Local** (Ubuntu 24.04, ou `mcr.microsoft.com/playwright:v1.63.0-noble`):
 
 ```bash
 bun run test:e2e:visual:update
 ```
 
-2. Open the Playwright HTML report (or `git diff --stat e2e/harness-visual.spec.ts-snapshots/`) and review **every** changed PNG. Accept only intended visual changes.
-3. Commit the PNGs in the same PR as the code that caused them. Do not regenerate on macOS/Windows — those platforms skip the spec.
+Abra o relatório HTML (ou `git diff --stat e2e/harness-visual.spec.ts-snapshots/`) e revise **cada** PNG. Aceite só mudanças visuais intencionais. Não regenerar no macOS/Windows — essas plataformas pulam o spec.
 
 A negative proof lives in the same file: if that test starts passing, the screenshots are no longer sensitive.
 
@@ -119,12 +121,22 @@ Pendências 1–11 below stay open (lang, long text, extra focus, selected/activ
 
 ### Estratégia de baseline
 
-Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy, 20/10/2026 09:04 BRT):
+Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy, 20/10/2026 09:04 BRT). Dois workflows:
 
-- **Regeneração mínima via CI** antes do U-F2-2. A regra “atualizar só as PNGs que o job Linux mudar” é **proposta**, a ser definida no PR da recomendação (c). Não regenerar o conjunto inteiro por deslocamento de subpixel.
-- **Células do harness em px inteiros** antes do U-F2-2, para o origin Y não oscilar entre 1px / antialias.
+| Workflow           | Arquivo                                | Quem                                    | O quê                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | -------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **e2e**            | `.github/workflows/ci.yml`             | todo PR                                 | Compara as 144 `*-linux.png` no ubuntu-24.04. Não escreve.                                                                                                                                                                                                                                                                                                                                                                    |
+| **baseline-regen** | `.github/workflows/baseline-regen.yml` | **só mantenedor** (`workflow_dispatch`) | Job **regen** (`contents: read`) roda `--update-snapshots` na branch e sobe só `*-linux.png`. Job **commit** (`contents: write`) checkout limpo, revalida o input, baixa o artefato em `$RUNNER_TEMP/regen`, copia só PNG regulares (`^[a-z0-9-]+-linux\.png$` + assinatura) para `e2e/harness-visual.spec.ts-snapshots/`, `commit --no-verify`; **não** executa código da branch. Push no último passo. **Nunca na `main`**. |
+
+- A regra **só as PNGs que o job Linux mudar** está em vigor (deixou de ser proposta). Não regenerar o conjunto inteiro por deslocamento de subpixel.
+- Células do harness em **px inteiros** no CSS importado (`src/lib/harness/grid.css`, `page.css`): largura, altura e posição. Sem `calc-size`, sem `<style>` injetado, sem snap em tempo de execução. O spec exige `getBoundingClientRect` inteiro (x/y/width/height). Um teste unitário falha se o CSS do harness tiver `rem`, `em`, `%` ou valor fracionário em medidas. O spec também falha se o conteúdo transbordar à esquerda / ao topo / à direita / embaixo.
+- O GitHub só despacha este workflow depois que o YAML está na `main`. Antes disso, `gh workflow run --ref` devolve HTTP 404. Sem `on:` extra: depois do merge, rode numa branch descartável (`-f branch=<não-main>`) e apague-a.
+- Um push com o `GITHUB_TOKEN` **não** dispara o CI. Depois do regen, rode o workflow **CI** via `workflow_dispatch` na mesma branch (Actions → CI → Run workflow) ou um commit vazio com PAT pessoal.
+- Label `baseline-update` no PR das PNGs. O **mantenedor cria** o label no GitHub (Settings → Labels). Este repo não o cria por API.
 - **Bot completo** de snapshots fica no **U-F4-6**.
 - **Baseline WebKit** depois do U-F2-2 e antes da Fase 3. Até lá o conjunto é Chromium Linux (este U-F0-5).
+
+Local: `bun run test:e2e:visual:update` no Ubuntu 24.04 (ou `mcr.microsoft.com/playwright:v1.63.0-noble`).
 
 ---
 
