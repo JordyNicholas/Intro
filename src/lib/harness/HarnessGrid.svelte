@@ -1,7 +1,17 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import appCss from '../../app.css?raw';
 	import './forced-hover.css';
 	import HarnessSpecimen from './HarnessSpecimen.svelte';
+	import {
+		HARNESS_CELL_GAP_PX,
+		HARNESS_CELL_INNER_GAP_PX,
+		HARNESS_CELL_MIN_HEIGHT_PX,
+		HARNESS_CELL_PADDING_PX,
+		HARNESS_CELL_WIDTH_PX,
+		HARNESS_SECTION_GAP_PX,
+		snapElementToIntegerRect
+	} from './layout';
 	import {
 		HARNESS_COMPONENTS,
 		HARNESS_THEMES,
@@ -15,9 +25,28 @@
 
 	const cells = harnessCells();
 	const visible = $derived(new Set(themes));
+	let snapped = $state(false);
+
+	const gridVars = [
+		`--harness-section-gap:${HARNESS_SECTION_GAP_PX}px`,
+		`--harness-cell-width:${HARNESS_CELL_WIDTH_PX}px`,
+		`--harness-cell-gap:${HARNESS_CELL_GAP_PX}px`,
+		`--harness-cell-padding:${HARNESS_CELL_PADDING_PX}px`,
+		`--harness-cell-inner-gap:${HARNESS_CELL_INNER_GAP_PX}px`,
+		`--harness-cell-min-height:${HARNESS_CELL_MIN_HEIGHT_PX}px`
+	].join(';');
+
+	onMount(() => {
+		void document.fonts.ready.then(() => {
+			for (const el of document.querySelectorAll<HTMLElement>('[data-harness-cell]')) {
+				snapElementToIntegerRect(el);
+			}
+			snapped = true;
+		});
+	});
 </script>
 
-<div class="harness-grid">
+<div class="harness-grid" style={gridVars} data-harness-snapped={snapped ? '1' : '0'}>
 	{#each HARNESS_COMPONENTS as spec (spec.id)}
 		<section class="harness-section" aria-labelledby="harness-{spec.id}">
 			<h2 id="harness-{spec.id}" class="harness-section__title">{spec.label}</h2>
@@ -58,7 +87,7 @@
 	.harness-grid {
 		display: flex;
 		flex-direction: column;
-		gap: 2.5rem;
+		gap: var(--harness-section-gap);
 	}
 
 	.harness-section__title {
@@ -74,16 +103,18 @@
 
 	.harness-section__cells {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-		gap: 1rem;
+		grid-template-columns: repeat(auto-fill, var(--harness-cell-width));
+		gap: var(--harness-cell-gap);
 	}
 
 	.harness-cell {
+		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
-		gap: 0.65rem;
-		min-height: 8rem;
-		padding: 0.85rem;
+		width: var(--harness-cell-width);
+		gap: var(--harness-cell-inner-gap);
+		min-height: var(--harness-cell-min-height);
+		padding: var(--harness-cell-padding);
 		border: 1px solid var(--rule);
 		background: var(--canvas);
 		color: var(--ink);
@@ -91,6 +122,7 @@
 
 	.harness-cell--span {
 		grid-column: 1 / -1;
+		width: auto;
 	}
 
 	.harness-cell[hidden] {

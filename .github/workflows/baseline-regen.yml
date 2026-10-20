@@ -1,0 +1,73 @@
+# Maintainer-only Linux baseline regen (ADR 004, recomendação c).
+# Actions → Baseline regen → Run workflow. Never on pull_request / push.
+# Commits only changed e2e/harness-visual.spec.ts-snapshots/*-linux.png
+# onto the input branch. Never main.
+name: Baseline regen
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch that receives the *-linux.png commit (never main)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: baseline-regen-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    name: regen
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+
+      - name: Refuse main
+        run: bun ./scripts/baseline-regen.mjs guard "${{ inputs.branch }}"
+
+      - name: Check out the input branch
+        run: |
+          set -euo pipefail
+          TARGET="$(bun ./scripts/baseline-regen.mjs guard "${{ inputs.branch }}")"
+          git fetch origin
+          if git rev-parse --verify "origin/${TARGET}" >/dev/null 2>&1; then
+            git checkout -B "${TARGET}" "origin/${TARGET}"
+          else
+            git checkout -B "${TARGET}"
+          fi
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright browser
+        run: bunx playwright install chromium --with-deps
+
+      - name: Update harness snapshots
+        run: bun run test:e2e:visual:update
+        env:
+          CI: '1'
+
+      - name: Commit changed *-linux.png
+        run: bun ./scripts/baseline-regen.mjs commit "${{ inputs.branch }}"

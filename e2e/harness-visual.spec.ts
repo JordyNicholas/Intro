@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HARNESS_CELL_COUNT, harnessCellSpansRow, harnessCells } from '../src/lib/harness/matrix';
+import { overflowSides, rectHasFraction } from '../src/lib/harness/layout';
 import {
 	harnessOverflowException,
 	HARNESS_VISUAL_MAX_DIFF_PIXEL_RATIO,
@@ -37,6 +38,7 @@ async function openHarness(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Visual harness' })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page.locator('[data-harness-cell]')).toHaveCount(HARNESS_CELL_COUNT);
+	await expect(page.locator('[data-harness-snapped="1"]')).toBeVisible();
 }
 
 function isPixelDiffError(err: unknown): boolean {
@@ -72,6 +74,20 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 					body.scrollHeight,
 					...descendants.map((node) => node.scrollHeight)
 				);
+				const cellBox = cell.getBoundingClientRect();
+				const boxes = [cell, body, ...descendants].map((node) => {
+					const box = node.getBoundingClientRect();
+					return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+				});
+				const union = boxes.reduce(
+					(acc, box) => ({
+						left: Math.min(acc.left, box.left),
+						top: Math.min(acc.top, box.top),
+						right: Math.max(acc.right, box.right),
+						bottom: Math.max(acc.bottom, box.bottom)
+					}),
+					boxes[0]
+				);
 				return {
 					id: cell.getAttribute('data-harness-cell') ?? '',
 					span: cell.getAttribute('data-harness-span'),
@@ -80,7 +96,18 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 					scrollWidth,
 					scrollHeight,
 					overflowX: scrollWidth > cell.clientWidth + tolerance,
-					overflowY: scrollHeight > cell.clientHeight + tolerance
+					overflowY: scrollHeight > cell.clientHeight + tolerance,
+					overflowLeft: union.left < cellBox.left - tolerance,
+					overflowTop: union.top < cellBox.top - tolerance,
+					overflowRight: union.right > cellBox.right + tolerance,
+					overflowBottom: union.bottom > cellBox.bottom + tolerance,
+					cellBox: {
+						left: cellBox.left,
+						top: cellBox.top,
+						right: cellBox.right,
+						bottom: cellBox.bottom
+					},
+					union
 				};
 			});
 		});
@@ -88,15 +115,22 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 		expect(rows).toHaveLength(HARNESS_CELL_COUNT);
 		const unexpected: string[] = [];
 		for (const row of rows) {
-			if (row.overflowX && !harnessOverflowException(row.id, 'x')) {
+			const sides = overflowSides(row.cellBox, row.union);
+			if ((row.overflowX || sides.includes('right')) && !harnessOverflowException(row.id, 'x')) {
 				unexpected.push(
 					`${row.id}: scrollWidth ${row.scrollWidth} > clientWidth ${row.clientWidth}`
 				);
 			}
-			if (row.overflowY && !harnessOverflowException(row.id, 'y')) {
+			if ((row.overflowY || sides.includes('bottom')) && !harnessOverflowException(row.id, 'y')) {
 				unexpected.push(
 					`${row.id}: scrollHeight ${row.scrollHeight} > clientHeight ${row.clientHeight}`
 				);
+			}
+			if (row.overflowLeft && !harnessOverflowException(row.id, 'x')) {
+				unexpected.push(`${row.id}: content overflows left of the cell box`);
+			}
+			if (row.overflowTop && !harnessOverflowException(row.id, 'y')) {
+				unexpected.push(`${row.id}: content overflows top of the cell box`);
 			}
 		}
 		expect(unexpected, unexpected.join('\n')).toEqual([]);
@@ -107,6 +141,26 @@ test.describe('harness visual baseline (U-F0-5)', () => {
 			const row = rows.find((item) => item.id === cell.id);
 			expect(row?.span, cell.id).toBe('row');
 		}
+	});
+
+	test('every cell box is integer px', async ({ page }) => {
+		await openHarness(page);
+		const bad = await page.evaluate(() =>
+			[...document.querySelectorAll<HTMLElement>('[data-harness-cell]')].flatMap((cell) => {
+				const box = cell.getBoundingClientRect();
+				const keys = (['x', 'y', 'width', 'height'] as const).filter(
+					(key) => !Number.isInteger(box[key])
+				);
+				if (keys.length === 0) return [];
+				const id = cell.getAttribute('data-harness-cell') ?? '';
+				return [`${id} ${keys.join(',')}: ${box.x},${box.y},${box.width},${box.height}`];
+			})
+		);
+		expect(bad, bad.join('\n')).toEqual([]);
+		expect(
+			rectHasFraction({ x: 24.4, y: 80, width: 264, height: 128 }),
+			'helper must treat a fractional x as a failure'
+		).toBe(true);
 	});
 
 	test('every cell matches the committed PNG', async ({ page }) => {

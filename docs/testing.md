@@ -41,7 +41,7 @@ Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright 
 4. If it is not a document UI (API handler, **dev-only harness**, etc.), add `AXE_EXCLUDED_SURFACES` instead. An exact `+page.svelte` glob is kept on disk and dropped from `AXE_PAGE_ROUTES`.
 5. `src/lib/testing/axe-routes.test.ts` fails when a document `+page.svelte` is missing from `AXE_PAGE_ROUTES`.
 
-Dev-only visual grid (U-F0-7b) + Linux PNG baseline (U-F0-5): [`reference/visual-harness.md`](./reference/visual-harness.md) — `/dev/harness` while `bun run dev` is running; 404 when `!dev`. Update snapshots with `bun run test:e2e:visual:update` on Ubuntu 24.04, then review the PNG diff. Contact sheet: `bun run test:e2e:visual:sheet`. Screenshot knobs: `maxDiffPixelRatio: 0.002` and pixelmatch `threshold: 0.1`.
+Dev-only visual grid (U-F0-7b) + Linux PNG baseline (U-F0-5): [`reference/visual-harness.md`](./reference/visual-harness.md) — `/dev/harness` while `bun run dev` is running; 404 when `!dev`. Two workflows: **e2e** compares; **baseline-regen** (`workflow_dispatch`, maintainer only) writes only the `*-linux.png` the Linux job changes, never on `main`. Local: `bun run test:e2e:visual:update` on Ubuntu 24.04, then review the PNG diff. Contact sheet: `bun run test:e2e:visual:sheet`. Screenshot knobs: `maxDiffPixelRatio: 0.002` and pixelmatch `threshold: 0.1`.
 
 ### Register an axe exception
 

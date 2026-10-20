@@ -1,5 +1,10 @@
 <script lang="ts">
 	import HarnessGrid from '$lib/harness/HarnessGrid.svelte';
+	import {
+		HARNESS_PAGE_PAD_X_PX,
+		HARNESS_PAGE_PAD_Y_PX,
+		HARNESS_PAGE_WIDTH_PX
+	} from '$lib/harness/layout';
 	import { HARNESS_THEMES, harnessCells, type HarnessTheme } from '$lib/harness/matrix';
 
 	let visible = $state<Record<HarnessTheme, boolean>>({
@@ -16,7 +21,10 @@
 	<title>Visual harness · Intro (dev)</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+<div
+	class="harness-page"
+	style="box-sizing:border-box;width:{HARNESS_PAGE_WIDTH_PX}px;max-width:100%;margin:0 auto;padding:{HARNESS_PAGE_PAD_Y_PX}px {HARNESS_PAGE_PAD_X_PX}px;"
+>
 	<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Dev only · U-F0-7b</p>
 	<h1 class="mt-2 font-display text-3xl font-semibold tracking-tight">Visual harness</h1>
 	<p class="mt-2 max-w-2xl text-sm text-ink-muted">

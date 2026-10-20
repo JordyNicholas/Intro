@@ -17,6 +17,7 @@ const root = resolve(import.meta.dirname, '../../..');
 const spec = readFileSync(resolve(root, 'e2e/harness-visual.spec.ts'), 'utf8');
 const playwright = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8');
 const ci = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8');
+const regen = readFileSync(resolve(root, '.github/workflows/baseline-regen.yml'), 'utf8');
 const pkg = readFileSync(resolve(root, 'package.json'), 'utf8');
 const sheet = readFileSync(resolve(root, 'scripts/harness-contact-sheet.mjs'), 'utf8');
 
@@ -75,12 +76,24 @@ describe('harness visual baseline (U-F0-5)', () => {
 		expect(spec).toContain('cell content does not overflow the cell box');
 		expect(spec).toContain('scrollWidth');
 		expect(spec).toContain('scrollHeight');
+		expect(spec).toContain('overflowLeft');
+		expect(spec).toContain('overflowTop');
+		expect(spec).toContain('every cell box is integer px');
 		expect(spec).toContain('harnessOverflowException');
 		expect(spec).toContain('data-harness-span');
+		expect(spec).toContain('data-harness-snapped');
 		for (const row of HARNESS_OVERFLOW_EXCEPTIONS) {
 			expect(row.id.length, row.cell).toBeGreaterThan(0);
 			expect(row.reason.length, row.id).toBeGreaterThan(0);
 			expect(row.cell.length, row.id).toBeGreaterThan(0);
 		}
+	});
+
+	it('splits compare (e2e) from maintainer regen', () => {
+		expect(ci).toContain('bun run test:e2e');
+		expect(ci).not.toContain('test:e2e:visual:update');
+		expect(regen).toContain('workflow_dispatch:');
+		expect(regen).toContain('bun run test:e2e:visual:update');
+		expect(regen).toContain('ubuntu-24.04');
 	});
 });

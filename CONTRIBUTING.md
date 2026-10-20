@@ -21,7 +21,18 @@ bun run test:e2e
 bun run lint
 ```
 
-Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md). Dev-only visual grid + Linux baseline: [docs/reference/visual-harness.md](docs/reference/visual-harness.md) (`/dev/harness`; `bun run test:e2e:visual:update` on Ubuntu 24.04).
+Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md). Dev-only visual grid + Linux baseline: [docs/reference/visual-harness.md](docs/reference/visual-harness.md) (`/dev/harness`).
+
+## Visual baseline (dois workflows)
+
+Chromium Linux, Ubuntu 24.04, Playwright 1.63.0. Ver [docs/reference/visual-harness.md](docs/reference/visual-harness.md#estratégia-de-baseline) e [ADR 004](docs/decisions/004-checkpoint-fase-0.md).
+
+1. **e2e** (`.github/workflows/ci.yml`) — em todo PR. Compara as 144 `*-linux.png`. **Não** escreve snapshots.
+2. **baseline-regen** (`.github/workflows/baseline-regen.yml`) — **só mantenedor**, `workflow_dispatch`. Roda `--update-snapshots` e grava **só** as `*-linux.png` que o job Linux mudar numa branch do input. **Nunca na `main`**.
+
+O PR que leva essas PNGs deve ter o label `baseline-update`. O **mantenedor cria** o label no GitHub (Settings → Labels: nome `baseline-update`, descrição `PR que só atualiza a baseline visual Linux`). Este repositório **não** cria o label por API.
+
+Local (Ubuntu 24.04, ou `mcr.microsoft.com/playwright:v1.63.0-noble`): `bun run test:e2e:visual:update`. Revisar cada PNG antes de commitar.
 
 Desktop (optional): Rust toolchain + WebKitGTK on Linux — see [src-tauri/README.md](src-tauri/README.md).
 
