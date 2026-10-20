@@ -163,6 +163,89 @@ describe('historySupports', () => {
 	it('does not treat a long phrase as supported just because it mentions one real skill', () => {
 		expect(historySupports('Expert in Kubernetes and TypeScript', history)).toBeUndefined();
 	});
+
+	const phraseProfile = emptyProfile({
+		experience: [
+			{
+				id: 'e1',
+				title: 'Senior Platform Engineer',
+				company: 'Acme Cloud',
+				start: '2022',
+				end: 'Present',
+				bullets: ['Implemented partner integrations', 'Built data pipelines']
+			}
+		]
+	});
+	const phraseHistory = candidateHistory(phraseProfile);
+
+	function phraseAudit(text: string) {
+		return auditTailorSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: text,
+					claims: [{ text, supported: true }]
+				}
+			],
+			profile: phraseProfile
+		});
+	}
+
+	it('does not mark Led Kubernetes migration at Acme Cloud as supported', () => {
+		expect(
+			historySupports('Led Kubernetes migration at Acme Cloud', phraseHistory)
+		).toBeUndefined();
+		const { sections, warnings } = phraseAudit('Led Kubernetes migration at Acme Cloud');
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not mark Founded Acme Cloud and raised 30 million as supported', () => {
+		expect(
+			historySupports('Founded Acme Cloud and raised 30 million', phraseHistory)
+		).toBeUndefined();
+		const { sections, warnings } = phraseAudit('Founded Acme Cloud and raised 30 million');
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not mark Senior Platform Engineer at Acme Cloud since 2015 as supported', () => {
+		expect(
+			historySupports('Senior Platform Engineer at Acme Cloud since 2015', phraseHistory)
+		).toBeUndefined();
+		const { sections, warnings } = phraseAudit('Senior Platform Engineer at Acme Cloud since 2015');
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not mark Reduced infra costs by 28% and grew revenue 300% as supported', () => {
+		expect(
+			historySupports('Reduced infra costs by 28% and grew revenue 300%', phraseHistory)
+		).toBeUndefined();
+		const { sections, warnings } = phraseAudit('Reduced infra costs by 28% and grew revenue 300%');
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not mark Built data pipelines in Spark and Kafka at scale as supported', () => {
+		expect(
+			historySupports('Built data pipelines in Spark and Kafka at scale', phraseHistory)
+		).toBeUndefined();
+		const { sections, warnings } = phraseAudit('Built data pipelines in Spark and Kafka at scale');
+		expect(sections[0]?.claims[0]?.supported).toBe(false);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('still supports Implemented partner integrations at Acme Cloud', () => {
+		expect(
+			historySupports('Implemented partner integrations at Acme Cloud', phraseHistory)?.sourceRef
+		).toBe('experience[0]');
+		const { sections, warnings } = phraseAudit('Implemented partner integrations at Acme Cloud');
+		expect(sections[0]?.claims[0]?.supported).toBe(true);
+		expect(sections[0]?.claims[0]?.sourceRef).toBe('experience[0]');
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(false);
+	});
 });
 
 describe('auditTailorSections', () => {

@@ -192,12 +192,45 @@ function historyTokens(text: string): string[] {
 		.filter((token) => token.length >= 2);
 }
 
+/** Glue around a real history phrase — not facts, years, or metrics. */
+const WRAP_STOPWORDS = new Set(
+	'a an the and or of in on at to for from by with as into over via per across within than also plus both all using through during after before between about including since until while under without'.split(
+		' '
+	)
+);
+
+const WRAP_VERBS = new Set(
+	'led built implemented developed designed created managed delivered improved reduced grew launched drove ran wrote supported maintained shipped scaled introduced established increased achieved enabled helped worked served joined owned used applied focused founded raised performed'.split(
+		' '
+	)
+);
+
 function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
 	if (!needles.length || needles.length > haystack.length) return false;
 	for (let i = 0; i <= haystack.length - needles.length; i++) {
 		if (needles.every((token, offset) => haystack[i + offset] === token)) return true;
 	}
 	return false;
+}
+
+function historyTokenSet(history: HistoryEntry[]): Set<string> {
+	const tokens = new Set<string>();
+	for (const entry of history) {
+		for (const token of historyTokens(entry.text)) tokens.add(token);
+	}
+	return tokens;
+}
+
+/** Extra wrap words must be history tokens or glue; digits/years/metrics must be in history. */
+function wrapExtrasGrounded(claimTokens: readonly string[], history: HistoryEntry[]): boolean {
+	const licensed = historyTokenSet(history);
+	for (const token of claimTokens) {
+		if (licensed.has(token)) continue;
+		if (/\d/.test(token)) return false;
+		if (WRAP_STOPWORDS.has(token) || WRAP_VERBS.has(token)) continue;
+		return false;
+	}
+	return true;
 }
 
 export function historySupports(text: string, history: HistoryEntry[]): HistoryEntry | undefined {
@@ -210,7 +243,10 @@ export function historySupports(text: string, history: HistoryEntry[]): HistoryE
 	if (contained) return contained;
 
 	// Wrap extra wording only around a 2+ word history field in the same span.
+	// Leftovers must come from history or a short stopword/verb list; invented
+	// years, metrics, orgs, and tools cannot ride along on a real company/title.
 	if (claimTokens.join('').length < 24) return undefined;
+	if (!wrapExtrasGrounded(claimTokens, history)) return undefined;
 	return history.find((entry) => {
 		const histTokens = historyTokens(entry.text);
 		if (histTokens.length < 2) return false;
