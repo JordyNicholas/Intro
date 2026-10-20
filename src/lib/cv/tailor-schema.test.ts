@@ -273,6 +273,71 @@ describe('historySupports', () => {
 		expect(sections[0]?.claims[0]?.sourceRef).toBe('experience[0]');
 		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(false);
 	});
+
+	const leakProfile = emptyProfile({
+		experience: [
+			{
+				id: 'e0',
+				title: 'Platform Engineer',
+				company: 'Acme Cloud',
+				bullets: ['Cut infra spend by 28%.']
+			},
+			{
+				id: 'e1',
+				title: 'Senior Analyst',
+				company: 'Contoso Health',
+				bullets: ['Led the reporting team']
+			}
+		]
+	});
+	const leakHistory = candidateHistory(leakProfile);
+
+	function leakAudit(text: string) {
+		return auditTailorSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: text,
+					claims: [{ text, supported: true }]
+				}
+			],
+			profile: leakProfile
+		});
+	}
+
+	it('does not mark Founded and scaled Acme Cloud as supported', () => {
+		expect(historySupports('Founded and scaled Acme Cloud', leakHistory)).toBeUndefined();
+		expect(leakAudit('Founded and scaled Acme Cloud').sections[0]?.claims[0]?.supported).toBe(
+			false
+		);
+	});
+
+	it('does not mark Senior Platform Engineer at Acme Cloud as supported', () => {
+		expect(historySupports('Senior Platform Engineer at Acme Cloud', leakHistory)).toBeUndefined();
+		expect(
+			leakAudit('Senior Platform Engineer at Acme Cloud').sections[0]?.claims[0]?.supported
+		).toBe(false);
+	});
+
+	it('does not mark Led the Platform Engineer team at Acme Cloud as supported', () => {
+		expect(
+			historySupports('Led the Platform Engineer team at Acme Cloud', leakHistory)
+		).toBeUndefined();
+		expect(
+			leakAudit('Led the Platform Engineer team at Acme Cloud').sections[0]?.claims[0]?.supported
+		).toBe(false);
+	});
+
+	it('does not mark Reduced the infra costs of Contoso Health by 28% as supported', () => {
+		expect(
+			historySupports('Reduced the infra costs of Contoso Health by 28%', leakHistory)
+		).toBeUndefined();
+		expect(
+			leakAudit('Reduced the infra costs of Contoso Health by 28%').sections[0]?.claims[0]
+				?.supported
+		).toBe(false);
+	});
 });
 
 /** Inverted from eval PR #102 `wrapAroundCompany` / `wrapAroundDegree` / date-range it.fails. */

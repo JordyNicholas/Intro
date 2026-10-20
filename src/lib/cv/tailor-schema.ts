@@ -206,12 +206,6 @@ const WRAP_STOPWORDS = new Set(
 	)
 );
 
-const WRAP_VERBS = new Set(
-	'led built implemented developed designed created managed delivered improved reduced grew launched drove ran wrote supported maintained shipped scaled introduced established increased achieved enabled helped worked served joined owned used applied focused founded raised performed'.split(
-		' '
-	)
-);
-
 function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
 	if (!needles.length || needles.length > haystack.length) return false;
 	for (let i = 0; i <= haystack.length - needles.length; i++) {
@@ -220,29 +214,28 @@ function hasConsecutiveTokens(haystack: readonly string[], needles: readonly str
 	return false;
 }
 
-function historyTokenSet(history: HistoryEntry[]): Set<string> {
-	const tokens = new Set<string>();
+function tokensBySourceRef(history: HistoryEntry[]): Map<string, Set<string>> {
+	const map = new Map<string, Set<string>>();
 	for (const entry of history) {
+		let tokens = map.get(entry.sourceRef);
+		if (!tokens) {
+			tokens = new Set();
+			map.set(entry.sourceRef, tokens);
+		}
 		for (const token of historyTokens(entry.text)) tokens.add(token);
 	}
-	return tokens;
+	return map;
 }
 
-/** Extra wrap words must be history tokens or glue; digits/years/metrics must be in history. */
+/** Extra wrap words must be same-entry history tokens or glue; digits must be in that entry. */
 const ORG_SUFFIXES = new Set('inc ltd llc lda gmbh plc corp sa'.split(' '));
 const MEASURE_WORDS = new Set('percent percentage por cento pct'.split(' '));
 
-function wrapExtrasGrounded(claimTokens: readonly string[], history: HistoryEntry[]): boolean {
-	const licensed = historyTokenSet(history);
+function wrapExtrasGrounded(claimTokens: readonly string[], licensed: Set<string>): boolean {
 	for (const token of claimTokens) {
 		if (licensed.has(token)) continue;
 		if (/\d/.test(token)) return false;
-		if (
-			WRAP_STOPWORDS.has(token) ||
-			WRAP_VERBS.has(token) ||
-			ORG_SUFFIXES.has(token) ||
-			MEASURE_WORDS.has(token)
-		) {
+		if (WRAP_STOPWORDS.has(token) || ORG_SUFFIXES.has(token) || MEASURE_WORDS.has(token)) {
 			continue;
 		}
 		return false;
@@ -264,14 +257,16 @@ function supportAtomic(
 	if (contained) return contained;
 
 	// Wrap extra wording only around a 2+ word history field in the same span.
-	// Leftovers must come from history or a short stopword/verb list; invented
-	// years, metrics, orgs, and tools cannot ride along on a real company/title.
+	// Leftovers and numbers must come from that same sourceRef, or be glue
+	// (stopwords / org suffixes / measure words). Meaning-changing verbs are
+	// not glue — they count only when they appear on the matched entry.
 	if (!allowShortWrap && claimTokens.join('').length < 24) return undefined;
-	if (!wrapExtrasGrounded(claimTokens, history)) return undefined;
+	const licensedByRef = tokensBySourceRef(history);
 	return history.find((entry) => {
 		const histTokens = historyTokens(entry.text);
 		if (histTokens.length < 2) return false;
-		return hasConsecutiveTokens(claimTokens, histTokens);
+		if (!hasConsecutiveTokens(claimTokens, histTokens)) return false;
+		return wrapExtrasGrounded(claimTokens, licensedByRef.get(entry.sourceRef) ?? new Set());
 	});
 }
 
