@@ -68,7 +68,7 @@
 		"@tiptap/core": "^3.31.3",
 		"@tiptap/pm": "^3.31.3",
 		"@tiptap/starter-kit": "^3.31.3",
-		"bits-ui": "^2.19.5",
+		"bits-ui": "2.19.5",
 		"docx": "^9.7.1",
 		"drizzle-orm": "^0.45.3",
 		"file-saver": "^2.0.5",

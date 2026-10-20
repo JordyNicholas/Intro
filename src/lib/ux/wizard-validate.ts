@@ -5,7 +5,8 @@ export const WIZARD_FIELD = {
 	jobUrl: 'wizard-field-job-url',
 	jobPaste: 'wizard-field-job-paste',
 	jobTitle: 'wizard-field-job-title',
-	outputs: 'wizard-field-outputs'
+	outputs: 'wizard-field-outputs',
+	outputsError: 'wizard-field-outputs-error'
 } as const;
 
 export const JOB_PASTE_MIN = 40;

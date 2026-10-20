@@ -23,5 +23,6 @@ describe('wizard step validation', () => {
 	it('points at outputs when none are selected', () => {
 		expect(firstOutputsPendingId([])).toBe(WIZARD_FIELD.outputs);
 		expect(firstOutputsPendingId(['letter'])).toBeNull();
+		expect(WIZARD_FIELD.outputsError).toBe('wizard-field-outputs-error');
 	});
 });
