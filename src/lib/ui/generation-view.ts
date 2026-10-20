@@ -1,72 +1,67 @@
 /**
- * Local E-F2a view adapter. The Eng backend/contract is not in this repo yet;
- * types, copy, and fixtures live here so the desk can render the result screen.
+ * UI adapter for the E-F2a tailor envelope.
+ * Types come from `$lib/cv/tailor-schema` and `$lib/ai/generation-trace`.
+ * Fixtures stay in tests.
  */
+
+import type { GenerationErrorCode } from '$lib/ai/generation-trace';
+import {
+	tailorStatus,
+	type GenerationStage,
+	type GenerationStageStep,
+	type GenerationStatus,
+	type GenerationWarning,
+	type GenerationWarningKind,
+	type TailorClaim,
+	type TailorSection
+} from '$lib/cv/tailor-schema';
 
 export type GenerationLang = 'en' | 'pt';
 
-export type ClaimSpan = { start: number; end: number };
-
-export type GenerationClaim = {
-	id: string;
-	text: string;
-	supported: boolean;
-	span: ClaimSpan | null;
-};
-
-export type GenerationWarningCode = 'unsupported_claim' | 'schema_repaired' | 'truncated';
-
-export type GenerationWarning = {
-	code: GenerationWarningCode;
-	sectionId?: string;
-};
-
-export const GENERATION_STATUS_CODES = [
-	'ok',
-	'rate_limited',
-	'timeout',
-	'unauthorized',
-	'schema_invalid',
-	'aborted',
-	'unknown'
-] as const;
-
-export type GenerationStatusCode = (typeof GENERATION_STATUS_CODES)[number];
-
-export type GenerationSection = {
-	id: string;
-	title: string;
-	markdown: string;
-	claims: GenerationClaim[];
-};
-
-export type GenerationStageId = 'tailor_cv';
-export type GenerationStageState = 'pending' | 'running' | 'done' | 'failed';
-
-export type GenerationStage = {
-	id: GenerationStageId;
-	state: GenerationStageState;
-};
+export type { GenerationErrorCode } from '$lib/ai/generation-trace';
+export type {
+	GenerationStage,
+	GenerationStageStep,
+	GenerationStatus,
+	GenerationWarning,
+	GenerationWarningKind,
+	TailorClaim,
+	TailorClaimSpan,
+	TailorSection
+} from '$lib/cv/tailor-schema';
 
 export type GenerationViewModel = {
-	status: {
-		source: 'llm' | 'fallback';
-		code: string;
-	};
-	warnings: GenerationWarning[];
-	sections: GenerationSection[];
+	sections: TailorSection[];
+	status: GenerationStatus;
 	stages: GenerationStage[];
+	/** Client wait — not part of the E-F2a envelope. */
+	running?: boolean;
+	runningStep?: GenerationStageStep;
 };
+
+export type DisplayStatusCode = GenerationErrorCode | 'ok';
+
+const ERROR_CODES: readonly GenerationErrorCode[] = [
+	'timeout',
+	'unauthorized',
+	'model_not_found',
+	'unreachable',
+	'invalid_json',
+	'schema_invalid',
+	'aborted',
+	'rate_limited',
+	'unknown'
+];
 
 export type GenerationCopy = {
 	fallback: string;
 	unsupportedList: string;
 	unsupportedMark: string;
 	cancel: string;
-	stage: Record<GenerationStageId, string>;
-	stageState: Record<GenerationStageState, string>;
-	status: Record<GenerationStatusCode, string>;
-	warning: Record<GenerationWarningCode, string>;
+	stage: Record<GenerationStageStep, string>;
+	stageState: Record<GenerationStage['state'] | 'running', string>;
+	status: Record<DisplayStatusCode, string>;
+	warning: Record<GenerationWarningKind, string>;
 };
 
 const EN: GenerationCopy = {
@@ -74,18 +69,25 @@ const EN: GenerationCopy = {
 	unsupportedList: 'Unsupported by the record',
 	unsupportedMark: 'This passage is not supported by the record.',
 	cancel: 'Cancel',
-	stage: { tailor_cv: 'Tailor CV' },
+	stage: {
+		tailor_cv: 'Tailor CV',
+		tailor_letter: 'Tailor letter',
+		revise: 'Revise'
+	},
 	stageState: {
-		pending: 'Pending',
-		running: 'In progress',
-		done: 'Done',
-		failed: 'Failed'
+		ok: 'Done',
+		fallback: 'Basic draft',
+		error: 'Failed',
+		running: 'In progress'
 	},
 	status: {
 		ok: 'Generated with AI.',
 		rate_limited: 'Provider rate limit reached. Try again shortly.',
 		timeout: 'The AI took too long. Showing the basic draft.',
 		unauthorized: 'The provider rejected the key. Check the connection.',
+		model_not_found: 'The selected model was not found. Check the connection.',
+		unreachable: 'Could not reach the provider. Check the connection.',
+		invalid_json: "The AI response wasn't usable. Showing the basic draft.",
 		schema_invalid: "The AI response wasn't usable. Showing the basic draft.",
 		aborted: 'Generation cancelled',
 		unknown: 'Something did not go as expected in this step.'
@@ -102,18 +104,25 @@ const PT: GenerationCopy = {
 	unsupportedList: 'Sem respaldo no histórico',
 	unsupportedMark: 'Este trecho não tem respaldo no histórico.',
 	cancel: 'Cancelar',
-	stage: { tailor_cv: 'Adaptar CV' },
+	stage: {
+		tailor_cv: 'Adaptar CV',
+		tailor_letter: 'Adaptar carta',
+		revise: 'Reescrever'
+	},
 	stageState: {
-		pending: 'Pendente',
-		running: 'Em andamento',
-		done: 'Concluído',
-		failed: 'Falhou'
+		ok: 'Concluído',
+		fallback: 'Rascunho básico',
+		error: 'Falhou',
+		running: 'Em andamento'
 	},
 	status: {
 		ok: 'Gerado com IA.',
 		rate_limited: 'Limite do provedor atingido. Tente em instantes.',
 		timeout: 'A IA demorou demais. Mostramos o rascunho básico.',
 		unauthorized: 'O provedor recusou a chave. Verifique a conexão.',
+		model_not_found: 'O modelo escolhido não foi encontrado. Verifique a conexão.',
+		unreachable: 'Não foi possível alcançar o provedor. Verifique a conexão.',
+		invalid_json: 'A IA não respondeu de forma utilizável. Mostramos o rascunho básico.',
 		schema_invalid: 'A IA não respondeu de forma utilizável. Mostramos o rascunho básico.',
 		aborted: 'Geração cancelada',
 		unknown: 'Algo não saiu como esperado nesta etapa.'
@@ -129,29 +138,37 @@ export function generationCopy(lang: GenerationLang): GenerationCopy {
 	return lang === 'pt' ? PT : EN;
 }
 
-export function normalizeStatusCode(code: string | undefined): GenerationStatusCode {
-	if (code && (GENERATION_STATUS_CODES as readonly string[]).includes(code)) {
-		return code as GenerationStatusCode;
-	}
+export function isGenerationErrorCode(value: unknown): value is GenerationErrorCode {
+	return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);
+}
+
+export function normalizeStatusCode(code: string | null | undefined): DisplayStatusCode {
+	if (code == null || code === '') return 'ok';
+	if (isGenerationErrorCode(code)) return code;
 	return 'unknown';
 }
 
-export function statusTone(code: GenerationStatusCode): 'ok' | 'caution' | 'fail' {
+/** Aborted is caution (neutral), not a failure tone. */
+export function statusTone(code: DisplayStatusCode): 'ok' | 'caution' | 'fail' {
 	if (code === 'ok') return 'ok';
 	if (code === 'aborted') return 'caution';
 	if (code === 'unknown') return 'fail';
 	return 'caution';
 }
 
-export function statusMessage(code: string | undefined, lang: GenerationLang): string {
+export function statusMessage(code: string | null | undefined, lang: GenerationLang): string {
 	return generationCopy(lang).status[normalizeStatusCode(code)];
 }
 
-export function warningMessage(code: GenerationWarningCode, lang: GenerationLang): string {
-	return generationCopy(lang).warning[code];
+export function warningMessage(kind: GenerationWarningKind, lang: GenerationLang): string {
+	return generationCopy(lang).warning[kind];
 }
 
-export function unsupportedWithoutSpan(claims: readonly GenerationClaim[]): GenerationClaim[] {
+export function claimKey(claim: TailorClaim, index: number): string {
+	return claim.sourceRef ?? `claim-${index}`;
+}
+
+export function unsupportedWithoutSpan(claims: readonly TailorClaim[]): TailorClaim[] {
 	return claims.filter((claim) => !claim.supported && claim.span == null);
 }
 
@@ -167,30 +184,32 @@ export function documentWarnings(warnings: readonly GenerationWarning[]): Genera
 }
 
 export type MarkedPart =
-	{ type: 'text'; value: string } | { type: 'mark'; value: string; claim: GenerationClaim };
+	| { type: 'text'; value: string }
+	| { type: 'mark'; value: string; claim: TailorClaim; index: number };
 
 export function markUnsupportedClaims(
-	markdown: string,
-	claims: readonly GenerationClaim[]
+	content: string,
+	claims: readonly TailorClaim[]
 ): MarkedPart[] {
 	const marks = claims
-		.filter((claim) => {
+		.map((claim, index) => ({ claim, index }))
+		.filter(({ claim }) => {
 			if (claim.supported || !claim.span) return false;
 			const { start, end } = claim.span;
-			return start >= 0 && end > start && end <= markdown.length;
+			return start >= 0 && end > start && end <= content.length;
 		})
-		.sort((a, b) => a.span!.start - b.span!.start);
+		.sort((a, b) => a.claim.span!.start - b.claim.span!.start);
 
 	const parts: MarkedPart[] = [];
 	let cursor = 0;
-	for (const claim of marks) {
+	for (const { claim, index } of marks) {
 		const { start, end } = claim.span!;
 		if (start < cursor) continue;
-		if (start > cursor) parts.push({ type: 'text', value: markdown.slice(cursor, start) });
-		parts.push({ type: 'mark', value: markdown.slice(start, end), claim });
+		if (start > cursor) parts.push({ type: 'text', value: content.slice(cursor, start) });
+		parts.push({ type: 'mark', value: content.slice(start, end), claim, index });
 		cursor = end;
 	}
-	if (cursor < markdown.length) parts.push({ type: 'text', value: markdown.slice(cursor) });
+	if (cursor < content.length) parts.push({ type: 'text', value: content.slice(cursor) });
 	return parts;
 }
 
@@ -208,14 +227,14 @@ export function inlineMarkdown(value: string): string {
 		.replace(/\n/g, '<br>');
 }
 
-export function renderSectionHtml(section: GenerationSection, lang: GenerationLang): string {
+export function renderSectionHtml(section: TailorSection, lang: GenerationLang): string {
 	const copy = generationCopy(lang);
-	return markUnsupportedClaims(section.markdown, section.claims)
+	return markUnsupportedClaims(section.content, section.claims)
 		.map((part) => {
 			if (part.type === 'text') return inlineMarkdown(part.value);
-			const id = `claim-${part.claim.id}`;
+			const id = claimKey(part.claim, part.index);
 			return (
-				`<mark class="generation-claim" tabindex="0" data-claim="${escapeHtml(part.claim.id)}" ` +
+				`<mark class="generation-claim" tabindex="0" data-claim="${escapeHtml(id)}" ` +
 				`title="${escapeHtml(copy.unsupportedMark)}" aria-describedby="${id}">` +
 				`${escapeHtml(part.value)}</mark>` +
 				`<span id="${id}" class="sr-only">${escapeHtml(copy.unsupportedMark)}</span>`
@@ -236,162 +255,86 @@ export function htmlToMarkdown(html: string): string {
 		.trim();
 }
 
-export function viewFromOutcome(input: {
-	lang: GenerationLang;
+function stageStateFrom(ok: boolean, source: 'llm' | 'fallback'): GenerationStage['state'] {
+	if (!ok) return 'error';
+	return source === 'llm' ? 'ok' : 'fallback';
+}
+
+export function runningView(step: GenerationStageStep = 'tailor_cv'): GenerationViewModel {
+	return {
+		sections: [],
+		status: tailorStatus({ source: 'llm', code: null }),
+		stages: [],
+		running: true,
+		runningStep: step
+	};
+}
+
+export function abortedView(step: GenerationStageStep = 'tailor_cv'): GenerationViewModel {
+	return {
+		sections: [],
+		status: tailorStatus({ source: 'fallback', code: 'aborted' }),
+		stages: [{ step, state: 'error', errorCode: 'aborted' }]
+	};
+}
+
+export type GenerationOutcomeInput = {
 	aborted?: boolean;
 	ok?: boolean;
 	via?: string;
 	source?: 'llm' | 'fallback';
-	code?: string;
-	errorCode?: string;
+	code?: string | null;
+	errorCode?: string | null;
 	title?: string;
 	html?: string;
-	markdown?: string;
-}): GenerationViewModel {
-	if (input.aborted) {
+	step?: GenerationStageStep;
+	sections?: TailorSection[];
+	status?: GenerationStatus;
+	stages?: GenerationStage[];
+};
+
+export function viewFromOutcome(input: GenerationOutcomeInput): GenerationViewModel {
+	const step = input.step ?? 'tailor_cv';
+	if (input.aborted) return abortedView(step);
+
+	if (input.sections && input.status && input.stages) {
 		return {
-			status: { source: 'fallback', code: 'aborted' },
-			warnings: [],
-			sections: [],
-			stages: [{ id: 'tailor_cv', state: 'failed' }]
+			sections: input.sections,
+			status: input.status,
+			stages: input.stages
 		};
 	}
 
 	const source =
 		input.source ?? (input.via === 'llm' ? 'llm' : input.via ? 'fallback' : 'fallback');
 	const rawCode =
-		input.ok === false ? (input.errorCode ?? input.code ?? 'unknown') : (input.code ?? 'ok');
-	const markdown = input.markdown ?? (input.html ? htmlToMarkdown(input.html) : '');
-	const failed = input.ok === false || normalizeStatusCode(rawCode) !== 'ok';
+		input.ok === false ? (input.errorCode ?? input.code ?? 'unknown') : input.errorCode;
+	const code = rawCode == null || rawCode === '' ? null : normalizeStatusCode(String(rawCode));
+	const statusCode = code === 'ok' ? null : code;
+	const content = input.html ? htmlToMarkdown(input.html) : '';
+	const ok = input.ok !== false && statusCode == null;
 
 	return {
-		status: { source, code: rawCode },
-		warnings: [],
-		sections: markdown
+		sections: content
 			? [
 					{
 						id: 'body',
 						title: input.title ?? 'CV',
-						markdown,
+						content,
 						claims: []
 					}
 				]
 			: [],
-		stages: [{ id: 'tailor_cv', state: failed ? 'failed' : 'done' }]
+		status: tailorStatus({
+			source,
+			code: statusCode
+		}),
+		stages: [
+			{
+				step,
+				state: stageStateFrom(ok, source),
+				...(statusCode ? { errorCode: statusCode } : {})
+			}
+		]
 	};
 }
-
-export function runningView(): GenerationViewModel {
-	return {
-		status: { source: 'llm', code: 'ok' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'running' }]
-	};
-}
-
-const SUMMARY_MD = 'Led **platform reliability** for the hiring desk and cut incident time.';
-const MARKED_PHRASE = 'cut incident time';
-const MARKED_START = SUMMARY_MD.indexOf(MARKED_PHRASE);
-
-export const GENERATION_FIXTURES = {
-	okMarked: {
-		status: { source: 'llm', code: 'ok' },
-		warnings: [],
-		sections: [
-			{
-				id: 'summary',
-				title: 'Summary',
-				markdown: SUMMARY_MD,
-				claims: [
-					{
-						id: 'c-span',
-						text: MARKED_PHRASE,
-						supported: false,
-						span: { start: MARKED_START, end: MARKED_START + MARKED_PHRASE.length }
-					}
-				]
-			}
-		],
-		stages: [{ id: 'tailor_cv', state: 'done' }]
-	},
-	unsupportedList: {
-		status: { source: 'llm', code: 'ok' },
-		warnings: [{ code: 'unsupported_claim', sectionId: 'summary' }],
-		sections: [
-			{
-				id: 'summary',
-				title: 'Summary',
-				markdown: 'Led the hiring desk.',
-				claims: [{ id: 'c-null', text: 'Cut MTTR by 40%.', supported: false, span: null }]
-			}
-		],
-		stages: [{ id: 'tailor_cv', state: 'done' }]
-	},
-	fallback: {
-		status: { source: 'fallback', code: 'ok' },
-		warnings: [],
-		sections: [
-			{
-				id: 'summary',
-				title: 'Summary',
-				markdown: 'Jane Doe — Platform Engineer.',
-				claims: []
-			}
-		],
-		stages: [{ id: 'tailor_cv', state: 'done' }]
-	},
-	rateLimited: {
-		status: { source: 'fallback', code: 'rate_limited' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	timeout: {
-		status: { source: 'fallback', code: 'timeout' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	unauthorized: {
-		status: { source: 'fallback', code: 'unauthorized' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	schemaInvalid: {
-		status: { source: 'fallback', code: 'schema_invalid' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	aborted: {
-		status: { source: 'fallback', code: 'aborted' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	unknown: {
-		status: { source: 'fallback', code: 'provider_exploded' },
-		warnings: [],
-		sections: [],
-		stages: [{ id: 'tailor_cv', state: 'failed' }]
-	},
-	warnings: {
-		status: { source: 'llm', code: 'ok' },
-		warnings: [
-			{ code: 'schema_repaired', sectionId: 'summary' },
-			{ code: 'truncated', sectionId: 'summary' }
-		],
-		sections: [
-			{
-				id: 'summary',
-				title: 'Summary',
-				markdown: 'Led the hiring desk.',
-				claims: []
-			}
-		],
-		stages: [{ id: 'tailor_cv', state: 'done' }]
-	},
-	running: runningView()
-} as const satisfies Record<string, GenerationViewModel>;

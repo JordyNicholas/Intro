@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		claimKey,
 		documentWarnings,
 		generationCopy,
 		normalizeStatusCode,
@@ -23,9 +24,10 @@
 
 	const copy = $derived(generationCopy(lang));
 	const code = $derived(normalizeStatusCode(view.status.code));
-	const running = $derived(view.stages.some((stage) => stage.state === 'running'));
-	const showStatus = $derived(code !== 'ok' || view.status.source !== 'fallback');
-	const topWarnings = $derived(documentWarnings(view.warnings));
+	const running = $derived(Boolean(view.running));
+	const runningStep = $derived(view.runningStep ?? 'tailor_cv');
+	const showStatus = $derived(code !== 'ok');
+	const topWarnings = $derived(documentWarnings(view.status.warnings));
 </script>
 
 <section
@@ -33,7 +35,7 @@
 	data-generation-view
 	data-source={view.status.source}
 	data-code={code}
-	aria-label={copy.stage.tailor_cv}
+	aria-label={copy.stage[runningStep]}
 >
 	{#if view.status.source === 'fallback' && code !== 'aborted'}
 		<p class="status-note" data-tone="caution" role="status" data-generation="fallback">
@@ -42,7 +44,7 @@
 		</p>
 	{/if}
 
-	{#if showStatus && code !== 'ok'}
+	{#if showStatus}
 		<p
 			class="status-note"
 			data-tone={statusTone(code)}
@@ -54,22 +56,32 @@
 		</p>
 	{/if}
 
-	{#each topWarnings as warning (warning.code)}
-		<p class="status-note" data-tone="caution" role="status" data-generation-warning={warning.code}>
-			{warningMessage(warning.code, lang)}
+	{#each topWarnings as warning, index (`${warning.kind}-${index}`)}
+		<p class="status-note" data-tone="caution" role="status" data-generation-warning={warning.kind}>
+			{warningMessage(warning.kind, lang)}
 		</p>
 	{/each}
 
-	{#if view.stages.length}
+	{#if running || view.stages.length}
 		<ol class="generation-stages space-y-2" data-generation="stages">
-			{#each view.stages as stage (stage.id)}
+			{#if running}
 				<li
 					class="flex flex-wrap items-baseline gap-2 text-sm"
-					data-stage={stage.id}
-					data-stage-state={stage.state}
-					aria-current={stage.state === 'running' ? 'step' : undefined}
+					data-stage={runningStep}
+					data-stage-state="running"
+					aria-current="step"
 				>
-					<span class="font-medium text-ink">{copy.stage[stage.id]}</span>
+					<span class="font-medium text-ink">{copy.stage[runningStep]}</span>
+					<span class="text-ink-muted">{copy.stageState.running}</span>
+				</li>
+			{/if}
+			{#each view.stages as stage, index (`${stage.step}-${index}`)}
+				<li
+					class="flex flex-wrap items-baseline gap-2 text-sm"
+					data-stage={stage.step}
+					data-stage-state={stage.state}
+				>
+					<span class="font-medium text-ink">{copy.stage[stage.step]}</span>
 					<span class="text-ink-muted">{copy.stageState[stage.state]}</span>
 				</li>
 			{/each}
@@ -84,24 +96,25 @@
 	{#each view.sections as section (section.id)}
 		<article class="space-y-2" data-generation-section={section.id}>
 			<h3 class="font-display text-lg font-semibold text-ink">{section.title}</h3>
-			{#each warningsForSection(view.warnings, section.id) as warning (`${section.id}-${warning.code}`)}
+			{#each warningsForSection(view.status.warnings, section.id) as warning, index (`${section.id}-${warning.kind}-${index}`)}
 				<p
 					class="status-note"
 					data-tone="caution"
 					role="status"
-					data-generation-warning={warning.code}
+					data-generation-warning={warning.kind}
 				>
-					{warningMessage(warning.code, lang)}
+					{warningMessage(warning.kind, lang)}
 				</p>
 			{/each}
 			<div class="generation-view__md text-sm leading-relaxed text-ink">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags — renderSectionHtml escapes text -->
 				{@html renderSectionHtml(section, lang)}
 			</div>
 			{#if unsupportedWithoutSpan(section.claims).length}
 				<div class="space-y-1" data-generation="unsupported-list">
 					<h4 class="text-sm font-medium text-ink">{copy.unsupportedList}</h4>
 					<ul class="list-disc space-y-1 pl-5 text-sm text-ink-muted">
-						{#each unsupportedWithoutSpan(section.claims) as claim (claim.id)}
+						{#each unsupportedWithoutSpan(section.claims) as claim, index (claimKey(claim, index))}
 							<li>{claim.text}</li>
 						{/each}
 					</ul>

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { GENERATION_FIXTURES } from './generation-view.fixtures';
 import {
-	GENERATION_FIXTURES,
 	generationCopy,
 	htmlToMarkdown,
 	markUnsupportedClaims,
@@ -20,16 +20,19 @@ const desk = readFileSync(
 );
 
 describe('generation-view adapter', () => {
-	it('maps known codes to bilingual actionable copy and unknown to generic', () => {
+	it('maps E-F2a codes to bilingual copy and unknown to generic', () => {
 		expect(statusMessage('rate_limited', 'en')).toBe(
 			'Provider rate limit reached. Try again shortly.'
 		);
 		expect(statusMessage('rate_limited', 'pt')).toBe(
 			'Limite do provedor atingido. Tente em instantes.'
 		);
+		expect(statusMessage(null, 'en')).toBe(generationCopy('en').status.ok);
 		expect(statusMessage('timeout', 'pt')).toContain('rascunho básico');
 		expect(statusMessage('unauthorized', 'en')).toContain('rejected the key');
 		expect(statusMessage('schema_invalid', 'en')).toContain("wasn't usable");
+		expect(statusMessage('model_not_found', 'en')).toContain('model was not found');
+		expect(statusMessage('unreachable', 'pt')).toContain('provedor');
 		expect(statusMessage('aborted', 'pt')).toBe('Geração cancelada');
 		expect(statusMessage('aborted', 'en')).toBe('Generation cancelled');
 		expect(statusMessage('provider_exploded', 'pt')).toBe(
@@ -38,11 +41,11 @@ describe('generation-view adapter', () => {
 		expect(statusMessage('provider_exploded', 'en')).not.toContain('provider_exploded');
 		expect(normalizeStatusCode('schema_invalid')).toBe('schema_invalid');
 		expect(normalizeStatusCode('nope')).toBe('unknown');
+		expect(normalizeStatusCode(null)).toBe('ok');
 	});
 
 	it('never echoes a server message string', () => {
 		const view = viewFromOutcome({
-			lang: 'en',
 			ok: false,
 			code: 'rate_limited',
 			errorCode: 'rate_limited'
@@ -53,13 +56,13 @@ describe('generation-view adapter', () => {
 
 	it('marks unsupported claims with a span and lists those without', () => {
 		const marked = GENERATION_FIXTURES.okMarked.sections[0];
-		const parts = markUnsupportedClaims(marked.markdown, marked.claims);
+		const parts = markUnsupportedClaims(marked.content, marked.claims);
 		expect(parts.some((part) => part.type === 'mark' && part.value === 'cut incident time')).toBe(
 			true
 		);
 		const html = renderSectionHtml(marked, 'pt');
 		expect(html).toContain('<mark');
-		expect(html).toContain('aria-describedby="claim-c-span"');
+		expect(html).toContain('aria-describedby="c-span"');
 		expect(html).toContain(generationCopy('pt').unsupportedMark);
 		expect(html).toContain('<strong>platform reliability</strong>');
 
@@ -70,15 +73,25 @@ describe('generation-view adapter', () => {
 		expect(generationCopy('pt').unsupportedList).toBe('Sem respaldo no histórico');
 	});
 
-	it('maps generate outcomes and abort onto the view model', () => {
-		expect(viewFromOutcome({ lang: 'en', aborted: true }).status.code).toBe('aborted');
+	it('passes through the real E-F2a envelope and maps abort', () => {
+		const envelope = viewFromOutcome({
+			ok: true,
+			via: 'llm',
+			sections: GENERATION_FIXTURES.okMarked.sections,
+			status: GENERATION_FIXTURES.okMarked.status,
+			stages: [...GENERATION_FIXTURES.okMarked.stages]
+		});
+		expect(envelope.sections).toEqual(GENERATION_FIXTURES.okMarked.sections);
+		expect(envelope.status.source).toBe('llm');
+		expect(envelope.status.code).toBeNull();
+		expect(envelope.stages).toEqual([{ step: 'tailor_cv', state: 'ok' }]);
+
+		expect(viewFromOutcome({ aborted: true }).status.code).toBe('aborted');
+		expect(viewFromOutcome({ aborted: true }).stages[0]?.state).toBe('error');
+		expect(viewFromOutcome({ aborted: true }).stages[0]?.errorCode).toBe('aborted');
 		expect(
-			viewFromOutcome({ lang: 'en', ok: true, via: 'deterministic', html: '<p>Jane</p>' }).status
-				.source
+			viewFromOutcome({ ok: true, via: 'deterministic', html: '<p>Jane</p>' }).status.source
 		).toBe('fallback');
-		expect(
-			viewFromOutcome({ lang: 'en', ok: true, via: 'llm', html: '<p>Jane</p>' }).status.source
-		).toBe('llm');
 		expect(htmlToMarkdown('<p>Hello</p><p>World</p>')).toContain('Hello');
 		expect(warningMessage('truncated', 'pt')).toContain('truncada');
 	});
@@ -90,6 +103,9 @@ describe('generation-view adapter', () => {
 		expect(desk).toContain('signal: letterWait.signal');
 		expect(desk).toContain('onCancel={cancelCv}');
 		expect(desk).toContain('onCancel={cancelLetter}');
+		expect(desk).toContain('data.sections');
+		expect(desk).toContain('data.status');
+		expect(desk).toContain('data.stages');
 		expect(Object.keys(GENERATION_FIXTURES)).toEqual(
 			expect.arrayContaining([
 				'okMarked',

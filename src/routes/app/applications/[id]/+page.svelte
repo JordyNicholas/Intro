@@ -330,7 +330,7 @@
 		busy = true;
 		clearError();
 		notice = null;
-		letterView = runningView();
+		letterView = runningView('tailor_letter');
 		letterWait?.finish();
 		letterWait = openWait((slow) => {
 			letterSlow = slow;
@@ -345,13 +345,15 @@
 			});
 			const data = await res.json();
 			letterView = viewFromOutcome({
-				lang: studioLang.current,
 				ok: Boolean(data.ok),
 				via: data.via,
-				code: data.code,
 				errorCode: data.errorCode,
 				title: d.coverLetter,
-				html: data.html
+				html: data.html,
+				step: 'tailor_letter',
+				sections: data.sections,
+				status: data.status,
+				stages: data.stages
 			});
 			if (!data.ok) {
 				reportError('letter', deskFailure(copy.letterFailed, data.message), letterGenerateButton);
@@ -378,12 +380,12 @@
 			);
 		} catch (err) {
 			if (isAbortError(err)) {
-				letterView = viewFromOutcome({ lang: studioLang.current, aborted: true });
+				letterView = viewFromOutcome({ aborted: true, step: 'tailor_letter' });
 			} else {
 				letterView = viewFromOutcome({
-					lang: studioLang.current,
 					ok: false,
-					code: 'unknown'
+					errorCode: 'unreachable',
+					step: 'tailor_letter'
 				});
 				reportError('letter', copy.letterUnreachable, letterGenerateButton);
 			}
@@ -441,13 +443,15 @@
 			});
 			const data = await res.json();
 			cvView = viewFromOutcome({
-				lang: studioLang.current,
 				ok: Boolean(data.ok),
 				via: data.via,
-				code: data.code,
 				errorCode: data.errorCode,
 				title: 'CV',
-				html: data.html
+				html: data.html,
+				step: 'tailor_cv',
+				sections: data.sections,
+				status: data.status,
+				stages: data.stages
 			});
 			if (!data.ok) {
 				reportError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
@@ -473,12 +477,12 @@
 			);
 		} catch (err) {
 			if (isAbortError(err)) {
-				cvView = viewFromOutcome({ lang: studioLang.current, aborted: true });
+				cvView = viewFromOutcome({ aborted: true, step: 'tailor_cv' });
 			} else {
 				cvView = viewFromOutcome({
-					lang: studioLang.current,
 					ok: false,
-					code: 'unknown'
+					errorCode: 'unreachable',
+					step: 'tailor_cv'
 				});
 				reportError('cv', copy.cvUnreachable, cvGenerateButton);
 			}

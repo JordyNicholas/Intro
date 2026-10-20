@@ -3,12 +3,8 @@ import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import GenerationView from './GenerationView.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
-import {
-	GENERATION_FIXTURES,
-	generationCopy,
-	statusMessage,
-	type GenerationViewModel
-} from '$lib/ui/generation-view';
+import { GENERATION_FIXTURES } from '$lib/ui/generation-view.fixtures';
+import { generationCopy, statusMessage, type GenerationViewModel } from '$lib/ui/generation-view';
 
 async function mount(view: GenerationViewModel, lang: 'en' | 'pt' = 'en', onCancel?: () => void) {
 	return render(GenerationView, { view, lang, onCancel });
