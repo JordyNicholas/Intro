@@ -8,6 +8,7 @@ import {
 	JOBSPEC_KEYWORD_MAX,
 	JOBSPEC_MUST_HAVE_CHARS,
 	JOBSPEC_MUST_HAVE_MAX,
+	applicationJobSpecExceedsCaps,
 	createApplication,
 	emptyJobTarget,
 	resolveApplicationLang
@@ -101,5 +102,13 @@ describe('createApplication', () => {
 		expect(app.jobSpec?.keywords).toHaveLength(JOBSPEC_KEYWORD_MAX);
 		expect(app.jobSpec?.excerpt).toHaveLength(JOBSPEC_EXCERPT_CHARS);
 		expect(v.parse(ApplicationSchema, app).jobSpec?.mustHave).toHaveLength(JOBSPEC_MUST_HAVE_MAX);
+		expect(applicationJobSpecExceedsCaps(oversized)).toBe(true);
+		expect(
+			applicationJobSpecExceedsCaps({
+				keywords: ['java'],
+				mustHave: ['Spring Boot'],
+				excerpt: 'Northwind Labs is hiring.'
+			})
+		).toBe(false);
 	});
 });

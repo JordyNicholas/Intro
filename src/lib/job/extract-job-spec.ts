@@ -1,5 +1,10 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
-import type { ApplicationJobSpec, ApplicationLang, JobTarget } from '$lib/domain/application';
+import {
+	applicationJobSpecExceedsCaps,
+	type ApplicationJobSpec,
+	type ApplicationLang,
+	type JobTarget
+} from '$lib/domain/application';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
 	errorCodeFrom,
@@ -20,7 +25,10 @@ import {
 	resolveApplicationJobSpec
 } from './application-job-spec';
 import { parseJobSpecLlm, type JobSpecLlmOutput } from './job-spec-schema';
+import { stripInjectionLines } from './job-spec';
 import { foldToken } from '$lib/text/fold';
+
+export const EXTRACT_JOB_SPEC_TIMEOUT_MS = 45_000;
 
 export type JobSpecStage = {
 	step: 'extract_job_spec';
@@ -126,7 +134,8 @@ export function groundedInPosting(text: string | undefined, corpus: string): str
 	if (!t) return undefined;
 	const needles = postingTokens(t);
 	if (!needles.length) return undefined;
-	return hasConsecutiveTokens(postingTokens(corpus), needles) ? t : undefined;
+	const haystack = postingTokens(stripInjectionLines(corpus));
+	return hasConsecutiveTokens(haystack, needles) ? t : undefined;
 }
 
 function groundedList(items: readonly string[], corpus: string): string[] {
@@ -178,22 +187,44 @@ function identityFrom(
 	return { role: role || null, company: company || null, language };
 }
 
+const JOBSPEC_TRUNCATED_WARNING: GenerationWarning = {
+	kind: 'truncated',
+	message:
+		'JobSpec exceeded edit caps (max 30 keywords ≤60 chars, 15 mustHave ≤120, excerpt ≤2000) and was clipped.'
+};
+
+function truncatedIfNeeded(spec: {
+	keywords: readonly string[];
+	mustHave: readonly string[];
+	excerpt: string;
+}): GenerationWarning | undefined {
+	return applicationJobSpecExceedsCaps(spec) ? JOBSPEC_TRUNCATED_WARNING : undefined;
+}
+
 function mergeLlmSpec(
 	job: JobTarget,
 	deterministic: ApplicationJobSpec,
 	llm: JobSpecLlmOutput
-): ApplicationJobSpec {
-	const keywords = normalizeKeywords(groundedList(llm.keywords, job.rawText));
-	const mustHave = normalizeMustHave(groundedList(llm.mustHave, job.rawText));
-	const excerpt =
-		normalizeExcerpt(groundedInPosting(llm.excerpt, job.rawText) ?? '') || deterministic.excerpt;
-	return normalizeApplicationJobSpec({
-		keywords: keywords.length ? keywords : deterministic.keywords,
-		mustHave: mustHave.length ? mustHave : deterministic.mustHave,
-		excerpt,
+): { spec: ApplicationJobSpec; truncated: boolean } {
+	const keywords = groundedList(llm.keywords, job.rawText);
+	const mustHave = groundedList(llm.mustHave, job.rawText);
+	const excerpt = groundedInPosting(llm.excerpt, job.rawText) ?? '';
+	const truncated = Boolean(
+		truncatedIfNeeded({ keywords, mustHave, excerpt }) ||
+		truncatedIfNeeded({
+			keywords: llm.keywords,
+			mustHave: llm.mustHave,
+			excerpt: llm.excerpt
+		})
+	);
+	const spec = normalizeApplicationJobSpec({
+		keywords: normalizeKeywords(keywords.length ? keywords : deterministic.keywords),
+		mustHave: normalizeMustHave(mustHave.length ? mustHave : deterministic.mustHave),
+		excerpt: normalizeExcerpt(excerpt) || deterministic.excerpt,
 		edited: false,
 		sourceHash: jobSourceHash(job.rawText)
 	});
+	return { spec, truncated };
 }
 
 /**
@@ -212,6 +243,9 @@ export async function extractJobSpec(
 	if (!input.rederive && input.stored) {
 		const view = resolveApplicationJobSpec(job, input.stored);
 		if (!view.silentRederive) {
+			const warnings: GenerationWarning[] = [];
+			const clipped = truncatedIfNeeded(input.stored);
+			if (clipped) warnings.push(clipped);
 			return envelope(
 				{
 					jobSpec: view.spec,
@@ -219,7 +253,7 @@ export async function extractJobSpec(
 					...identity,
 					via: 'deterministic'
 				},
-				{ source: 'fallback', state: 'fallback' }
+				{ source: 'fallback', state: 'fallback', warnings }
 			);
 		}
 	}
@@ -258,7 +292,7 @@ export async function extractJobSpec(
 			{
 				messages: built.messages,
 				schema: built.schema,
-				timeoutMs: 45_000,
+				timeoutMs: EXTRACT_JOB_SPEC_TIMEOUT_MS,
 				signal: input.signal
 			},
 			parseJobSpecLlm
@@ -272,14 +306,10 @@ export async function extractJobSpec(
 			});
 		}
 
-		const jobSpec = mergeLlmSpec(job, deterministic, value);
+		const merged = mergeLlmSpec(job, deterministic, value);
+		const jobSpec = merged.spec;
 		const llmIdentity = identityFrom(job, value);
-		if (value.excerpt.length > jobSpec.excerpt.length) {
-			warnings.push({
-				kind: 'truncated',
-				message: 'JobSpec excerpt was clipped to the persisted character limit.'
-			});
-		}
+		if (merged.truncated) warnings.push(JOBSPEC_TRUNCATED_WARNING);
 
 		return envelope(
 			{

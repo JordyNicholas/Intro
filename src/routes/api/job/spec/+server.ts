@@ -1,7 +1,11 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
-import { ApplicationJobSpecSchema, JobTargetSchema, emptyJobTarget } from '$lib/domain/application';
+import {
+	ApplicationJobSpecInputSchema,
+	JobTargetSchema,
+	emptyJobTarget
+} from '$lib/domain/application';
 import { resolveProvider } from '$lib/ai/registry';
 import { extractJobSpec } from '$lib/job/extract-job-spec';
 import * as v from 'valibot';
@@ -55,7 +59,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	let stored: ApplicationJobSpec | null | undefined = undefined;
 	if (body.jobSpec != null) {
-		const parsed = v.safeParse(ApplicationJobSpecSchema, body.jobSpec);
+		const parsed = v.safeParse(ApplicationJobSpecInputSchema, body.jobSpec);
 		if (!parsed.success) {
 			return Response.json(
 				{

@@ -5,6 +5,7 @@ import {
 	auditTailorSections,
 	candidateHistory,
 	historySupports,
+	historySupportsHeader,
 	parseTailorCvLlm,
 	sectionsFromDraft
 } from './tailor-schema';
@@ -741,6 +742,32 @@ describe('auditTailorSections', () => {
 				?.supported
 		).toBe(false);
 		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not warn on the Candidate placeholder or email · LinkedIn contact line', () => {
+		const unnamed = emptyProfile({
+			identity: { email: 'jordan@example.com' },
+			links: ['https://linkedin.com/in/jordan']
+		});
+		const { warnings, supported, section } = auditHeaderLines({
+			headerLines: ['Candidate', 'jordan@example.com · https://linkedin.com/in/jordan'],
+			profile: unnamed
+		});
+		expect(supported).toBe(true);
+		expect(warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+		expect(section.claims.every((claim) => claim.supported)).toBe(true);
+		expect(
+			historySupportsHeader(
+				'jordan@example.com · https://linkedin.com/in/jordan',
+				candidateHistory(unnamed)
+			)?.sourceRef
+		).toBeDefined();
+		expect(
+			historySupports(
+				'jordan@example.com · https://linkedin.com/in/jordan',
+				candidateHistory(unnamed)
+			)
+		).toBeUndefined();
 	});
 
 	it('does not treat a header of only JobSpec words as supported', () => {

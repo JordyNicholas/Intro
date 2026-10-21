@@ -324,6 +324,52 @@ export function historySupports(text: string, history: HistoryEntry[]): HistoryE
 	return supportAtomic(text, history);
 }
 
+export const HEADER_SECTION_ID = 'header';
+
+const HEADER_NAME_PLACEHOLDERS = new Set(['candidate', 'candidato']);
+
+function isHeaderNamePlaceholder(text: string): boolean {
+	const tokens = historyTokens(text);
+	return tokens.length === 1 && HEADER_NAME_PLACEHOLDERS.has(tokens[0] ?? '');
+}
+
+function headerContactParts(text: string): string[] {
+	if (!/[·•]/.test(text)) return [];
+	return text
+		.split(/[·•]/)
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+function placeholderEntry(text: string): HistoryEntry {
+	return { sourceRef: 'identity', text: text.trim(), folded: foldLower(text) };
+}
+
+/**
+ * Header lines may join contact fields (email · LinkedIn) that live on
+ * different sourceRefs. Body sections still use the #104 same-entry rule.
+ * The draft name placeholder is not an invented fact.
+ */
+export function historySupportsHeader(
+	text: string,
+	history: HistoryEntry[]
+): HistoryEntry | undefined {
+	if (isHeaderNamePlaceholder(text)) return placeholderEntry(text);
+	const parts = headerContactParts(text);
+	if (parts.length >= 2) {
+		const matches: HistoryEntry[] = [];
+		for (const part of parts) {
+			const match = isHeaderNamePlaceholder(part)
+				? placeholderEntry(part)
+				: (supportAtomic(part, history, true) ?? historySupports(part, history));
+			if (!match) return undefined;
+			matches.push(match);
+		}
+		return matches[0];
+	}
+	return historySupports(text, history);
+}
+
 function splitSkillTokens(content: string): string[] {
 	return content
 		.split(/[\n,•|/]+/)
@@ -381,7 +427,10 @@ export function auditTailorSections(input: {
 			const key = foldLower(claim.text);
 			if (!key || seen.has(key)) return;
 			seen.add(key);
-			const match = historySupports(claim.text, history);
+			const match =
+				section.id === HEADER_SECTION_ID
+					? historySupportsHeader(claim.text, history)
+					: historySupports(claim.text, history);
 			const jdLeak = terms.some(
 				(term) => contentHasTerm(claim.text, term) && !historySupports(term, history)
 			);
@@ -460,8 +509,6 @@ export function appendUnsupportedClaims(
 	}
 	return { ...section, claims };
 }
-
-export const HEADER_SECTION_ID = 'header';
 
 /** Header lines as a section so the claim audit can see them. */
 export function sectionFromHeaderLines(lines: readonly string[]): TailorSection {
