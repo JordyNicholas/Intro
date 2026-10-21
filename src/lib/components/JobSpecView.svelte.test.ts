@@ -21,9 +21,10 @@ async function mount(
 	job: JobTarget,
 	jobSpec: ApplicationJobSpec | null,
 	lang: JobSpecLang = 'en',
-	onSave?: (spec: ApplicationJobSpec) => void
+	onSave?: (spec: ApplicationJobSpec, applicationId: string) => void,
+	applicationId = 'app-a'
 ) {
-	return render(JobSpecView, { job, jobSpec, lang, onSave });
+	return render(JobSpecView, { applicationId, job, jobSpec, lang, onSave });
 }
 
 async function expectAxeClean(container: HTMLElement, routeId: string) {
@@ -120,6 +121,12 @@ describe('JobSpecView', () => {
 		expect(document.body.textContent).not.toContain(jobspecCopy('en').stale);
 		const notice = screen.container.querySelector('[data-jobspec="updated"]');
 		expect(notice?.getAttribute('aria-live')).toBe('polite');
+		expect(notice?.textContent).toBe(jobspecCopy('en').updated);
+		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
+
+		const keyword = screen.getByRole('textbox', { name: jobspecCopy('en').keywordField });
+		await userEvent.fill(keyword, 'uptime-slo');
+		await userEvent.click(screen.getByRole('button', { name: jobspecCopy('en').addKeyword }));
 		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
 		screen.unmount();
 
@@ -163,6 +170,37 @@ describe('JobSpecView', () => {
 		expect(clipped.excerpt).toHaveLength(JOBSPEC_EXCERPT_CHARS);
 	});
 
+	it('writes a pending excerpt onto A and leaves B untouched when app.id switches', async () => {
+		const onSave = vi.fn();
+		const excerptA = 'Typed in application A before navigating.';
+		const a = await mount(
+			JOBSPEC_FIXTURES.edited.job,
+			JOBSPEC_FIXTURES.edited.jobSpec,
+			'en',
+			onSave,
+			'app-a'
+		);
+		await userEvent.fill(a.getByRole('textbox', { name: jobspecCopy('en').excerpt }), excerptA);
+		expect(onSave).not.toHaveBeenCalled();
+		a.unmount();
+		expect(onSave).toHaveBeenCalled();
+		const [specA, idA] = onSave.mock.calls.at(-1) as [ApplicationJobSpec, string];
+		expect(idA).toBe('app-a');
+		expect(specA.excerpt).toBe(excerptA);
+
+		onSave.mockClear();
+		const b = await mount(
+			JOBSPEC_FIXTURES.derived.job,
+			JOBSPEC_FIXTURES.derived.jobSpec,
+			'en',
+			onSave,
+			'app-b'
+		);
+		expect(onSave.mock.calls.every(([, id]) => id === 'app-b')).toBe(true);
+		expect(onSave.mock.calls.every(([spec]) => spec.excerpt !== excerptA)).toBe(true);
+		expect(b.container.querySelector('[data-jobspec="updated"]')).not.toBeNull();
+	});
+
 	it('keeps a full list field focusable and describes the limit', async () => {
 		const screen = await mount(JOBSPEC_FIXTURES.atLimit.job, JOBSPEC_FIXTURES.atLimit.jobSpec);
 		const en = jobspecCopy('en');
@@ -199,7 +237,7 @@ describe('JobSpecView', () => {
 		screen.unmount();
 
 		const empty = await mount(JOBSPEC_FIXTURES.empty.job, JOBSPEC_FIXTURES.empty.jobSpec);
-		expect(empty.container.querySelector('[data-jobspec="updated"]')).toBeNull();
+		expect(empty.container.querySelector('[data-jobspec="updated"]')?.textContent?.trim()).toBe('');
 		await expectAxeClean(empty.container, 'JobSpecView-414-empty');
 		empty.unmount();
 

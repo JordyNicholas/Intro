@@ -5,6 +5,7 @@
  * Extract stays optional; this adapter never calls the extract route.
  */
 
+import type { Application, ApplicationJobSpec } from '$lib/domain/application';
 import {
 	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
@@ -178,4 +179,27 @@ export function clipExcerptInput(value: string, caret: number): { value: string;
 		value: value.slice(0, JOBSPEC_EXCERPT_CHARS),
 		caret: Math.min(Math.max(caret, 0), JOBSPEC_EXCERPT_CHARS)
 	};
+}
+
+/**
+ * Persist a spec onto the application that was being edited.
+ * If the desk has already switched to another id, load/save that stored
+ * application instead of writing into the current one.
+ */
+export function saveJobSpecForId(
+	appId: string,
+	spec: ApplicationJobSpec,
+	current: Application | null,
+	load: (id: string) => Application | null,
+	save: (app: Application) => void
+): Application | null {
+	if (current?.id === appId) {
+		const next = { ...current, jobSpec: spec };
+		save(next);
+		return next;
+	}
+	const stored = load(appId);
+	if (!stored) return current;
+	save({ ...stored, jobSpec: spec });
+	return current;
 }

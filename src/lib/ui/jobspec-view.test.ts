@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { debounce } from '$lib/ux/debounce';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as v from 'valibot';
@@ -24,6 +25,7 @@ import {
 	addChip,
 	chipError,
 	clipExcerptInput,
+	saveJobSpecForId,
 	deriveApplicationJobSpec,
 	isJobSpecStale,
 	jobSourceHash,
@@ -83,6 +85,48 @@ describe('jobspec-view adapter', () => {
 			caret: JOBSPEC_EXCERPT_CHARS
 		});
 		expect(JOBSPEC_EXCERPT_SAVE_MS).toBe(400);
+	});
+
+	it('persists the excerpt after 400ms with fake timers', () => {
+		vi.useFakeTimers();
+		const fn = vi.fn();
+		const save = debounce(fn, JOBSPEC_EXCERPT_SAVE_MS);
+		save('typed');
+		vi.advanceTimersByTime(399);
+		expect(fn).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(fn).toHaveBeenCalledTimes(1);
+		expect(fn).toHaveBeenCalledWith('typed');
+		vi.useRealTimers();
+	});
+
+	it('writes a pending excerpt onto application A when the desk has switched to B', () => {
+		const excerptA = 'Excerpt typed in application A.';
+		const specA = { ...JOBSPEC_FIXTURES.edited.jobSpec, excerpt: excerptA, edited: true };
+		const specB = JOBSPEC_FIXTURES.derived.jobSpec;
+		const appA = createApplication({
+			job: JOBSPEC_FIXTURES.edited.job,
+			outputs: ['letter'],
+			jobSpec: JOBSPEC_FIXTURES.edited.jobSpec
+		});
+		const appB = createApplication({
+			job: JOBSPEC_FIXTURES.derived.job,
+			outputs: ['cv'],
+			jobSpec: specB
+		});
+		const apps = new Map<string, ReturnType<typeof createApplication>>([
+			[appA.id, appA],
+			[appB.id, appB]
+		]);
+		const load = (id: string) => apps.get(id) ?? null;
+		const save = (app: ReturnType<typeof createApplication>) => {
+			apps.set(app.id, app);
+		};
+		const current = saveJobSpecForId(appA.id, specA, appB, load, save);
+		expect(current?.id).toBe(appB.id);
+		expect(current?.jobSpec).toEqual(specB);
+		expect(apps.get(appA.id)?.jobSpec?.excerpt).toBe(excerptA);
+		expect(apps.get(appB.id)?.jobSpec).toEqual(specB);
 	});
 
 	it('derives an unedited spec from the posting, not candidate facts', () => {
@@ -181,9 +225,13 @@ describe('jobspec-view adapter', () => {
 		expect(adapter).not.toContain('JOBSPEC_FIXTURE_POSTING');
 		expect(view).toContain('resolveApplicationJobSpec');
 		expect(view).not.toContain('JOBSPEC_FIXTURES');
-		expect(desk).toContain('function saveJobSpec');
-		expect(desk).toContain('persist({ ...app, jobSpec })');
-		expect(desk).toContain('onSave={saveJobSpec}');
+		expect(desk).toContain('function saveJobSpecFor');
+		expect(desk).toContain('saveJobSpecForId');
+		expect(desk).toContain('getApplication');
+		expect(desk).toContain('onSave={(spec, id) => saveJobSpecFor(id, spec)}');
+		expect(view).toContain('boundApplicationId');
+		expect(view).toContain('saveExcerpt.cancel');
+		expect(view).toContain('saveExcerpt.flush');
 		expect(desk).toContain('saveApplication');
 		expect(desk).not.toContain("fetch('/api/job/spec");
 		expect(view).not.toContain("fetch('/api/job/spec");
@@ -193,6 +241,7 @@ describe('jobspec-view adapter', () => {
 		expect(view).not.toContain('disabled={draft.keywords.length');
 		expect(view).not.toContain('disabled={draft.mustHave.length');
 		expect(view).toContain('aria-live="polite"');
+		expect(view).not.toContain('{#if updatedNotice}');
 		expect(view).toContain('clipExcerptInput');
 		expect(view).toContain('saveExcerpt.flush');
 		expect(view).toContain('onblur={onExcerptBlur}');

@@ -26,13 +26,15 @@
 	} from '$lib/ui/jobspec-view';
 
 	type Props = {
+		applicationId: string;
 		job: JobTarget;
 		jobSpec?: ApplicationJobSpec | null;
 		lang?: JobSpecLang;
-		onSave?: (spec: ApplicationJobSpec) => void;
+		onSave?: (spec: ApplicationJobSpec, applicationId: string) => void;
 	};
 
-	let { job, jobSpec = null, lang = 'en', onSave }: Props = $props();
+	let { applicationId, job, jobSpec = null, lang = 'en', onSave }: Props = $props();
+	const boundApplicationId = untrack(() => applicationId);
 
 	const copy = $derived(jobspecCopy(lang));
 	const initial = untrack(() => resolveApplicationJobSpec(job, jobSpec).spec);
@@ -70,8 +72,13 @@
 		if (lastSilentHash === view.spec.sourceHash) return;
 		const announce = lastSilentHash !== null || Boolean(jobSpec);
 		lastSilentHash = view.spec.sourceHash;
+		saveExcerpt.cancel();
 		persist(view.spec, { silentUpdated: announce, deferSave: true });
 	});
+
+	function emitSave(next: ApplicationJobSpec) {
+		onSave?.(next, boundApplicationId);
+	}
 
 	function persist(
 		next: ApplicationJobSpec,
@@ -79,9 +86,9 @@
 	) {
 		draft = next;
 		excerptDraft = next.excerpt;
-		updatedNotice = Boolean(opts.silentUpdated);
-		if (opts.deferSave) queueMicrotask(() => onSave?.(next));
-		else onSave?.(next);
+		if (opts.silentUpdated) updatedNotice = true;
+		if (opts.deferSave) queueMicrotask(() => emitSave(next));
+		else emitSave(next);
 	}
 
 	function commitEdited(partial: Partial<ApplicationJobSpec>) {
@@ -177,9 +184,11 @@
 	}
 
 	function rederive() {
+		saveExcerpt.cancel();
 		const next = deriveApplicationJobSpec(job);
 		keywordError = null;
 		mustHaveError = null;
+		updatedNotice = false;
 		persist(next);
 	}
 </script>
@@ -190,11 +199,9 @@
 		<p class="text-sm text-ink-muted">{copy.lead}</p>
 	</div>
 
-	{#if updatedNotice}
-		<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
-			{copy.updated}
-		</p>
-	{/if}
+	<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
+		{updatedNotice ? copy.updated : ''}
+	</p>
 
 	{#if stale}
 		<div class="jobspec-stale space-y-3" data-jobspec="stale" role="status">
