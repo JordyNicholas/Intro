@@ -21,10 +21,20 @@ describe('openWait', () => {
 	});
 
 	it('cancel aborts the in-flight request', () => {
-		const wait = openWait(() => {});
+		const wait = openWait();
 		wait.cancel();
 		expect(wait.signal.aborted).toBe(true);
 		expect(isAbortError(new DOMException('The operation was aborted.', 'AbortError'))).toBe(true);
 		expect(isAbortError(new Error('Could not reach the service.'))).toBe(false);
+		wait.finish();
+		expect(wait.signal.aborted).toBe(true);
+	});
+
+	it('skips the slow timer when no callback is passed', () => {
+		vi.useFakeTimers();
+		const wait = openWait();
+		vi.advanceTimersByTime(20_000);
+		expect(wait.signal.aborted).toBe(false);
+		wait.finish();
 	});
 });

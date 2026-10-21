@@ -91,4 +91,24 @@ describe('tailor-revise view copy', () => {
 		expect(desk).toContain('d.letterModelUpdated');
 		expect(desk).not.toContain('CV model updated. Regenerate the CV column');
 	});
+
+	it('resets cvView and letterView before a preflight or ok:false alert', () => {
+		expect(desk).toContain('function reportGenerateError');
+		expect(desk).toContain("if (scope === 'cv') cvView = null");
+		expect(desk).toContain('letterView = null');
+		expect(desk).toContain("reportGenerateError('cv', copy.importProfile");
+		expect(desk).toContain("reportGenerateError('letter', copy.importProfile");
+		expect(desk).toContain("reportGenerateError('cv', copy.finishReview");
+		expect(desk).toContain("reportGenerateError('letter', copy.finishReview");
+		expect(desk).toContain('deskFailure(copy.cvFailed, data.message)');
+		expect(desk).toContain('deskFailure(copy.letterFailed, data.message)');
+		expect(desk).toContain("reportGenerateError('cv', deskFailure(copy.cvFailed, data.message)");
+		expect(desk).not.toContain('openWait((slow)');
+		expect(desk).toContain('letterWait = openWait()');
+		expect(desk).toContain('cvWait = openWait()');
+		expect(desk).not.toContain('let cvSlow');
+		expect(desk).not.toContain('let letterSlow');
+		expect(desk).toContain("viewFromOutcome({ aborted: true, step: 'tailor_cv' })");
+		expect(desk).toContain("viewFromOutcome({ aborted: true, step: 'tailor_letter' })");
+	});
 });

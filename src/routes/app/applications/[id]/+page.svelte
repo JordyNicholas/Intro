@@ -4,9 +4,15 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
-	import type { Application, ApplicationLang, CompanyFact } from '$lib/domain/application';
+	import type {
+		Application,
+		ApplicationJobSpec,
+		ApplicationLang,
+		CompanyFact
+	} from '$lib/domain/application';
 	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
+	import JobSpecView from '$lib/components/JobSpecView.svelte';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
@@ -179,6 +185,17 @@
 		error = message;
 	}
 
+	/** Drop a prior run so a new preflight / ok:false alert is not hidden by GenerationView. */
+	function reportGenerateError(
+		scope: 'cv' | 'letter',
+		message: string,
+		button: HTMLButtonElement | null
+	) {
+		if (scope === 'cv') cvView = null;
+		else letterView = null;
+		reportError(scope, message, button);
+	}
+
 	function clearError() {
 		if (!error) return;
 		const back = errorReturn;
@@ -257,6 +274,11 @@
 		saveApplication(next);
 	}
 
+	function saveJobSpec(jobSpec: ApplicationJobSpec) {
+		if (!app) return;
+		persist({ ...app, jobSpec });
+	}
+
 	function setFactStatus(id: string, status: CompanyFact['status']) {
 		if (!app) return;
 		persist({
@@ -303,15 +325,15 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			reportError('letter', copy.importProfile, letterGenerateButton);
+			reportGenerateError('letter', copy.importProfile, letterGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('letter')) {
-			reportError('letter', copy.noLetter, letterGenerateButton);
+			reportGenerateError('letter', copy.noLetter, letterGenerateButton);
 			return;
 		}
 		if (!reviewDone) {
-			reportError('letter', copy.finishReview, letterGenerateButton);
+			reportGenerateError('letter', copy.finishReview, letterGenerateButton);
 			return;
 		}
 		busy = true;
@@ -319,7 +341,7 @@
 		notice = null;
 		letterView = runningView('tailor_letter');
 		letterWait?.finish();
-		letterWait = openWait(() => undefined);
+		letterWait = openWait();
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/letter', {
@@ -329,8 +351,16 @@
 				signal: letterWait.signal
 			});
 			const data = await res.json();
+			if (!data.ok) {
+				reportGenerateError(
+					'letter',
+					deskFailure(copy.letterFailed, data.message),
+					letterGenerateButton
+				);
+				return;
+			}
 			letterView = viewFromOutcome({
-				ok: Boolean(data.ok),
+				ok: true,
 				via: data.via,
 				errorCode: data.errorCode,
 				title: d.coverLetter,
@@ -340,10 +370,6 @@
 				status: data.status,
 				stages: data.stages
 			});
-			if (!data.ok) {
-				reportError('letter', deskFailure(copy.letterFailed, data.message), letterGenerateButton);
-				return;
-			}
 			persist({
 				...app,
 				letterHtml: data.html,
@@ -367,12 +393,7 @@
 			if (isAbortError(err)) {
 				letterView = viewFromOutcome({ aborted: true, step: 'tailor_letter' });
 			} else {
-				letterView = viewFromOutcome({
-					ok: false,
-					errorCode: 'unreachable',
-					step: 'tailor_letter'
-				});
-				reportError('letter', copy.letterUnreachable, letterGenerateButton);
+				reportGenerateError('letter', copy.letterUnreachable, letterGenerateButton);
 			}
 		} finally {
 			letterWait?.finish();
@@ -389,15 +410,15 @@
 		if (!app) return;
 		const profile = loadProfile();
 		if (!profile) {
-			reportError('cv', copy.importProfile, cvGenerateButton);
+			reportGenerateError('cv', copy.importProfile, cvGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('cv')) {
-			reportError('cv', copy.noCv, cvGenerateButton);
+			reportGenerateError('cv', copy.noCv, cvGenerateButton);
 			return;
 		}
 		if (!reviewDone) {
-			reportError('cv', copy.finishReview, cvGenerateButton);
+			reportGenerateError('cv', copy.finishReview, cvGenerateButton);
 			return;
 		}
 		busyCv = true;
@@ -405,7 +426,7 @@
 		notice = null;
 		cvView = runningView();
 		cvWait?.finish();
-		cvWait = openWait(() => undefined);
+		cvWait = openWait();
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/cv', {
@@ -422,8 +443,12 @@
 				signal: cvWait.signal
 			});
 			const data = await res.json();
+			if (!data.ok) {
+				reportGenerateError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
+				return;
+			}
 			cvView = viewFromOutcome({
-				ok: Boolean(data.ok),
+				ok: true,
 				via: data.via,
 				errorCode: data.errorCode,
 				title: 'CV',
@@ -433,10 +458,6 @@
 				status: data.status,
 				stages: data.stages
 			});
-			if (!data.ok) {
-				reportError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
-				return;
-			}
 			persist({
 				...app,
 				cvHtml: data.html,
@@ -459,12 +480,7 @@
 			if (isAbortError(err)) {
 				cvView = viewFromOutcome({ aborted: true, step: 'tailor_cv' });
 			} else {
-				cvView = viewFromOutcome({
-					ok: false,
-					errorCode: 'unreachable',
-					step: 'tailor_cv'
-				});
-				reportError('cv', copy.cvUnreachable, cvGenerateButton);
+				reportGenerateError('cv', copy.cvUnreachable, cvGenerateButton);
 			}
 		} finally {
 			cvWait?.finish();
@@ -760,6 +776,14 @@
 							Type the role here. A fetched posting does not lock the job title.
 						</span>
 					</label>
+					{#key app.id}
+						<JobSpecView
+							job={app.job}
+							jobSpec={app.jobSpec}
+							lang={studioLang.current}
+							onSave={saveJobSpec}
+						/>
+					{/key}
 					{#if !app.companyFacts.length}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
 							No facts yet. Drafts will use your profile and the job title.
