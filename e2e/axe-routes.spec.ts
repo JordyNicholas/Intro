@@ -8,6 +8,7 @@ import {
 	AXE_PAGE_ROUTES,
 	AXE_ROUTE_EXCEPTIONS,
 	AXE_THEMES,
+	AXE_JOBSPEC_NARROW_VIEWPORT,
 	AXE_WIZARD_NARROW_VIEWPORT,
 	axeManualStudioDraftState,
 	axeManualStudioState,
@@ -118,6 +119,47 @@ test.describe('axe desk named surfaces (U-F0-8)', () => {
 			await page.getByRole('button', { name: desk.generateCv }).click();
 			await expect(page.getByRole('progressbar', { name: desk.generatingCv })).toBeVisible();
 			await expectAxeClean(page, DESK_ROUTE.id, theme);
+		});
+	}
+});
+
+test.describe('axe JobSpec desk 414px', () => {
+	const desk = AXE_PAGE_ROUTES.find((route) => route.id === 'application-desk');
+	if (!desk) {
+		throw new Error('application-desk is missing from AXE_PAGE_ROUTES');
+	}
+
+	for (const theme of AXE_THEMES) {
+		test(`${desk.id} · ${theme} · 414`, async ({ page }) => {
+			await page.setViewportSize(AXE_JOBSPEC_NARROW_VIEWPORT);
+			await seedRoute(page, desk, theme);
+			await page.goto(desk.path, { waitUntil: 'networkidle' });
+			await expect(page.getByRole('heading', { name: desk.readyHeading }).first()).toBeVisible();
+			const showFacts = page.getByRole('button', { name: 'Show facts' });
+			if (await showFacts.isVisible()) {
+				await showFacts.click();
+			}
+			await expect(page.getByRole('heading', { name: 'Job posting requirements' })).toBeVisible();
+			await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+			const results = await runAxeOnPage(page);
+			const { failing, allowed, orphanSelectors } = partitionAxeViolations(
+				results.violations,
+				AXE_ROUTE_EXCEPTIONS,
+				{ routeId: 'application-desk-jobspec', theme }
+			);
+
+			if (allowed.length > 0) {
+				console.log(
+					`axe exceptions on application-desk-jobspec (${theme}):\n${formatAxeViolations(allowed)}`
+				);
+			}
+			expect(
+				formatOrphanSelectors(orphanSelectors),
+				`orphan axe selectors on application-desk-jobspec (${theme})`
+			).toBe('');
+			expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
+			expect(failing).toEqual([]);
 		});
 	}
 });

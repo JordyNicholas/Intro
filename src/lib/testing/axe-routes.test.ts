@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	AXE_EXCLUDED_SURFACES,
+	AXE_JOBSPEC_NARROW_VIEWPORT,
 	AXE_PAGE_ROUTES,
 	AXE_ROUTE_EXCEPTIONS,
 	AXE_SAMPLE_APP_ID,
@@ -66,6 +67,11 @@ describe('Q-F0-4 axe route inventory', () => {
 
 	it('pins the tailor/revise narrow axe viewport at 414px', () => {
 		expect(AXE_TAILOR_NARROW_VIEWPORT).toEqual({ width: 414, height: 896 });
+		expect(AXE_PAGE_ROUTES.some((route) => route.id === 'application-desk')).toBe(true);
+	});
+
+	it('pins the JobSpec narrow axe viewport at 414px', () => {
+		expect(AXE_JOBSPEC_NARROW_VIEWPORT).toEqual({ width: 414, height: 896 });
 		expect(AXE_PAGE_ROUTES.some((route) => route.id === 'application-desk')).toBe(true);
 	});
 

@@ -8,6 +8,9 @@ export const AXE_WIZARD_NARROW_VIEWPORT = { width: 414, height: 896 } as const;
 /** Same 414px pass for tailor / revise (component + GenerationView). */
 export const AXE_TAILOR_NARROW_VIEWPORT = AXE_WIZARD_NARROW_VIEWPORT;
 
+/** Same 414px pass for the JobSpec editor (component + desk). */
+export const AXE_JOBSPEC_NARROW_VIEWPORT = AXE_WIZARD_NARROW_VIEWPORT;
+
 export const AXE_STORAGE_KEYS = {
 	theme: 'intro-theme-v1',
 	connection: 'intro-ai-connection-v1',

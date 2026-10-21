@@ -47,8 +47,12 @@
 
 	function confirm() {
 		confirming = true;
-		open = false;
-		onConfirm();
+		try {
+			open = false;
+			onConfirm();
+		} finally {
+			confirming = false;
+		}
 	}
 
 	function dismiss() {
@@ -58,10 +62,7 @@
 
 	function onOpenChange(next: boolean) {
 		if (next) return;
-		if (confirming) {
-			confirming = false;
-			return;
-		}
+		if (confirming) return;
 		restoreOpener();
 	}
 </script>
