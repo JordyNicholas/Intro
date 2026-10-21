@@ -77,6 +77,8 @@ export type HistoryEntry = {
 	sourceRef: string;
 	text: string;
 	folded: string;
+	/** Identity contact + links only — not headline, title, company, or school. */
+	headerContact?: boolean;
 };
 
 function foldLower(s: string): string {
@@ -130,21 +132,31 @@ export function parseTailorCvLlm(
 	};
 }
 
-function pushField(entries: HistoryEntry[], sourceRef: string, value: string | undefined) {
+function pushField(
+	entries: HistoryEntry[],
+	sourceRef: string,
+	value: string | undefined,
+	opts?: { headerContact?: boolean }
+) {
 	const text = (value ?? '').trim();
 	if (!text) return;
-	entries.push({ sourceRef, text, folded: foldLower(text) });
+	entries.push({
+		sourceRef,
+		text,
+		folded: foldLower(text),
+		headerContact: opts?.headerContact
+	});
 }
 
 /** One field per entry (skill, bullet, title, company) — never a joined bag of tokens. */
 export function candidateHistory(profile: Profile): HistoryEntry[] {
 	const entries: HistoryEntry[] = [];
 	const id = profile.identity;
-	pushField(entries, 'identity', id.fullName);
+	pushField(entries, 'identity', id.fullName, { headerContact: true });
 	pushField(entries, 'identity', id.headline);
-	pushField(entries, 'identity', id.location);
-	pushField(entries, 'identity', id.email);
-	pushField(entries, 'identity', id.phone);
+	pushField(entries, 'identity', id.location, { headerContact: true });
+	pushField(entries, 'identity', id.email, { headerContact: true });
+	pushField(entries, 'identity', id.phone, { headerContact: true });
 	pushField(entries, 'summary', profile.summary);
 	profile.experience.forEach((item, i) => {
 		const ref = `experience[${i}]`;
@@ -183,7 +195,9 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	});
 	profile.skills.forEach((skill, i) => pushField(entries, `skills[${i}]`, skill));
 	profile.languages.forEach((lang, i) => pushField(entries, `languages[${i}]`, lang));
-	profile.links.forEach((link, i) => pushField(entries, `links[${i}]`, link));
+	profile.links.forEach((link, i) =>
+		pushField(entries, `links[${i}]`, link, { headerContact: true })
+	);
 	(profile.certifications ?? []).forEach((cert, i) =>
 		pushField(entries, `certifications[${i}]`, cert)
 	);
@@ -345,10 +359,20 @@ function placeholderEntry(text: string): HistoryEntry {
 	return { sourceRef: 'identity', text: text.trim(), folded: foldLower(text) };
 }
 
+function contactHistory(history: HistoryEntry[]): HistoryEntry[] {
+	return history.filter((entry) => entry.headerContact);
+}
+
+function supportHeaderContactPart(part: string, history: HistoryEntry[]): HistoryEntry | undefined {
+	if (isHeaderNamePlaceholder(part)) return placeholderEntry(part);
+	const contact = contactHistory(history);
+	return supportCompositePart(part, contact) ?? supportAtomic(part, contact, true);
+}
+
 /**
- * Header lines may join contact fields (email · LinkedIn) that live on
- * different sourceRefs. Body sections still use the #104 same-entry rule.
- * The draft name placeholder is not an invented fact.
+ * Header lines may join contact fields (email · LinkedIn · name/Candidate)
+ * across sourceRefs. Role / company / school parts still use the #104
+ * same-entry rule — they are not matched independently against all history.
  */
 export function historySupportsHeader(
 	text: string,
@@ -356,18 +380,23 @@ export function historySupportsHeader(
 ): HistoryEntry | undefined {
 	if (isHeaderNamePlaceholder(text)) return placeholderEntry(text);
 	const parts = headerContactParts(text);
-	if (parts.length >= 2) {
-		const matches: HistoryEntry[] = [];
-		for (const part of parts) {
-			const match = isHeaderNamePlaceholder(part)
-				? placeholderEntry(part)
-				: (supportAtomic(part, history, true) ?? historySupports(part, history));
-			if (!match) return undefined;
-			matches.push(match);
+	if (parts.length < 2) return historySupports(text, history);
+
+	const factParts: string[] = [];
+	let contactMatch: HistoryEntry | undefined;
+	for (const part of parts) {
+		const contact = supportHeaderContactPart(part, history);
+		if (contact) {
+			contactMatch ??= contact;
+			continue;
 		}
-		return matches[0];
+		factParts.push(part);
 	}
-	return historySupports(text, history);
+
+	if (!factParts.length) return contactMatch;
+
+	const factMatch = historySupports(factParts.join(' · '), history);
+	return factMatch;
 }
 
 function splitSkillTokens(content: string): string[] {
