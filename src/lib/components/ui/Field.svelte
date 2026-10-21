@@ -12,6 +12,7 @@
 		placeholder,
 		multiline = false,
 		disabled = false,
+		readonly = false,
 		class: className = '',
 		oninput
 	}: {
@@ -25,6 +26,7 @@
 		placeholder?: string;
 		multiline?: boolean;
 		disabled?: boolean;
+		readonly?: boolean;
 		class?: string;
 		oninput?: () => void;
 	} = $props();
@@ -45,6 +47,7 @@
 			class="m3-field__control {className}"
 			{placeholder}
 			{disabled}
+			{readonly}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={describedBy}
 			bind:value
@@ -57,6 +60,7 @@
 			class="m3-field__control {className}"
 			{placeholder}
 			{disabled}
+			{readonly}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={describedBy}
 			bind:value

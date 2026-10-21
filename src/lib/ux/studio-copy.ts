@@ -411,7 +411,8 @@ const en = {
 		langSet: (code: string) =>
 			`Language set to ${code}. Briefing will rebuild on next generate; regenerate drafts to rewrite in this language.`,
 		letterModelUpdated:
-			'Letter model updated. Regenerate the letter column to apply the new structure.'
+			'Letter model updated. Regenerate the letter column to apply the new structure.',
+		cvModelUpdated: 'CV model updated. Regenerate the CV column to apply the new structure.'
 	},
 	pickers: {
 		cvTemplates: 'CV templates',
@@ -814,7 +815,9 @@ const pt: typeof en = {
 		langSet: (code) =>
 			`Idioma definido como ${code}. O briefing será refeito na próxima geração; gere os rascunhos de novo para reescrever neste idioma.`,
 		letterModelUpdated:
-			'Modelo de carta atualizado. Gere de novo a coluna da carta para aplicar a nova estrutura.'
+			'Modelo de carta atualizado. Gere de novo a coluna da carta para aplicar a nova estrutura.',
+		cvModelUpdated:
+			'Modelo de CV atualizado. Gere de novo a coluna do CV para aplicar a nova estrutura.'
 	},
 	pickers: {
 		cvTemplates: 'Modelos de CV',

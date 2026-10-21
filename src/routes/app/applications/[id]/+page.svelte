@@ -58,8 +58,6 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let busyCv = $state(false);
-	let letterSlow = $state(false);
-	let cvSlow = $state(false);
 	let letterWait: ReturnType<typeof openWait> | null = null;
 	let cvWait: ReturnType<typeof openWait> | null = null;
 	let cvView = $state<GenerationViewModel | null>(null);
@@ -273,9 +271,7 @@
 		if (!app) return;
 		if (id === app.templateId) return;
 		persist({ ...app, templateId: id });
-		notice = app.cvHtml
-			? 'CV model updated. Regenerate the CV column to apply the new structure.'
-			: null;
+		notice = app.cvHtml ? d.cvModelUpdated : null;
 	}
 
 	function setLetterTemplate(id: string) {
@@ -323,9 +319,7 @@
 		notice = null;
 		letterView = runningView('tailor_letter');
 		letterWait?.finish();
-		letterWait = openWait((slow) => {
-			letterSlow = slow;
-		});
+		letterWait = openWait(() => undefined);
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/letter', {
@@ -411,9 +405,7 @@
 		notice = null;
 		cvView = runningView();
 		cvWait?.finish();
-		cvWait = openWait((slow) => {
-			cvSlow = slow;
-		});
+		cvWait = openWait(() => undefined);
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/cv', {
@@ -915,8 +907,6 @@
 							{letterView}
 							{busyCv}
 							busyLetter={busy}
-							{cvSlow}
-							{letterSlow}
 							{error}
 							{errorScope}
 							{templates}

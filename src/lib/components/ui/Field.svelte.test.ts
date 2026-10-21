@@ -20,4 +20,19 @@ describe('M3 Field', () => {
 			.element(screen.getByText('Add a job URL or paste at least 40 characters of the posting.'))
 			.toBeVisible();
 	});
+
+	it('keeps a readonly control focusable', async () => {
+		const screen = await render(Field, {
+			id: 'revise-selection',
+			label: 'Selected passage',
+			value: 'Jane Doe platform draft.',
+			multiline: true,
+			readonly: true
+		});
+		const field = screen.getByRole('textbox', { name: 'Selected passage' });
+		expect(field.element().hasAttribute('disabled')).toBe(false);
+		expect(field.element().hasAttribute('readonly')).toBe(true);
+		await field.click();
+		await expect.element(field).toHaveFocus();
+	});
 });
