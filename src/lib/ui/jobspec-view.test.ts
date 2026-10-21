@@ -20,8 +20,10 @@ import {
 	JOBSPEC_KEYWORD_MAX,
 	JOBSPEC_MUST_HAVE_CHARS,
 	JOBSPEC_MUST_HAVE_MAX,
+	JOBSPEC_EXCERPT_SAVE_MS,
 	addChip,
 	chipError,
+	clipExcerptInput,
 	deriveApplicationJobSpec,
 	isJobSpecStale,
 	jobSourceHash,
@@ -67,10 +69,20 @@ describe('jobspec-view adapter', () => {
 		expect(normalizeMustHave(many)).toHaveLength(JOBSPEC_MUST_HAVE_MAX);
 	});
 
-	it('clips excerpt at 2000 characters', () => {
+	it('clips excerpt at 2000 characters without moving the caret to the end', () => {
 		expect(normalizeExcerpt('e'.repeat(JOBSPEC_EXCERPT_CHARS + 50))).toHaveLength(
 			JOBSPEC_EXCERPT_CHARS
 		);
+		expect(clipExcerptInput('ok', 2)).toEqual({ value: 'ok', caret: 2 });
+		expect(clipExcerptInput('e'.repeat(JOBSPEC_EXCERPT_CHARS + 8), 12)).toEqual({
+			value: 'e'.repeat(JOBSPEC_EXCERPT_CHARS),
+			caret: 12
+		});
+		expect(clipExcerptInput('e'.repeat(JOBSPEC_EXCERPT_CHARS + 8), 2004)).toEqual({
+			value: 'e'.repeat(JOBSPEC_EXCERPT_CHARS),
+			caret: JOBSPEC_EXCERPT_CHARS
+		});
+		expect(JOBSPEC_EXCERPT_SAVE_MS).toBe(400);
 	});
 
 	it('derives an unedited spec from the posting, not candidate facts', () => {
@@ -142,6 +154,8 @@ describe('jobspec-view adapter', () => {
 		expect(pt.lead).toMatch(/nunca fatos do candidato/i);
 		expect(en.keywordsHint).toMatch(/not skills you claim/i);
 		expect(pt.mustHaveHint).toMatch(/não são a sua experiência/i);
+		expect(en.updated).toBe('Requirements updated');
+		expect(pt.updated).toBe('Requisitos atualizados');
 	});
 
 	it('keeps Application.jobSpec on schema parse so the existing save can persist it', () => {
@@ -174,5 +188,13 @@ describe('jobspec-view adapter', () => {
 		expect(desk).not.toContain("fetch('/api/job/spec");
 		expect(view).not.toContain("fetch('/api/job/spec");
 		expect(adapter).not.toContain("fetch('/api/job/spec");
+		expect(view.match(/copy\.keywordsHint/g)).toHaveLength(1);
+		expect(view.match(/copy\.mustHaveHint/g)).toHaveLength(1);
+		expect(view).not.toContain('disabled={draft.keywords.length');
+		expect(view).not.toContain('disabled={draft.mustHave.length');
+		expect(view).toContain('aria-live="polite"');
+		expect(view).toContain('clipExcerptInput');
+		expect(view).toContain('saveExcerpt.flush');
+		expect(view).toContain('onblur={onExcerptBlur}');
 	});
 });

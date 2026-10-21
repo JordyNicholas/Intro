@@ -6,6 +6,7 @@
  */
 
 import {
+	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
 	JOBSPEC_KEYWORD_MAX,
 	JOBSPEC_MUST_HAVE_CHARS,
@@ -14,6 +15,9 @@ import {
 	normalizeMustHave,
 	resolveApplicationJobSpec
 } from '$lib/job/application-job-spec';
+
+/** Idle delay before an excerpt keystroke is persisted. Blur flushes sooner. */
+export const JOBSPEC_EXCERPT_SAVE_MS = 400;
 
 export type JobSpecLang = 'en' | 'pt';
 
@@ -57,6 +61,7 @@ export type JobSpecCopy = {
 	rederiveTitle: string;
 	rederiveDescription: string;
 	rederiveConfirm: string;
+	updated: string;
 	cancel: string;
 	count: (n: number, max: number) => string;
 	emptyChip: string;
@@ -86,6 +91,7 @@ const EN: JobSpecCopy = {
 	rederiveDescription:
 		'This replaces your edited keywords, must-haves, and excerpt with a fresh read of the posting. Requirements stay those of the role, not facts about the candidate.',
 	rederiveConfirm: 'Re-derive',
+	updated: 'Requirements updated',
 	cancel: 'Cancel',
 	count: (n, max) => `${n} / ${max}`,
 	emptyChip: 'Add a requirement from the posting.',
@@ -115,6 +121,7 @@ const PT: JobSpecCopy = {
 	rederiveDescription:
 		'Isto substitui as palavras-chave, os obrigatórios e o trecho editados por uma leitura nova do anúncio. Os requisitos continuam sendo da vaga, não fatos do candidato.',
 	rederiveConfirm: 'Rederivar',
+	updated: 'Requisitos atualizados',
 	cancel: 'Cancelar',
 	count: (n, max) => `${n} / ${max}`,
 	emptyChip: 'Adicione um requisito da vaga.',
@@ -160,4 +167,15 @@ export function addChip(
 			? normalizeKeywords([...existing, value])
 			: normalizeMustHave([...existing, value]);
 	return { next, error: null };
+}
+
+/** Clip pasted excerpt at 2000 without sending the caret to the end. */
+export function clipExcerptInput(value: string, caret: number): { value: string; caret: number } {
+	if (value.length <= JOBSPEC_EXCERPT_CHARS) {
+		return { value, caret: Math.min(Math.max(caret, 0), value.length) };
+	}
+	return {
+		value: value.slice(0, JOBSPEC_EXCERPT_CHARS),
+		caret: Math.min(Math.max(caret, 0), JOBSPEC_EXCERPT_CHARS)
+	};
 }
