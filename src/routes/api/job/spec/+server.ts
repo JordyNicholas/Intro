@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
-import { JobTargetSchema, emptyJobTarget } from '$lib/domain/application';
+import { ApplicationJobSpecSchema, JobTargetSchema, emptyJobTarget } from '$lib/domain/application';
 import { resolveProvider } from '$lib/ai/registry';
 import { extractJobSpec } from '$lib/job/extract-job-spec';
 import * as v from 'valibot';
@@ -53,6 +53,22 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	let stored: ApplicationJobSpec | null | undefined = undefined;
+	if (body.jobSpec != null) {
+		const parsed = v.safeParse(ApplicationJobSpecSchema, body.jobSpec);
+		if (!parsed.success) {
+			return Response.json(
+				{
+					ok: false,
+					code: 'invalid_job_spec',
+					message: 'jobSpec must match ApplicationJobSpecSchema.'
+				},
+				{ status: 400 }
+			);
+		}
+		stored = parsed.output;
+	}
+
 	const connection = body.connection ?? null;
 	const assist = body.assist !== false;
 	const provider =
@@ -62,7 +78,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const result = await extractJobSpec(
 		{
 			job,
-			stored: body.jobSpec,
+			stored,
 			rederive: body.rederive === true,
 			signal: request.signal
 		},

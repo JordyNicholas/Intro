@@ -37,19 +37,83 @@ export const CompanyBriefingSchema = v.object({
 
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
 
+/** Edit caps from `ux/jobspec-ui`. Extract (`buildJobSpec`) stays tighter. */
+export const JOBSPEC_KEYWORD_MAX = 30;
+export const JOBSPEC_KEYWORD_CHARS = 60;
+export const JOBSPEC_MUST_HAVE_MAX = 15;
+export const JOBSPEC_MUST_HAVE_CHARS = 120;
+export const JOBSPEC_EXCERPT_CHARS = 2000;
+
+function uniqueTrimmed(items: readonly string[], maxCount: number, maxChars: number): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const item of items) {
+		const trimmed = item.trim().slice(0, maxChars);
+		if (!trimmed) continue;
+		const key = trimmed.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(trimmed);
+		if (out.length >= maxCount) break;
+	}
+	return out;
+}
+
+export function normalizeKeywords(items: readonly string[]): string[] {
+	return uniqueTrimmed(items, JOBSPEC_KEYWORD_MAX, JOBSPEC_KEYWORD_CHARS);
+}
+
+export function normalizeMustHave(items: readonly string[]): string[] {
+	return uniqueTrimmed(items, JOBSPEC_MUST_HAVE_MAX, JOBSPEC_MUST_HAVE_CHARS);
+}
+
+export function normalizeExcerpt(value: string): string {
+	return value.slice(0, JOBSPEC_EXCERPT_CHARS);
+}
+
+export type ApplicationJobSpec = {
+	keywords: string[];
+	mustHave: string[];
+	excerpt: string;
+	edited: boolean;
+	sourceHash: string;
+};
+
+export function normalizeApplicationJobSpec(spec: {
+	keywords: readonly string[];
+	mustHave: readonly string[];
+	excerpt: string;
+	edited: boolean;
+	sourceHash: string;
+}): ApplicationJobSpec {
+	return {
+		keywords: normalizeKeywords(spec.keywords),
+		mustHave: normalizeMustHave(spec.mustHave),
+		excerpt: normalizeExcerpt(spec.excerpt),
+		edited: spec.edited,
+		sourceHash: spec.sourceHash
+	};
+}
+
 /**
  * Persisted posting requirements (vocabulary, never candidate claims).
  * Content contract matches docs JobSpec: keywords / mustHave / excerpt.
  * `edited` + `sourceHash` (FNV-1a of `job.rawText`) let the desk keep user
  * edits and detect a stale posting — same shape as `ux/jobspec-ui`.
+ * Structurally invalid input (e.g. `keywords: null`) fails parse; over-limit
+ * lists and strings are normalized to the edit caps so every write path
+ * respects them.
  */
-export const ApplicationJobSpecSchema = v.object({
-	keywords: v.array(v.string()),
-	mustHave: v.array(v.string()),
-	excerpt: v.string(),
-	edited: v.boolean(),
-	sourceHash: v.string()
-});
+export const ApplicationJobSpecSchema = v.pipe(
+	v.object({
+		keywords: v.array(v.string()),
+		mustHave: v.array(v.string()),
+		excerpt: v.string(),
+		edited: v.boolean(),
+		sourceHash: v.string()
+	}),
+	v.transform((spec): ApplicationJobSpec => normalizeApplicationJobSpec(spec))
+);
 
 export const ApplicationSchema = v.object({
 	id: v.string(),
@@ -85,7 +149,6 @@ export type JobTarget = v.InferOutput<typeof JobTargetSchema>;
 export type CompanyFact = v.InferOutput<typeof CompanyFactSchema>;
 export type CompanyBriefing = v.InferOutput<typeof CompanyBriefingSchema>;
 export type ApplicationOutput = v.InferOutput<typeof ApplicationOutputSchema>;
-export type ApplicationJobSpec = v.InferOutput<typeof ApplicationJobSpecSchema>;
 export type Application = v.InferOutput<typeof ApplicationSchema>;
 
 export const APPLICATIONS_STORAGE_KEY = 'intro-applications-v1';
@@ -142,7 +205,7 @@ export function createApplication(partial: {
 		companyWebsite: partial.companyWebsite,
 		companyNotes: partial.companyNotes,
 		companyFacts: partial.companyFacts ?? [],
-		jobSpec: partial.jobSpec,
+		jobSpec: partial.jobSpec ? normalizeApplicationJobSpec(partial.jobSpec) : undefined,
 		outputs: partial.outputs.length ? partial.outputs : ['letter'],
 		status: 'draft',
 		lang,

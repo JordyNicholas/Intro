@@ -461,6 +461,46 @@ export function appendUnsupportedClaims(
 	return { ...section, claims };
 }
 
+export const HEADER_SECTION_ID = 'header';
+
+/** Header lines as a section so the claim audit can see them. */
+export function sectionFromHeaderLines(lines: readonly string[]): TailorSection {
+	const claims = lines
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.map((text) => ({ text, supported: true as const }));
+	return {
+		id: HEADER_SECTION_ID,
+		title: 'Header',
+		content: claims.map((claim) => claim.text).join('\n'),
+		claims
+	};
+}
+
+/**
+ * Audit header lines against candidate history. JobSpec vocabulary never
+ * counts as support — same rule as body sections.
+ */
+export function auditHeaderLines(input: {
+	headerLines: readonly string[];
+	profile: Profile;
+	jobSpec?: JobSpec | null;
+	repaired?: boolean;
+}): { section: TailorSection; warnings: GenerationWarning[]; supported: boolean } {
+	const audited = auditTailorSections({
+		sections: [sectionFromHeaderLines(input.headerLines)],
+		profile: input.profile,
+		jobSpec: input.jobSpec,
+		repaired: input.repaired
+	});
+	const section = audited.sections[0] ?? sectionFromHeaderLines(input.headerLines);
+	return {
+		section,
+		warnings: audited.warnings,
+		supported: section.claims.length > 0 && section.claims.every((claim) => claim.supported)
+	};
+}
+
 export function sectionsFromDraft(
 	draft: { id: string; heading: string; body: string }[]
 ): TailorSection[] {

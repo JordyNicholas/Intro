@@ -101,22 +101,32 @@ export function detectPostingLang(text: string): ApplicationLang | null {
 	return null;
 }
 
+function postingTokens(text: string): string[] {
+	return foldLower(text)
+		.replace(/[^a-z0-9+#.]+/g, ' ')
+		.split(/\s+/)
+		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
+		.filter((token) => token.length >= 2);
+}
+
+function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
+	if (!needles.length || needles.length > haystack.length) return false;
+	for (let i = 0; i <= haystack.length - needles.length; i++) {
+		if (needles.every((token, offset) => haystack[i + offset] === token)) return true;
+	}
+	return false;
+}
+
 /**
- * Keep a phrase only when it appears in the posting (substring or every 4+ char token).
- * Same spirit as extractJobWithLlm — JobSpec must not invent requirements.
+ * Keep a phrase only when it appears in the posting as whole tokens.
+ * "java" must not match "javascript". JobSpec must not invent requirements.
  */
 export function groundedInPosting(text: string | undefined, corpus: string): string | undefined {
 	const t = text?.trim();
 	if (!t) return undefined;
-	const hay = foldLower(corpus);
-	if (hay.includes(foldLower(t))) return t;
-	const parts = t
-		.toLowerCase()
-		.split(/[^a-z0-9+#.]+/i)
-		.filter((w) => w.length >= 4);
-	if (!parts.length) return undefined;
-	if (parts.every((w) => hay.includes(foldToken(w)))) return t;
-	return undefined;
+	const needles = postingTokens(t);
+	if (!needles.length) return undefined;
+	return hasConsecutiveTokens(postingTokens(corpus), needles) ? t : undefined;
 }
 
 function groundedList(items: readonly string[], corpus: string): string[] {

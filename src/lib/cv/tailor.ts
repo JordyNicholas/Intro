@@ -9,7 +9,6 @@ import {
 import {
 	allowlistFromProfileJobFacts,
 	keepDraftSectionsWhenUngrounded,
-	textLooksGrounded,
 	vocabAllowlistFromJobSpec
 } from '$lib/ai/allowlist';
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
@@ -27,6 +26,7 @@ import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import {
 	appendUnsupportedClaims,
+	auditHeaderLines,
 	auditTailorSections,
 	parseTailorCvLlm,
 	sectionsFromDraft,
@@ -244,8 +244,15 @@ export async function tailorCv(
 			);
 		}
 
-		const headerGrounded = headerLines.every((l) => textLooksGrounded(l, claims, vocab));
+		const headerAudit = auditHeaderLines({
+			headerLines,
+			profile: sanitized.profile,
+			jobSpec,
+			repaired
+		});
+		const headerGrounded = headerAudit.supported;
 		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
+		warnings.push(...headerAudit.warnings);
 		const llmById = new Map(llmSections.map((s) => [s.id, s]));
 		const draftById = new Map<string, CvDraftSection>(draft.sections.map((s) => [s.id, s]));
 		const llmAudit = auditTailorSections({
@@ -337,6 +344,16 @@ export async function tailorCv(
 		structured.sections = structured.sections.map((section) =>
 			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
 		);
+		if (!headerGrounded) {
+			structured.sections = [
+				{
+					...headerAudit.section,
+					content: safeHeader.join('\n'),
+					claims: headerAudit.section.claims.filter((claim) => !claim.supported)
+				},
+				...structured.sections
+			];
+		}
 
 		return envelope(
 			{
