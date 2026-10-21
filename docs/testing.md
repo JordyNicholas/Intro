@@ -4,6 +4,8 @@ Unit tests (Vitest node), component tests (Vitest browser / Chromium), and Playw
 
 E-F2a structured `tailor_cv` contract fixtures live under `src/lib/eval/`: 3 synthetic histories × 3 job posts, hand-written cassettes keyed by `step` + `promptHash`, a replay-only cassette `LlmProvider`, mutation cases with legitimate siblings, and eval-only `jd_vocab_leak` / `lang_mismatch` checks. They run in the existing Vitest `server` project (`bun run test`). Synthetic fixtures only, no PII. E-JobSpec extract tests (`src/lib/job/extract-job-spec.test.ts`, `src/routes/api/job/spec/server.test.ts`) are also deterministic mocks — no paid API calls.
 
+E-JobSpec eval fixtures (`src/lib/eval/jobspec-*.ts`, `fixtures/jobspec-posts.ts`): 8 PII-free posts (PT-BR + EN, junior/mid/senior/staff, backend/product/data/platform, plus bullet-less, mixed-language, long, and prompt-injection). Golden `extract_job_spec` cassettes, failure cassettes (`malformed_json` / `schema_invalid` / invented requirements / wrong language / injection leak), payload checks (schema, grounding, language, injection), and the #108 invariant that a CV claim backed only by JobSpec is not `supported`. Mutation cases include a legitimate sibling; false-positive count is asserted. Product gaps use `it.fails` (`JOBSPEC_EVAL_GAPS`) — do not change extract/grounding in an eval PR.
+
 ## How to run
 
 ```bash
