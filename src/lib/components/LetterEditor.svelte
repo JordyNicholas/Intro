@@ -185,7 +185,7 @@
 				placeholder={copy.selectionPlaceholder}
 				value={selectionPreview}
 				multiline
-				disabled
+				readonly
 			/>
 		</div>
 	{/if}

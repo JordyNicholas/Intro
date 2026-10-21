@@ -6,11 +6,8 @@ import TailorReviseView from './TailorReviseView.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 import { AXE_TAILOR_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
 import { GENERATION_FIXTURES } from '$lib/ui/generation-view.fixtures';
-import {
-	TAILOR_REVISE_FIXTURES,
-	tailorReviseCopy,
-	type TailorReviseLang
-} from '$lib/ui/tailor-revise-view';
+import { TAILOR_REVISE_FIXTURES } from '$lib/ui/tailor-revise-view.fixtures';
+import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
 import type { GenerationViewModel } from '$lib/ui/generation-view';
 import type { CvTemplate } from '$lib/domain/template';
 import type { LetterTemplate } from '$lib/domain/letter-template';
@@ -22,7 +19,6 @@ type MountOpts = {
 	cvView?: GenerationViewModel | null;
 	letterView?: GenerationViewModel | null;
 	busyCv?: boolean;
-	cvSlow?: boolean;
 	error?: string | null;
 	errorScope?: 'cv' | 'letter' | null;
 	templates?: CvTemplate[];
@@ -47,8 +43,6 @@ async function mount(opts: MountOpts = {}) {
 		letterView: opts.letterView ?? null,
 		busyCv: opts.busyCv ?? false,
 		busyLetter: false,
-		cvSlow: opts.cvSlow ?? false,
-		letterSlow: false,
 		error: opts.error ?? null,
 		errorScope: opts.errorScope ?? null,
 		templates: opts.templates ?? TAILOR_REVISE_FIXTURES.cvTemplates,
@@ -141,27 +135,31 @@ describe('TailorReviseView', () => {
 			templates: [],
 			letterTemplates: [],
 			busyCv: true,
-			cvSlow: true,
 			cvView: GENERATION_FIXTURES.running,
 			error: 'Could not generate the CV.',
 			errorScope: 'cv',
 			onCancelCv
 		});
 		expect(screen.container.querySelector('[data-stage-state="running"]')).not.toBeNull();
-		await expect.element(screen.getByText('Could not generate the CV.')).toBeVisible();
-		const cancel = screen
-			.getByRole('region', { name: 'Tailor CV' })
-			.getByRole('button', { name: en.cancel });
+		expect(screen.container.querySelector('#action-error-cv')).toBeNull();
+		expect(screen.container.querySelectorAll('button').length).toBeGreaterThan(0);
+		expect(
+			[...screen.container.querySelectorAll('button')].filter((el) => el.textContent === en.cancel)
+		).toHaveLength(1);
+		const cancel = screen.getByRole('button', { name: en.cancel });
 		await cancel.click();
-		expect(onCancelCv).toHaveBeenCalled();
+		expect(onCancelCv).toHaveBeenCalledOnce();
 		screen.unmount();
 
 		const failed = await mount({
 			templates: [],
 			letterTemplates: [],
-			cvView: GENERATION_FIXTURES.rateLimited
+			cvView: GENERATION_FIXTURES.rateLimited,
+			error: 'Could not generate the CV.',
+			errorScope: 'cv'
 		});
 		expect(failed.container.querySelector('[data-generation="status"]')).not.toBeNull();
+		expect(failed.container.querySelector('#action-error-cv')).toBeNull();
 		failed.unmount();
 
 		const cancelled = await mount({
@@ -170,6 +168,17 @@ describe('TailorReviseView', () => {
 			cvView: GENERATION_FIXTURES.aborted
 		});
 		expect(cancelled.container.querySelector('[data-stage-state="cancelled"]')).not.toBeNull();
+		cancelled.unmount();
+
+		const preflight = await mount({
+			templates: [],
+			letterTemplates: [],
+			error: 'Import a profile before generating.',
+			errorScope: 'cv'
+		});
+		await expect.element(preflight.getByText('Import a profile before generating.')).toBeVisible();
+		expect(preflight.container.querySelector('#action-error-cv')).not.toBeNull();
+		expect(preflight.container.querySelector('[data-generation="status"]')).toBeNull();
 	});
 
 	it('stays axe-clean at 414px across generate, error, and cancelled', async () => {
@@ -178,10 +187,7 @@ describe('TailorReviseView', () => {
 			templates: [],
 			letterTemplates: [],
 			cvView: GENERATION_FIXTURES.running,
-			busyCv: true,
-			cvSlow: true,
-			error: 'Could not generate the CV.',
-			errorScope: 'cv'
+			busyCv: true
 		});
 		await expect
 			.element(running.getByRole('heading', { name: tailorReviseCopy('en').buildDrafts }))

@@ -7,6 +7,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import {
+		generationOwnsError,
 		tailorConfirmCopy,
 		tailorReviseCopy,
 		type TailorConfirmKind,
@@ -27,8 +28,6 @@
 		letterView?: GenerationViewModel | null;
 		busyCv?: boolean;
 		busyLetter?: boolean;
-		cvSlow?: boolean;
-		letterSlow?: boolean;
 		error?: string | null;
 		errorScope?: 'cv' | 'letter' | 'revise-cv' | 'revise-letter' | null;
 		templates: CvTemplate[];
@@ -58,8 +57,6 @@
 		letterView = null,
 		busyCv = false,
 		busyLetter = false,
-		cvSlow = false,
-		letterSlow = false,
 		error = null,
 		errorScope = null,
 		templates,
@@ -188,14 +185,11 @@
 				>
 					{busyCv ? copy.generating : cvHtml ? copy.regenerateCv : copy.generateCv}
 				</Button>
-				{#if error && errorScope === 'cv'}
+				{#if error && errorScope === 'cv' && !generationOwnsError(cvView)}
 					<p id="action-error-cv" tabindex="-1" class="status-note" data-tone="fail" role="alert">
 						<span class="status-note__label">{copy.issue}</span>
 						{error}
 					</p>
-				{/if}
-				{#if busyCv && cvSlow}
-					<Button variant="outlined" onclick={onCancelCv}>{copy.cancel}</Button>
 				{/if}
 				{#if cvView}
 					<GenerationView view={cvView} scope="cv" {lang} onCancel={onCancelCv} />
@@ -229,7 +223,7 @@
 				>
 					{busyLetter ? copy.generating : letterHtml ? copy.regenerateLetter : copy.generateLetter}
 				</Button>
-				{#if error && errorScope === 'letter'}
+				{#if error && errorScope === 'letter' && !generationOwnsError(letterView)}
 					<p
 						id="action-error-letter"
 						tabindex="-1"
@@ -240,9 +234,6 @@
 						<span class="status-note__label">{copy.issue}</span>
 						{error}
 					</p>
-				{/if}
-				{#if busyLetter && letterSlow}
-					<Button variant="outlined" onclick={onCancelLetter}>{copy.cancel}</Button>
 				{/if}
 				{#if letterView}
 					<GenerationView view={letterView} scope="letter" {lang} onCancel={onCancelLetter} />

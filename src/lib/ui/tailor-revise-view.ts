@@ -1,6 +1,10 @@
-import { CURATED_TEMPLATES, type CvTemplate } from '$lib/domain/template';
-import { listLetterTemplates, type LetterTemplate } from '$lib/domain/letter-template';
+/**
+ * Tailor/revise chrome copy and confirm labels.
+ * Fixtures stay in tests (`tailor-revise-view.fixtures.ts`).
+ */
+
 import { studioCopy } from '$lib/ux/studio-copy';
+import { normalizeStatusCode, type GenerationViewModel } from './generation-view';
 
 export type TailorReviseLang = 'en' | 'pt';
 
@@ -168,8 +172,9 @@ export function tailorConfirmCopy(
 	}
 }
 
-/** Test-only catalog slices. Do not import from product routes. */
-export const TAILOR_REVISE_FIXTURES = {
-	cvTemplates: CURATED_TEMPLATES.slice(0, 2) as CvTemplate[],
-	letterTemplates: listLetterTemplates().slice(0, 2) as LetterTemplate[]
-};
+/** GenerationView already shows running / cancelled / failed — skip the duplicate action-error. */
+export function generationOwnsError(view: GenerationViewModel | null | undefined): boolean {
+	if (!view) return false;
+	if (view.running) return true;
+	return normalizeStatusCode(view.status.code) !== 'ok';
+}

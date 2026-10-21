@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { tailorConfirmCopy, tailorReviseCopy, TAILOR_REVISE_FIXTURES } from './tailor-revise-view';
+import { GENERATION_FIXTURES } from './generation-view.fixtures';
+import { TAILOR_REVISE_FIXTURES } from './tailor-revise-view.fixtures';
+import { generationOwnsError, tailorConfirmCopy, tailorReviseCopy } from './tailor-revise-view';
+import { studioCopy } from '$lib/ux/studio-copy';
 
 const desk = readFileSync(
 	resolve(import.meta.dirname, '../../routes/app/applications/[id]/+page.svelte'),
@@ -15,6 +18,8 @@ const editor = readFileSync(
 	resolve(import.meta.dirname, '../components/LetterEditor.svelte'),
 	'utf8'
 );
+const adapter = readFileSync(resolve(import.meta.dirname, './tailor-revise-view.ts'), 'utf8');
+const field = readFileSync(resolve(import.meta.dirname, '../components/ui/Field.svelte'), 'utf8');
 
 describe('tailor-revise view copy', () => {
 	it('keeps generate, cancel, and rewrite actions distinct in EN and PT', () => {
@@ -46,5 +51,44 @@ describe('tailor-revise view copy', () => {
 		expect(editor).toContain('<Field');
 		expect(editor).toContain('<Button');
 		expect(editor).toContain('tailorReviseCopy');
+	});
+
+	it('keeps fixtures out of the product adapter (K7)', () => {
+		expect(adapter).not.toContain('TAILOR_REVISE_FIXTURES');
+		expect(adapter).not.toContain('CURATED_TEMPLATES');
+		expect(adapter).not.toContain('listLetterTemplates');
+		expect(view).not.toContain('TAILOR_REVISE_FIXTURES');
+		expect(desk).not.toContain('TAILOR_REVISE_FIXTURES');
+	});
+
+	it('lets GenerationView own running and failed status (K4)', () => {
+		expect(generationOwnsError(null)).toBe(false);
+		expect(generationOwnsError(GENERATION_FIXTURES.running)).toBe(true);
+		expect(generationOwnsError(GENERATION_FIXTURES.rateLimited)).toBe(true);
+		expect(generationOwnsError(GENERATION_FIXTURES.aborted)).toBe(true);
+		expect(generationOwnsError(GENERATION_FIXTURES.okMarked)).toBe(false);
+		expect(view).toContain('generationOwnsError(cvView)');
+		expect(view).toContain('generationOwnsError(letterView)');
+		expect(view).not.toContain('cvSlow');
+		expect(view).not.toContain('letterSlow');
+		expect(view).not.toContain('busyCv && cvSlow');
+		expect(view).not.toContain('busyLetter && letterSlow');
+		expect(desk).not.toContain('{cvSlow}');
+		expect(desk).not.toContain('{letterSlow}');
+	});
+
+	it('keeps the selection Field readonly so it can take focus (K8)', () => {
+		expect(editor).toContain('readonly');
+		expect(editor).not.toMatch(/<Field[\s\S]*disabled/);
+		expect(field).toContain('readonly?: boolean');
+	});
+
+	it('translates CV model-change notices (K9)', () => {
+		expect(studioCopy('en').desk.cvModelUpdated).toContain('CV model updated');
+		expect(studioCopy('pt').desk.cvModelUpdated).toContain('Modelo de CV atualizado');
+		expect(studioCopy('pt').desk.letterModelUpdated).toContain('Modelo de carta atualizado');
+		expect(desk).toContain('d.cvModelUpdated');
+		expect(desk).toContain('d.letterModelUpdated');
+		expect(desk).not.toContain('CV model updated. Regenerate the CV column');
 	});
 });

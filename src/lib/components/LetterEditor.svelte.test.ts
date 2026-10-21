@@ -57,7 +57,12 @@ describe('LetterEditor', () => {
 			reviseEnabled: true,
 			onReviseSelection: vi.fn()
 		});
-		await expect.element(screen.getByRole('textbox', { name: en.selectionLabel })).toBeVisible();
+		const field = screen.getByRole('textbox', { name: en.selectionLabel });
+		await expect.element(field).toBeVisible();
+		expect(field.element().hasAttribute('disabled')).toBe(false);
+		expect(field.element().hasAttribute('readonly')).toBe(true);
+		await field.click();
+		await expect.element(field).toHaveFocus();
 		await expect.element(screen.getByText(en.selectionHint)).toBeVisible();
 		screen.unmount();
 
