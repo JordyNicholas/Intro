@@ -469,6 +469,43 @@ describe('tailorCv grounding', () => {
 		expect(result.status.source).toBe('fallback');
 	});
 
+	it('uses a stored edited JobSpec as prompt vocabulary, not candidate claims', async () => {
+		let userJson = '';
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>(req: CompleteJsonInput) {
+				userJson = req.messages.find((m) => m.role === 'user')?.content ?? '';
+				return groundedPayload as T;
+			}
+		};
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: [],
+				jobSpec: {
+					keywords: ['uptime-slo'],
+					mustHave: ['Own production APIs'],
+					excerpt: 'Northwind Labs is hiring a backend engineer.',
+					edited: true,
+					sourceHash: 'abcd1234'
+				}
+			},
+			provider
+		);
+		const user = JSON.parse(userJson) as {
+			jobSpec: { keywords: string[]; mustHave: string[] };
+			allowlist: string[];
+		};
+		expect(user.jobSpec.keywords).toContain('uptime-slo');
+		expect(user.jobSpec.mustHave).toContain('Own production APIs');
+		expect(user.allowlist.join('\n')).not.toMatch(/uptime-slo/i);
+		expect(result.via).toBe('llm');
+	});
+
 	it('maps HTTP 429 to rate_limited and does not treat it as schema_invalid', async () => {
 		vi.stubGlobal(
 			'fetch',

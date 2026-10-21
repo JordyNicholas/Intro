@@ -76,6 +76,7 @@ Application {
   letterTemplateId?,              // cover-letter model
   lang: "en" | "pt",              // whole-process language (briefing + CV + letter + revise)
   job, companyFacts[],
+  jobSpec?,               // editable posting vocab { keywords, mustHave, excerpt, edited, sourceHash }
   outputs: ("cv" | "letter")[],
   cvDraft?, letterDraft?,
   status
@@ -158,7 +159,7 @@ Facts land as `proposed`; generation uses **approved** only (or explicit “appr
 src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
   types.ts · guardrails.ts · builder.ts
   normalize_profile.ts
-  extract_job.ts · extract_company.ts
+  extract_job.ts · extract_job_spec.ts · extract_company.ts
   brief_company.ts           # intermediate CompanyBriefing
   tailor_cv.ts · tailor_letter.ts
   connection_test.ts

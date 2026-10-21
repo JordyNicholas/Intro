@@ -1,5 +1,5 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
-import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
+import type { ApplicationJobSpec, CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
@@ -26,12 +26,14 @@ import {
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
-import { buildJobSpec } from '$lib/job/job-spec';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import type { JobSpec } from '$lib/job/job-spec';
 
 export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
 	companyFacts?: CompanyFact[];
 	userNotes?: string;
+	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	signal?: AbortSignal;
 };
 
@@ -99,7 +101,7 @@ export async function tailorLetter(
 	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('letter', template.id);
-		const jobSpec = buildJobSpec(job);
+		const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const built = buildPrompt('tailor_letter', {
 			lang: input.lang,

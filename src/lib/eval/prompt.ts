@@ -4,7 +4,7 @@ import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
 import { guidanceFromInstruction, resolveInstruction } from '$lib/templates';
 import { buildCvDraftForPrompt } from '$lib/cv/build';
 import type { TailorCvInput } from '$lib/cv/tailor';
-import { buildJobSpec } from '$lib/job/job-spec';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { briefingMatchesLang } from '$lib/job/brief-company';
 
@@ -38,7 +38,7 @@ export function buildEvalTailorPrompt(input: TailorCvInput): BuiltPrompt {
 	claims.push(...companyBriefing.themes);
 
 	const instruction = resolveInstruction('cv', input.template.id);
-	const jobSpec = buildJobSpec(job);
+	const jobSpec = resolvePromptJobSpec(job, sanitized.jobSpec);
 	return buildPrompt('tailor_cv', {
 		lang,
 		templateId: input.template.id,

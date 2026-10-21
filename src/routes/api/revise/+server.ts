@@ -65,6 +65,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		{
 			profile,
 			job: application.job,
+			jobSpec: application.jobSpec,
 			approvedFacts: approvedFacts(application),
 			companyBriefing: application.companyBriefing,
 			lang,

@@ -37,6 +37,20 @@ export const CompanyBriefingSchema = v.object({
 
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
 
+/**
+ * Persisted posting requirements (vocabulary, never candidate claims).
+ * Content contract matches docs JobSpec: keywords / mustHave / excerpt.
+ * `edited` + `sourceHash` (FNV-1a of `job.rawText`) let the desk keep user
+ * edits and detect a stale posting — same shape as `ux/jobspec-ui`.
+ */
+export const ApplicationJobSpecSchema = v.object({
+	keywords: v.array(v.string()),
+	mustHave: v.array(v.string()),
+	excerpt: v.string(),
+	edited: v.boolean(),
+	sourceHash: v.string()
+});
+
 export const ApplicationSchema = v.object({
 	id: v.string(),
 	createdAt: v.string(),
@@ -50,6 +64,7 @@ export const ApplicationSchema = v.object({
 	companyNotes: v.optional(v.string()),
 	companyFacts: v.array(CompanyFactSchema),
 	companyBriefing: v.optional(CompanyBriefingSchema),
+	jobSpec: v.optional(ApplicationJobSpecSchema),
 	outputs: v.array(ApplicationOutputSchema),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
 	/**
@@ -70,6 +85,7 @@ export type JobTarget = v.InferOutput<typeof JobTargetSchema>;
 export type CompanyFact = v.InferOutput<typeof CompanyFactSchema>;
 export type CompanyBriefing = v.InferOutput<typeof CompanyBriefingSchema>;
 export type ApplicationOutput = v.InferOutput<typeof ApplicationOutputSchema>;
+export type ApplicationJobSpec = v.InferOutput<typeof ApplicationJobSpecSchema>;
 export type Application = v.InferOutput<typeof ApplicationSchema>;
 
 export const APPLICATIONS_STORAGE_KEY = 'intro-applications-v1';
@@ -106,6 +122,7 @@ export function createApplication(partial: {
 	companyWebsite?: string;
 	companyNotes?: string;
 	companyFacts?: CompanyFact[];
+	jobSpec?: ApplicationJobSpec;
 	lang?: ApplicationLang;
 }): Application {
 	const now = new Date().toISOString();
@@ -125,6 +142,7 @@ export function createApplication(partial: {
 		companyWebsite: partial.companyWebsite,
 		companyNotes: partial.companyNotes,
 		companyFacts: partial.companyFacts ?? [],
+		jobSpec: partial.jobSpec,
 		outputs: partial.outputs.length ? partial.outputs : ['letter'],
 		status: 'draft',
 		lang,

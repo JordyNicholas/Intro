@@ -7,6 +7,7 @@ import type { LlmMessage } from '$lib/domain/ai-connection';
 export type PromptStep =
 	| 'normalize_profile'
 	| 'extract_job'
+	| 'extract_job_spec'
 	| 'extract_company'
 	| 'brief_company'
 	| 'tailor_cv'

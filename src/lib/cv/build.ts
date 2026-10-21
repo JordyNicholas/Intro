@@ -1,10 +1,11 @@
-import type { JobTarget } from '$lib/domain/application';
+import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
 import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
 import { jobWithUrlHints } from '$lib/job/job-url';
-import { buildJobSpec } from '$lib/job/job-spec';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import type { JobSpec } from '$lib/job/job-spec';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
@@ -53,9 +54,13 @@ function scoreBullet(bullet: string, terms: string[]): number {
 }
 
 /** Reorder experience bullets / skills by job keyword + mustHave overlap — never invents text. */
-export function emphasizeProfileForJob(profile: Profile, job: JobTarget | null): Profile {
+export function emphasizeProfileForJob(
+	profile: Profile,
+	job: JobTarget | null,
+	jobSpec?: ApplicationJobSpec | JobSpec | null
+): Profile {
 	if (!job) return profile;
-	const spec = buildJobSpec(job);
+	const spec = resolvePromptJobSpec(job, jobSpec);
 	const terms = [...spec.keywords, ...spec.mustHave];
 	if (!terms.length) return profile;
 	return {
@@ -271,6 +276,8 @@ export type BuildCvInput = {
 	profile: Profile;
 	template: CvTemplate;
 	job?: JobTarget | null;
+	/** Stored or prompt JobSpec — source of posting vocabulary when present. */
+	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	lang?: 'en' | 'pt';
 	sectionOrder?: CvSectionId[];
 };
@@ -336,7 +343,11 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
 	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), hintedJob);
+	const profile = emphasizeProfileForJob(
+		sanitizeProfileForGenerate(input.profile),
+		hintedJob,
+		input.jobSpec
+	);
 	const sectionOrder =
 		template.kind === 'curated' && template.sections.length
 			? template.sections
@@ -446,7 +457,11 @@ export function buildCvHtml(input: BuildCvInput): string {
 	const { template, job = null } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
 	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), hintedJob);
+	const profile = emphasizeProfileForJob(
+		sanitizeProfileForGenerate(input.profile),
+		hintedJob,
+		input.jobSpec
+	);
 	const order =
 		template.kind === 'curated' && template.sections.length
 			? template.sections

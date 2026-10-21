@@ -742,6 +742,32 @@ describe('auditTailorSections', () => {
 		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
 	});
 
+	it('still treats an edited JobSpec keyword as unsupported when it is not in history', () => {
+		const { sections, warnings } = auditTailorSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'TypeScript\nuptime-slo',
+					claims: [
+						{ text: 'TypeScript', supported: true },
+						{ text: 'uptime-slo', supported: true }
+					]
+				}
+			],
+			profile,
+			jobSpec: {
+				keywords: ['uptime-slo'],
+				mustHave: ['Own production APIs'],
+				excerpt: 'Northwind Labs is hiring.'
+			}
+		});
+		expect(sections[0]?.claims.find((c) => /uptime-slo/i.test(c.text))?.supported).toBe(false);
+		expect(
+			warnings.some((w) => w.kind === 'unsupported_claim' && /uptime-slo/i.test(w.message))
+		).toBe(true);
+	});
+
 	it('nulls spans after a repair', () => {
 		const { sections } = auditTailorSections({
 			sections: [

@@ -24,7 +24,7 @@ import {
 } from './build';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
-import { buildJobSpec } from '$lib/job/job-spec';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import {
 	appendUnsupportedClaims,
 	auditTailorSections,
@@ -158,7 +158,7 @@ export async function tailorCv(
 	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('cv', template.id);
-		const jobSpec = buildJobSpec(job);
+		const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const built = buildPrompt('tailor_cv', {
 			lang,
