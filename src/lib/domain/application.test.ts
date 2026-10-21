@@ -3,6 +3,11 @@ import * as v from 'valibot';
 import {
 	ApplicationJobSpecSchema,
 	ApplicationSchema,
+	JOBSPEC_EXCERPT_CHARS,
+	JOBSPEC_KEYWORD_CHARS,
+	JOBSPEC_KEYWORD_MAX,
+	JOBSPEC_MUST_HAVE_CHARS,
+	JOBSPEC_MUST_HAVE_MAX,
 	createApplication,
 	emptyJobTarget,
 	resolveApplicationLang
@@ -53,5 +58,48 @@ describe('createApplication', () => {
 			outputs: ['cv']
 		});
 		expect(v.parse(ApplicationSchema, without).jobSpec).toBeUndefined();
+	});
+
+	it('rejects structurally invalid jobSpec (keywords: null)', () => {
+		expect(
+			v.safeParse(ApplicationJobSpecSchema, {
+				keywords: null,
+				mustHave: [],
+				excerpt: '',
+				edited: false,
+				sourceHash: 'abcd1234'
+			}).success
+		).toBe(false);
+	});
+
+	it('normalizes over-limit keywords, mustHave, and excerpt on parse and create', () => {
+		const oversized = {
+			keywords: [
+				'x'.repeat(JOBSPEC_KEYWORD_CHARS + 9),
+				...Array.from({ length: JOBSPEC_KEYWORD_MAX + 4 }, (_, i) => `kw-${i}`)
+			],
+			mustHave: [
+				'y'.repeat(JOBSPEC_MUST_HAVE_CHARS + 5),
+				...Array.from({ length: JOBSPEC_MUST_HAVE_MAX + 3 }, (_, i) => `must-${i}`)
+			],
+			excerpt: 'e'.repeat(JOBSPEC_EXCERPT_CHARS + 50),
+			edited: true,
+			sourceHash: 'abcd1234'
+		};
+		const parsed = v.parse(ApplicationJobSpecSchema, oversized);
+		expect(parsed.keywords).toHaveLength(JOBSPEC_KEYWORD_MAX);
+		expect(parsed.keywords.every((item) => item.length <= JOBSPEC_KEYWORD_CHARS)).toBe(true);
+		expect(parsed.mustHave).toHaveLength(JOBSPEC_MUST_HAVE_MAX);
+		expect(parsed.mustHave.every((item) => item.length <= JOBSPEC_MUST_HAVE_CHARS)).toBe(true);
+		expect(parsed.excerpt).toHaveLength(JOBSPEC_EXCERPT_CHARS);
+
+		const app = createApplication({
+			job: emptyJobTarget({ rawText: 'Northwind Labs is hiring.' }),
+			outputs: ['letter'],
+			jobSpec: oversized
+		});
+		expect(app.jobSpec?.keywords).toHaveLength(JOBSPEC_KEYWORD_MAX);
+		expect(app.jobSpec?.excerpt).toHaveLength(JOBSPEC_EXCERPT_CHARS);
+		expect(v.parse(ApplicationSchema, app).jobSpec?.mustHave).toHaveLength(JOBSPEC_MUST_HAVE_MAX);
 	});
 });

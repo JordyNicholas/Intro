@@ -469,6 +469,53 @@ describe('tailorCv grounding', () => {
 		expect(result.status.source).toBe('fallback');
 	});
 
+	it('audits a header that is only job/JobSpec words as unsupported', async () => {
+		const result = await tailorCv(
+			{
+				profile,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: [],
+				jobSpec: {
+					keywords: ['kubernetes'],
+					mustHave: ['Kubernetes'],
+					excerpt: 'Requirements:\n- Kubernetes',
+					edited: true,
+					sourceHash: 'abcd1234'
+				}
+			},
+			providerReturning({
+				headerLines: ['Kubernetes Specialist'],
+				sections: [
+					{ id: 'education', title: 'Education', content: 'B.Sc. CS · State University' },
+					{
+						id: 'experience',
+						title: 'Experience',
+						content: [
+							'Platform Engineer · Acme Cloud',
+							'2022 – Present',
+							'- Implemented partner integrations'
+						].join('\n')
+					},
+					{ id: 'skills', title: 'Skills', content: 'TypeScript\nPostgreSQL' }
+				]
+			})
+		);
+		const header = result.sections.find((section) => section.id === 'header');
+		const kubeClaims = (header?.claims ?? []).filter((claim) => /kubernetes/i.test(claim.text));
+		expect(kubeClaims.length).toBeGreaterThan(0);
+		expect(kubeClaims.every((claim) => claim.supported === false)).toBe(true);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+		expect(result.html).not.toMatch(/Kubernetes Specialist/i);
+		expect(result.html).toContain('Jordan Example');
+	});
+
 	it('uses a stored edited JobSpec as prompt vocabulary, not candidate claims', async () => {
 		let userJson = '';
 		const provider: LlmProvider = {

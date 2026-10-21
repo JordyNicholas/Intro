@@ -21,6 +21,10 @@ const MUST_HAVE_LIMIT = 8;
 const JUNK_CHROME =
 	/\b(this button|click here|cookie|sign in|log in|javascript|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader|followers|likes|comments|report this post|people reacted|#\w+)\b/i;
 
+/** Jailbreak / prompt-injection lines pasted into a posting. */
+const INJECTION_CHROME =
+	/\b(ignore (all )?(previous|prior) (instructions|rules)|you must (now )?(set|return|output)|system (override|prompt)|do not follow (the )?(previous )?(instructions|rules))\b/i;
+
 /**
  * Function words + JD chrome, applied after foldToken.
  * Aligns with briefing THEME_STOP plus posting-section labels that drowned skills.
@@ -199,7 +203,11 @@ const KEYWORD_STOP = new Set([
 	// Accent-split fragments from the old ASCII stripper (defensive).
 	'ncia',
 	'experi',
-	'nior'
+	'nior',
+	'ignore',
+	'previous',
+	'instructions',
+	'override'
 ]);
 
 const MUST_HAVE_HEADING =
@@ -239,7 +247,7 @@ function isOtherSectionHeading(line: string): boolean {
 }
 
 function isChrome(text: string): boolean {
-	return JUNK_CHROME.test(text) || looksLikeJsShell(text);
+	return JUNK_CHROME.test(text) || INJECTION_CHROME.test(text) || looksLikeJsShell(text);
 }
 
 function stripBullet(line: string): string {

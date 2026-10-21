@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProfile } from '$lib/domain/profile';
 import {
+	auditHeaderLines,
 	auditTailorSections,
 	candidateHistory,
 	historySupports,
@@ -740,6 +741,23 @@ describe('auditTailorSections', () => {
 				?.supported
 		).toBe(false);
 		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not treat a header of only JobSpec words as supported', () => {
+		const { section, warnings, supported } = auditHeaderLines({
+			headerLines: ['Kubernetes Specialist'],
+			profile,
+			jobSpec: {
+				keywords: ['kubernetes'],
+				mustHave: ['Kubernetes'],
+				excerpt: 'Requirements:\n- Kubernetes'
+			}
+		});
+		expect(supported).toBe(false);
+		expect(section.claims.find((c) => /kubernetes/i.test(c.text))?.supported).toBe(false);
+		expect(
+			warnings.some((w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message))
+		).toBe(true);
 	});
 
 	it('still treats an edited JobSpec keyword as unsupported when it is not in history', () => {

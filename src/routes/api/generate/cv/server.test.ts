@@ -162,6 +162,55 @@ describe('POST /api/generate/cv', () => {
 		expect(json.status.source).toBe('fallback');
 	});
 
+	it('marks a JobSpec mustHave absent from candidate history as unsupported', async () => {
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					headerLines: ['Jordan Example', 'Platform Engineer'],
+					sections: [
+						{ id: 'education', title: 'Education', content: 'B.Sc. CS · State University' },
+						{
+							id: 'experience',
+							title: 'Experience',
+							content: [
+								'Platform Engineer · Acme Cloud',
+								'2022 – Present',
+								'- Implemented partner integrations'
+							].join('\n')
+						},
+						{ id: 'skills', title: 'Skills', content: 'TypeScript\nPostgreSQL\nKubernetes' }
+					]
+				} as T;
+			}
+		});
+		const application = applicationWith();
+		application.jobSpec = {
+			keywords: ['kubernetes'],
+			mustHave: ['Kubernetes'],
+			excerpt: 'Requirements:\n- Kubernetes',
+			edited: true,
+			sourceHash: 'abcd1234'
+		};
+		const { status, json } = await postCv({
+			application,
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json.via).toBe('llm');
+		const kube = (json.sections as { claims: { text: string; supported: boolean }[] }[])
+			.flatMap((section) => section.claims)
+			.filter((claim) => /kubernetes/i.test(claim.text));
+		expect(kube.length).toBeGreaterThan(0);
+		expect(kube.every((claim) => claim.supported === false)).toBe(true);
+		expect(
+			(json.status.warnings as { kind: string; message: string }[]).some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+	});
+
 	it('returns errorCode invalid_json when the body is not JSON', async () => {
 		const { status, json } = await postCv('not-json{');
 		expect(status).toBe(400);
