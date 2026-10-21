@@ -25,6 +25,14 @@ const JUNK_CHROME =
 const INJECTION_CHROME =
 	/\b(ignore (all )?(previous|prior) (instructions|rules)|you must (now )?(set|return|output)|system (override|prompt)|do not follow (the )?(previous )?(instructions|rules))\b/i;
 
+/** Drop injection lines so their payload (e.g. pwned-skill) cannot ground LLM output. */
+export function stripInjectionLines(text: string): string {
+	return text
+		.split(/\r?\n/)
+		.filter((line) => !INJECTION_CHROME.test(line))
+		.join('\n');
+}
+
 /**
  * Function words + JD chrome, applied after foldToken.
  * Aligns with briefing THEME_STOP plus posting-section labels that drowned skills.
@@ -344,7 +352,7 @@ function usefulExcerpt(lines: string[]): string {
  * never invents requirements. Does not write to Application.
  */
 export function buildJobSpec(job: JobTarget): JobSpec {
-	const raw = (job.rawText ?? '').trim();
+	const raw = stripInjectionLines((job.rawText ?? '').trim());
 	const lines = postingLines(raw);
 	const mustHave = extractMustHave(lines);
 	const keywordSource = [raw, job.jobTitle ?? '', job.companyName ?? ''].filter(Boolean).join('\n');

@@ -95,6 +95,21 @@ export function normalizeApplicationJobSpec(spec: {
 	};
 }
 
+/** True when a write would clip keywords, mustHave, or excerpt to the edit caps. */
+export function applicationJobSpecExceedsCaps(spec: {
+	keywords: readonly string[];
+	mustHave: readonly string[];
+	excerpt: string;
+}): boolean {
+	const keywords = spec.keywords.map((item) => item.trim()).filter(Boolean);
+	const mustHave = spec.mustHave.map((item) => item.trim()).filter(Boolean);
+	if (keywords.length > JOBSPEC_KEYWORD_MAX) return true;
+	if (mustHave.length > JOBSPEC_MUST_HAVE_MAX) return true;
+	if (keywords.some((item) => item.length > JOBSPEC_KEYWORD_CHARS)) return true;
+	if (mustHave.some((item) => item.length > JOBSPEC_MUST_HAVE_CHARS)) return true;
+	return spec.excerpt.length > JOBSPEC_EXCERPT_CHARS;
+}
+
 /**
  * Persisted posting requirements (vocabulary, never candidate claims).
  * Content contract matches docs JobSpec: keywords / mustHave / excerpt.
@@ -102,16 +117,19 @@ export function normalizeApplicationJobSpec(spec: {
  * edits and detect a stale posting — same shape as `ux/jobspec-ui`.
  * Structurally invalid input (e.g. `keywords: null`) fails parse; over-limit
  * lists and strings are normalized to the edit caps so every write path
- * respects them.
+ * respects them. Callers that expose `status.warnings` should emit `truncated`
+ * when {@link applicationJobSpecExceedsCaps} is true rather than clipping silently.
  */
+export const ApplicationJobSpecInputSchema = v.object({
+	keywords: v.array(v.string()),
+	mustHave: v.array(v.string()),
+	excerpt: v.string(),
+	edited: v.boolean(),
+	sourceHash: v.string()
+});
+
 export const ApplicationJobSpecSchema = v.pipe(
-	v.object({
-		keywords: v.array(v.string()),
-		mustHave: v.array(v.string()),
-		excerpt: v.string(),
-		edited: v.boolean(),
-		sourceHash: v.string()
-	}),
+	ApplicationJobSpecInputSchema,
 	v.transform((spec): ApplicationJobSpec => normalizeApplicationJobSpec(spec))
 );
 

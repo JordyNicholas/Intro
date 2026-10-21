@@ -5,6 +5,7 @@ import {
 	auditTailorSections,
 	candidateHistory,
 	historySupports,
+	historySupportsHeader,
 	parseTailorCvLlm,
 	sectionsFromDraft
 } from './tailor-schema';
@@ -618,6 +619,82 @@ describe('composite title · org · school · date claims', () => {
 		expect(historySupports('2016 – 2023', juniorHist)).toBeUndefined();
 		expect(historySupports('2020 – 2024', juniorHist)).toBeUndefined();
 	});
+
+	it('does not support #104 cross-entry composites as header lines', () => {
+		const negatives = [
+			'Senior Software Engineer · Acme Cloud',
+			'President · Acme Cloud',
+			'Software Engineer · Northwind Labs',
+			'Candidate · Senior Software Engineer · Acme Cloud'
+		] as const;
+		for (const line of negatives) {
+			expect(historySupportsHeader(line, seniorHist), line).toBeUndefined();
+			const { supported, warnings } = auditHeaderLines({
+				headerLines: [line],
+				profile: senior
+			});
+			expect(supported, line).toBe(false);
+			expect(
+				warnings.some((warning) => warning.kind === 'unsupported_claim'),
+				line
+			).toBe(true);
+		}
+	});
+
+	it('still supports same-entry title · company headers and contact-only headers', () => {
+		expect(historySupportsHeader('Software Engineer · Acme Cloud', seniorHist)?.sourceRef).toBe(
+			'experience[1]'
+		);
+		expect(
+			historySupportsHeader('Senior Software Engineer · Northwind Labs', seniorHist)?.sourceRef
+		).toBe('experience[0]');
+		expect(
+			historySupportsHeader('Candidate · Senior Software Engineer · Northwind Labs', seniorHist)
+				?.sourceRef
+		).toBe('experience[0]');
+		expect(
+			auditHeaderLines({
+				headerLines: ['Software Engineer · Acme Cloud'],
+				profile: senior
+			}).warnings.filter((warning) => warning.kind === 'unsupported_claim')
+		).toEqual([]);
+
+		const withContact = emptyProfile({
+			identity: {
+				fullName: 'Jordan Example',
+				email: 'jordan@example.com',
+				phone: '+1 555 0100',
+				location: 'Boston, MA',
+				headline: 'Senior Software Engineer'
+			},
+			experience: senior.experience,
+			leadership: senior.leadership,
+			education: senior.education,
+			links: ['https://linkedin.com/in/jordan']
+		});
+		const contactHist = candidateHistory(withContact);
+		expect(
+			historySupportsHeader('jordan@example.com · https://linkedin.com/in/jordan', contactHist)
+		).toBeDefined();
+		expect(
+			historySupportsHeader('Jordan Example · jordan@example.com · Boston, MA', contactHist)
+				?.sourceRef
+		).toBe('identity');
+		expect(
+			historySupportsHeader('Software Engineer · Acme Cloud · jordan@example.com', contactHist)
+				?.sourceRef
+		).toBe('experience[1]');
+		expect(
+			auditHeaderLines({
+				headerLines: [
+					'Jordan Example',
+					'jordan@example.com · https://linkedin.com/in/jordan',
+					'Software Engineer · Acme Cloud'
+				],
+				profile: withContact
+			}).supported
+		).toBe(true);
+	});
 });
 
 describe('auditTailorSections', () => {
@@ -741,6 +818,32 @@ describe('auditTailorSections', () => {
 				?.supported
 		).toBe(false);
 		expect(warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('does not warn on the Candidate placeholder or email · LinkedIn contact line', () => {
+		const unnamed = emptyProfile({
+			identity: { email: 'jordan@example.com' },
+			links: ['https://linkedin.com/in/jordan']
+		});
+		const { warnings, supported, section } = auditHeaderLines({
+			headerLines: ['Candidate', 'jordan@example.com · https://linkedin.com/in/jordan'],
+			profile: unnamed
+		});
+		expect(supported).toBe(true);
+		expect(warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+		expect(section.claims.every((claim) => claim.supported)).toBe(true);
+		expect(
+			historySupportsHeader(
+				'jordan@example.com · https://linkedin.com/in/jordan',
+				candidateHistory(unnamed)
+			)?.sourceRef
+		).toBeDefined();
+		expect(
+			historySupports(
+				'jordan@example.com · https://linkedin.com/in/jordan',
+				candidateHistory(unnamed)
+			)
+		).toBeUndefined();
 	});
 
 	it('does not treat a header of only JobSpec words as supported', () => {

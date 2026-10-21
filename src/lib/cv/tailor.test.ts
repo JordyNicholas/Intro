@@ -469,6 +469,45 @@ describe('tailorCv grounding', () => {
 		expect(result.status.source).toBe('fallback');
 	});
 
+	it('does not warn when the header is the Candidate placeholder plus email · LinkedIn', async () => {
+		const unnamed = emptyProfile({
+			identity: { email: 'jordan@example.com' },
+			experience: profile.experience,
+			education: profile.education,
+			skills: profile.skills,
+			links: ['https://linkedin.com/in/jordan']
+		});
+		const result = await tailorCv(
+			{
+				profile: unnamed,
+				template: getTemplate('harvard-college'),
+				job,
+				lang: 'en',
+				companyBriefing: briefing,
+				approvedFacts: []
+			},
+			providerReturning({
+				headerLines: ['Candidate', 'jordan@example.com · https://linkedin.com/in/jordan'],
+				sections: [
+					{ id: 'education', title: 'Education', content: 'B.Sc. CS · State University' },
+					{
+						id: 'experience',
+						title: 'Experience',
+						content: [
+							'Platform Engineer · Acme Cloud',
+							'2022 – Present',
+							'- Implemented partner integrations'
+						].join('\n')
+					},
+					{ id: 'skills', title: 'Skills', content: 'TypeScript\nPostgreSQL' }
+				]
+			})
+		);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+		expect(result.html).toMatch(/Candidate/);
+		expect(result.html).toMatch(/jordan@example\.com/);
+	});
+
 	it('audits a header that is only job/JobSpec words as unsupported', async () => {
 		const result = await tailorCv(
 			{
