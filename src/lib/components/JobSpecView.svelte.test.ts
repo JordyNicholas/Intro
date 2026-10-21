@@ -7,7 +7,10 @@ import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 import { AXE_JOBSPEC_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
 import { JOBSPEC_FIXTURES } from '$lib/ui/jobspec-view.fixtures';
 import {
+	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
+	JOBSPEC_KEYWORD_MAX,
+	JOBSPEC_MUST_HAVE_MAX,
 	jobSourceHash,
 	jobspecCopy,
 	type JobSpecLang
@@ -18,9 +21,10 @@ async function mount(
 	job: JobTarget,
 	jobSpec: ApplicationJobSpec | null,
 	lang: JobSpecLang = 'en',
-	onSave?: (spec: ApplicationJobSpec) => void
+	onSave?: (spec: ApplicationJobSpec, applicationId: string) => void,
+	applicationId = 'app-a'
 ) {
-	return render(JobSpecView, { job, jobSpec, lang, onSave });
+	return render(JobSpecView, { applicationId, job, jobSpec, lang, onSave });
 }
 
 async function expectAxeClean(container: HTMLElement, routeId: string) {
@@ -104,7 +108,7 @@ describe('JobSpecView', () => {
 
 	it('re-derives in silence when the posting changed and edited is false', async () => {
 		const onSave = vi.fn();
-		await mount(
+		const screen = await mount(
 			JOBSPEC_FIXTURES.staleUnedited.job,
 			JOBSPEC_FIXTURES.staleUnedited.jobSpec,
 			'en',
@@ -115,6 +119,111 @@ describe('JobSpecView', () => {
 		expect(saved.edited).toBe(false);
 		expect(saved.sourceHash).toBe(jobSourceHash(JOBSPEC_FIXTURES.staleUnedited.job.rawText));
 		expect(document.body.textContent).not.toContain(jobspecCopy('en').stale);
+		const notice = screen.container.querySelector('[data-jobspec="updated"]');
+		expect(notice?.getAttribute('aria-live')).toBe('polite');
+		expect(notice?.textContent).toBe(jobspecCopy('en').updated);
+		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
+
+		const keyword = screen.getByRole('textbox', { name: jobspecCopy('en').keywordField });
+		await userEvent.fill(keyword, 'uptime-slo');
+		await userEvent.click(screen.getByRole('button', { name: jobspecCopy('en').addKeyword }));
+		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
+		screen.unmount();
+
+		const pt = await mount(
+			JOBSPEC_FIXTURES.staleUnedited.job,
+			JOBSPEC_FIXTURES.staleUnedited.jobSpec,
+			'pt'
+		);
+		await expect.element(pt.getByText(jobspecCopy('pt').updated)).toBeVisible();
+		expect(pt.container.querySelector('[data-jobspec="updated"]')?.getAttribute('aria-live')).toBe(
+			'polite'
+		);
+	});
+
+	it('saves the excerpt on blur and keeps a 2000-character clip from jumping the caret', async () => {
+		const onSave = vi.fn();
+		const screen = await mount(
+			JOBSPEC_FIXTURES.edited.job,
+			JOBSPEC_FIXTURES.edited.jobSpec,
+			'en',
+			onSave
+		);
+		const excerpt = screen.getByRole('textbox', { name: jobspecCopy('en').excerpt });
+		await userEvent.fill(excerpt, 'Northwind Labs excerpt after edit.');
+		expect(onSave).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole('textbox', { name: jobspecCopy('en').keywordField }));
+		expect(onSave).toHaveBeenCalled();
+		const saved = onSave.mock.calls.at(-1)?.[0] as ApplicationJobSpec;
+		expect(saved.excerpt).toBe('Northwind Labs excerpt after edit.');
+		expect(saved.edited).toBe(true);
+
+		onSave.mockClear();
+		const overflow = `start-${'e'.repeat(JOBSPEC_EXCERPT_CHARS)}`;
+		await userEvent.fill(excerpt, overflow);
+		const field = excerpt.element() as HTMLTextAreaElement;
+		expect(field.value).toHaveLength(JOBSPEC_EXCERPT_CHARS);
+		expect(field.selectionStart).toBeLessThanOrEqual(JOBSPEC_EXCERPT_CHARS);
+		expect(field.selectionStart).not.toBe(0);
+		await userEvent.click(screen.getByRole('textbox', { name: jobspecCopy('en').keywordField }));
+		const clipped = onSave.mock.calls.at(-1)?.[0] as ApplicationJobSpec;
+		expect(clipped.excerpt).toHaveLength(JOBSPEC_EXCERPT_CHARS);
+	});
+
+	it('writes a pending excerpt onto A and leaves B untouched when app.id switches', async () => {
+		const onSave = vi.fn();
+		const excerptA = 'Typed in application A before navigating.';
+		const a = await mount(
+			JOBSPEC_FIXTURES.edited.job,
+			JOBSPEC_FIXTURES.edited.jobSpec,
+			'en',
+			onSave,
+			'app-a'
+		);
+		await userEvent.fill(a.getByRole('textbox', { name: jobspecCopy('en').excerpt }), excerptA);
+		expect(onSave).not.toHaveBeenCalled();
+		a.unmount();
+		expect(onSave).toHaveBeenCalled();
+		const [specA, idA] = onSave.mock.calls.at(-1) as [ApplicationJobSpec, string];
+		expect(idA).toBe('app-a');
+		expect(specA.excerpt).toBe(excerptA);
+
+		onSave.mockClear();
+		const b = await mount(
+			JOBSPEC_FIXTURES.derived.job,
+			JOBSPEC_FIXTURES.derived.jobSpec,
+			'en',
+			onSave,
+			'app-b'
+		);
+		expect(onSave.mock.calls.every(([, id]) => id === 'app-b')).toBe(true);
+		expect(onSave.mock.calls.every(([spec]) => spec.excerpt !== excerptA)).toBe(true);
+		expect(b.container.querySelector('[data-jobspec="updated"]')).not.toBeNull();
+	});
+
+	it('keeps a full list field focusable and describes the limit', async () => {
+		const screen = await mount(JOBSPEC_FIXTURES.atLimit.job, JOBSPEC_FIXTURES.atLimit.jobSpec);
+		const en = jobspecCopy('en');
+		const keyword = screen.getByRole('textbox', { name: en.keywordField });
+		const must = screen.getByRole('textbox', { name: en.mustHaveField });
+		expect(keyword.element().hasAttribute('disabled')).toBe(false);
+		expect(must.element().hasAttribute('disabled')).toBe(false);
+		await keyword.click();
+		await expect.element(keyword).toHaveFocus();
+		await expect.element(screen.getByText(en.atLimit(JOBSPEC_KEYWORD_MAX))).toBeVisible();
+		await expect.element(screen.getByText(en.atLimit(JOBSPEC_MUST_HAVE_MAX))).toBeVisible();
+		expect(keyword.element().getAttribute('aria-describedby')).toContain('jobspec-keyword-error');
+		expect(must.element().getAttribute('aria-describedby')).toContain('jobspec-must-error');
+		expect(
+			[...screen.container.querySelectorAll('p')].filter(
+				(node) => node.textContent === en.keywordsHint
+			)
+		).toHaveLength(1);
+		expect(
+			[...screen.container.querySelectorAll('p')].filter(
+				(node) => node.textContent === en.mustHaveHint
+			)
+		).toHaveLength(1);
 	});
 
 	it('stays axe-clean at 414px, including the stale warning', async () => {
@@ -128,7 +237,15 @@ describe('JobSpecView', () => {
 		screen.unmount();
 
 		const empty = await mount(JOBSPEC_FIXTURES.empty.job, JOBSPEC_FIXTURES.empty.jobSpec);
+		expect(empty.container.querySelector('[data-jobspec="updated"]')?.textContent?.trim()).toBe('');
 		await expectAxeClean(empty.container, 'JobSpecView-414-empty');
+		empty.unmount();
+
+		const limit = await mount(JOBSPEC_FIXTURES.atLimit.job, JOBSPEC_FIXTURES.atLimit.jobSpec);
+		await expect
+			.element(limit.getByText(jobspecCopy('en').atLimit(JOBSPEC_KEYWORD_MAX)))
+			.toBeVisible();
+		await expectAxeClean(limit.container, 'JobSpecView-414-limit');
 		await page.viewport(1280, 800);
 	});
 });

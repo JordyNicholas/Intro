@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
@@ -15,50 +15,87 @@
 		normalizeMustHave,
 		resolveApplicationJobSpec
 	} from '$lib/job/application-job-spec';
-	import { addChip, chipError, jobspecCopy, type JobSpecLang } from '$lib/ui/jobspec-view';
+	import { debounce } from '$lib/ux/debounce';
+	import {
+		JOBSPEC_EXCERPT_SAVE_MS,
+		addChip,
+		chipError,
+		clipExcerptInput,
+		jobspecCopy,
+		type JobSpecLang
+	} from '$lib/ui/jobspec-view';
 
 	type Props = {
+		applicationId: string;
 		job: JobTarget;
 		jobSpec?: ApplicationJobSpec | null;
 		lang?: JobSpecLang;
-		onSave?: (spec: ApplicationJobSpec) => void;
+		onSave?: (spec: ApplicationJobSpec, applicationId: string) => void;
 	};
 
-	let { job, jobSpec = null, lang = 'en', onSave }: Props = $props();
+	let { applicationId, job, jobSpec = null, lang = 'en', onSave }: Props = $props();
+	const boundApplicationId = untrack(() => applicationId);
 
 	const copy = $derived(jobspecCopy(lang));
-	let draft = $state<ApplicationJobSpec>(
-		untrack(() => resolveApplicationJobSpec(job, jobSpec).spec)
-	);
+	const initial = untrack(() => resolveApplicationJobSpec(job, jobSpec).spec);
+	let draft = $state<ApplicationJobSpec>(initial);
+	let excerptDraft = $state(initial.excerpt);
 	let keywordDraft = $state('');
 	let mustHaveDraft = $state('');
 	let keywordError = $state<string | null>(null);
 	let mustHaveError = $state<string | null>(null);
 	let confirmOpen = $state(false);
 	let lastSilentHash = $state<string | null>(null);
+	let updatedNotice = $state(false);
 
 	const stale = $derived(isJobSpecStale(draft, job.rawText));
+	const keywordsAtLimit = $derived(draft.keywords.length >= JOBSPEC_KEYWORD_MAX);
+	const mustHaveAtLimit = $derived(draft.mustHave.length >= JOBSPEC_MUST_HAVE_MAX);
+	const keywordMessage = $derived(
+		keywordError ?? (keywordsAtLimit ? copy.atLimit(JOBSPEC_KEYWORD_MAX) : null)
+	);
+	const mustHaveMessage = $derived(
+		mustHaveError ?? (mustHaveAtLimit ? copy.atLimit(JOBSPEC_MUST_HAVE_MAX) : null)
+	);
+
+	const saveExcerpt = debounce(() => {
+		const next = normalizeExcerpt(excerptDraft);
+		if (next === draft.excerpt) return;
+		commitEdited({ excerpt: next });
+	}, JOBSPEC_EXCERPT_SAVE_MS);
+
+	onDestroy(() => saveExcerpt.flush());
 
 	$effect(() => {
 		const view = resolveApplicationJobSpec(job, jobSpec);
 		if (!view.silentRederive) return;
 		if (lastSilentHash === view.spec.sourceHash) return;
+		const announce = lastSilentHash !== null || Boolean(jobSpec);
 		lastSilentHash = view.spec.sourceHash;
-		draft = view.spec;
-		const next = view.spec;
-		queueMicrotask(() => onSave?.(next));
+		saveExcerpt.cancel();
+		persist(view.spec, { silentUpdated: announce, deferSave: true });
 	});
 
-	function persist(next: ApplicationJobSpec) {
+	function emitSave(next: ApplicationJobSpec) {
+		onSave?.(next, boundApplicationId);
+	}
+
+	function persist(
+		next: ApplicationJobSpec,
+		opts: { silentUpdated?: boolean; deferSave?: boolean } = {}
+	) {
 		draft = next;
-		onSave?.(next);
+		excerptDraft = next.excerpt;
+		if (opts.silentUpdated) updatedNotice = true;
+		if (opts.deferSave) queueMicrotask(() => emitSave(next));
+		else emitSave(next);
 	}
 
 	function commitEdited(partial: Partial<ApplicationJobSpec>) {
 		persist({
 			keywords: normalizeKeywords(partial.keywords ?? draft.keywords),
 			mustHave: normalizeMustHave(partial.mustHave ?? draft.mustHave),
-			excerpt: normalizeExcerpt(partial.excerpt ?? draft.excerpt),
+			excerpt: normalizeExcerpt(partial.excerpt ?? excerptDraft),
 			edited: true,
 			sourceHash: draft.sourceHash
 		});
@@ -124,14 +161,34 @@
 		return true;
 	}
 
-	function onExcerptInput() {
-		commitEdited({ excerpt: normalizeExcerpt(draft.excerpt) });
+	function onExcerptInput(event: Event) {
+		const el = event.currentTarget;
+		const caret =
+			el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement
+				? (el.selectionStart ?? excerptDraft.length)
+				: excerptDraft.length;
+		const before = excerptDraft;
+		const clipped = clipExcerptInput(excerptDraft, caret);
+		excerptDraft = clipped.value;
+		if (
+			clipped.value !== before &&
+			(el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement)
+		) {
+			queueMicrotask(() => el.setSelectionRange(clipped.caret, clipped.caret));
+		}
+		saveExcerpt();
+	}
+
+	function onExcerptBlur() {
+		saveExcerpt.flush();
 	}
 
 	function rederive() {
+		saveExcerpt.cancel();
 		const next = deriveApplicationJobSpec(job);
 		keywordError = null;
 		mustHaveError = null;
+		updatedNotice = false;
 		persist(next);
 	}
 </script>
@@ -141,6 +198,10 @@
 		<h3 id="jobspec-heading" class="font-display text-lg font-semibold text-ink">{copy.title}</h3>
 		<p class="text-sm text-ink-muted">{copy.lead}</p>
 	</div>
+
+	<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
+		{updatedNotice ? copy.updated : ''}
+	</p>
 
 	{#if stale}
 		<div class="jobspec-stale space-y-3" data-jobspec="stale" role="status">
@@ -158,7 +219,6 @@
 				{copy.count(draft.keywords.length, JOBSPEC_KEYWORD_MAX)}
 			</p>
 		</div>
-		<p class="text-xs text-ink-muted">{copy.keywordsHint}</p>
 		<ul class="jobspec-chips" aria-label={copy.keywords}>
 			{#each draft.keywords as keyword, index (`kw-${index}-${keyword}`)}
 				<li class="jobspec-chip">
@@ -194,15 +254,10 @@
 				id="jobspec-keyword"
 				label={copy.keywordField}
 				hint={copy.keywordsHint}
-				error={keywordError}
+				error={keywordMessage}
 				bind:value={keywordDraft}
-				disabled={draft.keywords.length >= JOBSPEC_KEYWORD_MAX}
 			/>
-			<Button
-				variant="outlined"
-				type="submit"
-				disabled={draft.keywords.length >= JOBSPEC_KEYWORD_MAX}
-			>
+			<Button variant="outlined" type="submit">
 				{copy.addKeyword}
 			</Button>
 		</form>
@@ -215,7 +270,6 @@
 				{copy.count(draft.mustHave.length, JOBSPEC_MUST_HAVE_MAX)}
 			</p>
 		</div>
-		<p class="text-xs text-ink-muted">{copy.mustHaveHint}</p>
 		<ul class="jobspec-chips" aria-label={copy.mustHave}>
 			{#each draft.mustHave as item, index (`mh-${index}-${item}`)}
 				<li class="jobspec-chip">
@@ -251,15 +305,10 @@
 				id="jobspec-must"
 				label={copy.mustHaveField}
 				hint={copy.mustHaveHint}
-				error={mustHaveError}
+				error={mustHaveMessage}
 				bind:value={mustHaveDraft}
-				disabled={draft.mustHave.length >= JOBSPEC_MUST_HAVE_MAX}
 			/>
-			<Button
-				variant="outlined"
-				type="submit"
-				disabled={draft.mustHave.length >= JOBSPEC_MUST_HAVE_MAX}
-			>
+			<Button variant="outlined" type="submit">
 				{copy.addMustHave}
 			</Button>
 		</form>
@@ -278,8 +327,10 @@
 			hint={copy.excerptHint}
 			multiline
 			class="jobspec-excerpt"
-			bind:value={draft.excerpt}
+			maxlength={JOBSPEC_EXCERPT_CHARS}
+			bind:value={excerptDraft}
 			oninput={onExcerptInput}
+			onblur={onExcerptBlur}
 		/>
 	</div>
 

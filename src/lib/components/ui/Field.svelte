@@ -13,8 +13,10 @@
 		multiline = false,
 		disabled = false,
 		readonly = false,
+		maxlength,
 		class: className = '',
-		oninput
+		oninput,
+		onblur
 	}: {
 		id: string;
 		label: string;
@@ -27,8 +29,10 @@
 		multiline?: boolean;
 		disabled?: boolean;
 		readonly?: boolean;
+		maxlength?: number;
 		class?: string;
-		oninput?: () => void;
+		oninput?: (event: Event) => void;
+		onblur?: (event: FocusEvent) => void;
 	} = $props();
 
 	const hintId = $derived(`${id}-hint`);
@@ -48,10 +52,12 @@
 			{placeholder}
 			{disabled}
 			{readonly}
+			{maxlength}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={describedBy}
 			bind:value
-			{oninput}></textarea>
+			{oninput}
+			{onblur}></textarea>
 	{:else}
 		<input
 			{id}
@@ -61,10 +67,12 @@
 			{placeholder}
 			{disabled}
 			{readonly}
+			{maxlength}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={describedBy}
 			bind:value
 			{oninput}
+			{onblur}
 		/>
 	{/if}
 	{#if hint}

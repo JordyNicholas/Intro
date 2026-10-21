@@ -13,6 +13,7 @@
 	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
+	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
@@ -274,9 +275,11 @@
 		saveApplication(next);
 	}
 
-	function saveJobSpec(jobSpec: ApplicationJobSpec) {
-		if (!app) return;
-		persist({ ...app, jobSpec });
+	function saveJobSpecFor(appId: string, jobSpec: ApplicationJobSpec) {
+		saveJobSpecForId(appId, jobSpec, app, getApplication, (next) => {
+			if (app?.id === next.id) persist(next);
+			else saveApplication(next);
+		});
 	}
 
 	function setFactStatus(id: string, status: CompanyFact['status']) {
@@ -778,10 +781,11 @@
 					</label>
 					{#key app.id}
 						<JobSpecView
+							applicationId={app.id}
 							job={app.job}
 							jobSpec={app.jobSpec}
 							lang={studioLang.current}
-							onSave={saveJobSpec}
+							onSave={(spec, id) => saveJobSpecFor(id, spec)}
 						/>
 					{/key}
 					{#if !app.companyFacts.length}
