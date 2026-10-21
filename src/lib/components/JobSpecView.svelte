@@ -8,17 +8,14 @@
 		JOBSPEC_EXCERPT_CHARS,
 		JOBSPEC_KEYWORD_MAX,
 		JOBSPEC_MUST_HAVE_MAX,
-		addChip,
-		chipError,
 		deriveApplicationJobSpec,
 		isJobSpecStale,
-		jobSpecView,
-		jobspecCopy,
 		normalizeExcerpt,
 		normalizeKeywords,
 		normalizeMustHave,
-		type JobSpecLang
-	} from '$lib/ui/jobspec-view';
+		resolveApplicationJobSpec
+	} from '$lib/job/application-job-spec';
+	import { addChip, chipError, jobspecCopy, type JobSpecLang } from '$lib/ui/jobspec-view';
 
 	type Props = {
 		job: JobTarget;
@@ -30,7 +27,9 @@
 	let { job, jobSpec = null, lang = 'en', onSave }: Props = $props();
 
 	const copy = $derived(jobspecCopy(lang));
-	let draft = $state<ApplicationJobSpec>(untrack(() => jobSpecView(job, jobSpec).spec));
+	let draft = $state<ApplicationJobSpec>(
+		untrack(() => resolveApplicationJobSpec(job, jobSpec).spec)
+	);
 	let keywordDraft = $state('');
 	let mustHaveDraft = $state('');
 	let keywordError = $state<string | null>(null);
@@ -41,7 +40,7 @@
 	const stale = $derived(isJobSpecStale(draft, job.rawText));
 
 	$effect(() => {
-		const view = jobSpecView(job, jobSpec);
+		const view = resolveApplicationJobSpec(job, jobSpec);
 		if (!view.silentRederive) return;
 		if (lastSilentHash === view.spec.sourceHash) return;
 		lastSilentHash = view.spec.sourceHash;

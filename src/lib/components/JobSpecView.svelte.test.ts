@@ -5,8 +5,8 @@ import axe from 'axe-core';
 import JobSpecView from './JobSpecView.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 import { AXE_JOBSPEC_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
+import { JOBSPEC_FIXTURES } from '$lib/ui/jobspec-view.fixtures';
 import {
-	JOBSPEC_FIXTURES,
 	JOBSPEC_KEYWORD_CHARS,
 	jobSourceHash,
 	jobspecCopy,

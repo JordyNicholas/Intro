@@ -1,27 +1,41 @@
 /**
- * Local JobSpec view adapter. The Eng E-JobSpec server is not in this repo yet;
- * types, copy, fixtures, and client limits live here so the desk can edit
- * Application.jobSpec via the existing save — no new route.
+ * JobSpec desk copy and chip validation.
+ * Caps, hash, normalize, derive, and stale/re-derive live in
+ * `$lib/job/application-job-spec` — persist via existing `saveApplication`.
+ * Extract stays optional; this adapter never calls the extract route.
  */
 
-import { fnv1aHex } from '$lib/ai/prompts/hash';
-import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
-import { emptyJobTarget } from '$lib/domain/application';
-import { buildJobSpec } from '$lib/job/job-spec';
+import {
+	JOBSPEC_KEYWORD_CHARS,
+	JOBSPEC_KEYWORD_MAX,
+	JOBSPEC_MUST_HAVE_CHARS,
+	JOBSPEC_MUST_HAVE_MAX,
+	normalizeKeywords,
+	normalizeMustHave,
+	resolveApplicationJobSpec
+} from '$lib/job/application-job-spec';
 
 export type JobSpecLang = 'en' | 'pt';
 
-export const JOBSPEC_KEYWORD_MAX = 30;
-export const JOBSPEC_KEYWORD_CHARS = 60;
-export const JOBSPEC_MUST_HAVE_MAX = 15;
-export const JOBSPEC_MUST_HAVE_CHARS = 120;
-export const JOBSPEC_EXCERPT_CHARS = 2000;
+export {
+	JOBSPEC_EXCERPT_CHARS,
+	JOBSPEC_KEYWORD_CHARS,
+	JOBSPEC_KEYWORD_MAX,
+	JOBSPEC_MUST_HAVE_CHARS,
+	JOBSPEC_MUST_HAVE_MAX,
+	deriveApplicationJobSpec,
+	isJobSpecStale,
+	jobSourceHash,
+	normalizeApplicationJobSpec,
+	normalizeExcerpt,
+	normalizeKeywords,
+	normalizeMustHave,
+	resolveApplicationJobSpec,
+	type JobSpecViewModel
+} from '$lib/job/application-job-spec';
 
-export type JobSpecViewModel = {
-	spec: ApplicationJobSpec;
-	stale: boolean;
-	silentRederive: boolean;
-};
+/** Desk alias for the #108 resolver. */
+export const jobSpecView = resolveApplicationJobSpec;
 
 export type JobSpecCopy = {
 	title: string;
@@ -113,80 +127,6 @@ export function jobspecCopy(lang: JobSpecLang): JobSpecCopy {
 	return lang === 'pt' ? PT : EN;
 }
 
-export function jobSourceHash(rawText: string): string {
-	return fnv1aHex(rawText);
-}
-
-function uniqueTrimmed(items: readonly string[], maxCount: number, maxChars: number): string[] {
-	const seen = new Set<string>();
-	const out: string[] = [];
-	for (const item of items) {
-		const trimmed = item.trim().slice(0, maxChars);
-		if (!trimmed) continue;
-		const key = trimmed.toLowerCase();
-		if (seen.has(key)) continue;
-		seen.add(key);
-		out.push(trimmed);
-		if (out.length >= maxCount) break;
-	}
-	return out;
-}
-
-export function normalizeKeywords(items: readonly string[]): string[] {
-	return uniqueTrimmed(items, JOBSPEC_KEYWORD_MAX, JOBSPEC_KEYWORD_CHARS);
-}
-
-export function normalizeMustHave(items: readonly string[]): string[] {
-	return uniqueTrimmed(items, JOBSPEC_MUST_HAVE_MAX, JOBSPEC_MUST_HAVE_CHARS);
-}
-
-export function normalizeExcerpt(value: string): string {
-	return value.slice(0, JOBSPEC_EXCERPT_CHARS);
-}
-
-export function normalizeApplicationJobSpec(spec: ApplicationJobSpec): ApplicationJobSpec {
-	return {
-		keywords: normalizeKeywords(spec.keywords),
-		mustHave: normalizeMustHave(spec.mustHave),
-		excerpt: normalizeExcerpt(spec.excerpt),
-		edited: spec.edited,
-		sourceHash: spec.sourceHash
-	};
-}
-
-export function deriveApplicationJobSpec(job: JobTarget): ApplicationJobSpec {
-	const derived = buildJobSpec(job);
-	return normalizeApplicationJobSpec({
-		keywords: derived.keywords,
-		mustHave: derived.mustHave,
-		excerpt: derived.excerpt,
-		edited: false,
-		sourceHash: jobSourceHash(job.rawText)
-	});
-}
-
-export function isJobSpecStale(
-	spec: ApplicationJobSpec | null | undefined,
-	rawText: string
-): boolean {
-	if (!spec?.edited) return false;
-	return spec.sourceHash !== jobSourceHash(rawText);
-}
-
-export function jobSpecView(job: JobTarget, stored?: ApplicationJobSpec | null): JobSpecViewModel {
-	const hash = jobSourceHash(job.rawText);
-	if (!stored) {
-		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
-	}
-	if (stored.sourceHash !== hash) {
-		if (stored.edited) {
-			return { spec: normalizeApplicationJobSpec(stored), stale: true, silentRederive: false };
-		}
-		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
-	}
-	return { spec: normalizeApplicationJobSpec(stored), stale: false, silentRederive: false };
-}
-
 export type ChipKind = 'keyword' | 'mustHave';
 
 export function chipError(
@@ -221,100 +161,3 @@ export function addChip(
 			: normalizeMustHave([...existing, value]);
 	return { next, error: null };
 }
-
-/** Anonymous EN posting — invented company, not a candidate narrative. */
-export const JOBSPEC_FIXTURE_POSTING = `
-Backend Engineer
-Northwind Labs — Remote
-
-About the role:
-We are hiring a backend engineer to build APIs for operators who care about uptime.
-
-Requirements:
-- Java
-- Spring Boot
-- REST
-- SQL
-- Kafka
-- Kubernetes
-
-Nice to have:
-- Open Finance
-`.trim();
-
-export const JOBSPEC_FIXTURE_POSTING_CHANGED = `${JOBSPEC_FIXTURE_POSTING}
-
-Also required:
-- TypeScript
-`.trim();
-
-function fixtureJob(rawText: string): JobTarget {
-	return emptyJobTarget({
-		source: 'paste',
-		rawText,
-		companyName: 'Northwind Labs',
-		jobTitle: 'Backend Engineer',
-		keywords: []
-	});
-}
-
-function fixtureSpec(
-	job: JobTarget,
-	overrides: Partial<ApplicationJobSpec> = {}
-): ApplicationJobSpec {
-	return normalizeApplicationJobSpec({
-		...deriveApplicationJobSpec(job),
-		...overrides
-	});
-}
-
-const derivedJob = fixtureJob(JOBSPEC_FIXTURE_POSTING);
-const derivedSpec = deriveApplicationJobSpec(derivedJob);
-
-export const JOBSPEC_FIXTURES = {
-	derived: {
-		job: derivedJob,
-		jobSpec: derivedSpec
-	},
-	edited: {
-		job: derivedJob,
-		jobSpec: fixtureSpec(derivedJob, {
-			keywords: ['java', 'spring-boot', 'uptime'],
-			mustHave: ['Own production APIs'],
-			excerpt: 'Northwind Labs is hiring a backend engineer.',
-			edited: true,
-			sourceHash: jobSourceHash(JOBSPEC_FIXTURE_POSTING)
-		})
-	},
-	staleEdited: {
-		job: fixtureJob(JOBSPEC_FIXTURE_POSTING_CHANGED),
-		jobSpec: fixtureSpec(derivedJob, {
-			keywords: ['java', 'hand-edited'],
-			mustHave: ['Edited must-have from the posting'],
-			excerpt: 'Edited excerpt of the posting.',
-			edited: true,
-			sourceHash: jobSourceHash(JOBSPEC_FIXTURE_POSTING)
-		})
-	},
-	staleUnedited: {
-		job: fixtureJob(JOBSPEC_FIXTURE_POSTING_CHANGED),
-		jobSpec: fixtureSpec(derivedJob, {
-			edited: false,
-			sourceHash: jobSourceHash(JOBSPEC_FIXTURE_POSTING)
-		})
-	},
-	empty: {
-		job: emptyJobTarget({ source: 'paste', rawText: '', keywords: [] }),
-		jobSpec: null
-	},
-	atLimit: {
-		job: derivedJob,
-		jobSpec: fixtureSpec(derivedJob, {
-			keywords: Array.from({ length: JOBSPEC_KEYWORD_MAX }, (_, i) => `kw-${i}`),
-			mustHave: Array.from({ length: JOBSPEC_MUST_HAVE_MAX }, (_, i) => `must-${i}`),
-			excerpt: 'e'.repeat(JOBSPEC_EXCERPT_CHARS),
-			edited: true,
-			sourceHash: jobSourceHash(JOBSPEC_FIXTURE_POSTING)
-		})
-	}
-} as const;

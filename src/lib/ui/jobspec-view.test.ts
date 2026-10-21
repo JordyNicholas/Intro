@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as v from 'valibot';
 import {
 	ApplicationJobSpecSchema,
@@ -8,10 +10,12 @@ import {
 } from '$lib/domain/application';
 import { fnv1aHex } from '$lib/ai/prompts/hash';
 import {
-	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_FIXTURE_POSTING,
 	JOBSPEC_FIXTURE_POSTING_CHANGED,
-	JOBSPEC_FIXTURES,
+	JOBSPEC_FIXTURES
+} from './jobspec-view.fixtures';
+import {
+	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
 	JOBSPEC_KEYWORD_MAX,
 	JOBSPEC_MUST_HAVE_CHARS,
@@ -25,8 +29,16 @@ import {
 	jobspecCopy,
 	normalizeExcerpt,
 	normalizeKeywords,
-	normalizeMustHave
+	normalizeMustHave,
+	resolveApplicationJobSpec
 } from './jobspec-view';
+
+const adapter = readFileSync(resolve(import.meta.dirname, './jobspec-view.ts'), 'utf8');
+const view = readFileSync(resolve(import.meta.dirname, '../components/JobSpecView.svelte'), 'utf8');
+const desk = readFileSync(
+	resolve(import.meta.dirname, '../../routes/app/applications/[id]/+page.svelte'),
+	'utf8'
+);
 
 describe('jobspec-view adapter', () => {
 	it('hashes JobTarget.rawText with FNV-1a', () => {
@@ -146,5 +158,21 @@ describe('jobspec-view adapter', () => {
 			outputs: ['cv']
 		});
 		expect(v.parse(ApplicationSchema, without).jobSpec).toBeUndefined();
+	});
+
+	it('uses the #108 resolver and saveApplication, with fixtures only in tests', () => {
+		expect(jobSpecView).toBe(resolveApplicationJobSpec);
+		expect(adapter).toContain("from '$lib/job/application-job-spec'");
+		expect(adapter).not.toContain('JOBSPEC_FIXTURES');
+		expect(adapter).not.toContain('JOBSPEC_FIXTURE_POSTING');
+		expect(view).toContain('resolveApplicationJobSpec');
+		expect(view).not.toContain('JOBSPEC_FIXTURES');
+		expect(desk).toContain('function saveJobSpec');
+		expect(desk).toContain('persist({ ...app, jobSpec })');
+		expect(desk).toContain('onSave={saveJobSpec}');
+		expect(desk).toContain('saveApplication');
+		expect(desk).not.toContain("fetch('/api/job/spec");
+		expect(view).not.toContain("fetch('/api/job/spec");
+		expect(adapter).not.toContain("fetch('/api/job/spec");
 	});
 });
