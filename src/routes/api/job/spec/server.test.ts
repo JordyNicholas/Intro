@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import type { JobTarget } from '$lib/domain/application';
+import { emptyJobTarget } from '$lib/domain/application';
+import { resolveProvider } from '$lib/ai/registry';
+import { createOpenAiProvider } from '$lib/ai/openai-compatible';
+import { deriveApplicationJobSpec, jobSourceHash } from '$lib/job/application-job-spec';
+import { POST } from './+server';
+
+vi.mock('$lib/ai/registry', () => ({
+	resolveProvider: vi.fn()
+}));
+
+const TEST_API_KEY = 'TEST_KEY_NOT_REAL';
+
+const job: JobTarget = emptyJobTarget({
+	source: 'paste',
+	rawText: `
+Backend Engineer
+Northwind Labs — Remote
+Requirements:
+- Java
+- Spring Boot
+`.trim(),
+	companyName: 'Northwind Labs',
+	jobTitle: 'Backend Engineer',
+	keywords: []
+});
+
+function readyConnection(): AiConnection {
+	return {
+		kind: 'api',
+		provider: 'openai',
+		model: 'gpt-4.1-mini',
+		apiKey: TEST_API_KEY,
+		status: 'ready'
+	};
+}
+
+function providerThrowing(error: unknown): LlmProvider {
+	return {
+		id: 'noop',
+		async completeJson<T>(): Promise<T> {
+			throw error;
+		}
+	};
+}
+
+async function postSpec(body: unknown, signal?: AbortSignal) {
+	const request = new Request('http://localhost/api/job/spec', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: typeof body === 'string' ? body : JSON.stringify(body),
+		signal
+	});
+	const response = await POST({ request } as never);
+	return { status: response.status, json: await response.json() };
+}
+
+describe('POST /api/job/spec', () => {
+	beforeEach(() => {
+		vi.mocked(resolveProvider).mockReset();
+	});
+
+	it('returns errorCode invalid_json when the body is not JSON', async () => {
+		const { status, json } = await postSpec('not-json{');
+		expect(status).toBe(400);
+		expect(json).toMatchObject({
+			ok: false,
+			code: 'invalid_json',
+			errorCode: 'invalid_json'
+		});
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	it('returns no_provider fallback without a connection', async () => {
+		const { status, json } = await postSpec({ job });
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'no_provider',
+			status: { source: 'fallback', code: null }
+		});
+		expect(json.jobSpec.sourceHash).toBe(jobSourceHash(job.rawText));
+		expect(json.jobSpec.edited).toBe(false);
+		expect(json.role).toBe('Backend Engineer');
+		expect(json.company).toBe('Northwind Labs');
+	});
+
+	it('returns schema_invalid on the status envelope after a failed LLM parse', async () => {
+		vi.mocked(resolveProvider).mockReturnValue(
+			providerThrowing(Object.assign(new Error('bad json'), { code: 'schema_invalid' }))
+		);
+		const { status, json } = await postSpec({
+			job,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'error',
+			errorCode: 'schema_invalid',
+			status: { source: 'fallback', code: 'schema_invalid' },
+			stages: [{ step: 'extract_job_spec', state: 'error', errorCode: 'schema_invalid' }]
+		});
+		expect(json.jobSpec).toEqual(deriveApplicationJobSpec(job));
+		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+	});
+
+	describe('request abort', () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it('propagates request AbortSignal to provider fetch and returns aborted', async () => {
+			const controller = new AbortController();
+			const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+				controller.abort();
+				expect(init?.signal).toBeDefined();
+				expect(init?.signal?.aborted).toBe(true);
+				return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+			});
+			vi.stubGlobal('fetch', fetchMock);
+			vi.mocked(resolveProvider).mockReturnValue(
+				createOpenAiProvider({ apiKey: TEST_API_KEY, model: 'gpt-4.1-mini' })
+			);
+
+			const request = new Request('http://localhost/api/job/spec', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ job, connection: readyConnection() }),
+				signal: controller.signal
+			});
+			const response = await POST({ request } as never);
+			const json = await response.json();
+
+			expect(fetchMock).toHaveBeenCalled();
+			const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+			expect(init?.signal?.aborted).toBe(true);
+			expect(json).toMatchObject({
+				ok: true,
+				via: 'deterministic',
+				fallbackReason: 'error',
+				errorCode: 'aborted',
+				status: { source: 'fallback', code: 'aborted' },
+				stages: [{ step: 'extract_job_spec', state: 'error', errorCode: 'aborted' }]
+			});
+			expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
+		});
+	});
+
+	it('does not treat a stored edited keyword as a reason to call the provider', async () => {
+		const stored = {
+			...deriveApplicationJobSpec(job),
+			keywords: ['hand-edited'],
+			edited: true
+		};
+		const completeJson = vi.fn();
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'noop',
+			async completeJson<T>(req: CompleteJsonInput): Promise<T> {
+				completeJson(req);
+				return {} as T;
+			}
+		});
+		const { json } = await postSpec({
+			job,
+			jobSpec: stored,
+			connection: readyConnection()
+		});
+		expect(completeJson).not.toHaveBeenCalled();
+		expect(json.jobSpec.keywords).toContain('hand-edited');
+	});
+});

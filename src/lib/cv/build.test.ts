@@ -256,6 +256,36 @@ Requisitos:
 		const emphasized = emphasizeProfileForJob(mixed, noisyJob);
 		expect(emphasized.experience[0]?.bullets[0]).toMatch(/Spring Boot/);
 	});
+
+	it('reorders from a stored JobSpec even when the posting keywords are empty', () => {
+		const quietJob: JobTarget = {
+			source: 'paste',
+			rawText: 'Northwind Labs is hiring.',
+			jobTitle: 'Backend Engineer',
+			keywords: []
+		};
+		const mixed: Profile = {
+			...profile,
+			experience: [
+				{
+					id: 'e1',
+					title: 'Engineer',
+					company: 'Acme Cloud',
+					start: '2022',
+					end: 'Present',
+					bullets: ['Mentored weekend workshops for newcomers', 'Owned production APIs']
+				}
+			]
+		};
+		const emphasized = emphasizeProfileForJob(mixed, quietJob, {
+			keywords: [],
+			mustHave: ['production APIs'],
+			excerpt: 'Northwind Labs is hiring.',
+			edited: true,
+			sourceHash: 'abcd1234'
+		});
+		expect(emphasized.experience[0]?.bullets[0]).toMatch(/production APIs/i);
+	});
 });
 
 describe('renderSkillsHtml', () => {

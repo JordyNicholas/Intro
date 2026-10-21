@@ -1,5 +1,10 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
-import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
+import type {
+	ApplicationJobSpec,
+	CompanyBriefing,
+	CompanyFact,
+	JobTarget
+} from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
@@ -14,7 +19,8 @@ import {
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
-import { buildJobSpec } from '$lib/job/job-spec';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import type { JobSpec } from '$lib/job/job-spec';
 
 export type ReviseInPlaceInput = {
 	profile: Profile;
@@ -27,6 +33,7 @@ export type ReviseInPlaceInput = {
 	surroundingText?: string;
 	templateId?: string;
 	letterTemplateId?: string;
+	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	signal?: AbortSignal;
 };
 
@@ -69,7 +76,7 @@ export async function reviseInPlace(
 		const instructionKind = input.documentKind === 'cv' ? 'cv' : 'letter';
 		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
 		const instruction = resolveInstruction(instructionKind, instructionId);
-		const jobSpec = buildJobSpec(input.job);
+		const jobSpec = resolvePromptJobSpec(input.job, input.jobSpec);
 		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const built = buildPrompt('revise_in_place', {
 			lang: input.lang,

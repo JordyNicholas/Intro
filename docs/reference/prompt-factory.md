@@ -19,6 +19,7 @@ src/lib/ai/prompts/
   connection_test.ts
   normalize_profile.ts     # shared after heuristic PDF/URL/paste ingest
   extract_job.ts
+  extract_job_spec.ts
   extract_company.ts
   brief_company.ts         # intermediate company briefing
   tailor_cv.ts             # wired → generate CV
@@ -56,6 +57,8 @@ normalize_profile (optional assist after heuristics)
         ↓
 extract_job + extract_company  →  proposed facts (user approves)
         ↓
+extract_job_spec  →  editable JobSpec (keywords / mustHave / excerpt)
+        ↓
 brief_company  →  CompanyBriefing (summary + themes)
         ↓
 tailor_cv  /  tailor_letter  (relationship + briefing + allowlist + jobSpec + templateInstruction)
@@ -72,6 +75,7 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | `connection_test`                                                                                                                                                                                                                    | yes    | AI setup test (no product preface)                                                      |
 | `normalize_profile`                                                                                                                                                                                                                  | yes    | Heuristic primary; optional LLM normalize via `assist` on profile ingest                |
 | `extract_job` / `extract_company`                                                                                                                                                                                                    | yes    | Deterministic primary; optional LLM refine via `assist` on job + company research       |
+| `extract_job_spec`                                                                                                                                                                                                                   | yes    | `POST /api/job/spec` — Valibot + one repair; `Application.jobSpec` is tailor vocabulary |
 | `brief_company`                                                                                                                                                                                                                      | yes    | Built inside `tailorCv` / `tailorLetter` via `briefCompany()`; persisted on Application |
 | `tailor_cv` / `tailor_letter`                                                                                                                                                                                                        | yes    | `/api/generate/cv` · `/api/generate/letter`                                             |
 | `revise_in_place`                                                                                                                                                                                                                    | yes    | `/api/revise` — TipTap selection rewrite on application edit (same allowlist grounding) |
@@ -79,7 +83,7 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 
 **CV / letter Markdown contracts:** curated models have `templates/{cv|letter}/<id>/v1/INSTRUCTION.md` (locked schema in `templates/SCHEMA.md`). `resolveInstruction` loads the file; tailor steps receive `templateInstruction` (Markdown body) and `templateGuidance` (bullets from `## Rules`, else TS `guidance[]`). Visual chrome (`density`, `headingStyle`) stays in HTML assembly — not in the Markdown.
 
-**JobSpec (posting overlap):** `buildJobSpec(job)` (`src/lib/job/job-spec.ts`) derives `{ keywords, mustHave, excerpt }` from `JobTarget.rawText` (accent-folded keywords, PT/EN stopwords, ~1000-char excerpt). `tailor_cv`, `tailor_letter`, and `revise_in_place` receive `jobSpec` **beside** `templateInstruction`. Use JobSpec for overlap; never treat `mustHave` as a candidate fact; do not put JobSpec in `INSTRUCTION.md`. Grounding splits **claims** (profile + job title/company/location + approved facts + briefing) from **vocab** (`jobSpec.keywords` / `mustHave` / excerpt tokens): JD wording may appear when employers, dates, and metrics stay on the claim list. CV/letter keep prior section or paragraph content instead of omitting a failed rewrite.
+**JobSpec (posting overlap):** content contract is `{ keywords, mustHave, excerpt }` — derived by `buildJobSpec(job)` (`src/lib/job/job-spec.ts`) from `JobTarget.rawText` (accent-folded keywords, PT/EN stopwords, ~1000-char excerpt). Persist an editable copy on `Application.jobSpec` with `edited` + `sourceHash` (FNV-1a of `job.rawText`). `resolvePromptJobSpec` prefers that stored spec when it is current or user-edited; otherwise it re-derives. `POST /api/job/spec` (`extract_job_spec`) optionally refines with Valibot + one repair and returns `status{source,code,warnings}` like E-F2a. Envelope also reports `role` / `company` / `language` from the posting — those stay on `JobTarget` / `Application.lang`, not on the persisted spec. `tailor_cv`, `tailor_letter`, and `revise_in_place` receive `jobSpec` **beside** `templateInstruction`. Use JobSpec for overlap; never treat `mustHave` as a candidate fact; do not put JobSpec in `INSTRUCTION.md`. Grounding splits **claims** (profile + job title/company/location + approved facts + briefing) from **vocab** (`jobSpec.keywords` / `mustHave` / excerpt tokens): JD wording may appear when employers, dates, and metrics stay on the claim list. CV/letter keep prior section or paragraph content instead of omitting a failed rewrite.
 
 **Letter models:** reference-backed shapes in `src/lib/domain/letter-template.ts` (`harvard-mcs`, `stanford-career`, `oxford-traditional`, `br-formal`, `stanford-email`, `europass-motivation`). Each has `slots`, `length`, salutation/close, `targetParagraphs`, `guidance[]`, and a cited `source`. See `docs/models/letter-models.md`. Deterministic build and `tailorLetter` consume `Application.letterTemplateId`.
 

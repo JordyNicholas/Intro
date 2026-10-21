@@ -35,6 +35,10 @@ const STEP_FIXTURES: Record<PromptStep, unknown> = {
 		source: 'paste' as const,
 		rawText: 'Acme is hiring an Engineer in Remote. TypeScript required.'
 	},
+	extract_job_spec: {
+		source: 'paste' as const,
+		rawText: 'Northwind Labs is hiring a Backend Engineer. Requirements: Java, Spring Boot.'
+	},
 	extract_company: {
 		notes: 'Acme builds data platforms for mid-market SaaS.',
 		jobCompanyName: 'Acme'
@@ -97,6 +101,7 @@ describe('prompt factory', () => {
 				'connection_test',
 				'extract_company',
 				'extract_job',
+				'extract_job_spec',
 				'normalize_profile',
 				'revise_in_place',
 				'tailor_cv',
@@ -262,6 +267,17 @@ describe('prompt factory', () => {
 		expect(built.schema.required).toContain('text');
 	});
 
+	it('composes extract_job_spec as posting vocabulary, not candidate claims', () => {
+		const built = buildPrompt('extract_job_spec', STEP_FIXTURES.extract_job_spec);
+		expect(built.step).toBe('extract_job_spec');
+		expect(built.messages[0]?.content).toMatch(/editable JobSpec/i);
+		expect(built.messages[0]?.content).toMatch(/Never treat mustHave/i);
+		expect(built.messages[0]?.content).toMatch(/not invent/i);
+		const user = JSON.parse(built.messages[1]!.content) as { rawText: string };
+		expect(user.rawText).toMatch(/Northwind Labs/);
+		expect(built.schema.required).toEqual(['keywords', 'mustHave', 'excerpt']);
+	});
+
 	it('passes jobSpec beside templateInstruction on tailor and revise steps', () => {
 		const jobSpec = {
 			keywords: ['java', 'spring'],
@@ -354,7 +370,7 @@ describe('prompt factory', () => {
 		expect(second.schema).toEqual(first.schema);
 	});
 
-	it('fingerprints the eight steps with distinct hashes', () => {
+	it('fingerprints every registered step with distinct hashes', () => {
 		const hashes = listPromptSteps().map((step) => buildPrompt(step, STEP_FIXTURES[step]).hash);
 		for (const hash of hashes) {
 			expect(hash).toMatch(HEX_HASH);

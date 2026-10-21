@@ -3,6 +3,7 @@ import { CORE_GUARDRAILS } from './guardrails';
 import { connectionTestPrompt } from './connection_test';
 import { normalizeProfilePrompt } from './normalize_profile';
 import { extractJobPrompt } from './extract_job';
+import { extractJobSpecPrompt } from './extract_job_spec';
 import { extractCompanyPrompt } from './extract_company';
 import { briefCompanyPrompt } from './brief_company';
 import { tailorCvPrompt } from './tailor_cv';
@@ -20,6 +21,7 @@ const REGISTRY: Record<PromptStep, PromptModule<any>> = {
 	connection_test: connectionTestPrompt,
 	normalize_profile: normalizeProfilePrompt,
 	extract_job: extractJobPrompt,
+	extract_job_spec: extractJobSpecPrompt,
 	extract_company: extractCompanyPrompt,
 	brief_company: briefCompanyPrompt,
 	tailor_cv: tailorCvPrompt,
