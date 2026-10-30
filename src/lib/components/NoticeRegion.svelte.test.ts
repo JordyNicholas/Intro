@@ -102,4 +102,31 @@ describe('NoticeRegion', () => {
 		expect(storeFailRole).toBe('alert');
 		expect(previewFailRole).toBe(storeFailRole);
 	});
+
+	it('fail notices wrap long paths and use the error container', async () => {
+		const longPath = '/home/jane/.local/share/cursor/agent/bin/agent-linux-x64';
+		const screen = await render(
+			NoticeRegion,
+			{
+				previewItems: [
+					{
+						id: 7,
+						tone: 'fail',
+						label: 'Issue',
+						message: `Could not spawn ${longPath}`
+					}
+				]
+			},
+			{ wrapper: StudioLangHost }
+		);
+		const notice = screen.container.querySelector('[data-tone="fail"]') as HTMLElement;
+		const message = screen.container.querySelector('.notice__message') as HTMLElement;
+		expect(notice).not.toBeNull();
+		expect(message).not.toBeNull();
+		expect(notice.querySelector('.error-card__icon')).not.toBeNull();
+		expect(getComputedStyle(message).overflowWrap).toBe('anywhere');
+		expect(getComputedStyle(notice).backgroundColor).toBe('rgb(255, 218, 214)');
+		expect(getComputedStyle(notice).color).toBe('rgb(147, 0, 10)');
+		await expect.element(screen.getByText(`Could not spawn ${longPath}`)).toBeVisible();
+	});
 });

@@ -340,13 +340,14 @@ label.file-btn:has(input:disabled) {
 	outline-offset: 2px;
 }
 
-/* Quiet status notes — ink + hairline, not filled alert bars */
+/* Quiet status notes — fail uses the M3 error container */
 .status-note {
 	border-left: 2px solid var(--rule);
 	padding: 0.35rem 0 0.35rem 0.9rem;
 	font-size: 0.95rem;
 	line-height: 1.5;
 	color: var(--ink-muted);
+	overflow-wrap: anywhere;
 }
 
 .status-note[data-tone='ok'] {
@@ -359,12 +360,12 @@ label.file-btn:has(input:disabled) {
 }
 
 .status-note[data-tone='fail'] {
-	border-left-color: var(--danger);
-	color: var(--ink);
-	background: var(--danger-wash);
-	padding-top: 0.65rem;
-	padding-bottom: 0.65rem;
-	padding-right: 0.9rem;
+	border-left: 0;
+	border-radius: var(--md-sys-shape-corner-medium);
+	color: var(--md-sys-color-on-error-container);
+	background: var(--md-sys-color-error-container);
+	padding: 0.75rem 1rem;
+	overflow-wrap: anywhere;
 }
 
 .status-note__label {
@@ -378,7 +379,11 @@ label.file-btn:has(input:disabled) {
 }
 
 .status-note[data-tone='fail'] .status-note__label {
-	color: var(--danger);
+	color: var(--md-sys-color-on-error-container);
+	letter-spacing: 0;
+	text-transform: none;
+	font-size: 0.875rem;
+	font-weight: 500;
 }
 
 .status-note[data-tone='ok'] .status-note__label {
@@ -422,6 +427,7 @@ label.file-btn:has(input:disabled) {
 	background: var(--ok-wash);
 	color: var(--ink);
 	padding: 0.7rem 0.85rem;
+	overflow-wrap: anywhere;
 	animation: notice-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
 }
 
@@ -431,13 +437,15 @@ label.file-btn:has(input:disabled) {
 }
 
 .notice[data-tone='fail'] {
-	border-left-color: var(--danger);
-	background: var(--danger-wash);
+	border: 0;
+	background: var(--md-sys-color-error-container);
+	color: var(--md-sys-color-on-error-container);
 }
 
 .notice__body {
 	min-width: 0;
 	flex: 1;
+	overflow-wrap: anywhere;
 }
 
 .notice__label {
@@ -455,13 +463,18 @@ label.file-btn:has(input:disabled) {
 }
 
 .notice[data-tone='fail'] .notice__label {
-	color: var(--danger);
+	color: var(--md-sys-color-on-error-container);
+	letter-spacing: 0;
+	text-transform: none;
+	font-size: 0.875rem;
+	font-weight: 500;
 }
 
 .notice__message {
 	margin: 0;
 	font-size: 0.95rem;
 	line-height: 1.45;
+	overflow-wrap: anywhere;
 }
 
 .notice__dismiss {
@@ -476,8 +489,16 @@ label.file-btn:has(input:disabled) {
 	text-underline-offset: 0.15rem;
 }
 
+.notice[data-tone='fail'] .notice__dismiss {
+	color: var(--md-sys-color-on-error-container);
+}
+
 .notice__dismiss:hover {
 	color: var(--ink);
+}
+
+.notice[data-tone='fail'] .notice__dismiss:hover {
+	color: var(--md-sys-color-on-error-container);
 }
 
 @keyframes notice-in {
@@ -487,6 +508,105 @@ label.file-btn:has(input:disabled) {
 	to {
 		opacity: 1;
 	}
+}
+
+/* M3 error card — connection test + shared fail chrome */
+.error-card {
+	width: 100%;
+	border-radius: var(--md-sys-shape-corner-medium);
+	background: var(--md-sys-color-error-container);
+	color: var(--md-sys-color-on-error-container);
+	padding: 0.85rem 1rem;
+	overflow-wrap: anywhere;
+}
+
+.error-card:focus {
+	outline: none;
+}
+
+.error-card:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.error-card__header {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+}
+
+.error-card__icon {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-top: 0.15rem;
+	color: var(--md-sys-color-on-error-container);
+}
+
+.error-card__body {
+	min-width: 0;
+	flex: 1;
+}
+
+.error-card__title {
+	margin: 0 0 0.15rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.3;
+	color: var(--md-sys-color-on-error-container);
+}
+
+.error-card__summary {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.45;
+}
+
+.error-card__steps-label {
+	margin: 0.7rem 0 0.25rem;
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--md-sys-color-on-error-container);
+}
+
+.error-card__steps {
+	margin: 0;
+	padding-left: 1.2rem;
+	font-size: 0.9rem;
+	line-height: 1.45;
+}
+
+.error-card__steps li + li {
+	margin-top: 0.2rem;
+}
+
+.error-card__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.error-card__details {
+	margin-top: 0.75rem;
+}
+
+.error-card__pre {
+	margin: 0 0 0.5rem;
+	max-height: 12rem;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	border: 1px solid var(--rule);
+	border-radius: var(--md-sys-shape-corner-extra-small);
+	background: var(--md-sys-color-surface-container);
+	color: var(--md-sys-color-on-surface);
+	padding: 0.65rem 0.75rem;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.75rem;
+	line-height: 1.45;
 }
 
 @media (max-width: 639px) {

@@ -31,6 +31,8 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import BusyBar from '$lib/components/BusyBar.svelte';
+	import ErrorCard from '$lib/components/ErrorCard.svelte';
+	import { connectionErrorSurface } from '$lib/ux/error-surface';
 	import { ollamaModelAvailable } from '$lib/ai/ollama';
 
 	const steps = ['kind', 'provider', 'connect', 'model', 'test', 'confirm'] as const;
@@ -71,6 +73,9 @@
 	let testWait: ReturnType<typeof openWait> | null = null;
 	let testButton = $state<HTMLButtonElement | null>(null);
 	let testResult = $state<ConnectionTestResult | null>(null);
+	const testError = $derived(
+		testResult && !testResult.ok ? connectionErrorSurface(testResult, studioLang.current) : null
+	);
 	let existing = $state<AiConnection | null>(null);
 	let changing = $state(false);
 	/** Live models from Ollama `/api/tags` (via Intro proxy). */
@@ -824,21 +829,22 @@
 							<span class="status-note__label">{s.connected}</span>
 							<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span>
 						</div>
-					{:else if testResult}
-						<p id="ai-test-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-							<span class="status-note__label">{s.couldNotConnect}</span>
-							<span>{testResult.summary?.[studioLang.current] ?? testResult.message}</span>
-							{#if testResult.code}
-								<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
-							{/if}
-						</p>
-						{#if testResult.detail}
-							<div class="space-y-1">
-								<span class="block text-sm font-medium text-ink">Provider response</span>
-								<pre
-									class="max-h-48 overflow-auto whitespace-pre-wrap break-words border border-rule/70 bg-vellum/40 px-3 py-2 font-mono text-xs text-ink">{testResult.detail}</pre>
-							</div>
-						{/if}
+					{:else if testError}
+						<ErrorCard
+							id="ai-test-error"
+							title={testError.title}
+							summary={testError.summary}
+							steps={testError.steps}
+							details={testError.details}
+							nextStepsLabel={copy.errorSurface.nextSteps}
+							retryLabel={testing ? s.testing : s.retest}
+							retryDisabled={testing}
+							showDetailsLabel={copy.errorSurface.showDetails}
+							hideDetailsLabel={copy.errorSurface.hideDetails}
+							copyDetailsLabel={copy.errorSurface.copyDetails}
+							copiedLabel={copy.errorSurface.copied}
+							onRetry={runTest}
+						/>
 					{/if}
 				</div>
 			{:else if step === 'confirm'}

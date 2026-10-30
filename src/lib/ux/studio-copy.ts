@@ -43,6 +43,75 @@ const en = {
 	close: 'Close',
 	backToStudio: 'Back to studio',
 	leaveProgress: 'Continue and leave this progress behind?',
+	errorSurface: {
+		showDetails: 'Show details',
+		hideDetails: 'Hide details',
+		copyDetails: 'Copy details',
+		copied: 'Copied',
+		nextSteps: 'What to try',
+		summaries: {
+			unauthorized: 'The provider rejected the key.',
+			model_not_found: 'That model id was not found.',
+			unreachable: 'Could not reach the provider.',
+			external_blocked: 'CLI needs the desktop shell.',
+			timeout: 'The connection test timed out.',
+			invalid_json: 'The model replied, but not with the ping JSON.',
+			schema_invalid: 'The model reply did not match the expected shape.',
+			rate_limited: 'The provider rate-limited this request.',
+			unsupported: 'This provider is not available here.',
+			workspace_trust: 'Cursor needs this workspace to be trusted.',
+			unknown: 'The connection test did not succeed.'
+		},
+		steps: {
+			unauthorized: [
+				'Paste the API key again.',
+				'Confirm the key is enabled for this model.',
+				'Retest.'
+			],
+			model_not_found: [
+				'Check the model id spelling.',
+				'Refresh the model list and pick one that exists.',
+				'For Ollama, run ollama pull first.'
+			],
+			unreachable: [
+				'Check the endpoint or CLI binary path.',
+				'Confirm the daemon or CLI is running.',
+				'Retest.'
+			],
+			external_blocked: [
+				'Use the desktop app — CLI does not run in a plain browser tab.',
+				'Or switch to API, Local, or Manual.',
+				'Enable allow-external if the prompt leaves this machine.'
+			],
+			timeout: [
+				'Retest — first runs can be slow.',
+				'Try a faster model.',
+				'Check the network and try again.'
+			],
+			invalid_json: [
+				'Retest after a moment.',
+				'Try another model.',
+				'Open details for the raw reply.'
+			],
+			schema_invalid: [
+				'Retest after a moment.',
+				'Try another model.',
+				'Open details for the raw reply.'
+			],
+			rate_limited: [
+				'Wait a moment and retest.',
+				'Check the provider quota.',
+				'Try a different model if the limit persists.'
+			],
+			unsupported: ['Pick another provider kind.', 'Check that this CLI is installed.', 'Retest.'],
+			workspace_trust: [
+				'In Cursor, trust this workspace when asked.',
+				'Restart the CLI session if it is still blocked.',
+				'Retest.'
+			],
+			unknown: ['Check the connection settings.', 'Open details for the raw error.', 'Retest.']
+		}
+	},
 	chrome: {
 		studio: 'Studio',
 		applications: 'Applications',
@@ -487,6 +556,83 @@ const pt: typeof en = {
 	close: 'Fechar',
 	backToStudio: 'Voltar ao estúdio',
 	leaveProgress: 'Continuar e deixar este progresso para trás?',
+	errorSurface: {
+		showDetails: 'Ver detalhes',
+		hideDetails: 'Ocultar detalhes',
+		copyDetails: 'Copiar detalhes',
+		copied: 'Copiado',
+		nextSteps: 'O que tentar',
+		summaries: {
+			unauthorized: 'O provedor recusou a chave.',
+			model_not_found: 'Esse id de modelo não foi encontrado.',
+			unreachable: 'Não foi possível alcançar o provedor.',
+			external_blocked: 'O CLI precisa do aplicativo desktop.',
+			timeout: 'O teste de conexão esgotou o tempo.',
+			invalid_json: 'O modelo respondeu, mas não com o JSON do ping.',
+			schema_invalid: 'A resposta do modelo não bateu com o formato esperado.',
+			rate_limited: 'O provedor limitou esta requisição.',
+			unsupported: 'Este provedor não está disponível aqui.',
+			workspace_trust: 'O Cursor precisa que este workspace seja confiável.',
+			unknown: 'O teste de conexão não teve êxito.'
+		},
+		steps: {
+			unauthorized: [
+				'Cole a chave de API de novo.',
+				'Confirme que a chave está habilitada para este modelo.',
+				'Teste de novo.'
+			],
+			model_not_found: [
+				'Confira a grafia do id do modelo.',
+				'Atualize a lista e escolha um modelo que exista.',
+				'No Ollama, rode ollama pull antes.'
+			],
+			unreachable: [
+				'Confira o endpoint ou o caminho do binário do CLI.',
+				'Confirme que o daemon ou o CLI está em execução.',
+				'Teste de novo.'
+			],
+			external_blocked: [
+				'Use o aplicativo desktop — o CLI não roda numa aba comum do navegador.',
+				'Ou mude para API, Local ou Manual.',
+				'Ative allow-external se o prompt sair desta máquina.'
+			],
+			timeout: [
+				'Teste de novo — a primeira execução pode ser lenta.',
+				'Tente um modelo mais rápido.',
+				'Confira a rede e tente outra vez.'
+			],
+			invalid_json: [
+				'Teste de novo daqui a pouco.',
+				'Tente outro modelo.',
+				'Abra os detalhes da resposta bruta.'
+			],
+			schema_invalid: [
+				'Teste de novo daqui a pouco.',
+				'Tente outro modelo.',
+				'Abra os detalhes da resposta bruta.'
+			],
+			rate_limited: [
+				'Espere um momento e teste de novo.',
+				'Confira a cota do provedor.',
+				'Tente outro modelo se o limite continuar.'
+			],
+			unsupported: [
+				'Escolha outro tipo de provedor.',
+				'Confira se este CLI está instalado.',
+				'Teste de novo.'
+			],
+			workspace_trust: [
+				'No Cursor, confie neste workspace quando for pedido.',
+				'Reinicie a sessão do CLI se ainda estiver bloqueada.',
+				'Teste de novo.'
+			],
+			unknown: [
+				'Confira os ajustes da conexão.',
+				'Abra os detalhes do erro bruto.',
+				'Teste de novo.'
+			]
+		}
+	},
 	chrome: {
 		studio: 'Estúdio',
 		applications: 'Candidaturas',

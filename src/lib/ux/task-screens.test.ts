@@ -62,6 +62,9 @@ describe('other screens, one filled action', () => {
 		expect(test).toContain('copy.cancel');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('Testing…');
 		expect(test.indexOf('ai-test-error')).toBeGreaterThan(test.indexOf('onclick={runTest}'));
+		expect(test).toContain('<ErrorCard');
+		expect(test).toContain('onRetry={runTest}');
+		expect(test).not.toContain('role="dialog"');
 		expect(test).toContain("testResult?.ok ? 'btn-secondary' : 'btn-primary'");
 		expect(test).toContain("testResult?.ok ? 'btn-primary' : 'btn-secondary'");
 	});

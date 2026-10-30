@@ -63,7 +63,7 @@
 }
 
 .harness-cell[data-harness-component='field-input'][data-harness-state='error'] {
-	height: 188px;
+	height: 196px;
 }
 
 .harness-cell[data-harness-component='letter-editor'] {
@@ -79,7 +79,7 @@
 }
 
 .harness-cell[data-harness-component='notice-region'][data-harness-state='error'] {
-	height: 169px;
+	height: 176px;
 }
 
 .harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {

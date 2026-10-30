@@ -62,6 +62,8 @@ A result that does not change the page (profile saved, template updated) appears
 
 Failures the person must fix stay on the control that failed. “Needs review” stays on the profile fields as a caution note.
 
+Failure notices and the setup connection error use an M3 **error card**: 12dp corners, `error-container` / `on-error-container` (not filled `--danger`), an error icon, and `overflow-wrap: anywhere` so long paths wrap. The connection card adds a one-line summary (`aria-live="polite"` on the summary only), 1–3 next steps from the error code, Retest, and a collapsed **Show details** disclosure (`aria-expanded` / `aria-controls`) with monospace raw details and **Copy details**. It stays inline so Back/Retest remain usable — not a modal. Cursor CLI “Workspace Trust Required” maps to `workspace_trust` / `workspace_trust_required` (or that phrase in the message) with a trust-the-workspace hint.
+
 **Save profile** continues to the new-application wizard when the visit arrived with `?return=/app/applications/new`. Otherwise it stays on the review and shows the confirmation notice.
 
 ---
