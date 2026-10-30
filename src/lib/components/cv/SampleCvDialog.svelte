@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
+	import type { ApplicationLang } from '$lib/domain/application';
 	import type { CvTemplate } from '$lib/domain/template';
 	import { buildCvHtml } from '$lib/cv/build';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
 	import { dialogFade } from '$lib/ux/motion';
+	import { studioCopy } from '$lib/ux/studio-copy';
 
 	type Props = {
 		template: CvTemplate;
 		open: boolean;
 		onClose: () => void;
+		lang?: ApplicationLang;
 	};
 
-	let { template, open, onClose }: Props = $props();
+	let { template, open, onClose, lang = 'en' }: Props = $props();
+	const copy = $derived(studioCopy(lang));
 
 	const html = $derived(
 		buildCvHtml({
@@ -36,22 +40,28 @@
 		transition:fade={dialogFade()}
 		role="dialog"
 		aria-modal="true"
-		aria-label={`Sample CV — ${template.name}`}
+		aria-label={copy.templates.sampleAria(template.name)}
 		tabindex="-1"
 		onkeydown={onKey}
 	>
-		<button type="button" class="sample-cv-dialog__backdrop" aria-label="Close" onclick={onClose}
+		<button
+			type="button"
+			class="sample-cv-dialog__backdrop"
+			aria-label={copy.close}
+			onclick={onClose}
 		></button>
 		<div class="sample-cv-dialog__panel">
 			<div class="flex flex-wrap items-start justify-between gap-3 border-b border-rule/70 pb-3">
 				<div class="space-y-1">
-					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Sample</p>
+					<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+						{copy.templates.sample}
+					</p>
 					<h2 class="font-display text-2xl font-semibold tracking-tight">{template.name}</h2>
 					<p class="text-sm text-ink-muted">
-						John Doe fixture — structure only. Your profile facts fill the real CV.
+						{copy.templates.sampleLead}
 					</p>
 				</div>
-				<button type="button" class="btn-outline" onclick={onClose}>Close</button>
+				<button type="button" class="btn-outline" onclick={onClose}>{copy.close}</button>
 			</div>
 			<div class="sample-cv-dialog__paper paper-sheet">
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -->

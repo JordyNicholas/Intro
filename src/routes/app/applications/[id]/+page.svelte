@@ -44,7 +44,7 @@
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
 
 	type EditorProps = {
@@ -160,7 +160,7 @@
 		const connection = loadConnection();
 		reviseEnabled = Boolean(connection && connection.status === 'ready');
 		ready = true;
-		if (!nextApp) notice = 'Application not found.';
+		if (!nextApp) notice = untrack(() => d.notFound);
 	});
 
 	function ensureEditor() {
@@ -390,7 +390,8 @@
 				getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
 				data.via,
 				data.fallbackReason as TailorFallbackReason | undefined,
-				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
+				typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+				studioLang.current
 			);
 		} catch (err) {
 			if (isAbortError(err)) {
@@ -477,7 +478,8 @@
 				getTemplate(data.templateId).name,
 				data.via,
 				data.fallbackReason as TailorFallbackReason | undefined,
-				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
+				typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+				studioLang.current
 			);
 		} catch (err) {
 			if (isAbortError(err)) {
@@ -517,24 +519,24 @@
 	) {
 		const latency = typeof latencyMs === 'number' ? ` · ${latencyMs}ms` : '';
 		if (via === 'llm') {
-			notice = `Selection rewritten with grounded AI assist${latency}.`;
+			notice = d.rewriteLlm(latency);
 			return;
 		}
 		switch (fallbackReason) {
 			case 'no_provider':
-				notice = `Rewrite needs a ready AI connection (Manual keeps the original).${latency}`;
+				notice = d.rewriteNoProvider(latency);
 				break;
 			case 'ungrounded':
-				notice = `Rewrite failed grounding checks — kept your original text.${latency}`;
+				notice = d.rewriteUngrounded(latency);
 				break;
 			case 'incomplete':
-				notice = `Rewrite returned too little text — kept your original.${latency}`;
+				notice = d.rewriteIncomplete(latency);
 				break;
 			case 'error':
-				notice = `Rewrite request failed — kept your original text.${latency}`;
+				notice = d.rewriteError(latency);
 				break;
 			default:
-				notice = `Selection unchanged.${latency}`;
+				notice = d.rewriteUnchanged(latency);
 		}
 	}
 
@@ -610,7 +612,7 @@
 	async function printLetter() {
 		if (!app?.letterHtml) return;
 		const { printLetterHtml } = await import('$lib/letter/export');
-		await printLetterHtml(app.letterHtml, app.label || 'Cover letter');
+		await printLetterHtml(app.letterHtml, app.label || d.coverLetter);
 	}
 
 	async function exportCvDocx() {
@@ -630,7 +632,7 @@
 	async function printCv() {
 		if (!app?.cvHtml) return;
 		const { printCvHtml } = await import('$lib/cv/export');
-		await printCvHtml(app.cvHtml, app.label || 'CV');
+		await printCvHtml(app.cvHtml, app.label || d.cv);
 	}
 
 	function remove() {
@@ -662,7 +664,7 @@
 						</p>
 						<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
-							{app.outputs.join(' · ')}
+							{app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · ')}
 							{#if app.job.jobTitle || app.job.companyName}
 								· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)}
 							{/if}
@@ -753,13 +755,12 @@
 							{d.companyFacts}
 						</h2>
 						<p class="text-sm text-ink-muted">
-							Review narrative claims before generate. Job fields are shown for context only.
-							Generation uses <strong>approved</strong> narrative facts plus your profile.
+							{d.factsLead}
 						</p>
 					</div>
 					{#if app.job.url || app.job.source}
 						<p class="text-xs text-ink-muted">
-							Job source: {app.job.source}{#if app.job.url}
+							{d.jobSource}: {app.job.source}{#if app.job.url}
 								·
 								<a class="text-accent" href={app.job.url} target="_blank" rel="external noreferrer"
 									>{app.job.url}</a
@@ -768,7 +769,7 @@
 						</p>
 					{/if}
 					<label class="block space-y-1.5">
-						<span class="text-sm font-medium">Job title</span>
+						<span class="text-sm font-medium">{d.jobTitle}</span>
 						<input
 							class="field-input"
 							name="jobTitle"
@@ -776,7 +777,7 @@
 							oninput={() => commitJobTitle(jobTitleDraft)}
 						/>
 						<span class="block text-xs text-ink-muted">
-							Type the role here. A fetched posting does not lock the job title.
+							{d.jobTitleHint}
 						</span>
 					</label>
 					{#key app.id}
@@ -790,16 +791,16 @@
 					{/key}
 					{#if !app.companyFacts.length}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
-							No facts yet. Drafts will use your profile and the job title.
+							{d.noFacts}
 						</p>
 					{:else}
 						{#if factPartitions.metadata.length}
 							<div class="space-y-2">
 								<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-									Job fields
+									{d.jobFields}
 								</p>
 								<p class="text-xs text-ink-muted">
-									Extracted labels for context — not pasted into letter prose.
+									{d.jobFieldsHint}
 								</p>
 								<ul class="flex flex-wrap gap-2">
 									{#each factPartitions.metadata as fact (fact.id)}
@@ -819,10 +820,10 @@
 							<div class="space-y-2 {factPartitions.metadata.length ? 'pt-4' : ''}">
 								{#if factPartitions.metadata.length}
 									<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-										Company narrative
+										{d.narrative}
 									</p>
 									<p class="text-xs text-ink-muted">
-										Approve claims you trust for “why this company” and briefing.
+										{d.narrativeHint}
 									</p>
 								{/if}
 								<div class="space-y-4">
@@ -845,7 +846,7 @@
 															<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
 																{fact.sourceType.replace(/_/g, ' ')}
 																{#if fact.via}
-																	· {fact.via === 'llm' ? 'AI proposed' : 'extracted'}
+																	· {fact.via === 'llm' ? d.aiProposed : d.extracted}
 																{/if}
 																·
 																<span
@@ -855,7 +856,11 @@
 																			? 'text-danger'
 																			: ''}
 																>
-																	{fact.status}
+																	{fact.status === 'approved'
+																		? d.factApproved
+																		: fact.status === 'rejected'
+																			? d.factRejected
+																			: d.factProposed}
 																</span>
 															</p>
 														</div>
@@ -888,7 +893,7 @@
 							</div>
 						{:else if factPartitions.metadata.length}
 							<p class="pt-3 text-sm text-ink-muted">
-								No narrative company claims yet. Drafts will use your profile and the job title.
+								{d.noNarrative}
 							</p>
 						{/if}
 					{/if}
@@ -909,11 +914,11 @@
 					{/if}
 					{#if app.companyBriefing?.summary}
 						<div class="space-y-2 border-t border-rule/50 pt-4">
-							<h3 class="font-display text-base font-semibold">Company briefing</h3>
+							<h3 class="font-display text-base font-semibold">{d.briefing}</h3>
 							<p class="text-sm leading-relaxed text-ink">{app.companyBriefing.summary}</p>
 							{#if app.companyBriefing.themes.length}
 								<p class="text-xs text-ink-muted">
-									Themes: {app.companyBriefing.themes.join(' · ')}
+									{d.themes}: {app.companyBriefing.themes.join(' · ')}
 								</p>
 							{/if}
 						</div>
@@ -954,16 +959,16 @@
 						<section class="space-y-4 border-t border-rule/70 pt-8" aria-labelledby="edit-heading">
 							<div class="space-y-1">
 								<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-									3 · Edit and export
+									{d.editEyebrow}
 								</p>
 								<h2 id="edit-heading" tabindex="-1" class="font-display text-xl font-semibold">
-									Refine and download
+									{d.refine}
 								</h2>
 								<p class="text-sm text-ink-muted">
 									{#if hasAnyDraft}
-										Edit the draft here. PDF and Print use the same page layout.
+										{d.editReady}
 									{:else}
-										The draft will appear in this pane after you generate it.
+										{d.editEmpty}
 									{/if}
 								</p>
 							</div>
@@ -984,7 +989,7 @@
 														>PDF</button
 													>
 													<button type="button" class="btn-outline text-xs" onclick={printCv}
-														>Print</button
+														>{d.print}</button
 													>
 												</div>
 											{/if}
@@ -995,7 +1000,7 @@
 											{/if}
 											{#if cvPageWarn}
 												<p class="status-note" role="status">
-													<span class="status-note__label">Length</span>
+													<span class="status-note__label">{d.length}</span>
 													{cvPageWarn}
 												</p>
 											{/if}
@@ -1010,7 +1015,7 @@
 													onReviseSelection={reviseCvSelection}
 												/>
 											{:else}
-												<p class="text-sm text-ink-muted">Loading editor…</p>
+												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
 											{/if}
 											{#if error && errorScope === 'revise-cv'}
 												<p
@@ -1020,7 +1025,7 @@
 													data-tone="fail"
 													role="alert"
 												>
-													<span class="status-note__label">Issue</span>
+													<span class="status-note__label">{ui.issue}</span>
 													{error}
 												</p>
 											{/if}
@@ -1029,7 +1034,7 @@
 												<BusyBar label={d.generatingCv} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
-													This stays here until the CV draft is ready.
+													{d.cvWait}
 												</p>
 											</div>
 										{:else}
@@ -1038,8 +1043,7 @@
 											>
 												<p class="font-medium text-ink">{d.cvEmptyTitle}</p>
 												<p class="mt-1 leading-relaxed">
-													It shows up after you generate the CV above. This panel stays empty until
-													then.
+													{d.cvEmptyBody}
 												</p>
 											</div>
 										{/if}
@@ -1063,7 +1067,7 @@
 														onclick={exportLetterPdf}>PDF</button
 													>
 													<button type="button" class="btn-outline text-xs" onclick={printLetter}
-														>Print</button
+														>{d.print}</button
 													>
 												</div>
 											{/if}
@@ -1083,7 +1087,7 @@
 													onReviseSelection={reviseLetterSelection}
 												/>
 											{:else}
-												<p class="text-sm text-ink-muted">Loading editor…</p>
+												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
 											{/if}
 											{#if error && errorScope === 'revise-letter'}
 												<p
@@ -1093,7 +1097,7 @@
 													data-tone="fail"
 													role="alert"
 												>
-													<span class="status-note__label">Issue</span>
+													<span class="status-note__label">{ui.issue}</span>
 													{error}
 												</p>
 											{/if}
@@ -1102,7 +1106,7 @@
 												<BusyBar label={d.generatingLetter} />
 												<p class="mt-3 font-medium text-ink">{d.generating}</p>
 												<p class="mt-1 text-ink-muted">
-													This stays here until the letter draft is ready.
+													{d.letterWait}
 												</p>
 											</div>
 										{:else}
@@ -1111,8 +1115,7 @@
 											>
 												<p class="font-medium text-ink">{d.letterEmptyTitle}</p>
 												<p class="mt-1 leading-relaxed">
-													It shows up after you generate the letter above. This panel stays empty
-													until then.
+													{d.letterEmptyBody}
 												</p>
 											</div>
 										{/if}

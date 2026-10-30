@@ -1,25 +1,21 @@
 <script lang="ts">
-	import type { CvTemplate } from '$lib/domain/template';
+	import type { ApplicationLang } from '$lib/domain/application';
+	import type { CvSectionId, CvTemplate } from '$lib/domain/template';
+	import { studioCopy } from '$lib/ux/studio-copy';
 
 	type Props = {
 		template: CvTemplate;
 		/** Compact chip preview vs larger browse card */
 		size?: 'sm' | 'md';
+		lang?: ApplicationLang;
 		/** When set, the miniature is a button that opens the sample */
 		onOpenSample?: () => void;
 	};
 
-	let { template, size = 'sm', onOpenSample }: Props = $props();
+	let { template, size = 'sm', lang = 'en', onOpenSample }: Props = $props();
 
-	const sectionLabels: Record<string, string> = {
-		summary: 'Summary',
-		experience: 'Experience',
-		education: 'Education',
-		skills: 'Skills',
-		languages: 'Languages',
-		links: 'Links',
-		leadership: 'Leadership'
-	};
+	const copy = $derived(studioCopy(lang));
+	const sectionLabels = $derived(copy.templates.sections);
 
 	const order = $derived(
 		template.sections.length ? template.sections : (['summary', 'experience', 'education'] as const)
@@ -36,7 +32,7 @@
 		<div class="template-preview__meta"></div>
 		{#each order as sid (sid)}
 			<div class="template-preview__section" data-style={template.headingStyle}>
-				<span class="template-preview__heading">{sectionLabels[sid] ?? sid}</span>
+				<span class="template-preview__heading">{sectionLabels[sid as CvSectionId] ?? sid}</span>
 				<span class="template-preview__lines">
 					<span></span>
 					<span></span>
@@ -47,7 +43,7 @@
 			</div>
 		{/each}
 		{#if !template.sections.length}
-			<p class="template-preview__empty">Blank</p>
+			<p class="template-preview__empty">{copy.templates.blank}</p>
 		{/if}
 	</div>
 {/snippet}
@@ -57,7 +53,7 @@
 		type="button"
 		class="template-preview paper-sheet template-preview--{size} template-preview--interactive"
 		data-heading={template.headingStyle}
-		aria-label={`Preview sample CV for ${template.name}`}
+		aria-label={copy.templates.previewAria(template.name)}
 		onclick={onOpenSample}
 	>
 		{@render preview()}

@@ -44,7 +44,7 @@
 >
 	{#if view.status.source === 'fallback' && code !== 'aborted'}
 		<p class="status-note" data-tone="caution" role="status" data-generation="fallback">
-			<span class="status-note__label">{lang === 'pt' ? 'Aviso' : 'Notice'}</span>
+			<span class="status-note__label">{copy.noticeLabel}</span>
 			{copy.fallback}
 		</p>
 	{/if}
@@ -56,7 +56,7 @@
 			role={statusTone(code) === 'fail' ? 'alert' : 'status'}
 			data-generation="status"
 		>
-			<span class="status-note__label">{lang === 'pt' ? 'Estado' : 'Status'}</span>
+			<span class="status-note__label">{copy.statusLabel}</span>
 			{statusMessage(view.status.code, lang)}
 		</p>
 	{/if}

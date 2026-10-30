@@ -255,6 +255,7 @@
 							<TemplatePreview
 								template={tpl}
 								size="md"
+								lang={studioLang.current}
 								onOpenSample={() => (sampleTemplate = tpl)}
 							/>
 							<p class="text-xs text-ink-muted">{t.clickSample}</p>
@@ -321,6 +322,7 @@
 								<TemplatePreview
 									template={blankPreview}
 									size="md"
+									lang={studioLang.current}
 									onOpenSample={() => (sampleTemplate = blankPreview)}
 								/>
 								<p class="text-xs text-ink-muted">{t.clickSample}</p>
@@ -393,6 +395,7 @@
 								<TemplatePreview
 									template={draftUploadPreview}
 									size="md"
+									lang={studioLang.current}
 									onOpenSample={() => (sampleTemplate = draftUploadPreview)}
 								/>
 								<p class="text-xs text-ink-muted">{t.clickSample}</p>
@@ -511,5 +514,10 @@
 {/if}
 
 {#if sampleTemplate}
-	<SampleCvDialog template={sampleTemplate} open={true} onClose={() => (sampleTemplate = null)} />
+	<SampleCvDialog
+		template={sampleTemplate}
+		open={true}
+		lang={studioLang.current}
+		onClose={() => (sampleTemplate = null)}
+	/>
 {/if}

@@ -22,10 +22,12 @@ import {
 	JOBSPEC_MUST_HAVE_CHARS,
 	JOBSPEC_MUST_HAVE_MAX,
 	JOBSPEC_EXCERPT_SAVE_MS,
+	JOBSPEC_UPDATED_NOTICE_MS,
 	addChip,
 	chipError,
 	clipExcerptInput,
 	saveJobSpecForId,
+	startUpdatedNoticeTimer,
 	deriveApplicationJobSpec,
 	isJobSpecStale,
 	jobSourceHash,
@@ -200,6 +202,30 @@ describe('jobspec-view adapter', () => {
 		expect(pt.mustHaveHint).toMatch(/não são a sua experiência/i);
 		expect(en.updated).toBe('Requirements updated');
 		expect(pt.updated).toBe('Requisitos atualizados');
+		expect(en.dismissUpdated).toBe('Dismiss requirements updated');
+		expect(pt.dismissUpdated).toBe('Dispensar requisitos atualizados');
+	});
+
+	it('auto-hides the updated notice after the timeout', () => {
+		vi.useFakeTimers();
+		const hide = vi.fn();
+		const cancel = startUpdatedNoticeTimer(hide);
+		vi.advanceTimersByTime(JOBSPEC_UPDATED_NOTICE_MS - 1);
+		expect(hide).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(hide).toHaveBeenCalledTimes(1);
+		cancel();
+		vi.useRealTimers();
+	});
+
+	it('cancels the updated-notice timer when dismissed early', () => {
+		vi.useFakeTimers();
+		const hide = vi.fn();
+		const cancel = startUpdatedNoticeTimer(hide);
+		cancel();
+		vi.advanceTimersByTime(JOBSPEC_UPDATED_NOTICE_MS);
+		expect(hide).not.toHaveBeenCalled();
+		vi.useRealTimers();
 	});
 
 	it('keeps Application.jobSpec on schema parse so the existing save can persist it', () => {
@@ -241,7 +267,10 @@ describe('jobspec-view adapter', () => {
 		expect(view).not.toContain('disabled={draft.keywords.length');
 		expect(view).not.toContain('disabled={draft.mustHave.length');
 		expect(view).toContain('aria-live="polite"');
-		expect(view).not.toContain('{#if updatedNotice}');
+		expect(view).toContain('data-jobspec="updated"');
+		expect(view).toContain('dismissUpdated');
+		expect(view).toContain('startUpdatedNoticeTimer');
+		expect(view).toContain('updatedNoticeMs');
 		expect(view).toContain('clipExcerptInput');
 		expect(view).toContain('saveExcerpt.flush');
 		expect(view).toContain('onblur={onExcerptBlur}');

@@ -18,10 +18,12 @@
 	import { debounce } from '$lib/ux/debounce';
 	import {
 		JOBSPEC_EXCERPT_SAVE_MS,
+		JOBSPEC_UPDATED_NOTICE_MS,
 		addChip,
 		chipError,
 		clipExcerptInput,
 		jobspecCopy,
+		startUpdatedNoticeTimer,
 		type JobSpecLang
 	} from '$lib/ui/jobspec-view';
 
@@ -30,10 +32,18 @@
 		job: JobTarget;
 		jobSpec?: ApplicationJobSpec | null;
 		lang?: JobSpecLang;
+		updatedNoticeMs?: number;
 		onSave?: (spec: ApplicationJobSpec, applicationId: string) => void;
 	};
 
-	let { applicationId, job, jobSpec = null, lang = 'en', onSave }: Props = $props();
+	let {
+		applicationId,
+		job,
+		jobSpec = null,
+		lang = 'en',
+		updatedNoticeMs = JOBSPEC_UPDATED_NOTICE_MS,
+		onSave
+	}: Props = $props();
 	const boundApplicationId = untrack(() => applicationId);
 
 	const copy = $derived(jobspecCopy(lang));
@@ -47,6 +57,7 @@
 	let confirmOpen = $state(false);
 	let lastSilentHash = $state<string | null>(null);
 	let updatedNotice = $state(false);
+	let stopNoticeTimer: (() => void) | null = null;
 
 	const stale = $derived(isJobSpecStale(draft, job.rawText));
 	const keywordsAtLimit = $derived(draft.keywords.length >= JOBSPEC_KEYWORD_MAX);
@@ -64,7 +75,10 @@
 		commitEdited({ excerpt: next });
 	}, JOBSPEC_EXCERPT_SAVE_MS);
 
-	onDestroy(() => saveExcerpt.flush());
+	onDestroy(() => {
+		stopNoticeTimer?.();
+		saveExcerpt.flush();
+	});
 
 	$effect(() => {
 		const view = resolveApplicationJobSpec(job, jobSpec);
@@ -86,9 +100,21 @@
 	) {
 		draft = next;
 		excerptDraft = next.excerpt;
-		if (opts.silentUpdated) updatedNotice = true;
+		if (opts.silentUpdated) showUpdatedNotice();
 		if (opts.deferSave) queueMicrotask(() => emitSave(next));
 		else emitSave(next);
+	}
+
+	function dismissUpdated() {
+		stopNoticeTimer?.();
+		stopNoticeTimer = null;
+		updatedNotice = false;
+	}
+
+	function showUpdatedNotice() {
+		updatedNotice = true;
+		stopNoticeTimer?.();
+		stopNoticeTimer = startUpdatedNoticeTimer(dismissUpdated, updatedNoticeMs);
 	}
 
 	function commitEdited(partial: Partial<ApplicationJobSpec>) {
@@ -188,7 +214,7 @@
 		const next = deriveApplicationJobSpec(job);
 		keywordError = null;
 		mustHaveError = null;
-		updatedNotice = false;
+		dismissUpdated();
 		persist(next);
 	}
 </script>
@@ -199,9 +225,17 @@
 		<p class="text-sm text-ink-muted">{copy.lead}</p>
 	</div>
 
-	<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
-		{updatedNotice ? copy.updated : ''}
-	</p>
+	<div class="jobspec-updated">
+		<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
+			{updatedNotice ? copy.updated : ''}
+		</p>
+		{#if updatedNotice}
+			<Button variant="text" class="jobspec-updated__dismiss" onclick={dismissUpdated}>
+				<span class="sr-only">{copy.dismissUpdated}</span>
+				<span aria-hidden="true">×</span>
+			</Button>
+		{/if}
+	</div>
 
 	{#if stale}
 		<div class="jobspec-stale space-y-3" data-jobspec="stale" role="status">
@@ -345,6 +379,19 @@
 </section>
 
 <style>
+	.jobspec-updated {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-height: 1.5rem;
+	}
+
+	:global(.jobspec-updated__dismiss) {
+		min-width: 2.5rem;
+		min-height: 2.5rem;
+		padding-inline: 0.35rem;
+	}
+
 	.jobspec-stale {
 		border: 1px solid var(--intro-caution, var(--md-sys-color-tertiary));
 		border-radius: 0.75rem;

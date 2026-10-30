@@ -8,6 +8,7 @@ import { AXE_TAILOR_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
 import { GENERATION_FIXTURES } from '$lib/ui/generation-view.fixtures';
 import { TAILOR_REVISE_FIXTURES } from '$lib/ui/tailor-revise-view.fixtures';
 import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
+import { studioCopy } from '$lib/ux/studio-copy';
 import type { GenerationViewModel } from '$lib/ui/generation-view';
 import type { CvTemplate } from '$lib/domain/template';
 import type { LetterTemplate } from '$lib/domain/letter-template';
@@ -80,9 +81,18 @@ describe('TailorReviseView', () => {
 		screen.unmount();
 
 		const pt = tailorReviseCopy('pt');
+		const pickers = studioCopy('pt').pickers;
 		const ptScreen = await mount({ lang: 'pt' });
 		await expect.element(ptScreen.getByText(pt.guideRewrite)).toBeVisible();
 		await expect.element(ptScreen.getByRole('button', { name: pt.generateCv })).toBeVisible();
+		await expect.element(ptScreen.getByText(pickers.cvTemplate)).toBeVisible();
+		await expect.element(ptScreen.getByText(pickers.letterModel)).toBeVisible();
+		await expect
+			.element(ptScreen.getByRole('listbox', { name: pickers.cvTemplates }))
+			.toBeVisible();
+		await expect
+			.element(ptScreen.getByRole('listbox', { name: pickers.letterModels }))
+			.toBeVisible();
 	});
 
 	it('generates immediately when there is no draft', async () => {
@@ -121,7 +131,9 @@ describe('TailorReviseView', () => {
 			onSelectTemplate
 		});
 		await userEvent.click(
-			screen.getByRole('listbox', { name: 'CV templates' }).getByRole('option', { name: next.name })
+			screen
+				.getByRole('listbox', { name: studioCopy('en').pickers.cvTemplates })
+				.getByRole('option', { name: next.name })
 		);
 		await expect.element(page.getByRole('dialog', { name: en.changeTitleCv })).toBeVisible();
 		await userEvent.click(page.getByRole('button', { name: en.replaceDraft, exact: true }));

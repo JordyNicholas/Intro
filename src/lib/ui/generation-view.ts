@@ -58,6 +58,8 @@ export type GenerationCopy = {
 	unsupportedList: string;
 	unsupportedMark: string;
 	cancel: string;
+	noticeLabel: string;
+	statusLabel: string;
 	stage: Record<GenerationStageStep, string>;
 	stageState: Record<GenerationStage['state'] | 'running' | 'cancelled', string>;
 	status: Record<DisplayStatusCode, string>;
@@ -69,6 +71,8 @@ const EN: GenerationCopy = {
 	unsupportedList: 'Unsupported by the record',
 	unsupportedMark: 'This passage is not supported by the record.',
 	cancel: 'Cancel',
+	noticeLabel: 'Notice',
+	statusLabel: 'Status',
 	stage: {
 		tailor_cv: 'Tailor CV',
 		tailor_letter: 'Tailor letter',
@@ -105,6 +109,8 @@ const PT: GenerationCopy = {
 	unsupportedList: 'Sem respaldo no histórico',
 	unsupportedMark: 'Este trecho não tem respaldo no histórico.',
 	cancel: 'Cancelar',
+	noticeLabel: 'Aviso',
+	statusLabel: 'Estado',
 	stage: {
 		tailor_cv: 'Adaptar CV',
 		tailor_letter: 'Adaptar carta',

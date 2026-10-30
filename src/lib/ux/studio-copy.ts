@@ -194,6 +194,8 @@ const en = {
 		returnToApplication: 'Return to application',
 		couldNotUpload: 'Couldn’t upload',
 		clickSample: 'Click for sample',
+		sample: 'Sample',
+		sampleLead: 'John Doe fixture — structure only. Your profile facts fill the real CV.',
 		default: 'Default',
 		useDefault: 'Use as default',
 		emptySections: '(empty)',
@@ -337,7 +339,10 @@ const en = {
 	desk: {
 		application: 'Application',
 		missing: 'Application',
+		notFound: 'Application not found.',
 		at: 'at',
+		cv: 'CV',
+		letterShort: 'Letter',
 		approvedFacts: (n: number) => `${n} approved facts`,
 		narrativeToReview: (n: number) => `${n} narrative to review`,
 		stepsAria: 'Application steps',
@@ -365,6 +370,9 @@ const en = {
 		narrativeHint: 'Approve claims you trust for “why this company” and briefing.',
 		aiProposed: 'AI proposed',
 		extracted: 'extracted',
+		factApproved: 'approved',
+		factRejected: 'rejected',
+		factProposed: 'proposed',
 		noNarrative: 'No narrative company claims yet. Drafts will use your profile and the job title.',
 		briefing: 'Company briefing',
 		themes: 'Themes',
@@ -412,12 +420,47 @@ const en = {
 			`Language set to ${code}. Briefing will rebuild on next generate; regenerate drafts to rewrite in this language.`,
 		letterModelUpdated:
 			'Letter model updated. Regenerate the letter column to apply the new structure.',
-		cvModelUpdated: 'CV model updated. Regenerate the CV column to apply the new structure.'
+		cvModelUpdated: 'CV model updated. Regenerate the CV column to apply the new structure.',
+		rewriteLlm: (latency: string) => `Selection rewritten with grounded AI assist${latency}.`,
+		rewriteNoProvider: (latency: string) =>
+			`Rewrite needs a ready AI connection (Manual keeps the original).${latency}`,
+		rewriteUngrounded: (latency: string) =>
+			`Rewrite failed grounding checks — kept your original text.${latency}`,
+		rewriteIncomplete: (latency: string) =>
+			`Rewrite returned too little text — kept your original.${latency}`,
+		rewriteError: (latency: string) =>
+			`Rewrite request failed — kept your original text.${latency}`,
+		rewriteUnchanged: (latency: string) => `Selection unchanged.${latency}`,
+		fallbackCvLlm: (name: string, latency: string) =>
+			`CV tailored with your AI connection using ${name}${latency}.`,
+		fallbackLetterLlm: (name: string, latency: string) =>
+			`Letter tailored with ${name} (facts allowlisted)${latency}.`,
+		fallbackCvNoProvider: (name: string, latency: string) =>
+			`CV built from profile using ${name} (deterministic — no AI connection${latency}).`,
+		fallbackLetterNoProvider: (name: string, latency: string) =>
+			`Letter built with ${name} (deterministic — no AI connection${latency}).`,
+		fallbackIncomplete: (kind: string, name: string, latency: string) =>
+			`${kind} AI output was incomplete; used deterministic draft (${name}${latency}).`,
+		fallbackUngrounded: (kind: string, name: string, latency: string) =>
+			`${kind} AI output failed grounding checks; used deterministic draft (${name}${latency}).`,
+		fallbackError: (kind: string, name: string, latency: string) =>
+			`${kind} AI request failed; used deterministic draft (${name}${latency}).`,
+		fallbackCvDeterministic: (name: string, latency: string) =>
+			`CV built from profile using ${name} (deterministic${latency}).`,
+		fallbackLetterDeterministic: (name: string, latency: string) =>
+			`Letter built with ${name} (deterministic${latency}).`
 	},
 	pickers: {
 		cvTemplates: 'CV templates',
+		cvTemplate: 'CV template',
 		letterModels: 'Cover letter models',
-		rewrite: 'Rewrite selection'
+		letterModel: 'Cover letter model',
+		rewrite: 'Rewrite selection',
+		clickPreview: 'Click preview for a John Doe sample.',
+		emptyOrder: 'Empty — build order in Templates',
+		browseSources: 'for sources and blank builder.',
+		paragraphs: 'paragraphs',
+		headings: 'headings'
 	}
 };
 
@@ -595,6 +638,8 @@ const pt: typeof en = {
 		returnToApplication: 'Voltar à candidatura',
 		couldNotUpload: 'Não foi possível enviar',
 		clickSample: 'Clique para o exemplo',
+		sample: 'Exemplo',
+		sampleLead: 'Fixture John Doe — só a estrutura. Os fatos do seu perfil preenchem o CV real.',
 		default: 'Padrão',
 		useDefault: 'Usar como padrão',
 		emptySections: '(vazio)',
@@ -740,7 +785,10 @@ const pt: typeof en = {
 	desk: {
 		application: 'Candidatura',
 		missing: 'Candidatura',
+		notFound: 'Candidatura não encontrada.',
 		at: 'em',
+		cv: 'CV',
+		letterShort: 'Carta',
 		approvedFacts: (n) => `${n} fatos aprovados`,
 		narrativeToReview: (n) => `${n} narrativas para revisar`,
 		stepsAria: 'Etapas da candidatura',
@@ -769,6 +817,9 @@ const pt: typeof en = {
 			'Aprove as afirmações em que você confia para o “por que esta empresa” e o briefing.',
 		aiProposed: 'proposto pela IA',
 		extracted: 'extraído',
+		factApproved: 'aprovado',
+		factRejected: 'rejeitado',
+		factProposed: 'proposto',
 		noNarrative:
 			'Nenhuma afirmação narrativa da empresa ainda. Os rascunhos usarão o seu perfil e o título da vaga.',
 		briefing: 'Briefing da empresa',
@@ -817,12 +868,46 @@ const pt: typeof en = {
 		letterModelUpdated:
 			'Modelo de carta atualizado. Gere de novo a coluna da carta para aplicar a nova estrutura.',
 		cvModelUpdated:
-			'Modelo de CV atualizado. Gere de novo a coluna do CV para aplicar a nova estrutura.'
+			'Modelo de CV atualizado. Gere de novo a coluna do CV para aplicar a nova estrutura.',
+		rewriteLlm: (latency) => `Trecho reescrito com auxílio de IA fundamentado${latency}.`,
+		rewriteNoProvider: (latency) =>
+			`A reescrita precisa de uma conexão de IA pronta (o modo Manual mantém o original).${latency}`,
+		rewriteUngrounded: (latency) =>
+			`A reescrita não passou na verificação de fundamento — mantivemos o texto original.${latency}`,
+		rewriteIncomplete: (latency) =>
+			`A reescrita devolveu pouco texto — mantivemos o original.${latency}`,
+		rewriteError: (latency) => `A reescrita falhou — mantivemos o texto original.${latency}`,
+		rewriteUnchanged: (latency) => `Seleção inalterada.${latency}`,
+		fallbackCvLlm: (name, latency) =>
+			`CV adaptado com a sua conexão de IA usando ${name}${latency}.`,
+		fallbackLetterLlm: (name, latency) =>
+			`Carta adaptada com ${name} (fatos na lista permitida)${latency}.`,
+		fallbackCvNoProvider: (name, latency) =>
+			`CV montado a partir do perfil com ${name} (determinístico — sem conexão de IA${latency}).`,
+		fallbackLetterNoProvider: (name, latency) =>
+			`Carta montada com ${name} (determinístico — sem conexão de IA${latency}).`,
+		fallbackIncomplete: (kind, name, latency) =>
+			`A saída de IA do ${kind} ficou incompleta; usamos o rascunho determinístico (${name}${latency}).`,
+		fallbackUngrounded: (kind, name, latency) =>
+			`A saída de IA do ${kind} não passou na verificação de fundamento; usamos o rascunho determinístico (${name}${latency}).`,
+		fallbackError: (kind, name, latency) =>
+			`O pedido de IA do ${kind} falhou; usamos o rascunho determinístico (${name}${latency}).`,
+		fallbackCvDeterministic: (name, latency) =>
+			`CV montado a partir do perfil com ${name} (determinístico${latency}).`,
+		fallbackLetterDeterministic: (name, latency) =>
+			`Carta montada com ${name} (determinístico${latency}).`
 	},
 	pickers: {
 		cvTemplates: 'Modelos de CV',
+		cvTemplate: 'Modelo de CV',
 		letterModels: 'Modelos de carta',
-		rewrite: 'Reescrever a seleção'
+		letterModel: 'Modelo de carta',
+		rewrite: 'Reescrever a seleção',
+		clickPreview: 'Clique na prévia para um exemplo John Doe.',
+		emptyOrder: 'Vazio — monte a ordem em Modelos',
+		browseSources: 'para fontes e o construtor em branco.',
+		paragraphs: 'parágrafos',
+		headings: 'títulos'
 	}
 };
 

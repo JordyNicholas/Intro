@@ -20,6 +20,9 @@ import {
 /** Idle delay before an excerpt keystroke is persisted. Blur flushes sooner. */
 export const JOBSPEC_EXCERPT_SAVE_MS = 400;
 
+/** Auto-hide for the silent re-derive notice. Same window as studio ok-notices. */
+export const JOBSPEC_UPDATED_NOTICE_MS = 4500;
+
 export type JobSpecLang = 'en' | 'pt';
 
 export {
@@ -63,6 +66,7 @@ export type JobSpecCopy = {
 	rederiveDescription: string;
 	rederiveConfirm: string;
 	updated: string;
+	dismissUpdated: string;
 	cancel: string;
 	count: (n: number, max: number) => string;
 	emptyChip: string;
@@ -93,6 +97,7 @@ const EN: JobSpecCopy = {
 		'This replaces your edited keywords, must-haves, and excerpt with a fresh read of the posting. Requirements stay those of the role, not facts about the candidate.',
 	rederiveConfirm: 'Re-derive',
 	updated: 'Requirements updated',
+	dismissUpdated: 'Dismiss requirements updated',
 	cancel: 'Cancel',
 	count: (n, max) => `${n} / ${max}`,
 	emptyChip: 'Add a requirement from the posting.',
@@ -123,6 +128,7 @@ const PT: JobSpecCopy = {
 		'Isto substitui as palavras-chave, os obrigatórios e o trecho editados por uma leitura nova do anúncio. Os requisitos continuam sendo da vaga, não fatos do candidato.',
 	rederiveConfirm: 'Rederivar',
 	updated: 'Requisitos atualizados',
+	dismissUpdated: 'Dispensar requisitos atualizados',
 	cancel: 'Cancelar',
 	count: (n, max) => `${n} / ${max}`,
 	emptyChip: 'Adicione um requisito da vaga.',
@@ -202,4 +208,13 @@ export function saveJobSpecForId(
 	if (!stored) return current;
 	save({ ...stored, jobSpec: spec });
 	return current;
+}
+
+/** Start the auto-hide timer; returned function cancels it. */
+export function startUpdatedNoticeTimer(
+	hide: () => void,
+	ms = JOBSPEC_UPDATED_NOTICE_MS
+): () => void {
+	const timer = setTimeout(hide, ms);
+	return () => clearTimeout(timer);
 }

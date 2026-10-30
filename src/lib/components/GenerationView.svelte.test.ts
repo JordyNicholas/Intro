@@ -46,6 +46,7 @@ describe('GenerationView', () => {
 		const note = screen.container.querySelector('[data-generation="fallback"]');
 		expect(note?.getAttribute('data-tone')).toBe('caution');
 		expect(note?.textContent).toContain(generationCopy('pt').fallback);
+		expect(note?.textContent).toContain(generationCopy('pt').noticeLabel);
 		await expectAxeClean(screen.container);
 	});
 

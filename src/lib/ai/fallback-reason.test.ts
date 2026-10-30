@@ -19,5 +19,11 @@ describe('tailorFallbackNotice', () => {
 		expect(tailorFallbackNotice('CV', 'Harvard', 'deterministic', 'no_provider', 12)).toBe(
 			'CV built from profile using Harvard (deterministic — no AI connection · 12ms).'
 		);
+		expect(tailorFallbackNotice('CV', 'Harvard', 'llm', undefined, 420, 'pt')).toContain(
+			'conexão de IA'
+		);
+		expect(
+			tailorFallbackNotice('Letter', 'MCS', 'deterministic', 'incomplete', undefined, 'pt')
+		).toContain('incompleta');
 	});
 });
