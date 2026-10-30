@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -27,17 +27,23 @@ export type RunCliProcessOptions = {
 	spawnFn?: typeof spawn;
 };
 
-/** Dedicated empty folder so Cursor CLI does not treat the Intro repo as the workspace. */
-export function cliWorkspaceDir(env: NodeJS.ProcessEnv = process.env): string {
-	const override = env.INTRO_CLI_CWD?.trim();
-	if (override) return override;
-	return join(tmpdir(), 'intro-cli-workspace');
+/** Per-run empty folder so Cursor CLI does not treat the Intro repo as the workspace. */
+export function createCliWorkspace(): string {
+	const dir = mkdtempSync(join(tmpdir(), 'intro-cli-'));
+	try {
+		chmodSync(dir, 0o700);
+	} catch {
+		// Windows ignores POSIX modes.
+	}
+	return dir;
 }
 
-export function ensureCliWorkspace(env: NodeJS.ProcessEnv = process.env): string {
-	const dir = cliWorkspaceDir(env);
-	mkdirSync(dir, { recursive: true });
-	return dir;
+function removeCliWorkspace(dir: string): void {
+	try {
+		rmSync(dir, { recursive: true, force: true });
+	} catch {
+		// Best-effort; tests assert the directory is gone after settle.
+	}
 }
 
 /**
@@ -45,84 +51,89 @@ export function ensureCliWorkspace(env: NodeJS.ProcessEnv = process.env): string
  * timeout / missing binary (ENOENT only) / workspace trust / other non-zero exit.
  * On Windows, resolves PATH (including common Cursor install dirs) and runs `.cmd` shims via cmd.exe.
  */
-export function runCliProcess(
+export async function runCliProcess(
 	binary: string,
 	args: string[],
 	timeoutMs: number,
 	env: NodeJS.ProcessEnv = process.env,
 	options: RunCliProcessOptions = {}
 ): Promise<RunCliResult> {
-	return new Promise((resolve, reject) => {
-		const enriched = enrichCliEnv(options.env ?? env);
-		const cwd = options.cwd ?? ensureCliWorkspace(enriched);
-		const target = buildSpawnTarget(binary, args, enriched);
-		const spawnFn = options.spawnFn ?? spawn;
-		const child: ChildProcess = spawnFn(target.command, target.args, {
-			stdio: ['ignore', 'pipe', 'pipe'],
-			shell: target.shell,
-			windowsHide: true,
-			windowsVerbatimArguments: target.windowsVerbatimArguments,
-			cwd,
-			env: {
-				...enriched,
-				// Avoid ANSI-colored --list-models / print output breaking parsers.
-				NO_COLOR: enriched.NO_COLOR ?? '1',
-				FORCE_COLOR: '0'
-			}
-		});
-		let stdout = '';
-		let stderr = '';
-		let settled = false;
-		const finish = (fn: () => void) => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
-			fn();
-		};
-		const timer = setTimeout(() => {
-			child.kill('SIGKILL');
-			finish(() =>
-				reject(
-					Object.assign(new Error(`CLI timed out after ${timeoutMs}ms.`), {
-						code: 'timeout',
-						summary: {
-							en: 'The CLI timed out. Retry, or try a faster model.',
-							pt: 'O CLI estourou o tempo. Tente de novo ou use um modelo mais rápido.'
-						}
-					})
-				)
-			);
-		}, timeoutMs);
-
-		child.stdout?.on('data', (chunk: Buffer) => {
-			stdout += chunk.toString('utf8');
-		});
-		child.stderr?.on('data', (chunk: Buffer) => {
-			stderr += chunk.toString('utf8');
-		});
-		child.on('error', (err) => {
-			finish(() => {
-				try {
-					throwCliFailure(cliFailureFromSpawnError(err, binary));
-				} catch (failure) {
-					reject(failure);
+	const createdCwd = options.cwd ? null : createCliWorkspace();
+	const cwd = options.cwd ?? createdCwd!;
+	try {
+		return await new Promise((resolve, reject) => {
+			const enriched = enrichCliEnv(options.env ?? env);
+			const target = buildSpawnTarget(binary, args, enriched);
+			const spawnFn = options.spawnFn ?? spawn;
+			const child: ChildProcess = spawnFn(target.command, target.args, {
+				stdio: ['ignore', 'pipe', 'pipe'],
+				shell: target.shell,
+				windowsHide: true,
+				windowsVerbatimArguments: target.windowsVerbatimArguments,
+				cwd,
+				env: {
+					...enriched,
+					// Avoid ANSI-colored --list-models / print output breaking parsers.
+					NO_COLOR: enriched.NO_COLOR ?? '1',
+					FORCE_COLOR: '0'
 				}
 			});
-		});
-		child.on('close', (code) => {
-			finish(() => {
-				if (code !== 0) {
+			let stdout = '';
+			let stderr = '';
+			let settled = false;
+			const finish = (fn: () => void) => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				fn();
+			};
+			const timer = setTimeout(() => {
+				child.kill('SIGKILL');
+				finish(() =>
+					reject(
+						Object.assign(new Error(`CLI timed out after ${timeoutMs}ms.`), {
+							code: 'timeout',
+							summary: {
+								en: 'The CLI timed out. Retry, or try a faster model.',
+								pt: 'O CLI estourou o tempo. Tente de novo ou use um modelo mais rápido.'
+							}
+						})
+					)
+				);
+			}, timeoutMs);
+
+			child.stdout?.on('data', (chunk: Buffer) => {
+				stdout += chunk.toString('utf8');
+			});
+			child.stderr?.on('data', (chunk: Buffer) => {
+				stderr += chunk.toString('utf8');
+			});
+			child.on('error', (err) => {
+				finish(() => {
 					try {
-						throwCliFailure(cliFailureFromExit({ binary, exitCode: code, stdout, stderr }));
+						throwCliFailure(cliFailureFromSpawnError(err, binary));
 					} catch (failure) {
 						reject(failure);
 					}
-					return;
-				}
-				resolve({ binary, stdout, stderr });
+				});
+			});
+			child.on('close', (code) => {
+				finish(() => {
+					if (code !== 0) {
+						try {
+							throwCliFailure(cliFailureFromExit({ binary, exitCode: code, stdout, stderr }));
+						} catch (failure) {
+							reject(failure);
+						}
+						return;
+					}
+					resolve({ binary, stdout, stderr });
+				});
 			});
 		});
-	});
+	} finally {
+		if (createdCwd) removeCliWorkspace(createdCwd);
+	}
 }
 
 function candidateBinaries(provider: string, binaryPath?: string): string[] {
