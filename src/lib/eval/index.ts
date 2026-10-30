@@ -51,4 +51,29 @@ export {
 export { isCrossEntryMutator, mutatorCases } from './mutators';
 export { summarizeMetrics } from './metrics';
 export { collectK10Report, RECORDED_K10, summarizeK10 } from './k10';
-export { CLAIM_AUDIT_GAPS } from './gaps';
+export { CLAIM_AUDIT_GAPS, JOBSPEC_EVAL_GAPS } from './gaps';
+export {
+	JOBSPEC_POSTS,
+	JOBSPEC_POST_IDS,
+	JOBSPEC_INJECTION_LINE,
+	jobSpecTarget,
+	jobSpecGoldenBody
+} from './fixtures/jobspec-posts';
+export { buildEvalExtractJobSpecPrompt } from './jobspec-prompt';
+export {
+	RECORDED_JOBSPEC_PROMPT_HASHES,
+	JOBSPEC_FAILURE_CASSETTE_IDS,
+	allJobSpecGoldenCassettes,
+	jobSpecGoldenCassette,
+	jobSpecFailureCassette
+} from './jobspec-cassettes';
+export {
+	evaluateJobSpecPayload,
+	evaluateMergedJobSpec,
+	jobSpecSchemaValidity,
+	ungroundedRequirements,
+	injectionLeaks,
+	jobSpecUnflaggedFabrication
+} from './jobspec-checks';
+export { jobSpecMutatorCases } from './jobspec-mutators';
+export { summarizeJobSpecMetrics } from './jobspec-metrics';
