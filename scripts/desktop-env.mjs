@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /**
  * Cross-platform desktop env for Vite/Tauri. Unix `FOO=bar cmd` is not valid in
- * Windows cmd.exe; this sets the same variables then spawns bun.
+ * Windows cmd.exe; this sets the same variables then spawns the current Bun
+ * binary (`process.execPath` — `spawn('bun')` hits the `.cmd` shim on Windows).
  *
  *   bun ./scripts/desktop-env.mjs          # INTRO_DESKTOP + sqlite URL → bun run dev
  *   bun ./scripts/desktop-env.mjs build    # INTRO_DESKTOP_BUILD + INTRO_DESKTOP → vite build
@@ -53,6 +54,58 @@ export function applyDesktopEnv(mode, env = process.env) {
 	return env;
 }
 
+/** Current Bun binary — avoids the Windows `.cmd` shim that `spawn('bun')` hits. */
+export function bunExecutable() {
+	return process.execPath;
+}
+
+/**
+ * @param {DesktopMode} mode
+ * @returns {string[]}
+ */
+export function desktopSpawnArgs(mode) {
+	return mode === 'build' ? ['run', 'build'] : ['run', 'dev'];
+}
+
+/**
+ * @param {DesktopMode} mode
+ * @param {{ spawnFn?: typeof spawn, root?: string, env?: NodeJS.ProcessEnv }} [opts]
+ */
+export function spawnDesktopChild(mode, opts = {}) {
+	const spawnFn = opts.spawnFn ?? spawn;
+	const root = opts.root ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+	const env = opts.env ?? process.env;
+	return spawnFn(bunExecutable(), desktopSpawnArgs(mode), {
+		cwd: root,
+		stdio: 'inherit',
+		env
+	});
+}
+
+/**
+ * Forward SIGINT/SIGTERM to Vite so port 4317 is released, and surface spawn errors.
+ *
+ * @param {import('node:child_process').ChildProcess} child
+ * @param {{ proc?: NodeJS.Process, signals?: NodeJS.Signals[] }} [opts]
+ */
+export function attachDesktopChild(child, opts = {}) {
+	const proc = opts.proc ?? process;
+	const signals = opts.signals ?? ['SIGINT', 'SIGTERM'];
+	const forward = (/** @type {NodeJS.Signals} */ signal) => {
+		if (!child.killed) child.kill(signal);
+	};
+	for (const signal of signals) {
+		proc.on(signal, () => forward(signal));
+	}
+	child.on('error', (err) => {
+		console.error(err instanceof Error ? err.message : err);
+		proc.exit(1);
+	});
+	child.on('exit', (code, signal) => {
+		proc.exit(code ?? (signal ? 1 : 0));
+	});
+}
+
 if (import.meta.main) {
 	let mode;
 	try {
@@ -74,15 +127,5 @@ if (import.meta.main) {
 		process.exit(0);
 	}
 
-	const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-	const args = mode === 'build' ? ['run', 'build'] : ['run', 'dev'];
-	const child = spawn('bun', args, {
-		cwd: root,
-		stdio: 'inherit',
-		env: process.env
-	});
-	child.on('exit', (code, signal) => {
-		if (signal) process.kill(process.pid, signal);
-		process.exit(code ?? 1);
-	});
+	attachDesktopChild(spawnDesktopChild(mode));
 }

@@ -13,7 +13,8 @@ import {
 	normalizeKeywords,
 	normalizeMustHave,
 	resolveApplicationJobSpec,
-	resolvePromptJobSpec
+	resolvePromptJobSpec,
+	shouldPersistResolvedJobSpec
 } from './application-job-spec';
 
 const POSTING = `
@@ -109,6 +110,7 @@ describe('application JobSpec resolve', () => {
 		expect(view.stale).toBe(false);
 		expect(view.spec.sourceHash).toBe(jobSourceHash(raw));
 		expect(view.spec.edited).toBe(false);
+		expect(shouldPersistResolvedJobSpec(view, stored)).toBe(true);
 	});
 
 	it('keeps edited JobSpec when only the hash encoding drifted', () => {
@@ -125,6 +127,18 @@ describe('application JobSpec resolve', () => {
 		expect(view.spec.keywords).toContain('hand-edited');
 		expect(view.spec.sourceHash).toBe(jobSourceHash(POSTING));
 		expect(isJobSpecStale(view.spec, POSTING)).toBe(false);
+		expect(shouldPersistResolvedJobSpec(view, stored)).toBe(true);
+	});
+
+	it('does not persist a stale edited spec whose posting actually changed', () => {
+		const stored = {
+			...deriveApplicationJobSpec(job(POSTING)),
+			keywords: ['hand-edited'],
+			edited: true
+		};
+		const view = resolveApplicationJobSpec(job(CHANGED), stored);
+		expect(view.stale).toBe(true);
+		expect(shouldPersistResolvedJobSpec(view, stored)).toBe(false);
 	});
 
 	it('uses a stored ApplicationJobSpec as tailor vocabulary when edited', () => {

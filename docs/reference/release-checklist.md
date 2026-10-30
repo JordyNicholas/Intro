@@ -54,7 +54,7 @@ Job skips when `APPLE_CERTIFICATE` or `APPLE_SIGNING_IDENTITY` is missing.
 | `TAURI_SIGNING_PRIVATE_KEY`          | Tauri private key (minisign) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Key password if encrypted    |
 
-Generate locally with `npm run tauri signer generate` (or `bunx tauri signer generate`) — store only in GitHub Secrets.
+Generate locally with `bunx tauri signer generate` (or `bun run tauri signer generate`) — store only in GitHub Secrets.
 
 Job skips when `TAURI_SIGNING_PRIVATE_KEY` is missing.
 

@@ -21,7 +21,7 @@ You bring your own AI connection (Gemini, OpenAI, OpenRouter, Ollama, desktop CL
 
 ## Quick start
 
-**Requirements:** [Bun](https://bun.sh) (recommended) or a Node-compatible toolchain for installs.
+**Requirements:** [Bun](https://bun.sh).
 
 ```bash
 git clone https://github.com/JordyNicholas/Intro.git

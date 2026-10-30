@@ -24,6 +24,16 @@ export type JobSpecViewModel = {
 	silentRederive: boolean;
 };
 
+/** Persist silent re-derives and UTF-8 hash migrations; skip stale edited specs. */
+export function shouldPersistResolvedJobSpec(
+	view: JobSpecViewModel,
+	stored?: ApplicationJobSpec | null
+): boolean {
+	if (view.silentRederive) return true;
+	if (view.stale || !stored) return false;
+	return view.spec.sourceHash !== stored.sourceHash;
+}
+
 export function jobSourceHash(rawText: string): string {
 	return fnv1aHex(rawText);
 }

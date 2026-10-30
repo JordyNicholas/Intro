@@ -250,6 +250,7 @@ describe('jobspec-view adapter', () => {
 		expect(adapter).not.toContain('JOBSPEC_FIXTURES');
 		expect(adapter).not.toContain('JOBSPEC_FIXTURE_POSTING');
 		expect(view).toContain('resolveApplicationJobSpec');
+		expect(view).toContain('shouldPersistResolvedJobSpec');
 		expect(view).not.toContain('JOBSPEC_FIXTURES');
 		expect(desk).toContain('function saveJobSpecFor');
 		expect(desk).toContain('saveJobSpecForId');

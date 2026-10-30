@@ -13,7 +13,8 @@
 		normalizeExcerpt,
 		normalizeKeywords,
 		normalizeMustHave,
-		resolveApplicationJobSpec
+		resolveApplicationJobSpec,
+		shouldPersistResolvedJobSpec
 	} from '$lib/job/application-job-spec';
 	import { debounce } from '$lib/ux/debounce';
 	import {
@@ -82,9 +83,9 @@
 
 	$effect(() => {
 		const view = resolveApplicationJobSpec(job, jobSpec);
-		if (!view.silentRederive) return;
+		if (!shouldPersistResolvedJobSpec(view, jobSpec)) return;
 		if (lastSilentHash === view.spec.sourceHash) return;
-		const announce = lastSilentHash !== null || Boolean(jobSpec);
+		const announce = view.silentRederive && (lastSilentHash !== null || Boolean(jobSpec));
 		lastSilentHash = view.spec.sourceHash;
 		saveExcerpt.cancel();
 		persist(view.spec, { silentUpdated: announce, deferSave: true });
