@@ -1,4 +1,4 @@
-import { fnv1aHex } from '$lib/ai/prompts/hash';
+import { fnv1aHex, fnv1aHexUtf16 } from '$lib/ai/prompts/hash';
 import {
 	normalizeApplicationJobSpec,
 	type ApplicationJobSpec,
@@ -28,6 +28,11 @@ export function jobSourceHash(rawText: string): string {
 	return fnv1aHex(rawText);
 }
 
+/** True when `stored` is the current UTF-8 hash or the pre-B1 UTF-16 hash. */
+export function jobSourceHashMatches(storedHash: string, rawText: string): boolean {
+	return storedHash === jobSourceHash(rawText) || storedHash === fnv1aHexUtf16(rawText);
+}
+
 export function deriveApplicationJobSpec(job: JobTarget): ApplicationJobSpec {
 	const derived = buildJobSpec(job);
 	return normalizeApplicationJobSpec({
@@ -44,7 +49,7 @@ export function isJobSpecStale(
 	rawText: string
 ): boolean {
 	if (!spec?.edited) return false;
-	return spec.sourceHash !== jobSourceHash(rawText);
+	return !jobSourceHashMatches(spec.sourceHash, rawText);
 }
 
 /**
@@ -59,9 +64,19 @@ export function resolveApplicationJobSpec(
 	if (!stored) {
 		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
 	}
-	if (stored.sourceHash !== hash) {
+	if (!jobSourceHashMatches(stored.sourceHash, job.rawText)) {
 		if (stored.edited) {
 			return { spec: normalizeApplicationJobSpec(stored), stale: true, silentRederive: false };
+		}
+		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
+	}
+	if (stored.sourceHash !== hash) {
+		if (stored.edited) {
+			return {
+				spec: normalizeApplicationJobSpec({ ...stored, sourceHash: hash }),
+				stale: false,
+				silentRederive: false
+			};
 		}
 		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
 	}

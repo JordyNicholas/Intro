@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fnv1aHex, hashPrompt, normalizePromptText } from './hash';
+import {
+	fnv1aHex,
+	fnv1aHexUtf16,
+	hashPrompt,
+	normalizePromptText,
+	PROMPT_HASH_FIELD_SEP
+} from './hash';
 
-const HEX = /^[0-9a-f]+$/;
+const HEX = /^[0-9a-f]{8}$/;
 
 describe('normalizePromptText', () => {
 	it('turns CRLF into LF', () => {
@@ -13,11 +19,24 @@ describe('normalizePromptText', () => {
 	});
 });
 
-describe('fnv1aHex', () => {
-	it('returns a lowercase hex string', () => {
-		const hex = fnv1aHex('intro');
-		expect(hex).toMatch(HEX);
-		expect(hex.length).toBeGreaterThan(0);
+describe('fnv1aHex (UTF-8, B1 / B4)', () => {
+	it('matches published FNV-1a 32-bit UTF-8 vectors', () => {
+		expect(fnv1aHex('')).toBe('811c9dc5');
+		expect(fnv1aHex('a')).toBe('e40c292c');
+		expect(fnv1aHex('foobar')).toBe('bf9cf968');
+	});
+
+	it('hashes pt-BR text with accents as UTF-8, not UTF-16', () => {
+		const pt = 'ação, experiência, requisitos da vaga';
+		expect(fnv1aHex(pt)).toMatch(HEX);
+		expect(fnv1aHex(pt)).not.toBe(fnv1aHexUtf16(pt));
+		expect(fnv1aHex(pt)).not.toBe(fnv1aHex('acao, experiencia, requisitos da vaga'));
+	});
+
+	it('hashes a 4-byte code point as UTF-8 bytes, not two UTF-16 units', () => {
+		const grin = '😀';
+		expect(fnv1aHex(grin)).toMatch(HEX);
+		expect(fnv1aHex(grin)).not.toBe(fnv1aHexUtf16(grin));
 	});
 });
 
@@ -49,5 +68,20 @@ describe('hashPrompt', () => {
 		const padded = hashPrompt('keep facts  \nno guesses\t', '{"a":1}');
 		expect(trimmed).toMatch(HEX);
 		expect(padded).toBe(trimmed);
+	});
+
+	it('B2: inserts a separator so concatenated fields cannot collide', () => {
+		expect(PROMPT_HASH_FIELD_SEP).toBe('\u001e');
+		expect(hashPrompt('ab', 'c')).not.toBe(hashPrompt('a', 'bc'));
+		expect(hashPrompt('x', '')).not.toBe(hashPrompt('', 'x'));
+		expect(hashPrompt('sys', 'user')).not.toBe(fnv1aHex('sysuser'));
+	});
+
+	it('B3: one extra character on either field changes the hash', () => {
+		const base = hashPrompt('Return JSON only.', '{"lang":"pt"}');
+		expect(hashPrompt('Return JSON only.!', '{"lang":"pt"}')).not.toBe(base);
+		expect(hashPrompt('Return JSON only.', '{"lang":"pt"}!')).not.toBe(base);
+		expect(hashPrompt('', '')).not.toBe(hashPrompt('a', ''));
+		expect(hashPrompt('', '')).not.toBe(hashPrompt('', 'a'));
 	});
 });

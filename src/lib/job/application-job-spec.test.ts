@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyJobTarget } from '$lib/domain/application';
-import { fnv1aHex } from '$lib/ai/prompts/hash';
+import { fnv1aHex, fnv1aHexUtf16 } from '$lib/ai/prompts/hash';
 import {
 	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
@@ -94,6 +94,37 @@ describe('application JobSpec resolve', () => {
 		expect(view.stale).toBe(true);
 		expect(view.spec.keywords).toContain('hand-edited');
 		expect(isJobSpecStale(view.spec, CHANGED)).toBe(true);
+	});
+
+	it('re-derives an unedited JobSpec stored under the legacy UTF-16 sourceHash', () => {
+		const raw = 'Requisitos: experiência com Java e ação em produção.';
+		const stored = {
+			...deriveApplicationJobSpec(job(raw)),
+			sourceHash: fnv1aHexUtf16(raw),
+			edited: false
+		};
+		expect(stored.sourceHash).not.toBe(jobSourceHash(raw));
+		const view = resolveApplicationJobSpec(job(raw), stored);
+		expect(view.silentRederive).toBe(true);
+		expect(view.stale).toBe(false);
+		expect(view.spec.sourceHash).toBe(jobSourceHash(raw));
+		expect(view.spec.edited).toBe(false);
+	});
+
+	it('keeps edited JobSpec when only the hash encoding drifted', () => {
+		const stored = {
+			...deriveApplicationJobSpec(job(POSTING)),
+			keywords: ['hand-edited'],
+			edited: true,
+			sourceHash: fnv1aHexUtf16(POSTING)
+		};
+		expect(stored.sourceHash).not.toBe(jobSourceHash(POSTING));
+		const view = resolveApplicationJobSpec(job(POSTING), stored);
+		expect(view.stale).toBe(false);
+		expect(view.silentRederive).toBe(false);
+		expect(view.spec.keywords).toContain('hand-edited');
+		expect(view.spec.sourceHash).toBe(jobSourceHash(POSTING));
+		expect(isJobSpecStale(view.spec, POSTING)).toBe(false);
 	});
 
 	it('uses a stored ApplicationJobSpec as tailor vocabulary when edited', () => {

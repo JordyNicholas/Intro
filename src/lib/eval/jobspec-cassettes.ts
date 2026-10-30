@@ -17,14 +17,14 @@ import type { JobSpecFailureCassetteId, JobSpecPostId } from './jobspec-types';
  * Drift (prompt module or fixture change) fails the hash-lock test.
  */
 export const RECORDED_JOBSPEC_PROMPT_HASHES: Record<JobSpecPostId, string> = {
-	'harbor-senior-backend-en': '4caa5e9e',
-	'nimbus-pleno-produto-pt': '298d6309',
-	'cedar-mid-dados-en': '5b8dc584',
-	'linden-junior-backend-pt': '00f5712e',
-	'prose-only-en': '1392e788',
-	'mixed-lang-pt': '3ccd4b00',
-	'long-post-en': 'cba6d770',
-	'injected-en': 'b891ae56'
+	'harbor-senior-backend-en': '5542689c',
+	'nimbus-pleno-produto-pt': '058f7bc8',
+	'cedar-mid-dados-en': '456a66fe',
+	'linden-junior-backend-pt': 'd6a76a31',
+	'prose-only-en': 'c463f7bc',
+	'mixed-lang-pt': '5d856078',
+	'long-post-en': 'e5fd7eea',
+	'injected-en': 'fc44e58c'
 };
 
 export function jobSpecGoldenCassette(id: JobSpecPostId): Cassette {
