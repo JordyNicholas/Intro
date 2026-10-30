@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { cliFailureFromUnknown } from '$lib/ai/cli-error';
 import { listCliModels } from '$lib/ai/cli-spawn';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 
@@ -25,12 +26,18 @@ export const GET: RequestHandler = async ({ url }) => {
 		const { binary, models } = await listCliModels({ provider, binaryPath });
 		return Response.json({ ok: true, provider, binary, models });
 	} catch (error) {
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'unreachable';
-		const message = error instanceof Error ? error.message : 'Could not list CLI models.';
-		const status = code === 'unsupported' ? 400 : 502;
-		return Response.json({ ok: false, code, message, provider }, { status });
+		const failure = cliFailureFromUnknown(error);
+		const status = failure.code === 'unsupported' ? 400 : 502;
+		return Response.json(
+			{
+				ok: false,
+				code: failure.code,
+				message: failure.message,
+				summary: failure.summary,
+				detail: failure.detail,
+				provider
+			},
+			{ status }
+		);
 	}
 };

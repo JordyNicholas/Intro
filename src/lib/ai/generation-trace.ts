@@ -6,6 +6,7 @@ export type GenerationErrorCode =
 	| 'unauthorized'
 	| 'model_not_found'
 	| 'unreachable'
+	| 'cli_workspace_trust'
 	| 'invalid_json'
 	| 'schema_invalid'
 	| 'aborted'
@@ -28,6 +29,7 @@ const GENERATION_ERROR_CODES: readonly GenerationErrorCode[] = [
 	'unauthorized',
 	'model_not_found',
 	'unreachable',
+	'cli_workspace_trust',
 	'invalid_json',
 	'schema_invalid',
 	'aborted',

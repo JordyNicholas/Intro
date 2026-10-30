@@ -32,8 +32,9 @@ export function buildCliArgs(
 		case 'cursor-cli': {
 			// Print mode + ask mode: no file edits. Prefer json envelope so we can
 			// read `.result` reliably (text mode often returns prose without JSON).
-			// See https://cursor.com/docs/cli/reference/output-format
-			const args = ['-p', '--output-format', 'json', '--mode', 'ask'];
+			// `--trust` is the documented headless flag that skips the workspace
+			// trust prompt (https://cursor.com/docs/cli/reference/parameters).
+			const args = ['-p', '--trust', '--output-format', 'json', '--mode', 'ask'];
 			if (trimmedModel) args.push('--model', trimmedModel);
 			args.push(prompt);
 			return args;
@@ -98,7 +99,7 @@ export function unwrapCliStdout(provider: string, stdout: string): string {
 /** Args to list models for a CLI provider (when supported). */
 export function buildListModelsArgs(provider: string): string[] | null {
 	if (provider === 'cursor-cli') {
-		return ['--list-models'];
+		return ['--trust', '--list-models'];
 	}
 	return null;
 }

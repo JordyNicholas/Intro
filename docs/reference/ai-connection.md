@@ -97,18 +97,26 @@ No connect fields. Studio works; LLM path is off. Generate uses the deterministi
 
 ```ts
 type ConnectionTestResult =
-	{ ok: true; latencyMs: number; model: string } | { ok: false; code: string; message: string };
+	| { ok: true; latencyMs: number; model: string }
+	| {
+			ok: false;
+			code: string;
+			message: string;
+			summary?: { en: string; pt: string };
+			detail?: string;
+	  };
 ```
 
-| `code` (examples)  | Meaning                                 |
-| ------------------ | --------------------------------------- |
-| `unreachable`      | Endpoint / daemon / binary missing      |
-| `unauthorized`     | Bad API key                             |
-| `model_not_found`  | Model id unknown                        |
-| `invalid_json`     | Request body was not JSON (routes only) |
-| `schema_invalid`   | Model returned non-JSON / failed schema |
-| `timeout`          | Exceeded timeout                        |
-| `external_blocked` | CLI needs `allowExternal`               |
+| `code` (examples)     | Meaning                                     |
+| --------------------- | ------------------------------------------- |
+| `unreachable`         | Endpoint / daemon / binary missing (ENOENT) |
+| `cli_workspace_trust` | Cursor CLI workspace-trust prompt           |
+| `unauthorized`        | Bad API key                                 |
+| `model_not_found`     | Model id unknown                            |
+| `invalid_json`        | Request body was not JSON (routes only)     |
+| `schema_invalid`      | Model returned non-JSON / failed schema     |
+| `timeout`             | Exceeded timeout                            |
+| `external_blocked`    | CLI needs `allowExternal`                   |
 
 Confirm is **disabled** until `ok: true` (except Manual only).
 

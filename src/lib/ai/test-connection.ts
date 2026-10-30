@@ -1,4 +1,5 @@
 import type { AiConnection, ConnectionTestResult } from '$lib/domain/ai-connection';
+import { cliFailureFromUnknown } from './cli-error';
 import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 import { listOllamaModels, ollamaModelAvailable } from './ollama';
@@ -102,12 +103,14 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 				};
 			}
 		} catch (error) {
-			const code =
-				error && typeof error === 'object' && 'code' in error
-					? String((error as { code: string }).code)
-					: 'unreachable';
-			const message = error instanceof Error ? error.message : 'Ollama not reachable.';
-			return { ok: false, code, message };
+			const failure = cliFailureFromUnknown(error);
+			return {
+				ok: false,
+				code: failure.code,
+				message: failure.message,
+				summary: failure.summary,
+				detail: failure.detail
+			};
 		}
 	}
 
@@ -145,20 +148,17 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 			model: connection.model || connection.provider
 		};
 	} catch (error) {
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'unreachable';
-		const message = error instanceof Error ? error.message : 'Connection test failed.';
+		const failure = cliFailureFromUnknown(error);
 		const raw =
 			error && typeof error === 'object' && 'rawText' in error
 				? String((error as { rawText?: string }).rawText ?? '')
 				: '';
 		return {
 			ok: false,
-			code,
-			message,
-			detail: raw.trim() ? formatTestDetail(raw) : undefined
+			code: failure.code,
+			message: failure.message,
+			summary: failure.summary,
+			detail: failure.detail ?? (raw.trim() ? formatTestDetail(raw) : undefined)
 		};
 	}
 }

@@ -149,13 +149,14 @@ Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Ru
 
 ## Failure codes (CLI-specific)
 
-| `code`             | Typical cause                                      | What to do                                                         |
-| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
-| `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external                                  |
-| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal |
-| `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                                          |
-| `invalid_json`     | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model  |
-| `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id                         |
+| `code`                | Typical cause                                      | What to do                                                         |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `external_blocked`    | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external                                  |
+| `unreachable`         | Binary missing (ENOENT only) or other CLI failure  | Fix PATH, set **Binary path**, `agent login`, retest in a terminal |
+| `cli_workspace_trust` | Cursor CLI asked to trust the folder               | Update CLI (`--trust` is documented) or accept trust in a terminal |
+| `timeout`             | Slow first run or overloaded account               | Retry; try a faster model                                          |
+| `invalid_json`        | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model  |
+| `model_not_found`     | Id not on your plan                                | `agent --list-models` and pick a listed id                         |
 
 ---
 

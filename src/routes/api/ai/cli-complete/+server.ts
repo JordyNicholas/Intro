@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { cliFailureFromUnknown } from '$lib/ai/cli-error';
 import { invokeCliComplete } from '$lib/ai/cli-spawn';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 
@@ -54,11 +55,16 @@ export const POST: RequestHandler = async ({ request }) => {
 		});
 		return Response.json({ ok: true, text });
 	} catch (error) {
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'unreachable';
-		const message = error instanceof Error ? error.message : 'CLI failed.';
-		return Response.json({ ok: false, code, message }, { status: 422 });
+		const failure = cliFailureFromUnknown(error);
+		return Response.json(
+			{
+				ok: false,
+				code: failure.code,
+				message: failure.message,
+				summary: failure.summary,
+				detail: failure.detail
+			},
+			{ status: 422 }
+		);
 	}
 };
