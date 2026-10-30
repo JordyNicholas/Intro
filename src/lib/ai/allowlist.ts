@@ -2,6 +2,7 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 import { tokenizeJobText } from '$lib/job/job-spec';
+import { historySupports, type HistoryEntry } from '$lib/cv/tailor-schema';
 import { foldToken } from '$lib/text/fold';
 
 function clean(s: string | undefined): string {
@@ -82,11 +83,79 @@ export function vocabAllowlistFromJobSpec(spec: JobSpec): string[] {
 	return out;
 }
 
+/**
+ * JobSpec skills that letters must ground in candidate history.
+ * Tokens that only repeat the vacancy title/company are identity, not a skill,
+ * unless they also appear in mustHave (Kubernetes in "Kubernetes Engineer").
+ */
+export function skillVocabFromJobSpec(spec: JobSpec, vacancyTerms: string[] = []): string[] {
+	const identity = new Set(vacancyTerms.flatMap((term) => groundingTokens(term)));
+	const mustHaveKeys = new Set(spec.mustHave.map((item) => foldLower(item.trim())).filter(Boolean));
+	const mustHaveTokens = new Set(spec.mustHave.flatMap((item) => groundingTokens(item)));
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const item of [...spec.mustHave, ...spec.keywords]) {
+		const trimmed = item.trim();
+		const key = foldLower(trimmed);
+		if (!key || seen.has(key)) continue;
+		const tokens = groundingTokens(trimmed);
+		if (!tokens.length) continue;
+		const identityOnly =
+			tokens.every((token) => identity.has(token)) &&
+			!mustHaveKeys.has(key) &&
+			!tokens.some((token) => mustHaveTokens.has(token));
+		if (identityOnly) continue;
+		seen.add(key);
+		out.push(trimmed);
+	}
+	return out;
+}
+
 function significantTokens(text: string): string[] {
 	return foldLower(text)
 		.replace(/[^a-z0-9+#.]+/g, ' ')
 		.split(/\s+/)
 		.filter((t) => t.length >= 4);
+}
+
+/** Whole tokens — same rule as #101: 'SQL' must not match 'PostgreSQL'. */
+function groundingTokens(text: string): string[] {
+	return foldLower(text)
+		.replace(/[^a-z0-9+#.]+/g, ' ')
+		.split(/\s+/)
+		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
+		.filter((token) => token.length >= 2);
+}
+
+function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
+	if (!needles.length || needles.length > haystack.length) return false;
+	return tokenStarts(haystack, needles).length > 0;
+}
+
+function tokenStarts(haystack: readonly string[], needles: readonly string[]): number[] {
+	if (!needles.length || needles.length > haystack.length) return [];
+	const starts: number[] = [];
+	for (let i = 0; i <= haystack.length - needles.length; i++) {
+		if (needles.every((token, offset) => haystack[i + offset] === token)) starts.push(i);
+	}
+	return starts;
+}
+
+/** Vocab that only appears inside the vacancy title/company span is naming the role, not a skill claim. */
+function coveredByVacancyNaming(
+	haystack: readonly string[],
+	needles: readonly string[],
+	vacancyTerms: string[]
+): boolean {
+	const starts = tokenStarts(haystack, needles);
+	if (!starts.length) return true;
+	const spans = vacancyTerms.flatMap((term) => {
+		const tokens = groundingTokens(term);
+		return tokenStarts(haystack, tokens).map((start) => [start, start + tokens.length] as const);
+	});
+	return starts.every((start) =>
+		spans.some(([from, to]) => start >= from && start + needles.length <= to)
+	);
 }
 
 function countPhraseHits(text: string, phrases: string[]): number {
@@ -226,28 +295,72 @@ function hasInventedClaims(text: string, claims: string[]): boolean {
 }
 
 function termCoveredBy(term: string, phrases: string[]): boolean {
-	const t = foldLower(term);
-	if (t.length < 4) return false;
-	return phrases.some((phrase) => {
-		const p = foldLower(phrase);
-		return p.includes(t) || t.includes(p);
-	});
+	const needles = groundingTokens(term);
+	if (!needles.length) return false;
+	return phrases.some((phrase) => hasConsecutiveTokens(groundingTokens(phrase), needles));
 }
 
-/** JobSpec skills in the text that are not in candidate history or the vacancy identity. */
+/** JobSpec skills in the text that are not whole tokens in candidate history. */
 function hasUnsupportedJobSpecTerms(
 	text: string,
-	factClaims: string[],
+	historyPhrases: string[],
 	vocab: string[],
 	vacancyTerms: string[]
 ): boolean {
-	const folded = foldLower(text);
+	const haystack = groundingTokens(text);
 	for (const term of vocab) {
-		const t = term.trim();
-		if (t.length < 4) continue;
-		if (!folded.includes(foldLower(t))) continue;
-		if (termCoveredBy(t, factClaims) || termCoveredBy(t, vacancyTerms)) continue;
+		const needles = groundingTokens(term);
+		if (!needles.length) continue;
+		if (!hasConsecutiveTokens(haystack, needles)) continue;
+		if (termCoveredBy(term, historyPhrases)) continue;
+		if (coveredByVacancyNaming(haystack, needles, vacancyTerms)) continue;
 		return true;
+	}
+	return false;
+}
+
+function vacancyOwns(phrase: string, vacancyTerms: string[]): boolean {
+	const needles = groundingTokens(phrase);
+	if (!needles.length) return false;
+	return vacancyTerms.some((term) => {
+		const tokens = groundingTokens(term);
+		return hasConsecutiveTokens(tokens, needles) || hasConsecutiveTokens(needles, tokens);
+	});
+}
+
+function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
+	const out: Array<{ title: string; org: string }> = [];
+	const roleAt =
+		/\b(?:the\s+)?([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)(?:\s+(?:role|position|vaga))?\s+(?:at|@|junto à|junto a)\s+/g;
+	let m: RegExpExecArray | null;
+	while ((m = roleAt.exec(text))) {
+		const title = m[1]?.trim() ?? '';
+		const org = takeCapitalizedRun(text, m.index + m[0].length).replace(/[.,;:]+$/u, '');
+		if (title && org) out.push({ title, org });
+	}
+	for (const line of text.split(/[\n.;]+/)) {
+		if (!line.includes('·')) continue;
+		const parts = line
+			.split('·')
+			.map((part) => part.trim())
+			.filter(Boolean);
+		if (parts.length === 2 && parts[0] && parts[1]) {
+			out.push({ title: parts[0], org: parts[1] });
+		}
+	}
+	return out;
+}
+
+/** #104: title + company in one phrase must share a history sourceRef. Vacancy identity is exempt. */
+function letterViolatesSameEntry(
+	text: string,
+	history: HistoryEntry[] | undefined,
+	vacancyTerms: string[]
+): boolean {
+	if (!history?.length) return false;
+	for (const { title, org } of roleAtOrgSpans(text)) {
+		if (vacancyOwns(title, vacancyTerms) && vacancyOwns(org, vacancyTerms)) continue;
+		if (!historySupports(`${title} · ${org}`, history)) return true;
 	}
 	return false;
 }
@@ -257,21 +370,26 @@ function hasUnsupportedJobSpecTerms(
  * JD wording may appear when employers/dates/metrics stay on the claim allowlist.
  * `factClaims` is candidate history; JobSpec vocab never supports a letter fact.
  * `vacancyTerms` (job title / company / location) may appear in a letter opening.
+ * `historyPhrases` is profile history only — job title and company facts never license a skill.
+ * `history` applies the #104 same-entry rule to title + company phrases.
  */
 export function textLooksGrounded(
 	text: string,
 	claims: string[],
 	vocab: string[] = [],
 	factClaims: string[] = claims,
-	vacancyTerms: string[] = []
+	vacancyTerms: string[] = [],
+	historyPhrases: string[] = factClaims,
+	history?: HistoryEntry[]
 ): boolean {
 	if (!claims.length && !vocab.length) return true;
 	if (hasInventedClaims(text, claims)) return false;
+	if (letterViolatesSameEntry(text, history, vacancyTerms)) return false;
 
 	const letterRule = vacancyTerms.length > 0 || factClaims !== claims;
 	const factHits = countPhraseHits(text, letterRule ? factClaims : claims);
 	const vocabHits = countPhraseHits(text, vocab);
-	if (hasUnsupportedJobSpecTerms(text, factClaims, vocab, vacancyTerms)) {
+	if (hasUnsupportedJobSpecTerms(text, historyPhrases, vocab, vacancyTerms)) {
 		if (letterRule || factHits === 0) return false;
 	}
 
@@ -340,12 +458,17 @@ export function keepDraftParagraphsWhenUngrounded(
 	claims: string[],
 	vocab: string[],
 	factClaims: string[] = claims,
-	vacancyTerms: string[] = []
+	vacancyTerms: string[] = [],
+	historyPhrases: string[] = factClaims,
+	history?: HistoryEntry[]
 ): GroundedParagraph[] {
 	const out: GroundedParagraph[] = [];
 	for (let i = 0; i < llm.length; i++) {
 		const candidate = llm[i];
-		if (candidate && textLooksGrounded(candidate, claims, vocab, factClaims, vacancyTerms)) {
+		if (
+			candidate &&
+			textLooksGrounded(candidate, claims, vocab, factClaims, vacancyTerms, historyPhrases, history)
+		) {
 			out.push({ text: candidate, source: 'llm' });
 			continue;
 		}

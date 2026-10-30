@@ -4,12 +4,14 @@ import {
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
 	keepDraftSectionsWhenUngrounded,
+	skillVocabFromJobSpec,
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
 } from './allowlist';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { buildJobSpec } from '$lib/job/job-spec';
+import { candidateHistory } from '$lib/cv/tailor-schema';
 
 const job: JobTarget = {
 	source: 'paste',
@@ -44,6 +46,27 @@ Nice to have:
 	jobTitle: 'Backend Engineer',
 	location: 'Remote',
 	keywords: ['com', 'ncia']
+};
+
+const harborJob: JobTarget = {
+	source: 'paste',
+	rawText: `
+Backend Engineer
+Harbor Systems — Remote
+
+Harbor Systems builds operator APIs that stay up.
+
+Requirements:
+- Java
+- Spring Boot
+- Kubernetes
+- Kafka
+- SQL
+`.trim(),
+	companyName: 'Harbor Systems',
+	jobTitle: 'Backend Engineer',
+	location: 'Remote',
+	keywords: []
 };
 
 describe('allowlistFromProfileJobFacts', () => {
@@ -106,6 +129,27 @@ describe('vocabAllowlistFromJobSpec', () => {
 		expect(blob).toMatch(/kafka|kubernetes/);
 		expect(vocab).not.toContain('com');
 		expect(vocab).not.toContain('ncia');
+	});
+});
+
+describe('skillVocabFromJobSpec', () => {
+	it('drops keywords that only repeat the vacancy title or company', () => {
+		const vacancyTerms = ['Backend Engineer', 'Harbor Systems', 'Remote'];
+		const vocab = skillVocabFromJobSpec(buildJobSpec(harborJob), vacancyTerms);
+		const blob = vocab.join(' ').toLowerCase();
+		expect(blob).not.toMatch(/\bsystems\b/);
+		expect(blob).not.toMatch(/\bharbor\b/);
+		expect(blob).toMatch(/kubernetes/);
+		expect(blob).toMatch(/java|kafka|sql/);
+	});
+
+	it('keeps a mustHave skill even when the vacancy title contains it', () => {
+		const kubeJob: JobTarget = { ...springJob, jobTitle: 'Kubernetes Engineer' };
+		const vocab = skillVocabFromJobSpec(buildJobSpec(kubeJob), [
+			'Kubernetes Engineer',
+			'Northwind Labs'
+		]);
+		expect(vocab.join(' ')).toMatch(/kubernetes/i);
 	});
 });
 
@@ -200,6 +244,117 @@ describe('textLooksGrounded', () => {
 				vocab,
 				profileClaims,
 				['Backend Engineer', 'Northwind Labs']
+			)
+		).toBe(true);
+	});
+
+	it('does not treat a short skill letter as covering Kubernetes', () => {
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const leak =
+			'I am a certified Kubernetes administrator running Kafka clusters for this Backend Engineer role.';
+		expect(
+			textLooksGrounded(
+				leak,
+				['C', 'R', 'Backend Engineer', 'kafka'],
+				vocab,
+				['C', 'R'],
+				['Backend Engineer', 'Northwind Labs'],
+				['C', 'R']
+			)
+		).toBe(false);
+	});
+
+	it('does not treat SQL as covered by PostgreSQL', () => {
+		const vocab = ['SQL', 'Java'];
+		expect(
+			textLooksGrounded(
+				'I led SQL and Java work for this Backend Engineer role.',
+				['PostgreSQL', 'JavaScript', 'Backend Engineer'],
+				vocab,
+				['PostgreSQL', 'JavaScript'],
+				['Backend Engineer'],
+				['PostgreSQL', 'JavaScript']
+			)
+		).toBe(false);
+	});
+
+	it('does not let a vacancy title that contains the skill license it', () => {
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const mixed =
+			'I am a certified Kubernetes administrator applying for this Kubernetes Engineer role at Northwind Labs.';
+		expect(
+			textLooksGrounded(
+				mixed,
+				['Acme Cloud', 'Platform Engineer', 'Kubernetes Engineer', 'Northwind Labs'],
+				vocab,
+				['Acme Cloud', 'Platform Engineer'],
+				['Kubernetes Engineer', 'Northwind Labs'],
+				['Acme Cloud', 'Platform Engineer']
+			)
+		).toBe(false);
+	});
+
+	it('does not let an approved company fact that contains the skill license it', () => {
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const mixed =
+			'I am a certified Kubernetes administrator after reading that Northwind Labs runs Kubernetes.';
+		const companyFact = 'Northwind Labs runs Kubernetes clusters for operators.';
+		expect(
+			textLooksGrounded(
+				mixed,
+				['Acme Cloud', companyFact, 'Backend Engineer'],
+				vocab,
+				['Acme Cloud', companyFact],
+				['Backend Engineer', 'Northwind Labs'],
+				['Acme Cloud']
+			)
+		).toBe(false);
+	});
+
+	it('does not treat a company-name keyword as an unsupported skill', () => {
+		const vacancyTerms = ['Backend Engineer', 'Harbor Systems', 'Remote'];
+		const history = ['Acme Cloud', 'TypeScript', 'billing API', 'SWE'];
+		expect(
+			textLooksGrounded(
+				'At Acme Cloud I ship TypeScript systems on the billing API for Backend Engineer roles.',
+				history,
+				skillVocabFromJobSpec(buildJobSpec(harborJob), vacancyTerms),
+				history,
+				vacancyTerms,
+				history
+			)
+		).toBe(true);
+	});
+
+	it('rejects a title and company taken from different history entries', () => {
+		const profile = emptyProfile({
+			experience: [
+				{ id: 'e1', title: 'Platform Engineer', company: 'Acme Cloud', bullets: [] },
+				{ id: 'e2', title: 'Software Engineer', company: 'Contoso Health', bullets: [] }
+			]
+		});
+		const history = candidateHistory(profile);
+		const claims = ['Platform Engineer', 'Acme Cloud', 'Software Engineer', 'Contoso Health'];
+		expect(
+			textLooksGrounded(
+				'I was Software Engineer at Acme Cloud building internal tools.',
+				claims,
+				[],
+				claims,
+				['Backend Engineer', 'Northwind Labs'],
+				claims,
+				history
+			)
+		).toBe(false);
+		expect(
+			textLooksGrounded(
+				'I was Platform Engineer at Acme Cloud building internal tools.',
+				claims,
+				[],
+				claims,
+				['Backend Engineer', 'Northwind Labs'],
+				claims,
+				history
 			)
 		).toBe(true);
 	});
