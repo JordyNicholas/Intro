@@ -15,30 +15,25 @@ describe('cli-invoke', () => {
 		expect(defaultBinaryFor('claude-code')).toBe('claude');
 	});
 
-	it('builds Cursor print-mode args with ask mode and json output', () => {
-		expect(buildCliArgs('cursor-cli', 'auto', 'Return {"ok":true}')).toEqual([
+	it('builds Cursor print-mode args with ask mode and json output, prompt not on argv', () => {
+		expect(buildCliArgs('cursor-cli', 'auto')).toEqual([
 			'-p',
 			'--output-format',
 			'json',
 			'--mode',
 			'ask',
 			'--model',
-			'auto',
-			'Return {"ok":true}'
+			'auto'
 		]);
 	});
 
-	it('builds Gemini -m / -p args', () => {
-		expect(buildCliArgs('gemini-cli', 'gemini-2.5-flash', 'hi')).toEqual([
-			'-m',
-			'gemini-2.5-flash',
-			'-p',
-			'hi'
-		]);
+	it('builds Gemini -m args without a prompt token', () => {
+		expect(buildCliArgs('gemini-cli', 'gemini-2.5-flash')).toEqual(['-m', 'gemini-2.5-flash']);
+		expect(buildCliArgs('gemini-cli', undefined)).toEqual([]);
 	});
 
-	it('builds Claude -p args', () => {
-		expect(buildCliArgs('claude-code', 'sonnet', 'hi')).toEqual(['-p', '--model', 'sonnet', 'hi']);
+	it('builds Claude -p args without a prompt token', () => {
+		expect(buildCliArgs('claude-code', 'sonnet')).toEqual(['-p', '--model', 'sonnet']);
 	});
 
 	it('lists models only for Cursor CLI', () => {

@@ -12,21 +12,28 @@ import { buildSpawnTarget, enrichCliEnv } from './cli-resolve';
 
 export type RunCliResult = { binary: string; stdout: string; stderr: string };
 
+export type RunCliProcessOptions = {
+	stdin?: string;
+};
+
 /**
  * Spawn a CLI binary with args. Rejects with `{ code }` on timeout / missing binary / non-zero exit.
  * On Windows, resolves PATH (including common Cursor install dirs) and runs `.cmd` shims via cmd.exe.
+ * Prompt text is written to stdin (utf8), never placed on argv.
  */
 export function runCliProcess(
 	binary: string,
 	args: string[],
 	timeoutMs: number,
-	env: NodeJS.ProcessEnv = process.env
+	env: NodeJS.ProcessEnv = process.env,
+	options: RunCliProcessOptions = {}
 ): Promise<RunCliResult> {
 	return new Promise((resolve, reject) => {
 		const enriched = enrichCliEnv(env);
 		const target = buildSpawnTarget(binary, args, enriched);
+		const hasStdin = options.stdin != null;
 		const child = spawn(target.command, target.args, {
-			stdio: ['ignore', 'pipe', 'pipe'],
+			stdio: [hasStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
 			shell: target.shell,
 			windowsHide: true,
 			windowsVerbatimArguments: target.windowsVerbatimArguments,
@@ -37,19 +44,25 @@ export function runCliProcess(
 				FORCE_COLOR: '0'
 			}
 		});
-		let stdout = '';
-		let stderr = '';
+		let stdout = Buffer.alloc(0);
+		let stderr = Buffer.alloc(0);
 		const timer = setTimeout(() => {
 			child.kill('SIGKILL');
 			reject(Object.assign(new Error(`CLI timed out after ${timeoutMs}ms.`), { code: 'timeout' }));
 		}, timeoutMs);
 
 		child.stdout.on('data', (chunk: Buffer) => {
-			stdout += chunk.toString('utf8');
+			stdout = Buffer.concat([stdout, chunk]);
 		});
 		child.stderr.on('data', (chunk: Buffer) => {
-			stderr += chunk.toString('utf8');
+			stderr = Buffer.concat([stderr, chunk]);
 		});
+		if (hasStdin) {
+			child.stdin?.on('error', () => {
+				// EPIPE if the CLI exits before consuming stdin.
+			});
+			child.stdin?.end(options.stdin, 'utf8');
+		}
 		child.on('error', (err) => {
 			clearTimeout(timer);
 			reject(
@@ -62,13 +75,14 @@ export function runCliProcess(
 			clearTimeout(timer);
 			if (code !== 0) {
 				reject(
-					Object.assign(new Error(stderr.slice(0, 300) || `CLI exited with code ${code}`), {
-						code: 'unreachable'
-					})
+					Object.assign(
+						new Error(stderr.toString('utf8').slice(0, 300) || `CLI exited with code ${code}`),
+						{ code: 'unreachable' }
+					)
 				);
 				return;
 			}
-			resolve({ binary, stdout, stderr });
+			resolve({ binary, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8') });
 		});
 	});
 }
@@ -108,12 +122,14 @@ export async function invokeCliComplete(input: {
 	timeoutMs?: number;
 }): Promise<string> {
 	const timeoutMs = input.timeoutMs ?? 60_000;
-	const args = buildCliArgs(input.provider, input.model, input.prompt);
+	const args = buildCliArgs(input.provider, input.model);
 	const candidates = candidateBinaries(input.provider, input.binaryPath);
 	const errors: unknown[] = [];
 	for (const binary of candidates) {
 		try {
-			const result = await runCliProcess(binary, args, timeoutMs);
+			const result = await runCliProcess(binary, args, timeoutMs, process.env, {
+				stdin: input.prompt
+			});
 			return unwrapCliStdout(input.provider, result.stdout);
 		} catch (error) {
 			errors.push(error);

@@ -61,13 +61,13 @@ Gemini CLI may stay local depending on how you configured it; still tick allow-e
 
 ### 6. How Intro invokes the CLI
 
-Intro builds a prompt that asks for **JSON only** matching a small schema, then spawns the binary non-interactively:
+Intro builds a prompt that asks for **JSON only** matching a small schema, then spawns the binary non-interactively. The prompt is written to **stdin** (not argv), so quotes, newlines, and non-ASCII survive Windows `cmd.exe` quoting:
 
-| Provider    | Shape (simplified)                                                 |
-| ----------- | ------------------------------------------------------------------ |
-| Cursor      | `agent -p --output-format json --mode ask [--model id] "<prompt>"` |
-| Gemini CLI  | `gemini [-m id] -p "<prompt>"`                                     |
-| Claude Code | `claude -p [--model id] "<prompt>"`                                |
+| Provider    | Shape (simplified)                                              |
+| ----------- | --------------------------------------------------------------- |
+| Cursor      | `agent -p --output-format json --mode ask [--model id]` + stdin |
+| Gemini CLI  | `gemini [-m id]` + stdin                                        |
+| Claude Code | `claude -p [--model id]` + stdin                                |
 
 Adapters: `src/lib/ai/cli-invoke.ts`, `cli-spawn.ts`, `cli-provider.ts`. Wizard **Test** / generate call `invokeCliComplete` in-process; `POST /api/ai/cli-complete` remains for direct HTTP use.
 

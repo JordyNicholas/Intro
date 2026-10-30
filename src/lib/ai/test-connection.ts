@@ -4,6 +4,7 @@ import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
+
 /** Ping-only: strip fences/prose and accept unquoted keys / single quotes for {ok:true}. */
 export function parseConnectionPing(text: string): unknown {
 	const trimmed = text.trim();
@@ -54,7 +55,7 @@ export function formatTestDetail(value: unknown, max = DETAIL_MAX): string {
 	return `${trimmed.slice(0, max)}…`;
 }
 
-/** Accept common ping shapes (`true`, `"true"`, `1`) after JSON parse. */
+/** Ping succeeds only on boolean `ok === true` — not `"true"` or `1`. */
 export function isConnectionPingOk(value: unknown): boolean {
 	if (!value || typeof value !== 'object') return false;
 	const record = value as Record<string, unknown>;
@@ -62,8 +63,7 @@ export function isConnectionPingOk(value: unknown): boolean {
 	if ('result' in record && (record.type === 'result' || typeof record.is_error === 'boolean')) {
 		return false;
 	}
-	const ok = record.ok;
-	return ok === true || ok === 'true' || ok === 1;
+	return record.ok === true;
 }
 
 /**
@@ -175,11 +175,16 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 			model: connection.model || connection.provider
 		};
 	} catch (error) {
+		const code =
+			error && typeof error === 'object' && 'code' in error
+				? String((error as { code: string }).code)
+				: 'unreachable';
 		const raw =
 			error && typeof error === 'object' && 'rawText' in error
 				? String((error as { rawText?: string }).rawText ?? '')
 				: '';
-		if (raw.trim()) {
+		// Recover only a schema_invalid ping body. Spawn/argv/CLI failures stay visible.
+		if ((code === 'schema_invalid' || code === 'invalid_json') && raw.trim()) {
 			try {
 				const recovered = coercePingPayload(parseConnectionPing(raw));
 				if (isConnectionPingOk(recovered)) {
@@ -193,10 +198,6 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 				// Fall through to the original provider error.
 			}
 		}
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'unreachable';
 		const message = error instanceof Error ? error.message : 'Connection test failed.';
 		return {
 			ok: false,
