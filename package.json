@@ -6,7 +6,7 @@
 	"scripts": {
 		"dev": "vite dev --host 0.0.0.0 --port 4317",
 		"build": "vite build",
-		"build:desktop": "INTRO_DESKTOP_BUILD=1 INTRO_DESKTOP=1 vite build",
+		"build:desktop": "bun ./scripts/desktop-env.mjs build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -23,7 +23,7 @@
 		"test:e2e:visual:sheet": "bun ./scripts/harness-contact-sheet.mjs",
 		"bump-version": "bun ./scripts/bump-version.mjs",
 		"gen:m3-tokens": "bun ./scripts/gen-m3-tokens.mjs",
-		"desktop:dev": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
+		"desktop:dev": "bun ./scripts/desktop-env.mjs",
 		"studio:serve": "bun ./scripts/studio-serve.mjs",
 		"package:studio-resources": "bun ./scripts/package-studio-resources.mjs",
 		"fetch:bun-sidecar": "bun ./scripts/fetch-bun-sidecar.mjs",

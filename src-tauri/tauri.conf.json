@@ -4,7 +4,7 @@
 	"version": "0.0.1",
 	"identifier": "app.intro.desktop",
 	"build": {
-		"beforeDevCommand": "INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev",
+		"beforeDevCommand": "bun run desktop:dev",
 		"devUrl": "http://127.0.0.1:4317",
 		"beforeBuildCommand": "bun run build:desktop && bun run package:studio-resources",
 		"frontendDist": "./desktop-ui"
