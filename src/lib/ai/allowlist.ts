@@ -2,7 +2,7 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 import { tokenizeJobText } from '$lib/job/job-spec';
-import { historySupports, type HistoryEntry } from '$lib/cv/tailor-schema';
+import type { HistoryEntry } from '$lib/cv/tailor-schema';
 import { foldToken } from '$lib/text/fold';
 
 function clean(s: string | undefined): string {
@@ -118,13 +118,46 @@ function significantTokens(text: string): string[] {
 		.filter((t) => t.length >= 4);
 }
 
-/** Whole tokens — same rule as #101: 'SQL' must not match 'PostgreSQL'. */
+/** Inc/Ltd-style legal suffixes — not distinctive name words such as Health or Labs. */
+const ORG_SUFFIXES = new Set(['inc', 'ltd', 'llc', 'lda', 'gmbh', 'plc', 'corp', 'sa']);
+
+function canonicalizeGroundingToken(token: string): string {
+	if (token === 'node.js' || token === 'nodejs') return 'node';
+	return token;
+}
+
+/**
+ * Whole tokens — same rule as #101: 'SQL' must not match 'PostgreSQL'.
+ * Keep C# / F# (do not strip trailing #). Profile `Node` covers `Node.js`.
+ */
 function groundingTokens(text: string): string[] {
 	return foldLower(text)
 		.replace(/[^a-z0-9+#.]+/g, ' ')
 		.split(/\s+/)
-		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
+		.map((token) => token.replace(/^[.#]+/, '').replace(/\.+$/, ''))
+		.map(canonicalizeGroundingToken)
 		.filter((token) => token.length >= 2);
+}
+
+function tokensEqual(left: readonly string[], right: readonly string[]): boolean {
+	return left.length === right.length && left.every((token, i) => token === right[i]);
+}
+
+function stripOrgSuffixes(tokens: readonly string[]): string[] {
+	const out = [...tokens];
+	while (out.length && ORG_SUFFIXES.has(out[out.length - 1]!)) out.pop();
+	return out;
+}
+
+function titleMatches(phrase: string, field: string): boolean {
+	return tokensEqual(groundingTokens(phrase), groundingTokens(field));
+}
+
+function orgMatches(phrase: string, field: string): boolean {
+	return tokensEqual(
+		stripOrgSuffixes(groundingTokens(phrase)),
+		stripOrgSuffixes(groundingTokens(field))
+	);
 }
 
 function hasConsecutiveTokens(haystack: readonly string[], needles: readonly string[]): boolean {
@@ -289,7 +322,7 @@ function hasInventedClaims(text: string, claims: string[]): boolean {
 		if (!claimsCover(blob, metric)) return true;
 	}
 	for (const org of extractOrgMentions(text)) {
-		if (!claims.some((c) => foldLower(c).includes(foldLower(org)))) return true;
+		if (!claims.some((c) => orgMatches(org, c))) return true;
 	}
 	return false;
 }
@@ -319,13 +352,12 @@ function hasUnsupportedJobSpecTerms(
 	return false;
 }
 
-function vacancyOwns(phrase: string, vacancyTerms: string[]): boolean {
-	const needles = groundingTokens(phrase);
-	if (!needles.length) return false;
-	return vacancyTerms.some((term) => {
-		const tokens = groundingTokens(term);
-		return hasConsecutiveTokens(tokens, needles) || hasConsecutiveTokens(needles, tokens);
-	});
+function vacancyOwnsTitle(phrase: string, vacancyTerms: string[]): boolean {
+	return vacancyTerms.some((term) => titleMatches(phrase, term));
+}
+
+function vacancyOwnsOrg(phrase: string, vacancyTerms: string[]): boolean {
+	return vacancyTerms.some((term) => orgMatches(phrase, term));
 }
 
 const TITLE_PREFIX = String.raw`(?:(?:[Aa]s|[Cc]omo|[Dd]ear|[Tt]he|[Aa]n?|[Hh]i|[Hh]ello|[Oo]l[aá]|[Ff]ui|[Ff]oi|[Ss]ou|[Ee]ra|[Ee]stive|[Tt]rabalhei)\s+)+`;
@@ -339,6 +371,8 @@ function stripTitlePrefix(title: string): string {
 		.trim();
 }
 
+const SALUTATION_START = /^(?:dear|hi|hello|ol[aá])\s+/iu;
+
 function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 	const out: Array<{ title: string; org: string }> = [];
 	const roleAt = new RegExp(
@@ -347,6 +381,7 @@ function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 	);
 	let m: RegExpExecArray | null;
 	while ((m = roleAt.exec(text))) {
+		if (SALUTATION_START.test(m[0])) continue;
 		const title = stripTitlePrefix(m[1]?.trim() ?? '');
 		const org = takeCapitalizedRun(text, m.index + m[0].length).replace(/[.,;:]+$/u, '');
 		if (title && org) out.push({ title, org });
@@ -364,19 +399,27 @@ function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 	return out;
 }
 
-function sourceRefsFor(phrase: string, history: HistoryEntry[]): Set<string> {
+function sourceRefsFor(
+	phrase: string,
+	history: HistoryEntry[],
+	matches: (phrase: string, field: string) => boolean
+): Set<string> {
 	const refs = new Set<string>();
 	const seen = new Set<string>();
 	for (const entry of history) {
 		if (seen.has(entry.sourceRef)) continue;
 		seen.add(entry.sourceRef);
 		const subset = history.filter((item) => item.sourceRef === entry.sourceRef);
-		if (historySupports(phrase, subset)) refs.add(entry.sourceRef);
+		if (subset.some((item) => matches(phrase, item.text))) refs.add(entry.sourceRef);
 	}
 	return refs;
 }
 
-/** Same-entry only when title and company each match history — and those matches disagree. */
+/**
+ * Flag when a role+company span is not a real history pair:
+ * invented title at a known company, known title at an unmatched/partial company,
+ * or title and company taken from two different entries.
+ */
 function letterViolatesSameEntry(
 	text: string,
 	history: HistoryEntry[] | undefined,
@@ -384,9 +427,11 @@ function letterViolatesSameEntry(
 ): boolean {
 	if (!history?.length) return false;
 	for (const { title, org } of roleAtOrgSpans(text)) {
-		if (vacancyOwns(title, vacancyTerms) && vacancyOwns(org, vacancyTerms)) continue;
-		const titleRefs = sourceRefsFor(title, history);
-		const orgRefs = sourceRefsFor(org, history);
+		if (vacancyOwnsTitle(title, vacancyTerms) && vacancyOwnsOrg(org, vacancyTerms)) continue;
+		const titleRefs = sourceRefsFor(title, history, titleMatches);
+		const orgRefs = sourceRefsFor(org, history, orgMatches);
+		if (orgRefs.size && !titleRefs.size) return true;
+		if (titleRefs.size && !orgRefs.size) return true;
 		if (!titleRefs.size || !orgRefs.size) continue;
 		if (![...titleRefs].some((ref) => orgRefs.has(ref))) return true;
 	}
@@ -399,7 +444,8 @@ function letterViolatesSameEntry(
  * `factClaims` is candidate history; JobSpec vocab never supports a letter fact.
  * `vacancyTerms` (job title / company / location) may appear in a letter opening.
  * `historyPhrases` is profile history only — job title and company facts never license a skill.
- * `history` flags title + company only when they match two different entries.
+ * `history` flags an invented title at a known company, a known title at a
+ * partial/unmatched company, or title + company from two different entries.
  */
 export function textLooksGrounded(
 	text: string,

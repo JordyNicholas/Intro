@@ -372,7 +372,8 @@ describe('textLooksGrounded', () => {
 				{ id: 'e3', title: 'CTO', company: 'Contoso Health', bullets: [] },
 				{ id: 'e4', title: 'Gerente de Projetos', company: 'Fabrikam', bullets: [] },
 				{ id: 'e5', title: 'Platform Engineer', company: 'Acme Cloud', bullets: [] },
-				{ id: 'e6', title: 'Software Engineer', company: 'Contoso Health', bullets: [] }
+				{ id: 'e6', title: 'Software Engineer', company: 'Contoso Health', bullets: [] },
+				{ id: 'e7', title: 'Senior Software Engineer', company: 'Linden Soft', bullets: [] }
 			]
 		});
 		const history = candidateHistory(profile);
@@ -386,12 +387,14 @@ describe('textLooksGrounded', () => {
 			'Platform Engineer',
 			'Acme Cloud',
 			'Software Engineer',
+			'Senior Software Engineer',
+			'Linden Soft',
 			'I built the first product.'
 		];
 		const vacancy = ['Backend Engineer', 'Northwind Labs'];
 
 		function grounded(text: string): boolean {
-			return textLooksGrounded(text, claims, [], claims, vacancy, claims, history);
+			return textLooksGrounded(text, [...claims, ...vacancy], [], claims, vacancy, claims, history);
 		}
 
 		it('does not treat As/Como/Dear prefixes or of/de glues as a same-entry violation', () => {
@@ -399,8 +402,8 @@ describe('textLooksGrounded', () => {
 			expect(grounded('As CTO at Contoso Health I led operator APIs.')).toBe(true);
 			expect(grounded('As Head of Platform at Fabrikam I shipped APIs.')).toBe(true);
 			expect(grounded('Como Gerente de Projetos at Fabrikam I coordinated delivery.')).toBe(true);
-			expect(grounded('I would love to join the Platform Team at Contoso.')).toBe(true);
-			expect(grounded('Dear Hiring Team at Contoso,')).toBe(true);
+			expect(grounded('I would love to join the Platform Team at Northwind Labs.')).toBe(true);
+			expect(grounded('Dear Hiring Team at Northwind Labs,')).toBe(true);
 		});
 
 		it('still flags a title and company taken from different history entries', () => {
@@ -414,6 +417,72 @@ describe('textLooksGrounded', () => {
 			expect(grounded('Como Gerente de Projetos na Acme Cloud coordenei a entrega.')).toBe(false);
 			expect(grounded('As Head of Platform na Contoso Health I shipped APIs.')).toBe(false);
 		});
+
+		it('flags an invented title at a real history company', () => {
+			expect(grounded('As VP of Sales at Acme Cloud I led enterprise deals.')).toBe(false);
+		});
+
+		it('matches a company by its whole name, not a prefix, and allows Inc/Ltd suffixes', () => {
+			expect(grounded('I was Software Engineer at Contoso building internal tools.')).toBe(false);
+			expect(grounded('As Platform Engineer at Acme Cloud Inc I shipped APIs.')).toBe(true);
+			expect(grounded('As Platform Engineer at Acme Cloud Ltd I shipped APIs.')).toBe(true);
+		});
+
+		it('does not treat a title contained in another title as the same role', () => {
+			expect(grounded('I was Software Engineer at Linden Soft building internal tools.')).toBe(
+				false
+			);
+			expect(
+				grounded('I was Senior Software Engineer at Linden Soft building internal tools.')
+			).toBe(true);
+		});
+	});
+
+	it('grounds C# and F# as whole skill tokens', () => {
+		const vocab = ['C#', 'F#'];
+		expect(
+			textLooksGrounded(
+				'I used C# and F# in production services for this Backend Engineer role.',
+				['C#', 'F#', 'Backend Engineer'],
+				vocab,
+				['C#', 'F#'],
+				['Backend Engineer'],
+				['C#', 'F#']
+			)
+		).toBe(true);
+		expect(
+			textLooksGrounded(
+				'I used C# and F# in production services for this Backend Engineer role.',
+				['Java', 'Backend Engineer'],
+				vocab,
+				['Java'],
+				['Backend Engineer'],
+				['Java']
+			)
+		).toBe(false);
+	});
+
+	it('treats profile Node as covering Node.js', () => {
+		expect(
+			textLooksGrounded(
+				'I shipped Node.js services for this Backend Engineer role.',
+				['Node', 'Backend Engineer'],
+				['Node.js'],
+				['Node'],
+				['Backend Engineer'],
+				['Node']
+			)
+		).toBe(true);
+		expect(
+			textLooksGrounded(
+				'I shipped Node.js services for this Backend Engineer role.',
+				['Java', 'Backend Engineer'],
+				['Node.js'],
+				['Java'],
+				['Backend Engineer'],
+				['Java']
+			)
+		).toBe(false);
 	});
 });
 
