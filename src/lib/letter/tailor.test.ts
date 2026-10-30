@@ -157,6 +157,104 @@ describe('tailorLetter', () => {
 		expect(result.paragraphs.join('\n')).not.toMatch(/certified Kubernetes administrator/i);
 	});
 
+	it('does not keep Kubernetes licensed only by a short skill or a vacancy title', async () => {
+		const kubeJob: JobTarget = { ...job, jobTitle: 'Kubernetes Engineer' };
+		const kubeProfile = { ...profile, skills: [...profile.skills, 'C', 'R'] };
+		const draft = draftLetter({ profile: kubeProfile, job: kubeJob });
+		const leakSentence =
+			'I am a certified Kubernetes administrator applying for this Kubernetes Engineer role.';
+		const result = await tailorLetter(
+			letterInput({ profile: kubeProfile, job: kubeJob }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, leakSentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).not.toContain(leakSentence);
+		expect(result.paragraphs.join('\n')).not.toMatch(/certified Kubernetes administrator/i);
+	});
+
+	it('does not keep a title and company taken from different history entries', async () => {
+		const draft = draftLetter();
+		const crossed = 'I was Software Engineer at Acme Cloud building internal operator tools.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, crossed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).not.toContain(crossed);
+		expect(result.via).toBe('llm');
+	});
+
+	it('does not keep a Portuguese na cross-entry title and company', async () => {
+		const draft = draftLetter();
+		const crossed = 'Fui Software Engineer na Acme Cloud construindo ferramentas internas.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, crossed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).not.toContain(crossed);
+		expect(result.via).toBe('llm');
+	});
+
+	it('keeps As/Como role phrases and Head of Platform when they share a history entry', async () => {
+		const fabrikamProfile = {
+			...profile,
+			experience: [
+				...profile.experience,
+				{
+					id: 'e3',
+					title: 'Founder',
+					company: 'Fabrikam',
+					start: '2016',
+					end: '2018',
+					bullets: ['I built the first product.']
+				},
+				{
+					id: 'e4',
+					title: 'Head of Platform',
+					company: 'Fabrikam',
+					start: '2018',
+					end: '2020',
+					bullets: ['Shipped operator APIs.']
+				},
+				{
+					id: 'e5',
+					title: 'Gerente de Projetos',
+					company: 'Fabrikam',
+					start: '2014',
+					end: '2016',
+					bullets: ['Coordinated delivery.']
+				}
+			]
+		};
+		const draft = draftLetter({ profile: fabrikamProfile });
+		const kept = [
+			'As Founder at Fabrikam, I built the first product.',
+			'As Head of Platform at Fabrikam I shipped operator APIs.',
+			'Como Gerente de Projetos at Fabrikam I coordinated delivery.'
+		];
+		const result = await tailorLetter(
+			letterInput({ profile: fabrikamProfile }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, kept[1]!, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).toContain(kept[1]);
+		expect(result.via).toBe('llm');
+		for (const sentence of kept) {
+			const one = await tailorLetter(
+				letterInput({ profile: fabrikamProfile }),
+				providerReturning({
+					paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+				})
+			);
+			expect(one.paragraphs).toContain(sentence);
+		}
+	});
+
 	it('does not leak an invented employer from a mixed LLM rewrite', async () => {
 		const draft = draftLetter();
 		const mixed = [draft.paragraphs[0]!, inventedEmployer, draft.paragraphs[2]!];

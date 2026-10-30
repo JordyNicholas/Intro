@@ -22,12 +22,13 @@ import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
-	vocabAllowlistFromJobSpec
+	skillVocabFromJobSpec
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import { candidateHistory } from '$lib/cv/tailor-schema';
 import type { JobSpec } from '$lib/job/job-spec';
 
 export type TailorLetterInput = LetterBuildInput & {
@@ -109,7 +110,10 @@ export async function tailorLetter(
 	try {
 		const instruction = resolveInstruction('letter', template.id);
 		const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
-		const vocab = vocabAllowlistFromJobSpec(jobSpec);
+		const vacancyTerms = [job.jobTitle, job.companyName, job.location].filter(
+			(item): item is string => Boolean(item)
+		);
+		const vocab = skillVocabFromJobSpec(jobSpec, vacancyTerms);
 		const built = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
@@ -176,7 +180,9 @@ export async function tailorLetter(
 			claims,
 			vocab,
 			candidateFacts,
-			[job.jobTitle, job.companyName, job.location].filter((item): item is string => Boolean(item))
+			vacancyTerms,
+			allowlistFromProfileFacts({ profile: input.profile, approvedFacts: [] }),
+			candidateHistory(input.profile)
 		);
 		const safe = mixed.map((p) => p.text);
 		const usedLlm = mixed.some((p) => p.source === 'llm');

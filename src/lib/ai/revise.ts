@@ -15,12 +15,14 @@ import {
 import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
+	skillVocabFromJobSpec,
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import { candidateHistory } from '$lib/cv/tailor-schema';
 import type { JobSpec } from '$lib/job/job-spec';
 
 export type ReviseInPlaceInput = {
@@ -84,7 +86,16 @@ export async function reviseInPlace(
 		const instructionId = instructionKind === 'cv' ? input.templateId : input.letterTemplateId;
 		const instruction = resolveInstruction(instructionKind, instructionId);
 		const jobSpec = resolvePromptJobSpec(input.job, input.jobSpec);
-		const vocab = vocabAllowlistFromJobSpec(jobSpec);
+		const vacancyTerms =
+			input.documentKind === 'letter'
+				? [input.job.jobTitle, input.job.companyName, input.job.location].filter(
+						(item): item is string => Boolean(item)
+					)
+				: [];
+		const vocab =
+			input.documentKind === 'letter'
+				? skillVocabFromJobSpec(jobSpec, vacancyTerms)
+				: vocabAllowlistFromJobSpec(jobSpec);
 		const built = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
@@ -135,19 +146,17 @@ export async function reviseInPlace(
 				}
 			};
 		}
-		const vacancyTerms =
-			input.documentKind === 'letter'
-				? [input.job.jobTitle, input.job.companyName, input.job.location].filter(
-						(item): item is string => Boolean(item)
-					)
-				: [];
 		if (
 			!textLooksGrounded(
 				rewritten,
 				claims,
 				vocab,
 				input.documentKind === 'letter' ? candidateFacts : claims,
-				vacancyTerms
+				vacancyTerms,
+				input.documentKind === 'letter'
+					? allowlistFromProfileFacts({ profile: input.profile, approvedFacts: [] })
+					: claims,
+				input.documentKind === 'letter' ? candidateHistory(input.profile) : undefined
 			)
 		) {
 			return {
