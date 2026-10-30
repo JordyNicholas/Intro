@@ -21,22 +21,21 @@ describe('buildSpawnTarget', () => {
 	});
 
 	it('wraps Windows .cmd shims in cmd.exe /c when on win32', () => {
-		if (process.platform !== 'win32') {
-			// Simulate the branch by calling winQuote + same shape
-			const cmd = 'C:\\Users\\me\\.local\\bin\\agent.cmd';
-			const args = ['--list-models'];
-			const commandLine = [winQuoteArg(cmd), ...args.map(winQuoteArg)].join(' ');
-			expect(commandLine).toContain('agent.cmd');
-			expect(commandLine).toContain('--list-models');
-			return;
-		}
-		const target = buildSpawnTarget('C:\\Users\\me\\.local\\bin\\agent.cmd', ['--list-models'], {
-			...process.env,
-			ComSpec: 'C:\\Windows\\System32\\cmd.exe'
-		});
+		const target = buildSpawnTarget(
+			'C:\\Users\\me\\.local\\bin\\agent.cmd',
+			['--list-models'],
+			{
+				...process.env,
+				ComSpec: 'C:\\Windows\\System32\\cmd.exe'
+			},
+			'win32'
+		);
 		expect(target.command.toLowerCase()).toContain('cmd.exe');
 		expect(target.args[0]).toBe('/d');
 		expect(target.args[2]).toBe('/c');
 		expect(target.windowsVerbatimArguments).toBe(true);
+		expect(target.shell).toBe(false);
+		expect(target.args[3]).toContain('agent.cmd');
+		expect(target.args[3]).toContain('--list-models');
 	});
 });

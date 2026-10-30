@@ -25,6 +25,8 @@ export type RunCliProcessOptions = {
 	env?: NodeJS.ProcessEnv;
 	cwd?: string;
 	spawnFn?: typeof spawn;
+	stdin?: string;
+	platform?: NodeJS.Platform;
 };
 
 /** Per-run empty folder so Cursor CLI does not treat the Intro repo as the workspace. */
@@ -50,6 +52,7 @@ function removeCliWorkspace(dir: string): void {
  * Spawn a CLI binary with args. Rejects with `{ code, summary, detail }` on
  * timeout / missing binary (ENOENT only) / workspace trust / other non-zero exit.
  * On Windows, resolves PATH (including common Cursor install dirs) and runs `.cmd` shims via cmd.exe.
+ * Completion prompts are written to stdin (utf8), never placed on argv.
  */
 export async function runCliProcess(
 	binary: string,
@@ -63,10 +66,11 @@ export async function runCliProcess(
 	try {
 		return await new Promise((resolve, reject) => {
 			const enriched = enrichCliEnv(options.env ?? env);
-			const target = buildSpawnTarget(binary, args, enriched);
+			const target = buildSpawnTarget(binary, args, enriched, options.platform ?? process.platform);
 			const spawnFn = options.spawnFn ?? spawn;
+			const hasStdin = options.stdin != null;
 			const child: ChildProcess = spawnFn(target.command, target.args, {
-				stdio: ['ignore', 'pipe', 'pipe'],
+				stdio: [hasStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
 				shell: target.shell,
 				windowsHide: true,
 				windowsVerbatimArguments: target.windowsVerbatimArguments,
@@ -78,8 +82,11 @@ export async function runCliProcess(
 					FORCE_COLOR: '0'
 				}
 			});
-			let stdout = '';
-			let stderr = '';
+			const stdoutChunks: Buffer[] = [];
+			const stderrChunks: Buffer[] = [];
+			const stdoutStream = child.stdout;
+			const stderrStream = child.stderr;
+			const stdinStream = child.stdin;
 			let settled = false;
 			const finish = (fn: () => void) => {
 				if (settled) return;
@@ -102,12 +109,22 @@ export async function runCliProcess(
 				);
 			}, timeoutMs);
 
-			child.stdout?.on('data', (chunk: Buffer) => {
-				stdout += chunk.toString('utf8');
-			});
-			child.stderr?.on('data', (chunk: Buffer) => {
-				stderr += chunk.toString('utf8');
-			});
+			if (stdoutStream) {
+				stdoutStream.on('data', (chunk: string | Buffer) => {
+					stdoutChunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+				});
+			}
+			if (stderrStream) {
+				stderrStream.on('data', (chunk: string | Buffer) => {
+					stderrChunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+				});
+			}
+			if (hasStdin && stdinStream) {
+				stdinStream.on('error', () => {
+					// EPIPE if the CLI exits before consuming stdin.
+				});
+				stdinStream.end(options.stdin, 'utf8');
+			}
 			child.on('error', (err) => {
 				finish(() => {
 					try {
@@ -118,6 +135,8 @@ export async function runCliProcess(
 				});
 			});
 			child.on('close', (code) => {
+				const stdout = Buffer.concat(stdoutChunks).toString('utf8');
+				const stderr = Buffer.concat(stderrChunks).toString('utf8');
 				finish(() => {
 					if (code !== 0) {
 						try {
@@ -155,12 +174,14 @@ export async function invokeCliComplete(input: {
 	timeoutMs?: number;
 }): Promise<string> {
 	const timeoutMs = input.timeoutMs ?? 60_000;
-	const args = buildCliArgs(input.provider, input.model, input.prompt);
+	const args = buildCliArgs(input.provider, input.model);
 	const candidates = candidateBinaries(input.provider, input.binaryPath);
 	const errors: unknown[] = [];
 	for (const binary of candidates) {
 		try {
-			const result = await runCliProcess(binary, args, timeoutMs);
+			const result = await runCliProcess(binary, args, timeoutMs, process.env, {
+				stdin: input.prompt
+			});
 			return unwrapCliStdout(input.provider, result.stdout);
 		} catch (error) {
 			errors.push(error);

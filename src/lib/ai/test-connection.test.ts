@@ -23,9 +23,10 @@ describe('noop provider', () => {
 });
 
 describe('connection ping helpers', () => {
-	it('accepts common ok shapes', () => {
+	it('accepts only boolean ok === true', () => {
 		expect(isConnectionPingOk({ ok: true })).toBe(true);
-		expect(isConnectionPingOk({ ok: 'true' })).toBe(true);
+		expect(isConnectionPingOk({ ok: 'true' })).toBe(false);
+		expect(isConnectionPingOk({ ok: 1 })).toBe(false);
 		expect(isConnectionPingOk({ ok: false })).toBe(false);
 		expect(isConnectionPingOk({ type: 'result', result: '{"ok":true}' })).toBe(false);
 	});

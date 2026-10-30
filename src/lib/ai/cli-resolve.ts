@@ -119,7 +119,8 @@ export type SpawnCliTarget = {
 export function buildSpawnTarget(
 	binary: string,
 	args: string[],
-	env: NodeJS.ProcessEnv
+	env: NodeJS.ProcessEnv,
+	platform: NodeJS.Platform = process.platform
 ): SpawnCliTarget {
 	const enriched = enrichCliEnv(env);
 	const resolved =
@@ -127,7 +128,7 @@ export function buildSpawnTarget(
 			? binary
 			: (resolveCliBinary(binary, enriched) ?? binary);
 
-	if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(resolved)) {
+	if (platform === 'win32' && /\.(cmd|bat)$/i.test(resolved)) {
 		const commandLine = [winQuoteArg(resolved), ...args.map(winQuoteArg)].join(' ');
 		return {
 			command: env.ComSpec || process.env.ComSpec || 'cmd.exe',

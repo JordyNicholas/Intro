@@ -20,13 +20,10 @@ export function defaultBinaryFor(provider: string): string {
 
 /**
  * Build non-interactive argv for a provider CLI.
- * Prompt is always passed as an argument (never on stdin) so adapters stay consistent.
+ * The prompt is written to stdin (never argv) so Windows cmd.exe quoting cannot
+ * strip double quotes or mangle newlines / non-ASCII.
  */
-export function buildCliArgs(
-	provider: string,
-	model: string | undefined,
-	prompt: string
-): string[] {
+export function buildCliArgs(provider: string, model: string | undefined): string[] {
 	const trimmedModel = model?.trim();
 	switch (provider) {
 		case 'cursor-cli': {
@@ -34,20 +31,20 @@ export function buildCliArgs(
 			// read `.result` reliably (text mode often returns prose without JSON).
 			// `--trust` is the documented headless flag that skips the workspace
 			// trust prompt (https://cursor.com/docs/cli/reference/parameters).
+			// Prompt is on stdin when no positional prompt is supplied.
 			const args = ['-p', '--trust', '--output-format', 'json', '--mode', 'ask'];
 			if (trimmedModel) args.push('--model', trimmedModel);
-			args.push(prompt);
 			return args;
 		}
 		case 'claude-code': {
 			const args = ['-p'];
 			if (trimmedModel) args.push('--model', trimmedModel);
-			args.push(prompt);
 			return args;
 		}
 		case 'gemini-cli':
 		default: {
-			return trimmedModel ? ['-m', trimmedModel, '-p', prompt] : ['-p', prompt];
+			// `echo prompt | gemini` / `echo prompt | gemini -m id` — stdin is the prompt.
+			return trimmedModel ? ['-m', trimmedModel] : [];
 		}
 	}
 }

@@ -26,7 +26,7 @@ export function formatTestDetail(value: unknown, max = DETAIL_MAX): string {
 	return `${trimmed.slice(0, max)}…`;
 }
 
-/** Accept common ping shapes (`true`, `"true"`, `1`) after JSON parse. */
+/** Ping succeeds only on boolean `ok === true` — not `"true"` or `1`. */
 export function isConnectionPingOk(value: unknown): boolean {
 	if (!value || typeof value !== 'object') return false;
 	const record = value as Record<string, unknown>;
@@ -34,8 +34,7 @@ export function isConnectionPingOk(value: unknown): boolean {
 	if ('result' in record && (record.type === 'result' || typeof record.is_error === 'boolean')) {
 		return false;
 	}
-	const ok = record.ok;
-	return ok === true || ok === 'true' || ok === 1;
+	return record.ok === true;
 }
 
 /**
