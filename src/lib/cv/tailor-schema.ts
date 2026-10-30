@@ -79,6 +79,8 @@ export type HistoryEntry = {
 	folded: string;
 	/** Identity contact + links only — not headline, title, company, or school. */
 	headerContact?: boolean;
+	/** Experience / leadership title or company — letter same-entry uses these only. */
+	kind?: 'title' | 'company';
 };
 
 function foldLower(s: string): string {
@@ -136,7 +138,7 @@ function pushField(
 	entries: HistoryEntry[],
 	sourceRef: string,
 	value: string | undefined,
-	opts?: { headerContact?: boolean }
+	opts?: { headerContact?: boolean; kind?: 'title' | 'company' }
 ) {
 	const text = (value ?? '').trim();
 	if (!text) return;
@@ -144,7 +146,8 @@ function pushField(
 		sourceRef,
 		text,
 		folded: foldLower(text),
-		headerContact: opts?.headerContact
+		headerContact: opts?.headerContact,
+		kind: opts?.kind
 	});
 }
 
@@ -160,8 +163,8 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	pushField(entries, 'summary', profile.summary);
 	profile.experience.forEach((item, i) => {
 		const ref = `experience[${i}]`;
-		pushField(entries, ref, item.title);
-		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.title, { kind: 'title' });
+		pushField(entries, ref, item.company, { kind: 'company' });
 		pushField(entries, ref, item.start);
 		pushField(entries, ref, item.end);
 		if (item.start?.trim() && item.end?.trim()) {
@@ -172,8 +175,8 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	});
 	(profile.leadership ?? []).forEach((item, i) => {
 		const ref = `leadership[${i}]`;
-		pushField(entries, ref, item.title);
-		pushField(entries, ref, item.company);
+		pushField(entries, ref, item.title, { kind: 'title' });
+		pushField(entries, ref, item.company, { kind: 'company' });
 		pushField(entries, ref, item.start);
 		pushField(entries, ref, item.end);
 		if (item.start?.trim() && item.end?.trim()) {

@@ -186,6 +186,114 @@ describe('tailorLetter', () => {
 		expect(result.via).toBe('llm');
 	});
 
+	it('does not keep an invented title at a real history company', async () => {
+		const draft = draftLetter();
+		const invented = 'As VP of Sales at Acme Cloud I led enterprise deals across the region.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, invented, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).not.toContain(invented);
+		expect(result.via).toBe('llm');
+	});
+
+	it('does not treat Contoso as the history company Contoso Health', async () => {
+		const draft = draftLetter();
+		const prefix = 'I was Software Engineer at Contoso building internal operator tools.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, prefix, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs).not.toContain(prefix);
+		expect(result.via).toBe('llm');
+	});
+
+	it('does not treat Software Engineer as Senior Software Engineer', async () => {
+		const seniorProfile = emptyProfile({
+			...profile,
+			experience: [
+				{
+					id: 'e1',
+					title: 'Senior Software Engineer',
+					company: 'Acme Cloud',
+					start: '2022',
+					end: 'Present',
+					bullets: ['Implemented partner integrations']
+				}
+			]
+		});
+		const draft = draftLetter({ profile: seniorProfile });
+		const contained = 'I was Software Engineer at Acme Cloud building internal operator tools.';
+		const exact = 'I was Senior Software Engineer at Acme Cloud building internal operator tools.';
+		const dropped = await tailorLetter(
+			letterInput({ profile: seniorProfile }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, contained, draft.paragraphs[2]!]
+			})
+		);
+		const kept = await tailorLetter(
+			letterInput({ profile: seniorProfile }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, exact, draft.paragraphs[2]!]
+			})
+		);
+		expect(dropped.paragraphs).not.toContain(contained);
+		expect(kept.paragraphs).toContain(exact);
+		expect(dropped.via).toBe('llm');
+		expect(kept.via).toBe('llm');
+	});
+
+	it('grounds C# from the profile and drops C# that only appears in the JobSpec', async () => {
+		const spec = { keywords: ['C#'], mustHave: ['C#'], excerpt: 'Requirements include C#.' };
+		const withSkill = { ...profile, skills: [...profile.skills, 'C#'] };
+		const sentence = 'I used C# in production services for internal operators at Acme Cloud.';
+		const keptDraft = draftLetter({ profile: withSkill, jobSpec: spec });
+		const kept = await tailorLetter(
+			letterInput({ profile: withSkill, jobSpec: spec }),
+			providerReturning({
+				paragraphs: [keptDraft.paragraphs[0]!, sentence, keptDraft.paragraphs[2]!]
+			})
+		);
+		const droppedDraft = draftLetter({ jobSpec: spec });
+		const dropped = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [droppedDraft.paragraphs[0]!, sentence, droppedDraft.paragraphs[2]!]
+			})
+		);
+		expect(kept.paragraphs).toContain(sentence);
+		expect(dropped.paragraphs).not.toContain(sentence);
+	});
+
+	it('treats profile Node as covering Node.js in the letter', async () => {
+		const spec = {
+			keywords: ['Node.js'],
+			mustHave: ['Node.js'],
+			excerpt: 'Requirements include Node.js.'
+		};
+		const withNode = { ...profile, skills: [...profile.skills, 'Node'] };
+		const sentence = 'I shipped Node.js services for internal operators at Acme Cloud.';
+		const draft = draftLetter({ profile: withNode, jobSpec: spec });
+		const kept = await tailorLetter(
+			letterInput({ profile: withNode, jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		const dropped = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(kept.paragraphs).toContain(sentence);
+		expect(dropped.paragraphs).not.toContain(sentence);
+	});
+
 	it('does not keep a Portuguese na cross-entry title and company', async () => {
 		const draft = draftLetter();
 		const crossed = 'Fui Software Engineer na Acme Cloud construindo ferramentas internas.';
