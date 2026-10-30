@@ -40,8 +40,9 @@ Or mark a server process as desktop without the full shell:
 
 ```bash
 bun run desktop:dev
-# equivalent: INTRO_DESKTOP=1 INTRO_DATABASE_URL=file:./data/intro.db bun run dev
 ```
+
+The script sets `INTRO_DESKTOP=1` and `INTRO_DATABASE_URL=file:./data/intro.db` on every OS (Windows cmd cannot parse the Unix `FOO=bar cmd` form).
 
 `desktop:dev` also enables optional durable sync at `./data/intro.db`. Intro creates the `data/` folder on first open if it is missing.
 
