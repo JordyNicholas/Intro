@@ -1,3 +1,6 @@
+import type { ApplicationLang } from '$lib/domain/application';
+import { studioCopy } from '$lib/ux/studio-copy';
+
 /** Why generate fell back to the deterministic builder. */
 export type TailorFallbackReason = 'no_provider' | 'incomplete' | 'ungrounded' | 'error';
 
@@ -6,28 +9,31 @@ export function tailorFallbackNotice(
 	templateName: string,
 	via: 'deterministic' | 'llm',
 	fallbackReason?: TailorFallbackReason,
-	latencyMs?: number
+	latencyMs?: number,
+	lang: ApplicationLang = 'en'
 ): string {
+	const d = studioCopy(lang).desk;
 	const latency = typeof latencyMs === 'number' ? ` · ${latencyMs}ms` : '';
+	const kindLabel = kind === 'CV' ? d.cv : d.letterShort;
 	if (via === 'llm') {
 		return kind === 'CV'
-			? `CV tailored with your AI connection using ${templateName}${latency}.`
-			: `Letter tailored with ${templateName} (facts allowlisted)${latency}.`;
+			? d.fallbackCvLlm(templateName, latency)
+			: d.fallbackLetterLlm(templateName, latency);
 	}
 	switch (fallbackReason) {
 		case 'no_provider':
 			return kind === 'CV'
-				? `CV built from profile using ${templateName} (deterministic — no AI connection${latency}).`
-				: `Letter built with ${templateName} (deterministic — no AI connection${latency}).`;
+				? d.fallbackCvNoProvider(templateName, latency)
+				: d.fallbackLetterNoProvider(templateName, latency);
 		case 'incomplete':
-			return `${kind} AI output was incomplete; used deterministic draft (${templateName}${latency}).`;
+			return d.fallbackIncomplete(kindLabel, templateName, latency);
 		case 'ungrounded':
-			return `${kind} AI output failed grounding checks; used deterministic draft (${templateName}${latency}).`;
+			return d.fallbackUngrounded(kindLabel, templateName, latency);
 		case 'error':
-			return `${kind} AI request failed; used deterministic draft (${templateName}${latency}).`;
+			return d.fallbackError(kindLabel, templateName, latency);
 		default:
 			return kind === 'CV'
-				? `CV built from profile using ${templateName} (deterministic${latency}).`
-				: `Letter built with ${templateName} (deterministic${latency}).`;
+				? d.fallbackCvDeterministic(templateName, latency)
+				: d.fallbackLetterDeterministic(templateName, latency);
 	}
 }

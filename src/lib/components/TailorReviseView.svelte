@@ -176,6 +176,7 @@
 					onSelect={requestSelectTemplate}
 					browseHref="/app/templates"
 					browseLabel={copy.browseTemplates}
+					{lang}
 				/>
 				<Button
 					variant="filled"
@@ -214,6 +215,7 @@
 					templates={letterTemplates}
 					selectedId={selectedLetterTemplateId}
 					onSelect={requestSelectLetterTemplate}
+					{lang}
 				/>
 				<Button
 					variant="filled"

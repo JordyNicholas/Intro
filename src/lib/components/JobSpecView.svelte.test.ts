@@ -24,7 +24,14 @@ async function mount(
 	onSave?: (spec: ApplicationJobSpec, applicationId: string) => void,
 	applicationId = 'app-a'
 ) {
-	return render(JobSpecView, { applicationId, job, jobSpec, lang, onSave });
+	return render(JobSpecView, {
+		applicationId,
+		job,
+		jobSpec,
+		lang,
+		onSave,
+		updatedNoticeMs: 60_000
+	});
 }
 
 async function expectAxeClean(container: HTMLElement, routeId: string) {
@@ -122,12 +129,29 @@ describe('JobSpecView', () => {
 		const notice = screen.container.querySelector('[data-jobspec="updated"]');
 		expect(notice?.getAttribute('aria-live')).toBe('polite');
 		expect(notice?.textContent).toBe(jobspecCopy('en').updated);
-		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
+		await expect
+			.element(screen.getByText(jobspecCopy('en').updated, { exact: true }))
+			.toBeVisible();
+		const dismiss = screen.getByRole('button', { name: jobspecCopy('en').dismissUpdated });
+		await expect.element(dismiss).toBeVisible();
 
 		const keyword = screen.getByRole('textbox', { name: jobspecCopy('en').keywordField });
 		await userEvent.fill(keyword, 'uptime-slo');
 		await userEvent.click(screen.getByRole('button', { name: jobspecCopy('en').addKeyword }));
-		await expect.element(screen.getByText(jobspecCopy('en').updated)).toBeVisible();
+		await expect
+			.element(screen.getByText(jobspecCopy('en').updated, { exact: true }))
+			.toBeVisible();
+
+		await userEvent.click(dismiss);
+		expect(screen.container.querySelector('[data-jobspec="updated"]')?.textContent?.trim()).toBe(
+			''
+		);
+		expect(screen.container.querySelector('[data-jobspec="updated"]')).not.toBeNull();
+		expect(
+			[...screen.container.querySelectorAll('button')].some((btn) =>
+				btn.textContent?.includes(jobspecCopy('en').dismissUpdated)
+			)
+		).toBe(false);
 		screen.unmount();
 
 		const pt = await mount(
@@ -135,7 +159,10 @@ describe('JobSpecView', () => {
 			JOBSPEC_FIXTURES.staleUnedited.jobSpec,
 			'pt'
 		);
-		await expect.element(pt.getByText(jobspecCopy('pt').updated)).toBeVisible();
+		await expect.element(pt.getByText(jobspecCopy('pt').updated, { exact: true })).toBeVisible();
+		await expect
+			.element(pt.getByRole('button', { name: jobspecCopy('pt').dismissUpdated }))
+			.toBeVisible();
 		expect(pt.container.querySelector('[data-jobspec="updated"]')?.getAttribute('aria-live')).toBe(
 			'polite'
 		);

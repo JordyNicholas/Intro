@@ -37,6 +37,9 @@ describe('generation-view adapter', () => {
 		expect(statusMessage('unreachable', 'pt')).toContain('provedor');
 		expect(statusMessage('aborted', 'pt')).toBe('Geração cancelada');
 		expect(statusMessage('aborted', 'en')).toBe('Generation cancelled');
+		expect(generationCopy('en').noticeLabel).toBe('Notice');
+		expect(generationCopy('pt').noticeLabel).toBe('Aviso');
+		expect(generationCopy('pt').statusLabel).toBe('Estado');
 		expect(statusMessage('provider_exploded', 'pt')).toBe(
 			'Algo não saiu como esperado nesta etapa.'
 		);

@@ -365,6 +365,7 @@
 						templates={letterTemplates}
 						selectedId={letterTemplateId}
 						onSelect={selectLetterTemplate}
+						lang={studioLang.current}
 					/>
 				</div>
 			{/if}
@@ -377,6 +378,7 @@
 						onSelect={selectTemplate}
 						browseHref="/app/templates?return=/app/applications/new"
 						browseLabel={t.browseTemplates}
+						lang={studioLang.current}
 					/>
 				</div>
 			{/if}
