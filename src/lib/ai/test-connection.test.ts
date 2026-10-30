@@ -4,6 +4,7 @@ import {
 	coercePingPayload,
 	formatTestDetail,
 	isConnectionPingOk,
+	parseConnectionPing,
 	testConnection
 } from './test-connection';
 import type { AiConnection } from '$lib/domain/ai-connection';
@@ -23,6 +24,22 @@ describe('noop provider', () => {
 });
 
 describe('connection ping helpers', () => {
+	it('parses unquoted keys, fences, and surrounding prose', () => {
+		expect(isConnectionPingOk(parseConnectionPing('{ok:true}'))).toBe(true);
+		expect(isConnectionPingOk(parseConnectionPing("{'ok':true}"))).toBe(true);
+		expect(isConnectionPingOk(parseConnectionPing('```json\n{ok:true}\n```'))).toBe(true);
+		expect(isConnectionPingOk(parseConnectionPing('Sure, here you go:\n{ok:true}\nThanks.'))).toBe(
+			true
+		);
+	});
+
+	it('rejects {"ok":false} and garbage', () => {
+		expect(isConnectionPingOk(parseConnectionPing('{"ok":false}'))).toBe(false);
+		expect(isConnectionPingOk(parseConnectionPing('{ok:false}'))).toBe(false);
+		expect(() => parseConnectionPing('not json at all')).toThrow(/JSON/);
+		expect(() => parseConnectionPing('```json\ngarbage\n```')).toThrow(/JSON/);
+	});
+
 	it('accepts common ok shapes', () => {
 		expect(isConnectionPingOk({ ok: true })).toBe(true);
 		expect(isConnectionPingOk({ ok: 'true' })).toBe(true);
@@ -36,6 +53,13 @@ describe('connection ping helpers', () => {
 				type: 'result',
 				is_error: false,
 				result: '{"ok":true}'
+			})
+		).toEqual({ ok: true });
+		expect(
+			coercePingPayload({
+				type: 'result',
+				is_error: false,
+				result: '{ok:true}'
 			})
 		).toEqual({ ok: true });
 	});

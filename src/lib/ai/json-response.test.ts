@@ -15,6 +15,10 @@ describe('extractJson', () => {
 			expect(error).toMatchObject({ code: 'schema_invalid', rawText: 'not json at all' });
 		}
 	});
+
+	it('stays strict for generation — unquoted keys are not JSON', () => {
+		expect(() => extractJson('{ok:true}')).toThrow(/not valid JSON/);
+	});
 });
 
 describe('withTimeout', () => {
