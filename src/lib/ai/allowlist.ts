@@ -360,6 +360,153 @@ function vacancyOwnsOrg(phrase: string, vacancyTerms: string[]): boolean {
 	return vacancyTerms.some((term) => orgMatches(phrase, term));
 }
 
+const TITLE_GLUE_WORDS = new Set(['of', 'de', 'do', 'da', 'dos', 'das']);
+const NOT_TITLE_HEADS = new Set([
+	'team',
+	'equipe',
+	'time',
+	'group',
+	'grupo',
+	'squad',
+	'chapter',
+	'api',
+	'apis',
+	'sdk'
+]);
+const TITLE_HEADS = new Set([
+	'engineer',
+	'developer',
+	'manager',
+	'director',
+	'analyst',
+	'designer',
+	'architect',
+	'consultant',
+	'specialist',
+	'lead',
+	'head',
+	'vp',
+	'svp',
+	'evp',
+	'president',
+	'ceo',
+	'cto',
+	'cfo',
+	'coo',
+	'cmo',
+	'ciso',
+	'founder',
+	'cofounder',
+	'intern',
+	'officer',
+	'coordinator',
+	'administrator',
+	'scientist',
+	'researcher',
+	'recruiter',
+	'accountant',
+	'counsel',
+	'partner',
+	'principal',
+	'fellow',
+	'professor',
+	'teacher',
+	'instructor',
+	'producer',
+	'operator',
+	'technician',
+	'associate',
+	'executive',
+	'supervisor',
+	'planner',
+	'strategist',
+	'representative',
+	'assistant',
+	'secretary',
+	'treasurer',
+	'chair',
+	'chairman',
+	'chairwoman',
+	'chief',
+	'owner',
+	'advisor',
+	'adviser',
+	'evangelist',
+	'advocate',
+	'programmer',
+	'sre',
+	'pm',
+	'po',
+	'engenheiro',
+	'engenheira',
+	'desenvolvedor',
+	'desenvolvedora',
+	'gerente',
+	'diretor',
+	'diretora',
+	'analista',
+	'arquiteto',
+	'arquiteta',
+	'consultor',
+	'consultora',
+	'especialista',
+	'estagiario',
+	'estagiaria',
+	'coordenador',
+	'coordenadora',
+	'presidente',
+	'fundador',
+	'fundadora',
+	'pesquisador',
+	'pesquisadora',
+	'cientista',
+	'tecnico',
+	'tecnica',
+	'assistente',
+	'supervisor',
+	'supervisora',
+	'vendedor',
+	'vendedora',
+	'representante',
+	'advogado',
+	'advogada',
+	'professor',
+	'professora',
+	'programador',
+	'programadora',
+	'administrador',
+	'administradora',
+	'lider',
+	'chefe',
+	'socio',
+	'socia',
+	'dono',
+	'dona',
+	'trainee',
+	'aprendiz',
+	'investigador',
+	'investigadora'
+]);
+
+/** Role-at-org spans must look like a job title, not a tech/product/team name. */
+function looksLikeJobTitle(
+	phrase: string,
+	history: HistoryEntry[],
+	vacancyTerms: string[]
+): boolean {
+	if (history.some((entry) => entry.kind === 'title' && titleMatches(phrase, entry.text))) {
+		return true;
+	}
+	if (vacancyTerms.some((term) => titleMatches(phrase, term))) return true;
+	const tokens = groundingTokens(phrase);
+	if (!tokens.length) return false;
+	const last = tokens[tokens.length - 1]!;
+	if (NOT_TITLE_HEADS.has(last)) return false;
+	const glueIndex = tokens.findIndex((token) => TITLE_GLUE_WORDS.has(token));
+	const head = glueIndex > 0 ? tokens[glueIndex - 1]! : last;
+	return TITLE_HEADS.has(head);
+}
+
 const TITLE_PREFIX = String.raw`(?:(?:[Aa]s|[Cc]omo|[Dd]ear|[Tt]he|[Aa]n?|[Hh]i|[Hh]ello|[Oo]l[aá]|[Ff]ui|[Ff]oi|[Ss]ou|[Ee]ra|[Ee]stive|[Tt]rabalhei)\s+)+`;
 const TITLE_WORD = String.raw`[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*`;
 const TITLE_GLUE = String.raw`(?:of|de|do|da|dos|das)`;
@@ -402,15 +549,15 @@ function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 function sourceRefsFor(
 	phrase: string,
 	history: HistoryEntry[],
-	matches: (phrase: string, field: string) => boolean
+	matches: (phrase: string, field: string) => boolean,
+	kind: 'title' | 'company'
 ): Set<string> {
 	const refs = new Set<string>();
 	const seen = new Set<string>();
 	for (const entry of history) {
-		if (seen.has(entry.sourceRef)) continue;
+		if (entry.kind !== kind || seen.has(entry.sourceRef)) continue;
 		seen.add(entry.sourceRef);
-		const subset = history.filter((item) => item.sourceRef === entry.sourceRef);
-		if (subset.some((item) => matches(phrase, item.text))) refs.add(entry.sourceRef);
+		if (matches(phrase, entry.text)) refs.add(entry.sourceRef);
 	}
 	return refs;
 }
@@ -427,9 +574,10 @@ function letterViolatesSameEntry(
 ): boolean {
 	if (!history?.length) return false;
 	for (const { title, org } of roleAtOrgSpans(text)) {
+		if (!looksLikeJobTitle(title, history, vacancyTerms)) continue;
 		if (vacancyOwnsTitle(title, vacancyTerms) && vacancyOwnsOrg(org, vacancyTerms)) continue;
-		const titleRefs = sourceRefsFor(title, history, titleMatches);
-		const orgRefs = sourceRefsFor(org, history, orgMatches);
+		const titleRefs = sourceRefsFor(title, history, titleMatches, 'title');
+		const orgRefs = sourceRefsFor(org, history, orgMatches, 'company');
 		if (orgRefs.size && !titleRefs.size) return true;
 		if (titleRefs.size && !orgRefs.size) return true;
 		if (!titleRefs.size || !orgRefs.size) continue;

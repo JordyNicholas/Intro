@@ -438,6 +438,48 @@ describe('textLooksGrounded', () => {
 		});
 	});
 
+	it('does not warn on skill, product, or team phrases at a real company', () => {
+		const profile = emptyProfile({
+			experience: [
+				{
+					id: 'e1',
+					title: 'Senior Software Engineer',
+					company: 'Acme Cloud',
+					bullets: []
+				}
+			],
+			skills: ['TypeScript', 'PostgreSQL']
+		});
+		const history = candidateHistory(profile);
+		const claims = ['Senior Software Engineer', 'Acme Cloud', 'TypeScript', 'PostgreSQL'];
+		const vacancy = ['Backend Engineer', 'Northwind Labs'];
+		const ok = [
+			'Construí APIs em TypeScript.',
+			'Desenvolvi a Billing API em TypeScript.',
+			'I built REST APIs at Acme Cloud.',
+			'Trabalhei com TypeScript na Acme Cloud.',
+			'Na Acme Cloud, construí a billing API em TypeScript.',
+			'I joined the Payments Team at Acme Cloud'
+		];
+		for (const text of ok) {
+			expect(
+				textLooksGrounded(text, [...claims, ...vacancy], [], claims, vacancy, claims, history),
+				text
+			).toBe(true);
+		}
+		expect(
+			textLooksGrounded(
+				'As VP of Sales at Acme Cloud I led enterprise deals.',
+				[...claims, ...vacancy],
+				[],
+				claims,
+				vacancy,
+				claims,
+				history
+			)
+		).toBe(false);
+	});
+
 	it('grounds C# and F# as whole skill tokens', () => {
 		const vocab = ['C#', 'F#'];
 		expect(
