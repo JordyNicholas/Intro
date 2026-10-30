@@ -51,7 +51,7 @@ export {
 export { isCrossEntryMutator, mutatorCases } from './mutators';
 export { summarizeMetrics } from './metrics';
 export { collectK10Report, RECORDED_K10, summarizeK10 } from './k10';
-export { CLAIM_AUDIT_GAPS, JOBSPEC_EVAL_GAPS } from './gaps';
+export { CLAIM_AUDIT_GAPS } from './gaps';
 export {
 	JOBSPEC_POSTS,
 	JOBSPEC_POST_IDS,

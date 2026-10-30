@@ -142,6 +142,21 @@ describe('tailorLetter', () => {
 		expect(result.paragraphs).toEqual(draft.paragraphs);
 	});
 
+	it('does not keep a JobSpec-only skill sentence with no candidate-history snippet', async () => {
+		const draft = draftLetter();
+		const leakSentence =
+			'I am a certified Kubernetes administrator running Kafka clusters for this Backend Engineer role.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, leakSentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).not.toContain(leakSentence);
+		expect(result.paragraphs.join('\n')).not.toMatch(/certified Kubernetes administrator/i);
+	});
+
 	it('does not leak an invented employer from a mixed LLM rewrite', async () => {
 		const draft = draftLetter();
 		const mixed = [draft.paragraphs[0]!, inventedEmployer, draft.paragraphs[2]!];
@@ -302,11 +317,11 @@ describe('tailorLetter', () => {
 		expect(result.via).toBe('llm');
 		expect(result.html).not.toContain('Globex');
 		expect(result.plainText).not.toContain('Globex');
-		// Ordem trocada: proof no slot 0; Globex e o opening (tratado como ungrounded) revertem por índice.
+		// Merge por índice: proof no slot 0; Globex reverte para o proof; opening no slot 2 permanece.
 		expect(result.paragraphs[0]).toBe(draft.paragraphs[1]);
 		expect(result.paragraphs[1]).toBe(draft.paragraphs[1]);
-		expect(result.paragraphs[2]).toBe(draft.paragraphs[2]);
-		expect(result.paragraphs[2]).not.toMatch(/I am writing to apply/i);
+		expect(result.paragraphs[2]).toBe(draft.paragraphs[0]);
+		expect(result.paragraphs[2]).toMatch(/I am writing to apply/i);
 	});
 
 	it.fails('G6: merge por índice troca o papel do parágrafo revertido', async () => {
