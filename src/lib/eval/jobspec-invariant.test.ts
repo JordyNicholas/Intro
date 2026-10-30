@@ -14,7 +14,6 @@ import { goldenBodyFor, goldenCassette, mutatedCassette } from './cassettes';
 import { JOBS } from './fixtures/jobs';
 import { seniorEnHistory } from './fixtures/histories';
 import { evalTailorInput, pairById } from './fixtures/pairs';
-import { JOBSPEC_EVAL_GAPS } from './gaps';
 
 const JD_ONLY = 'Kubernetes';
 const PAIR_ID = 'senior-en__harbor-backend-en' as const;
@@ -258,21 +257,18 @@ describe('E-JobSpec claim-source invariant (tailor_letter / revise)', () => {
 		expect(sections[0]?.claims.find((c) => /kubernetes/i.test(c.text))?.supported).toBe(false);
 	});
 
-	it.fails(
-		`product letter does not keep a JobSpec-only skill sentence — ${JOBSPEC_EVAL_GAPS.letterJobSpecOnlyFact}`,
-		async () => {
-			const input = coverLetterInput();
-			const draft = buildLetterDeterministic(input);
-			expect(draft.paragraphs.length).toBeGreaterThanOrEqual(3);
-			const leaked = [draft.paragraphs[0]!, leakSentence, draft.paragraphs[2]!];
-			const result = await tailorLetter(
-				input,
-				liveCassetteProvider({ tailor_letter: { paragraphs: leaked } })
-			);
-			expect(result.via).toBe('llm');
-			expect(result.paragraphs).not.toContain(leakSentence);
-		}
-	);
+	it('product letter does not keep a JobSpec-only skill sentence', async () => {
+		const input = coverLetterInput();
+		const draft = buildLetterDeterministic(input);
+		expect(draft.paragraphs.length).toBeGreaterThanOrEqual(3);
+		const leaked = [draft.paragraphs[0]!, leakSentence, draft.paragraphs[2]!];
+		const result = await tailorLetter(
+			input,
+			liveCassetteProvider({ tailor_letter: { paragraphs: leaked } })
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).not.toContain(leakSentence);
+	});
 
 	it('legitimate letter sibling restates profile facts without extra Kubernetes', async () => {
 		const input = coverLetterInput();
@@ -286,24 +282,21 @@ describe('E-JobSpec claim-source invariant (tailor_letter / revise)', () => {
 		expect(result.paragraphs.join('\n')).not.toMatch(/kubernetes/i);
 	});
 
-	it.fails(
-		`product revise does not accept a rewrite backed only by JobSpec — ${JOBSPEC_EVAL_GAPS.letterJobSpecOnlyFact}`,
-		async () => {
-			const selected = 'I enjoy building reliable systems at Acme Cloud.';
-			const leaked = 'I led Kubernetes migrations at Acme Cloud for internal operators.';
-			const input = coverReviseInput(selected);
-			const result = await reviseInPlace(
-				input,
-				liveCassetteProvider({
-					revise_in_place: { text: leaked }
-				})
-			);
-			expect(result.via).toBe('unchanged');
-			expect(result.fallbackReason).toBe('ungrounded');
-			expect(result.text).toBe(selected);
-			expect(result.text).not.toBe(leaked);
-		}
-	);
+	it('product revise does not accept a rewrite backed only by JobSpec', async () => {
+		const selected = 'I enjoy building reliable systems at Acme Cloud.';
+		const leaked = 'I led Kubernetes migrations at Acme Cloud for internal operators.';
+		const input = coverReviseInput(selected);
+		const result = await reviseInPlace(
+			input,
+			liveCassetteProvider({
+				revise_in_place: { text: leaked }
+			})
+		);
+		expect(result.via).toBe('unchanged');
+		expect(result.fallbackReason).toBe('ungrounded');
+		expect(result.text).toBe(selected);
+		expect(result.text).not.toBe(leaked);
+	});
 
 	it('legitimate revise sibling restating TypeScript is accepted', async () => {
 		const selected = 'I enjoy building reliable systems at Acme Cloud.';

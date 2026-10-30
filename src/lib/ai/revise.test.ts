@@ -86,7 +86,8 @@ describe('reviseInPlace', () => {
 		expect(user.allowlist.join('\n')).not.toMatch(/Invented Corp/);
 	});
 
-	it('rewrites when LLM output uses JD vocabulary with grounded claims', async () => {
+	it('rejects a letter rewrite that claims a JobSpec skill absent from history', async () => {
+		const original = 'I enjoy building reliable systems at Acme Cloud.';
 		const provider: LlmProvider = {
 			id: 'noop',
 			async completeJson<T>() {
@@ -105,12 +106,44 @@ describe('reviseInPlace', () => {
 				approvedFacts: facts,
 				lang: 'en',
 				documentKind: 'letter',
-				selectedText: 'I enjoy building reliable systems at Acme Cloud.'
+				selectedText: original
 			},
 			provider
 		);
-		expect(result.via).toBe('llm');
-		expect(result.text).toMatch(/Spring Boot/);
+		expect(result.via).toBe('unchanged');
+		expect(result.fallbackReason).toBe('ungrounded');
+		expect(result.text).toBe(original);
+	});
+
+	it('rejects a rewrite that is only JobSpec vocabulary', async () => {
+		const original = 'I enjoy building reliable systems at Acme Cloud.';
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					text: 'I am a certified Kubernetes administrator running Kafka clusters for this Backend Engineer role.'
+				} as T;
+			}
+		};
+		const result = await reviseInPlace(
+			{
+				profile,
+				job: {
+					...job,
+					jobTitle: 'Backend Engineer',
+					rawText: 'Backend Engineer\nRequirements:\n- Kubernetes\n- Kafka\n',
+					keywords: ['kubernetes', 'kafka']
+				},
+				approvedFacts: facts,
+				lang: 'en',
+				documentKind: 'letter',
+				selectedText: original
+			},
+			provider
+		);
+		expect(result.via).toBe('unchanged');
+		expect(result.fallbackReason).toBe('ungrounded');
+		expect(result.text).toBe(original);
 	});
 
 	it('rewrites when LLM output is grounded', async () => {

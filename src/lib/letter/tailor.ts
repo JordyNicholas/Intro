@@ -19,6 +19,7 @@ import {
 } from './build';
 import { jobWithUrlHints } from '$lib/job/job-url';
 import {
+	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
 	vocabAllowlistFromJobSpec
@@ -93,6 +94,12 @@ export async function tailorLetter(
 	});
 	if (companyBriefing.summary) claims.push(companyBriefing.summary);
 	claims.push(...companyBriefing.themes);
+	const candidateFacts = allowlistFromProfileFacts({
+		profile: input.profile,
+		approvedFacts: input.approvedFacts
+	});
+	if (companyBriefing.summary) candidateFacts.push(companyBriefing.summary);
+	candidateFacts.push(...companyBriefing.themes);
 
 	const { min, max } = template.targetParagraphs;
 
@@ -163,7 +170,14 @@ export async function tailorLetter(
 			};
 		}
 
-		const mixed = keepDraftParagraphsWhenUngrounded(paragraphs, base.paragraphs, claims, vocab);
+		const mixed = keepDraftParagraphsWhenUngrounded(
+			paragraphs,
+			base.paragraphs,
+			claims,
+			vocab,
+			candidateFacts,
+			[job.jobTitle, job.companyName, job.location].filter((item): item is string => Boolean(item))
+		);
 		const safe = mixed.map((p) => p.text);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
 		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {

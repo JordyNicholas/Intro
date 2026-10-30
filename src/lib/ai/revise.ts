@@ -13,6 +13,7 @@ import {
 	type GenerationTrace
 } from '$lib/ai/generation-trace';
 import {
+	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
@@ -68,6 +69,12 @@ export async function reviseInPlace(
 	});
 	if (input.companyBriefing?.summary) claims.push(input.companyBriefing.summary);
 	claims.push(...(input.companyBriefing?.themes ?? []));
+	const candidateFacts = allowlistFromProfileFacts({
+		profile: input.profile,
+		approvedFacts: input.approvedFacts
+	});
+	if (input.companyBriefing?.summary) candidateFacts.push(input.companyBriefing.summary);
+	candidateFacts.push(...(input.companyBriefing?.themes ?? []));
 
 	const startedAt = Date.now();
 	let promptVersion: string | undefined;
@@ -128,7 +135,21 @@ export async function reviseInPlace(
 				}
 			};
 		}
-		if (!textLooksGrounded(rewritten, claims, vocab)) {
+		const vacancyTerms =
+			input.documentKind === 'letter'
+				? [input.job.jobTitle, input.job.companyName, input.job.location].filter(
+						(item): item is string => Boolean(item)
+					)
+				: [];
+		if (
+			!textLooksGrounded(
+				rewritten,
+				claims,
+				vocab,
+				input.documentKind === 'letter' ? candidateFacts : claims,
+				vacancyTerms
+			)
+		) {
 			return {
 				text: input.selectedText,
 				via: 'unchanged',

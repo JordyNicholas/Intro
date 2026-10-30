@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
 	keepDraftSectionsWhenUngrounded,
@@ -82,6 +83,19 @@ describe('allowlistFromProfileJobFacts', () => {
 		expect(list).not.toContain('Mars colony');
 		expect(list.some((item) => item.includes(job.rawText) && item.length > 40)).toBe(false);
 	});
+
+	it('omits job title and keywords from candidate-history facts', () => {
+		const profile = emptyProfile({
+			identity: { fullName: 'Jane Doe', headline: 'Engineer' },
+			skills: ['TypeScript']
+		});
+		const facts = allowlistFromProfileFacts({ profile, approvedFacts: [] });
+		expect(facts).toContain('Jane Doe');
+		expect(facts).toContain('TypeScript');
+		expect(facts).not.toContain('Platform Engineer');
+		expect(facts).not.toContain('platform');
+		expect(facts).not.toContain('cloud');
+	});
 });
 
 describe('vocabAllowlistFromJobSpec', () => {
@@ -158,6 +172,37 @@ describe('textLooksGrounded', () => {
 			)
 		).toBe(false);
 	});
+
+	it('rejects a JobSpec-only skill sentence with no candidate-history snippet', () => {
+		const profileClaims = ['Acme Cloud', 'Platform Engineer', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const leak =
+			'I am a certified Kubernetes administrator running Kafka clusters for this Backend Engineer role.';
+		expect(
+			textLooksGrounded(
+				leak,
+				[...profileClaims, 'Backend Engineer', 'kafka'],
+				vocab,
+				profileClaims,
+				['Backend Engineer', 'Northwind Labs']
+			)
+		).toBe(false);
+	});
+
+	it('accepts a letter opening that only names the vacancy', () => {
+		const profileClaims = ['Acme Cloud', 'Platform Engineer', 'Implemented partner integrations'];
+		const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+		const opening = 'I am writing to apply for the Backend Engineer role at Northwind Labs.';
+		expect(
+			textLooksGrounded(
+				opening,
+				[...profileClaims, 'Backend Engineer', 'Northwind Labs'],
+				vocab,
+				profileClaims,
+				['Backend Engineer', 'Northwind Labs']
+			)
+		).toBe(true);
+	});
 });
 
 describe('keepDraftSectionsWhenUngrounded', () => {
@@ -218,5 +263,25 @@ describe('keepDraftParagraphsWhenUngrounded', () => {
 		expect(mixed[1]?.source).toBe('draft');
 		expect(mixed[1]?.text).toContain('Acme Cloud');
 		expect(mixed.some((p) => /Globex/.test(p.text))).toBe(false);
+	});
+
+	it('replaces a JobSpec-only paragraph with the draft slot', () => {
+		const profileClaims = ['Acme Cloud', 'billing API'];
+		const leak =
+			'I am a certified Kubernetes administrator running Kafka clusters for this Backend Engineer role.';
+		const mixed = keepDraftParagraphsWhenUngrounded(
+			['At Acme Cloud I shipped the billing API.', leak],
+			[
+				'I am writing to apply for the Backend Engineer role at Northwind Labs.',
+				'At Acme Cloud I shipped the billing API.'
+			],
+			[...profileClaims, 'Backend Engineer', 'kafka'],
+			vocabAllowlistFromJobSpec(buildJobSpec(springJob)),
+			profileClaims,
+			['Backend Engineer', 'Northwind Labs']
+		);
+		expect(mixed[0]?.source).toBe('llm');
+		expect(mixed[1]?.source).toBe('draft');
+		expect(mixed.some((p) => /Kubernetes administrator/.test(p.text))).toBe(false);
 	});
 });

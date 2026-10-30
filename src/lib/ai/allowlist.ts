@@ -17,15 +17,14 @@ function foldedBlob(parts: string[]): string {
 }
 
 /**
- * Candidate/company facts the LLM may state. JobSpec vocabulary is separate —
- * posting keywords must not become biographical claims on their own.
+ * Candidate history + approved company facts. Job title/keywords are not
+ * biographical claims — they belong on the prompt allowlist, not fact support.
  */
-export function allowlistFromProfileJobFacts(input: {
+export function allowlistFromProfileFacts(input: {
 	profile: Profile;
-	job: JobTarget;
 	approvedFacts: CompanyFact[];
 }): string[] {
-	const { profile, job, approvedFacts } = input;
+	const { profile, approvedFacts } = input;
 	const items: string[] = [];
 	const id = profile.identity;
 	for (const v of [id.fullName, id.headline, id.location, id.email, id.phone, profile.summary]) {
@@ -47,11 +46,25 @@ export function allowlistFromProfileJobFacts(input: {
 		}
 	}
 	items.push(...profile.skills, ...profile.languages, ...profile.links);
+	for (const f of approvedFacts) items.push(f.claim);
+	return items.map(clean).filter(Boolean);
+}
+
+/**
+ * Candidate/company facts the LLM may state. JobSpec vocabulary is separate —
+ * posting keywords must not become biographical claims on their own.
+ */
+export function allowlistFromProfileJobFacts(input: {
+	profile: Profile;
+	job: JobTarget;
+	approvedFacts: CompanyFact[];
+}): string[] {
+	const { job } = input;
+	const items = [...allowlistFromProfileFacts(input)];
 	if (job.companyName) items.push(job.companyName);
 	if (job.jobTitle) items.push(job.jobTitle);
 	if (job.location) items.push(job.location);
 	items.push(...(job.keywords ?? []));
-	for (const f of approvedFacts) items.push(f.claim);
 	return items.map(clean).filter(Boolean);
 }
 
@@ -139,9 +152,6 @@ const ORG_STOP = new Set([
 	'december'
 ]);
 
-const ORG_SUFFIX =
-	/(?:Inc\.?|Ltd\.?|LLC|Corp\.?|Corporation|Company|Labs?|GmbH|University|College|Industries|Group|Colony)\b/i;
-
 function takeCapitalizedRun(text: string, start: number): string {
 	const slice = text.slice(start);
 	const words = slice.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)/);
@@ -157,7 +167,10 @@ function takeCapitalizedRun(text: string, start: number): string {
 function extractOrgMentions(text: string): string[] {
 	const out: string[] = [];
 	const push = (org: string) => {
-		const t = org.replace(/\s+/g, ' ').trim();
+		const t = org
+			.replace(/\s+/g, ' ')
+			.replace(/[.,;:]+$/u, '')
+			.trim();
 		if (t.length < 3 || t.length > 80) return;
 		if (ORG_STOP.has(foldLower(t))) return;
 		out.push(t);
@@ -179,9 +192,11 @@ function extractOrgMentions(text: string): string[] {
 		push(takeCapitalizedRun(text, m.index + m[0].length));
 	}
 
+	// Do not use the `i` flag on the capitalized-run class — it would treat a
+	// whole sentence ending in "Labs" as one employer name.
 	const suffixPat = new RegExp(
-		String.raw`\b([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)\s+${ORG_SUFFIX.source}`,
-		'gi'
+		String.raw`\b([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)\s+(?:Inc\.?|Ltd\.?|LLC|Corp\.?|Corporation|Company|Labs?|GmbH|University|College|Industries|Group|Colony)\b`,
+		'g'
 	);
 	while ((m = suffixPat.exec(text))) {
 		push(m[0]);
@@ -210,27 +225,72 @@ function hasInventedClaims(text: string, claims: string[]): boolean {
 	return false;
 }
 
+function termCoveredBy(term: string, phrases: string[]): boolean {
+	const t = foldLower(term);
+	if (t.length < 4) return false;
+	return phrases.some((phrase) => {
+		const p = foldLower(phrase);
+		return p.includes(t) || t.includes(p);
+	});
+}
+
+/** JobSpec skills in the text that are not in candidate history or the vacancy identity. */
+function hasUnsupportedJobSpecTerms(
+	text: string,
+	factClaims: string[],
+	vocab: string[],
+	vacancyTerms: string[]
+): boolean {
+	const folded = foldLower(text);
+	for (const term of vocab) {
+		const t = term.trim();
+		if (t.length < 4) continue;
+		if (!folded.includes(foldLower(t))) continue;
+		if (termCoveredBy(t, factClaims) || termCoveredBy(t, vacancyTerms)) continue;
+		return true;
+	}
+	return false;
+}
+
 /**
  * Claim grounding + optional JobSpec vocabulary overlap.
  * JD wording may appear when employers/dates/metrics stay on the claim allowlist.
+ * `factClaims` is candidate history; JobSpec vocab never supports a letter fact.
+ * `vacancyTerms` (job title / company / location) may appear in a letter opening.
  */
-export function textLooksGrounded(text: string, claims: string[], vocab: string[] = []): boolean {
+export function textLooksGrounded(
+	text: string,
+	claims: string[],
+	vocab: string[] = [],
+	factClaims: string[] = claims,
+	vacancyTerms: string[] = []
+): boolean {
 	if (!claims.length && !vocab.length) return true;
 	if (hasInventedClaims(text, claims)) return false;
 
-	const claimHits = countPhraseHits(text, claims);
+	const letterRule = vacancyTerms.length > 0 || factClaims !== claims;
+	const factHits = countPhraseHits(text, letterRule ? factClaims : claims);
 	const vocabHits = countPhraseHits(text, vocab);
-	const hits = claimHits + vocabHits;
-	if (hits === 0) {
+	if (hasUnsupportedJobSpecTerms(text, factClaims, vocab, vacancyTerms)) {
+		if (letterRule || factHits === 0) return false;
+	}
+
+	const supportHits = letterRule
+		? factHits + countPhraseHits(text, vacancyTerms)
+		: factHits + vocabHits;
+	if (supportHits === 0) {
+		if (vocabHits > 0) return false;
 		return text.length < 80 && yearsIn(text).length === 0;
 	}
 	if (text.length < 100) return true;
 
-	const blob = foldedBlob([...claims, ...vocab]);
+	const blob = foldedBlob(
+		letterRule ? [...factClaims, ...vacancyTerms, ...vocab] : [...claims, ...vocab]
+	);
 	const tokens = significantTokens(text);
-	if (tokens.length === 0) return hits > 0;
+	if (tokens.length === 0) return supportHits > 0;
 	const grounded = tokens.filter((t) => blob.includes(t));
-	return grounded.length / tokens.length >= 0.35 || hits >= 2;
+	return grounded.length / tokens.length >= 0.35 || supportHits >= 2;
 }
 
 export type GroundedSection<T extends { id: string; body: string }> = T & {
@@ -278,12 +338,14 @@ export function keepDraftParagraphsWhenUngrounded(
 	llm: string[],
 	draft: string[],
 	claims: string[],
-	vocab: string[]
+	vocab: string[],
+	factClaims: string[] = claims,
+	vacancyTerms: string[] = []
 ): GroundedParagraph[] {
 	const out: GroundedParagraph[] = [];
 	for (let i = 0; i < llm.length; i++) {
 		const candidate = llm[i];
-		if (candidate && textLooksGrounded(candidate, claims, vocab)) {
+		if (candidate && textLooksGrounded(candidate, claims, vocab, factClaims, vacancyTerms)) {
 			out.push({ text: candidate, source: 'llm' });
 			continue;
 		}
