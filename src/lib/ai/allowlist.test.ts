@@ -358,6 +358,63 @@ describe('textLooksGrounded', () => {
 			)
 		).toBe(true);
 	});
+
+	describe('same-entry role + company parsing', () => {
+		const profile = emptyProfile({
+			experience: [
+				{
+					id: 'e1',
+					title: 'Founder',
+					company: 'Fabrikam',
+					bullets: ['I built the first product.']
+				},
+				{ id: 'e2', title: 'Head of Platform', company: 'Fabrikam', bullets: [] },
+				{ id: 'e3', title: 'CTO', company: 'Contoso Health', bullets: [] },
+				{ id: 'e4', title: 'Gerente de Projetos', company: 'Fabrikam', bullets: [] },
+				{ id: 'e5', title: 'Platform Engineer', company: 'Acme Cloud', bullets: [] },
+				{ id: 'e6', title: 'Software Engineer', company: 'Contoso Health', bullets: [] }
+			]
+		});
+		const history = candidateHistory(profile);
+		const claims = [
+			'Founder',
+			'Fabrikam',
+			'Head of Platform',
+			'CTO',
+			'Contoso Health',
+			'Gerente de Projetos',
+			'Platform Engineer',
+			'Acme Cloud',
+			'Software Engineer',
+			'I built the first product.'
+		];
+		const vacancy = ['Backend Engineer', 'Northwind Labs'];
+
+		function grounded(text: string): boolean {
+			return textLooksGrounded(text, claims, [], claims, vacancy, claims, history);
+		}
+
+		it('does not treat As/Como/Dear prefixes or of/de glues as a same-entry violation', () => {
+			expect(grounded('As Founder at Fabrikam, I built the first product.')).toBe(true);
+			expect(grounded('As CTO at Contoso Health I led operator APIs.')).toBe(true);
+			expect(grounded('As Head of Platform at Fabrikam I shipped APIs.')).toBe(true);
+			expect(grounded('Como Gerente de Projetos at Fabrikam I coordinated delivery.')).toBe(true);
+			expect(grounded('I would love to join the Platform Team at Contoso.')).toBe(true);
+			expect(grounded('Dear Hiring Team at Contoso,')).toBe(true);
+		});
+
+		it('still flags a title and company taken from different history entries', () => {
+			expect(grounded('I was Software Engineer at Acme Cloud building internal tools.')).toBe(
+				false
+			);
+			expect(grounded('As CTO at Acme Cloud I led operator APIs.')).toBe(false);
+			expect(
+				grounded('Fui Software Engineer na Acme Cloud construindo ferramentas internas.')
+			).toBe(false);
+			expect(grounded('Como Gerente de Projetos na Acme Cloud coordenei a entrega.')).toBe(false);
+			expect(grounded('As Head of Platform na Contoso Health I shipped APIs.')).toBe(false);
+		});
+	});
 });
 
 describe('keepDraftSectionsWhenUngrounded', () => {

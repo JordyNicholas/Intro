@@ -328,13 +328,26 @@ function vacancyOwns(phrase: string, vacancyTerms: string[]): boolean {
 	});
 }
 
+const TITLE_PREFIX = String.raw`(?:(?:[Aa]s|[Cc]omo|[Dd]ear|[Tt]he|[Aa]n?|[Hh]i|[Hh]ello|[Oo]l[aá]|[Ff]ui|[Ff]oi|[Ss]ou|[Ee]ra|[Ee]stive|[Tt]rabalhei)\s+)+`;
+const TITLE_WORD = String.raw`[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*`;
+const TITLE_GLUE = String.raw`(?:of|de|do|da|dos|das)`;
+const ROLE_CONNECTOR = String.raw`(?:at|@|em|na|no|junto à|junto a)`;
+
+function stripTitlePrefix(title: string): string {
+	return title
+		.replace(/^(?:as|como|dear|the|an?|hi|hello|ol[aá]|fui|foi|sou|era|estive|trabalhei)\s+/iu, '')
+		.trim();
+}
+
 function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 	const out: Array<{ title: string; org: string }> = [];
-	const roleAt =
-		/\b(?:the\s+)?([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)(?:\s+(?:role|position|vaga))?\s+(?:at|@|junto à|junto a)\s+/g;
+	const roleAt = new RegExp(
+		String.raw`\b(?:${TITLE_PREFIX})?(${TITLE_WORD}(?:\s+${TITLE_GLUE}\s+${TITLE_WORD}|\s+${TITLE_WORD})*)(?:\s+(?:role|position|vaga))?\s+${ROLE_CONNECTOR}\s+`,
+		'g'
+	);
 	let m: RegExpExecArray | null;
 	while ((m = roleAt.exec(text))) {
-		const title = m[1]?.trim() ?? '';
+		const title = stripTitlePrefix(m[1]?.trim() ?? '');
 		const org = takeCapitalizedRun(text, m.index + m[0].length).replace(/[.,;:]+$/u, '');
 		if (title && org) out.push({ title, org });
 	}
@@ -345,13 +358,25 @@ function roleAtOrgSpans(text: string): Array<{ title: string; org: string }> {
 			.map((part) => part.trim())
 			.filter(Boolean);
 		if (parts.length === 2 && parts[0] && parts[1]) {
-			out.push({ title: parts[0], org: parts[1] });
+			out.push({ title: stripTitlePrefix(parts[0]), org: parts[1] });
 		}
 	}
 	return out;
 }
 
-/** #104: title + company in one phrase must share a history sourceRef. Vacancy identity is exempt. */
+function sourceRefsFor(phrase: string, history: HistoryEntry[]): Set<string> {
+	const refs = new Set<string>();
+	const seen = new Set<string>();
+	for (const entry of history) {
+		if (seen.has(entry.sourceRef)) continue;
+		seen.add(entry.sourceRef);
+		const subset = history.filter((item) => item.sourceRef === entry.sourceRef);
+		if (historySupports(phrase, subset)) refs.add(entry.sourceRef);
+	}
+	return refs;
+}
+
+/** Same-entry only when title and company each match history — and those matches disagree. */
 function letterViolatesSameEntry(
 	text: string,
 	history: HistoryEntry[] | undefined,
@@ -360,7 +385,10 @@ function letterViolatesSameEntry(
 	if (!history?.length) return false;
 	for (const { title, org } of roleAtOrgSpans(text)) {
 		if (vacancyOwns(title, vacancyTerms) && vacancyOwns(org, vacancyTerms)) continue;
-		if (!historySupports(`${title} · ${org}`, history)) return true;
+		const titleRefs = sourceRefsFor(title, history);
+		const orgRefs = sourceRefsFor(org, history);
+		if (!titleRefs.size || !orgRefs.size) continue;
+		if (![...titleRefs].some((ref) => orgRefs.has(ref))) return true;
 	}
 	return false;
 }
@@ -371,7 +399,7 @@ function letterViolatesSameEntry(
  * `factClaims` is candidate history; JobSpec vocab never supports a letter fact.
  * `vacancyTerms` (job title / company / location) may appear in a letter opening.
  * `historyPhrases` is profile history only — job title and company facts never license a skill.
- * `history` applies the #104 same-entry rule to title + company phrases.
+ * `history` flags title + company only when they match two different entries.
  */
 export function textLooksGrounded(
 	text: string,
