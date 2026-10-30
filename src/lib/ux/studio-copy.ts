@@ -11,6 +11,16 @@ const sectionEn: Record<CvSectionId, string> = {
 	leadership: 'Leadership'
 };
 
+const previewSectionEn: Record<CvSectionId, string> = {
+	summary: 'Summary',
+	experience: 'Experience',
+	education: 'Education',
+	skills: 'Skills',
+	languages: 'Languages',
+	links: 'Links',
+	leadership: 'Leadership'
+};
+
 const sectionPt: Record<CvSectionId, string> = {
 	summary: 'Resumo',
 	experience: 'Experiência',
@@ -232,7 +242,8 @@ const en = {
 		uploadedRemoved: 'Uploaded model removed.',
 		sampleAria: (name: string) => `Sample CV — ${name}`,
 		previewAria: (name: string) => `Preview sample CV for ${name}`,
-		sections: sectionEn
+		sections: sectionEn,
+		previewSections: previewSectionEn
 	},
 	wizard: {
 		title: 'New application — Intro',
@@ -676,7 +687,8 @@ const pt: typeof en = {
 		uploadedRemoved: 'Modelo enviado removido.',
 		sampleAria: (name) => `CV de exemplo — ${name}`,
 		previewAria: (name) => `Pré-visualizar CV de exemplo de ${name}`,
-		sections: sectionPt
+		sections: sectionPt,
+		previewSections: sectionPt
 	},
 	wizard: {
 		title: 'Nova candidatura — Intro',

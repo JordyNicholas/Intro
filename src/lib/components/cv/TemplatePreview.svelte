@@ -15,7 +15,7 @@
 	let { template, size = 'sm', lang = 'en', onOpenSample }: Props = $props();
 
 	const copy = $derived(studioCopy(lang));
-	const sectionLabels = $derived(copy.templates.sections);
+	const sectionLabels = $derived(copy.templates.previewSections);
 
 	const order = $derived(
 		template.sections.length ? template.sections : (['summary', 'experience', 'education'] as const)
