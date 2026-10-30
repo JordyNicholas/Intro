@@ -155,15 +155,9 @@ Atalhos Uno (`btn-primary`, `chip-btn`, `field-input`) já usam `border-accent` 
 
 ## Locks: Bun vs `package-lock.json` (Eng)
 
-Gerente oficial: **Bun** (`AGENTS.md`, `STACK.md`; CI: `bun install --frozen-lockfile`).
-O repo também tem `package-lock.json` na raiz (histórico npm). `#81` adicionou
-`@material/material-color-utilities@0.4.0` só em `package.json` + `bun.lock`; o
-`package-lock.json` **não** cita o pacote.
-
-Este item **não** remove nem regenera o lock npm (S4, com a Eng): falta
-evidência de que nenhum fluxo (local, docs, `legacy/`) depende dele. Higiene
-**Eng**: atualizar (`npm install --package-lock-only`) **ou** decidir se o
-arquivo deve existir.
+Gerente oficial: **Bun** (`AGENTS.md`, `STACK.md`; CI and Tauri: `bun install --frozen-lockfile` / `bun run`).
+The residual root `package-lock.json` (legacy npm) was removed. Product install
+is `bun.lock` only. `legacy/letter-studio/` keeps its own npm lock.
 
 ---
 
