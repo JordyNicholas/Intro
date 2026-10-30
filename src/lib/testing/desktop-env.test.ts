@@ -1,13 +1,18 @@
-import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	DESKTOP_BUILD_ENV,
 	DESKTOP_DEV_ENV,
 	UNIX_ENV_PREFIX_RE,
+	attachDesktopChild,
+	bunExecutable,
 	desktopEnvFor,
-	desktopModeFromArgs
+	desktopModeFromArgs,
+	desktopSpawnArgs,
+	spawnDesktopChild
 } from '../../../scripts/desktop-env.mjs';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -60,5 +65,46 @@ describe('desktop-env', () => {
 		expect(tauri.build.beforeBuildCommand).not.toMatch(UNIX_ENV_PREFIX_RE);
 		expect(pkg.scripts['desktop:dev']).toBe('bun ./scripts/desktop-env.mjs');
 		expect(pkg.scripts['build:desktop']).toBe('bun ./scripts/desktop-env.mjs build');
+	});
+
+	it('spawns process.execPath instead of the bun command name', () => {
+		expect(bunExecutable()).toBe(process.execPath);
+		expect(desktopSpawnArgs('dev')).toEqual(['run', 'dev']);
+		expect(desktopSpawnArgs('build')).toEqual(['run', 'build']);
+
+		const captured: { file?: string; args?: readonly string[] } = {};
+		const child = new EventEmitter();
+		spawnDesktopChild('dev', {
+			spawnFn: ((file: string, args: readonly string[]) => {
+				captured.file = file;
+				captured.args = args;
+				return child;
+			}) as typeof spawn
+		});
+		expect(captured.file).toBe(process.execPath);
+		expect(captured.args).toEqual(['run', 'dev']);
+	});
+
+	it('forwards SIGINT and SIGTERM to the child and surfaces spawn errors', () => {
+		const child = Object.assign(new EventEmitter(), {
+			killed: false,
+			kill: vi.fn()
+		});
+		const proc = Object.assign(new EventEmitter(), {
+			exit: vi.fn()
+		});
+		attachDesktopChild(child as unknown as ChildProcess, {
+			proc: proc as unknown as NodeJS.Process
+		});
+		proc.emit('SIGINT');
+		expect(child.kill).toHaveBeenCalledWith('SIGINT');
+		proc.emit('SIGTERM');
+		expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+
+		child.emit('error', new Error('spawn bun ENOENT'));
+		expect(proc.exit).toHaveBeenCalledWith(1);
+
+		child.emit('exit', 0, null);
+		expect(proc.exit).toHaveBeenCalledWith(0);
 	});
 });

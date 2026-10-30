@@ -31,11 +31,13 @@ describe('fnv1aHex (UTF-8, B1 / B4)', () => {
 		expect(fnv1aHex(pt)).toMatch(HEX);
 		expect(fnv1aHex(pt)).not.toBe(fnv1aHexUtf16(pt));
 		expect(fnv1aHex(pt)).not.toBe(fnv1aHex('acao, experiencia, requisitos da vaga'));
+		expect(fnv1aHex('ação')).toBe('0b2cde09');
+		expect(fnv1aHex('ação'.normalize('NFD'))).toBe('0b2cde09');
 	});
 
 	it('hashes a 4-byte code point as UTF-8 bytes, not two UTF-16 units', () => {
 		const grin = '😀';
-		expect(fnv1aHex(grin)).toMatch(HEX);
+		expect(fnv1aHex(grin)).toBe('33a29608');
 		expect(fnv1aHex(grin)).not.toBe(fnv1aHexUtf16(grin));
 	});
 });

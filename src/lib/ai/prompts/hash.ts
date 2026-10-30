@@ -31,9 +31,9 @@ function fnv1aHexFromBytes(bytes: Uint8Array): string {
 	return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** FNV-1a 32-bit over UTF-8 bytes, lowercase hex (8 digits, zero-padded). */
+/** FNV-1a 32-bit over UTF-8 bytes, lowercase hex (8 digits, zero-padded). NFC first. */
 export function fnv1aHex(text: string): string {
-	return fnv1aHexFromBytes(utf8.encode(text));
+	return fnv1aHexFromBytes(utf8.encode(text.normalize('NFC')));
 }
 
 /**

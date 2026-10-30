@@ -6,11 +6,10 @@ Install tools and get the Intro source ready on your machine.
 
 ## Requirements
 
-| Tool                          | Notes                                        |
-| ----------------------------- | -------------------------------------------- |
-| **[Bun](https://bun.sh)**     | Recommended runtime for install / run / test |
-| **Git**                       | Clone the repository                         |
-| **Node-compatible toolchain** | Optional fallback if Bun is unavailable      |
+| Tool                      | Notes                            |
+| ------------------------- | -------------------------------- |
+| **[Bun](https://bun.sh)** | Runtime for install / run / test |
+| **Git**                   | Clone the repository             |
 
 **Desktop shell (optional):** Rust toolchain + platform WebView deps — see [src-tauri/README](../../src-tauri/README.md) and [desktop packaging](../reference/desktop-packaging.md).
 

@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import JobSpecView from './JobSpecView.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 import { AXE_JOBSPEC_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
+import { fnv1aHexUtf16 } from '$lib/ai/prompts/hash';
 import { JOBSPEC_FIXTURES } from '$lib/ui/jobspec-view.fixtures';
 import {
 	JOBSPEC_EXCERPT_CHARS,
@@ -165,6 +166,26 @@ describe('JobSpecView', () => {
 			.toBeVisible();
 		expect(pt.container.querySelector('[data-jobspec="updated"]')?.getAttribute('aria-live')).toBe(
 			'polite'
+		);
+	});
+
+	it('persists a UTF-8 sourceHash on an edited spec so the encoding migration does not repeat', async () => {
+		const onSave = vi.fn();
+		const raw = JOBSPEC_FIXTURES.edited.job.rawText;
+		const stored = {
+			...JOBSPEC_FIXTURES.edited.jobSpec,
+			sourceHash: fnv1aHexUtf16(raw)
+		};
+		expect(stored.sourceHash).not.toBe(jobSourceHash(raw));
+		const screen = await mount(JOBSPEC_FIXTURES.edited.job, stored, 'en', onSave);
+		await expect.poll(() => onSave.mock.calls.length).toBeGreaterThan(0);
+		const saved = onSave.mock.calls.at(-1)?.[0] as ApplicationJobSpec;
+		expect(saved.edited).toBe(true);
+		expect(saved.keywords).toEqual(stored.keywords);
+		expect(saved.sourceHash).toBe(jobSourceHash(raw));
+		expect(screen.container.querySelector('[data-jobspec="stale"]')).toBeNull();
+		expect(screen.container.querySelector('[data-jobspec="updated"]')?.textContent?.trim()).toBe(
+			''
 		);
 	});
 
