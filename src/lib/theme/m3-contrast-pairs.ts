@@ -26,6 +26,7 @@ export const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
 	['on-error', 'error'],
 	['on-error-container', 'error-container'],
 	['on-surface', 'surface'],
+	['on-surface', 'surface-container'],
 	['on-background', 'background'],
 	['on-surface-variant', 'surface-variant'],
 	['on-surface-variant', 'surface'],

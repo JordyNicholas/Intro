@@ -39,7 +39,8 @@ export function harnessThemeVars(
 	scheme: HarnessThemeScheme
 ): Record<(typeof HARNESS_THEME_PROPS)[number], string> {
 	const light = declarationsForSelector(appCss, ':root');
-	if (scheme === 'light') return pickThemeProps(light, ':root');
+	const lightTheme = declarationsForSelector(appCss, ":root[data-theme='light']");
+	if (scheme === 'light') return pickThemeProps({ ...light, ...lightTheme }, ':root');
 	const dark = declarationsForSelector(appCss, ":root[data-theme='dark']");
 	return pickThemeProps({ ...light, ...dark }, ":root[data-theme='dark']");
 }

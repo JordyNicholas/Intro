@@ -130,13 +130,15 @@
 		align-items: center;
 		gap: 0.4rem;
 		min-height: 2.75rem;
+		overflow: hidden;
 		padding: 0.35rem 0.55rem;
 		border: 1px solid var(--rule);
 		border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+		border-radius: var(--md-sys-shape-corner-full);
 		background: var(--surface);
 		background: color-mix(in srgb, var(--surface) 70%, transparent);
 		color: var(--ink-muted);
-		font-family: var(--font-serif);
+		font-family: var(--font-sans);
 		font-size: 0.8rem;
 		letter-spacing: 0.04em;
 	}

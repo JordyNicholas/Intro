@@ -11,6 +11,7 @@ describe('M3 Button', () => {
 		await expect.element(button).toBeVisible();
 		expect(button.element().className).toContain('btn-primary');
 		expect(button.element().className).toContain('m3-btn');
+		expect(button.element().className).toContain('rounded-full');
 		await userEvent.click(button);
 		expect(onclick).toHaveBeenCalledOnce();
 	});

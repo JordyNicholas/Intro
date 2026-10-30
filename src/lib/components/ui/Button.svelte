@@ -32,7 +32,7 @@
 	{type}
 	{disabled}
 	{onclick}
-	class="m3-btn m3-btn--{variant} {variantClass} {className}"
+	class="m3-btn m3-btn--{variant} {variantClass} overflow-hidden rounded-full {className}"
 	bind:ref={buttonEl}
 >
 	{@render children()}

@@ -13,7 +13,7 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 2. **One composition per viewport** — brand/section title, one support line, primary actions.
 3. **Cards only for interaction** — provider pickers, template choosers. Lists use hairline rules, not boxed grids.
 4. **Studio chrome** — sticky top lockup + connection chip + theme toggle (System / Light / Dark); **desktop (`md+`)** left rail (`StudioNav` vertical); **mobile** horizontal nav under the header (≥44px targets). Connection stays in the header (not duplicated in the rail).
-5. **Controls** — `btn-primary` / `btn-secondary` / `field-input` shortcuts; sharp corners.
+5. **Controls** — `btn-primary` (filled) / `btn-secondary` (text) / `btn-outline` / `btn-tonal` / `chip-btn` / `field-input` shortcuts. M3 shape scale: buttons and chips full/pill; fields extra-small (4dp); cards/notices medium (12dp). Document surfaces (`.paper-sheet`, `.letter-editor-surface`) stay square.
 6. **Theme** — tokens on `:root` / `[data-theme="dark"]` in `src/app.css`; preference in `intro-theme-v1`; FOUC script in `src/app.html`. CV/letter paper (`.paper-sheet`) stays light.
 
 ---
@@ -78,8 +78,8 @@ New application progress is stored in `sessionStorage` under `intro-application-
 ## Pointer & controls
 
 - All actionable controls use `cursor: pointer` (global CSS + Uno shortcuts).
-- Prefer `btn-primary`, `btn-outline`, and `chip-btn` / `chip-btn-active` over ad-hoc borders.
-- Native file inputs are hidden behind a styled `.file-btn` label.
+- Prefer `btn-primary`, `btn-outline`, `btn-secondary` (text, not underline), and `chip-btn` / `chip-btn-active` over ad-hoc borders.
+- Native file inputs are hidden behind a styled `.file-btn` label (same pill as filled buttons).
 
 ---
 

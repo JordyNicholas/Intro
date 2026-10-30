@@ -395,7 +395,7 @@
 
 	.jobspec-stale {
 		border: 1px solid var(--intro-caution, var(--md-sys-color-tertiary));
-		border-radius: 0.75rem;
+		border-radius: var(--md-sys-shape-corner-medium);
 		padding: 0.75rem 1rem;
 		background: var(--canvas);
 	}
@@ -415,7 +415,7 @@
 		gap: 0.15rem;
 		max-width: 100%;
 		border: 1px solid var(--rule);
-		border-radius: 1.25rem;
+		border-radius: var(--md-sys-shape-corner-full);
 		background: var(--canvas);
 		padding: 0.15rem 0.2rem 0.15rem 0.7rem;
 	}

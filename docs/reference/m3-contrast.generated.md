@@ -26,6 +26,7 @@ Fórmula: WCAG 2.x, luminância relativa sRGB (limiar 0,04045).
 | `on-error` / `error` | 6.461 | 7.717 | 4.5 | passa |
 | `on-error-container` / `error-container` | 7.239 | 7.239 | 4.5 | passa |
 | `on-surface` / `surface` | 16.274 | 14.388 | 4.5 | passa |
+| `on-surface` / `surface-container` | 14.730 | 12.737 | 4.5 | passa |
 | `on-background` / `background` | 16.274 | 14.388 | 4.5 | passa |
 | `on-surface-variant` / `surface-variant` | 7.277 | 5.520 | 4.5 | passa |
 | `on-surface-variant` / `surface` | 8.933 | 10.867 | 4.5 | passa |

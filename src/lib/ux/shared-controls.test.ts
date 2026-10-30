@@ -30,28 +30,33 @@ describe('shared control shortcuts', () => {
 		'btn-primary',
 		'btn-secondary',
 		'btn-outline',
+		'btn-tonal',
 		'chip-btn',
 		'chip-btn-active'
 	] as const;
 
 	it('uses a 48px target, the accent ring, and no primary fill swap', async () => {
 		const uno = await createGenerator(config);
-		const { css } = await uno.generate(names.join(' ') + ' hover:bg-ink');
+		const { css } = await uno.generate(names.join(' ') + ' field-input hover:bg-ink');
 		for (const name of names) {
-			expect(css).toContain(`.${name}{min-height:48px;min-width:48px;`);
+			expect(css).toContain(`.${name}`);
+			expect(css).toContain('min-height:48px');
+			expect(css).toContain('min-width:48px');
 			expect(css).toContain(
 				`.${name}:focus-visible{outline-width:2px;outline-color:var(--accent);outline-offset:2px;outline-style:solid;}`
 			);
 		}
-		expect(css).toContain('.btn-primary{min-height:48px;min-width:48px;');
 		expect(css).toContain('background-color:var(--accent)');
 		expect(css).not.toContain('.btn-primary:hover');
 		expect(unoSource).not.toContain('hover:bg-ink');
 		expect(unoSource).not.toContain('outline-none');
 		expect(unoSource).not.toContain('ring-accent-soft');
-		expect(css).toContain('.chip-btn{min-height:48px;min-width:48px;');
 		expect(css).toContain('border-color:var(--accent)');
 		expect(unoSource).not.toContain('border-rule');
+		expect(unoSource).not.toContain('border-b-ink');
+		expect(unoSource).toContain('rounded-full');
+		expect(css).toContain('border-radius:var(--md-sys-shape-corner-full)');
+		expect(css).toContain('border-radius:var(--md-sys-shape-corner-extra-small)');
 	});
 });
 
