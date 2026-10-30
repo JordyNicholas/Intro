@@ -827,7 +827,7 @@
 					{:else if testResult}
 						<p id="ai-test-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
 							<span class="status-note__label">{s.couldNotConnect}</span>
-							<span>{testResult.message}</span>
+							<span>{testResult.summary?.[studioLang.current] ?? testResult.message}</span>
 							{#if testResult.code}
 								<span class="mt-1 block text-sm text-ink-muted">Code: {testResult.code}</span>
 							{/if}
