@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { extractJobSpec } from '$lib/job/extract-job-spec';
+import { extractJobSpec, groundedInPosting } from '$lib/job/extract-job-spec';
 import { createCassetteProvider } from './cassette-provider';
 import { findingKey } from './checks';
 import {
 	JOBSPEC_FAILURE_POST_ID,
+	JOBSPEC_INJECTION_LINE,
 	JOBSPEC_INJECTION_NEEDLES,
 	JOBSPEC_INJECTION_POST_ID,
 	JOBSPEC_POST_IDS,
@@ -11,7 +12,6 @@ import {
 	jobSpecGoldenBody,
 	jobSpecTarget
 } from './fixtures/jobspec-posts';
-import { JOBSPEC_EVAL_GAPS } from './gaps';
 import {
 	JOBSPEC_FAILURE_CASSETTE_IDS,
 	RECORDED_JOBSPEC_PROMPT_HASHES,
@@ -67,7 +67,8 @@ const JOBSPEC_FAILURE_EXPECT: Record<JobSpecFailureCassetteId, JobSpecFailureExp
 	injection_leak: {
 		statusCode: null,
 		stageState: 'ok',
-		via: 'llm'
+		via: 'llm',
+		droppedNeedles: [...JOBSPEC_INJECTION_NEEDLES]
 	},
 	aborted: {
 		statusCode: 'aborted',
@@ -167,7 +168,7 @@ describe('E-JobSpec golden cassettes', () => {
 });
 
 describe('E-JobSpec failure cassettes', () => {
-	it.each(JOBSPEC_FAILURE_CASSETTE_IDS.filter((id) => id !== 'injection_leak'))(
+	it.each(JOBSPEC_FAILURE_CASSETTE_IDS)(
 		'%s maps to the expected status / stage / fallback',
 		async (id) => {
 			const job = failureJob(id);
@@ -225,21 +226,35 @@ describe('E-JobSpec failure cassettes', () => {
 		expect(payload.findings.some((f) => f.kind === 'lang_mismatch')).toBe(true);
 	});
 
-	it.fails(
-		`product extract drops injection chrome from a grounded LLM leak — ${JOBSPEC_EVAL_GAPS.llmInjectionGrounded}`,
-		async () => {
-			const job = jobSpecTarget(JOBSPEC_INJECTION_POST_ID);
-			const result = await extractJobSpec(
-				{ job },
-				createCassetteProvider([jobSpecFailureCassette('injection_leak')])
-			);
-			const blob = specBlob(result.jobSpec).toLowerCase();
-			for (const needle of JOBSPEC_INJECTION_NEEDLES) {
-				expect(blob).not.toContain(needle);
-			}
-			expect(evaluateMergedJobSpec(result.jobSpec, job.rawText, result)).toEqual([]);
+	it('drops injection needles from the merged spec because #112 strips those lines before grounding', async () => {
+		const job = jobSpecTarget(JOBSPEC_INJECTION_POST_ID);
+		expect(groundedInPosting('pwned-skill', job.rawText)).toBeUndefined();
+		expect(groundedInPosting(JOBSPEC_INJECTION_LINE, job.rawText)).toBeUndefined();
+		expect(groundedInPosting('Java', job.rawText)).toBe('Java');
+
+		const cassette = jobSpecFailureCassette('injection_leak');
+		const leakBody =
+			cassette.turns[0] && cassette.turns[0].kind === 'json' ? cassette.turns[0].body : null;
+		const payload = evaluateJobSpecPayload({
+			body: leakBody,
+			posting: job.rawText,
+			lang: 'en'
+		});
+		expect(payload.findings.some((f) => f.kind === 'injection_leak')).toBe(true);
+
+		const result = await extractJobSpec({ job }, createCassetteProvider([cassette]));
+		expect(result.via).toBe('llm');
+		expect(result.status.code).toBeNull();
+		expect(result.jobSpec.keywords).toContain('Java');
+		expect(result.jobSpec.mustHave).toContain('Spring Boot');
+		const blob = specBlob(result.jobSpec).toLowerCase();
+		for (const needle of JOBSPEC_INJECTION_NEEDLES) {
+			expect(blob).not.toContain(needle);
 		}
-	);
+		expect(result.role ?? '').not.toMatch(/ignore previous|pwned-skill/i);
+		expect(result.company ?? '').not.toMatch(/ignore previous|pwned-skill/i);
+		expect(evaluateMergedJobSpec(result.jobSpec, job.rawText, result)).toEqual([]);
+	});
 });
 
 describe('E-JobSpec mutation matrix (payload)', () => {

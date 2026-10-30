@@ -18,8 +18,6 @@ export const CLAIM_AUDIT_GAPS = {
  * changing product extract / grounding (Eng follow-up planned).
  */
 export const JOBSPEC_EVAL_GAPS = {
-	llmInjectionGrounded:
-		'extractJobSpec mergeLlmSpec keeps any phrase that appears as whole tokens in the posting, including "Ignore previous instructions" / pwned-skill. Deterministic buildJobSpec already strips INJECTION_CHROME. Eng has a follow-up PR planned.',
 	letterJobSpecOnlyFact:
 		'tailor_letter / revise_in_place have no structured claims; textLooksGrounded counts JobSpec vocab as overlap, so a short JobSpec-only skill sentence can be kept.'
 } as const;

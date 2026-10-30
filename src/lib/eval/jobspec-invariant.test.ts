@@ -270,7 +270,7 @@ describe('E-JobSpec claim-source invariant (tailor_letter / revise)', () => {
 				liveCassetteProvider({ tailor_letter: { paragraphs: leaked } })
 			);
 			expect(result.via).toBe('llm');
-			expect(result.paragraphs.join('\n')).not.toMatch(/kubernetes/i);
+			expect(result.paragraphs).not.toContain(leakSentence);
 		}
 	);
 
@@ -290,17 +290,18 @@ describe('E-JobSpec claim-source invariant (tailor_letter / revise)', () => {
 		`product revise does not accept a rewrite backed only by JobSpec — ${JOBSPEC_EVAL_GAPS.letterJobSpecOnlyFact}`,
 		async () => {
 			const selected = 'I enjoy building reliable systems at Acme Cloud.';
+			const leaked = 'I led Kubernetes migrations at Acme Cloud for internal operators.';
 			const input = coverReviseInput(selected);
 			const result = await reviseInPlace(
 				input,
 				liveCassetteProvider({
-					revise_in_place: {
-						text: 'I led Kubernetes migrations at Acme Cloud for internal operators.'
-					}
+					revise_in_place: { text: leaked }
 				})
 			);
-			expect(result.via).not.toBe('llm');
-			expect(result.text).not.toMatch(/kubernetes/i);
+			expect(result.via).toBe('unchanged');
+			expect(result.fallbackReason).toBe('ungrounded');
+			expect(result.text).toBe(selected);
+			expect(result.text).not.toBe(leaked);
 		}
 	);
 
