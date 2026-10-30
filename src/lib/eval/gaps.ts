@@ -12,3 +12,12 @@ export const CLAIM_AUDIT_GAPS = {
 	noLangCheck:
 		'#101 status.warnings has no lang_mismatch; wrong-language output is eval-only unless the eval heuristic runs.'
 } as const;
+
+/**
+ * Known JobSpec eval gaps. Tests that encode these use `it.fails` instead of
+ * changing product extract / grounding (Eng follow-up planned).
+ */
+export const JOBSPEC_EVAL_GAPS = {
+	letterJobSpecOnlyFact:
+		'tailor_letter / revise_in_place have no structured claims; textLooksGrounded counts JobSpec vocab as overlap, so a short JobSpec-only skill sentence can be kept.'
+} as const;

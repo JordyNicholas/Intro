@@ -23,6 +23,9 @@ describe('inferPromptStep', () => {
 		expect(inferPromptStep('STEP: Build a company briefing for a job application.')).toBe(
 			'brief_company'
 		);
+		expect(inferPromptStep('STEP: Extract an editable JobSpec from a job posting.')).toBe(
+			'extract_job_spec'
+		);
 	});
 });
 
