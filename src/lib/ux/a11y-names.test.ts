@@ -48,4 +48,12 @@ describe('U-F0-8 accessible names', () => {
 		expect(specimen).toContain('ariaLabel={copy.desk.letterDraft}');
 		expect(specimen).toContain('label={copy.desk.generating}');
 	});
+
+	it('keeps TemplatePreview miniature headings on the short EN/PT labels', () => {
+		expect(studioCopy('en').templates.previewSections.summary).toBe('Summary');
+		expect(studioCopy('pt').templates.previewSections.summary).toBe('Resumo');
+		expect(read('src/lib/components/cv/TemplatePreview.svelte')).toContain(
+			'copy.templates.previewSections'
+		);
+	});
 });
