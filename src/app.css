@@ -358,6 +358,12 @@ label.file-btn:has(input:disabled) {
 	outline-offset: 2px;
 }
 
+/* Programmatic skip-to-main focus must not ring the whole page. Keep :focus-visible on controls. */
+main[tabindex='-1']:focus,
+main[tabindex='-1']:focus-visible {
+	outline: none;
+}
+
 /* Quiet status notes — fail uses the M3 error container */
 .status-note {
 	border-left: 2px solid var(--rule);
@@ -607,6 +613,11 @@ label.file-btn:has(input:disabled) {
 	margin-top: 0.75rem;
 }
 
+/* Text button on error-container: accent + 10% currentColor overlay drops below 4.5:1. */
+.error-card .btn-secondary {
+	color: var(--md-sys-color-on-error-container);
+}
+
 .error-card__details {
 	margin-top: 0.75rem;
 }
@@ -680,6 +691,89 @@ label.file-btn:has(input:disabled) {
 .route-fade,
 .content-fade {
 	animation: fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard) both;
+}
+
+/* M3 shared-axis X: next/forward enters from the right (slides left); back from the left. */
+@keyframes m3-shared-axis-x-in-forward {
+	from {
+		opacity: 0;
+		transform: translateX(1.5rem);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes m3-shared-axis-x-out-forward {
+	to {
+		opacity: 0;
+		transform: translateX(-1.5rem);
+	}
+}
+
+@keyframes m3-shared-axis-x-in-back {
+	from {
+		opacity: 0;
+		transform: translateX(-1.5rem);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes m3-shared-axis-x-out-back {
+	to {
+		opacity: 0;
+		transform: translateX(1.5rem);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html[data-nav-dir='forward']::view-transition-old(root) {
+		animation: m3-shared-axis-x-out-forward var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-accelerate) both;
+	}
+
+	html[data-nav-dir='forward']::view-transition-new(root) {
+		animation: m3-shared-axis-x-in-forward var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-decelerate) both;
+	}
+
+	html[data-nav-dir='back']::view-transition-old(root) {
+		animation: m3-shared-axis-x-out-back var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-accelerate) both;
+	}
+
+	html[data-nav-dir='back']::view-transition-new(root) {
+		animation: m3-shared-axis-x-in-back var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-decelerate) both;
+	}
+
+	.wizard-pane[data-axis='forward'] {
+		animation: m3-shared-axis-x-in-forward var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-decelerate) both;
+	}
+
+	.wizard-pane[data-axis='back'] {
+		animation: m3-shared-axis-x-in-back var(--md-sys-motion-duration-medium2)
+			var(--md-sys-motion-easing-emphasized-decelerate) both;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+
+	.wizard-pane,
+	.wizard-pane[data-axis] {
+		animation: none !important;
+		transform: none;
+	}
 }
 
 /* Landing section reveal — short emphasized slide. Off when reduced-motion. */
@@ -791,8 +885,6 @@ label.file-btn:has(input:disabled) {
 .file-btn,
 .theme-toggle,
 .studio-nav__link,
-.m3-stepper__item,
-.wizard-steps__item,
 .list-row,
 .notice__dismiss {
 	position: relative;
@@ -809,8 +901,6 @@ label.file-btn:has(input:disabled) {
 .file-btn::before,
 .theme-toggle::before,
 .studio-nav__link::before,
-.m3-stepper__item::before,
-.wizard-steps__item::before,
 .list-row::before,
 .notice__dismiss::before {
 	content: '';
@@ -833,8 +923,6 @@ label.file-btn:has(input:disabled) {
 .file-btn:hover:not(:has(input:disabled))::before,
 .theme-toggle:hover:not(:disabled)::before,
 .studio-nav__link:hover::before,
-.m3-stepper__item:hover::before,
-.wizard-steps__item:hover::before,
 .list-row:hover::before,
 .notice__dismiss:hover:not(:disabled)::before {
 	opacity: var(--md-sys-state-hover-state-layer-opacity);
@@ -863,8 +951,6 @@ label.file-btn:has(input:disabled) {
 .file-btn:active:not(:has(input:disabled))::before,
 .theme-toggle:active:not(:disabled)::before,
 .studio-nav__link:active::before,
-.m3-stepper__item:active::before,
-.wizard-steps__item:active::before,
 .list-row:active::before,
 .notice__dismiss:active:not(:disabled)::before {
 	opacity: var(--md-sys-state-pressed-state-layer-opacity);

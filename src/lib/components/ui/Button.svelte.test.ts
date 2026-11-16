@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import ButtonHost from './ButtonHost.svelte';
-import { enableM3Ripples } from '$lib/ux/m3-ripple';
+import { enableM3Ripples, RIPPLE_SAFETY_MS } from '$lib/ux/m3-ripple';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 
 describe('M3 Button', () => {
@@ -79,5 +79,54 @@ describe('M3 Button', () => {
 		);
 		expect(control.querySelector('.m3-ripple')).toBeNull();
 		stopDisabled();
+	});
+
+	it('does not create a ripple under reduced motion', async () => {
+		const original = window.matchMedia;
+		window.matchMedia = ((query: string) => ({
+			matches: String(query).includes('reduce'),
+			media: query,
+			onchange: null,
+			addListener() {},
+			removeListener() {},
+			addEventListener() {},
+			removeEventListener() {},
+			dispatchEvent() {
+				return false;
+			}
+		})) as typeof window.matchMedia;
+		const screen = await render(ButtonHost, { label: 'Quiet' });
+		const stop = enableM3Ripples(screen.container);
+		const button = screen.getByRole('button', { name: 'Quiet' }).element();
+		button.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, clientX: 12, clientY: 8, button: 0 })
+		);
+		expect(button.querySelector('.m3-ripple')).toBeNull();
+		stop();
+		screen.unmount();
+		window.matchMedia = original;
+	});
+
+	it('removes the ripple if animationend never fires', async () => {
+		const screen = await render(ButtonHost, { label: 'Ripple safety' });
+		const stop = enableM3Ripples(screen.container);
+		const style = document.createElement('style');
+		style.textContent = '.m3-ripple { animation: none !important; }';
+		document.head.append(style);
+		const button = screen.getByRole('button', { name: 'Ripple safety' }).element();
+		button.dispatchEvent(
+			new PointerEvent('pointerdown', {
+				bubbles: true,
+				clientX: 12,
+				clientY: 8,
+				button: 0
+			})
+		);
+		expect(button.querySelector('.m3-ripple')).not.toBeNull();
+		await expect
+			.poll(() => button.querySelector('.m3-ripple'), { timeout: RIPPLE_SAFETY_MS + 400 })
+			.toBeNull();
+		style.remove();
+		stop();
 	});
 });

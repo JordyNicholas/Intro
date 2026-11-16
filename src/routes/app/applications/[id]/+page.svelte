@@ -663,7 +663,9 @@
 						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{d.application}
 						</p>
-						<h1 class="font-display text-3xl font-semibold tracking-tight">{app.label}</h1>
+						<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
+							{app.label}
+						</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
 							{app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · ')}
 							{#if app.job.jobTitle || app.job.companyName}

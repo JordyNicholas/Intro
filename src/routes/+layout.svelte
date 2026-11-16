@@ -6,6 +6,7 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
@@ -32,8 +33,8 @@
 	import { warmSecretVault } from '$lib/ai/secret-vault';
 	import { hydrateFromMirrorIfEmpty } from '$lib/db/mirror-client';
 	import type { AiConnection } from '$lib/domain/ai-connection';
-	import { shouldFadeRoute } from '$lib/ux/motion';
 	import { enableM3Ripples } from '$lib/ux/m3-ripple';
+	import { applyNavTransition } from '$lib/ux/view-transition';
 
 	let { children } = $props();
 
@@ -75,14 +76,7 @@
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
 
-	let previousPath: string | null = null;
-	let fadeRoute = $state(false);
-
-	$effect.pre(() => {
-		const path = page.url.pathname;
-		fadeRoute = shouldFadeRoute(previousPath, path);
-		previousPath = path;
-	});
+	onNavigate((navigation) => applyNavTransition(navigation));
 
 	const brandHref = $derived(studioHomeHref(connection));
 	const connected = $derived(hasConfiguredConnection(connection));
@@ -161,7 +155,7 @@
 			</aside>
 			<main class="flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">
 				{#key page.url.pathname}
-					<div class="flex min-w-0 flex-1 flex-col" class:route-fade={fadeRoute}>
+					<div class="flex min-w-0 flex-1 flex-col">
 						{@render children()}
 					</div>
 				{/key}

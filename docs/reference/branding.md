@@ -53,7 +53,7 @@ Channel default: demos and open-source distribution; EN first with PT support in
 
 ## Visual kit (opção B — Material 3)
 
-Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flux e do roxo “AI SaaS”. Shape scale (`--md-sys-shape-corner-*`) and pill shortcuts are in `src/app.css` / `uno.config.ts`. Elevation, ripple, and route view-transitions remain later U-F2-\*.
+Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flux e do roxo “AI SaaS”. Shape scale (`--md-sys-shape-corner-*`) and pill shortcuts are in `src/app.css` / `uno.config.ts`. Route view-transitions: `onNavigate` + `document.startViewTransition` (shared-axis X; no-op without the API or under reduced motion).
 
 | Element                | Rule                                                                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

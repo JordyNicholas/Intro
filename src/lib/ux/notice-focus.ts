@@ -2,7 +2,17 @@
 
 function moveFocus(el: HTMLElement | null): boolean {
 	if (!el) return false;
-	if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+	const added = !el.hasAttribute('tabindex');
+	if (added) {
+		el.tabIndex = -1;
+		el.addEventListener(
+			'blur',
+			() => {
+				el.removeAttribute('tabindex');
+			},
+			{ once: true }
+		);
+	}
 	el.focus();
 	return true;
 }

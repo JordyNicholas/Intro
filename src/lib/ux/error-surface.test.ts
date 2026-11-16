@@ -256,4 +256,69 @@ describe('error surface chrome', () => {
 		expect(card).not.toContain('<dialog');
 		expect(read('src/lib/components/NoticeCard.svelte')).toContain('<ErrorGlyph');
 	});
+
+	it('keeps Show details readable on light error-container at focus/press', () => {
+		const tokensCss = read('src/lib/theme/m3-tokens.generated.css');
+		const at = tokensCss.indexOf("[data-theme='light']");
+		expect(at).toBeGreaterThanOrEqual(0);
+		const open = tokensCss.indexOf('{', at);
+		let depth = 0;
+		let close = -1;
+		for (let i = open; i < tokensCss.length; i++) {
+			if (tokensCss[i] === '{') depth += 1;
+			else if (tokensCss[i] === '}') {
+				depth -= 1;
+				if (depth === 0) {
+					close = i;
+					break;
+				}
+			}
+		}
+		const block = tokensCss.slice(open + 1, close);
+		const tokens: Record<string, string> = {};
+		for (const match of block.matchAll(/--md-sys-color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+			tokens[match[1]] = match[2].toLowerCase();
+		}
+		const text = tokens['on-error-container'];
+		const surface = tokens['error-container'];
+		const accent = tokens.primary;
+		expect(text).toMatch(/^#[0-9a-f]{6}$/);
+		expect(surface).toMatch(/^#[0-9a-f]{6}$/);
+		expect(contrastRatio(text, mixHex(text, surface, 0.1))).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(accent, mixHex(accent, surface, 0.1))).toBeLessThan(4.5);
+
+		const css = read('src/app.css');
+		const rule = css.slice(
+			css.indexOf('.error-card .btn-secondary'),
+			css.indexOf('.error-card__details')
+		);
+		expect(rule).toContain('color: var(--md-sys-color-on-error-container)');
+	});
 });
+
+function relativeLuminance(hex: string): number {
+	const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+	const linear = rgb.map((channel) =>
+		channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+	);
+	return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(a: string, b: string): number {
+	const left = relativeLuminance(a);
+	const right = relativeLuminance(b);
+	const [hi, lo] = left > right ? [left, right] : [right, left];
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+function mixHex(fg: string, bg: string, opacity: number): string {
+	const f = [1, 3, 5].map((i) => Number.parseInt(fg.slice(i, i + 2), 16));
+	const b = [1, 3, 5].map((i) => Number.parseInt(bg.slice(i, i + 2), 16));
+	return `#${f
+		.map((channel, i) =>
+			Math.round(channel * opacity + b[i] * (1 - opacity))
+				.toString(16)
+				.padStart(2, '0')
+		)
+		.join('')}`;
+}

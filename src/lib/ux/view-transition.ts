@@ -1,0 +1,81 @@
+import { prefersReducedMotion, shouldFadeRoute } from './motion';
+import { stepIndex, type WizardStepId } from './wizard-validate';
+
+export type AxisDirection = 'forward' | 'back' | 'none';
+
+const STUDIO_NAV_ORDER = ['/app', '/app/profile', '/app/templates'] as const;
+
+type ViewTransition = {
+	finished: Promise<void>;
+};
+
+type ViewTransitionDocument = Document & {
+	startViewTransition: (cb: () => void | Promise<void>) => ViewTransition;
+};
+
+export type NavLike = {
+	from?: { url: { pathname: string } } | null;
+	to?: { url: { pathname: string } } | null;
+	complete: Promise<unknown>;
+};
+
+function navIndex(path: string): number {
+	if (path === '/app' || path.startsWith('/app/applications')) return 0;
+	const exact = (STUDIO_NAV_ORDER as readonly string[]).indexOf(path);
+	if (exact >= 0) return exact;
+	if (path.startsWith('/setup')) return STUDIO_NAV_ORDER.length;
+	return -1;
+}
+
+/** Shared-axis X: next/deeper is forward (slides left); back/shallower slides right. */
+export function navDirection(from: string | null, to: string): AxisDirection {
+	if (!from || !shouldFadeRoute(from, to)) return 'none';
+	if (to.startsWith(`${from}/`)) return 'forward';
+	if (from.startsWith(`${to}/`)) return 'back';
+	const a = navIndex(from);
+	const b = navIndex(to);
+	if (a >= 0 && b >= 0 && a !== b) return b > a ? 'forward' : 'back';
+	return 'forward';
+}
+
+export function wizardAxisDirection(from: WizardStepId, to: WizardStepId): AxisDirection {
+	const delta = stepIndex(to) - stepIndex(from);
+	if (delta > 0) return 'forward';
+	if (delta < 0) return 'back';
+	return 'none';
+}
+
+export function canStartViewTransition(doc: Document = document): boolean {
+	if (prefersReducedMotion()) return false;
+	return typeof (doc as ViewTransitionDocument).startViewTransition === 'function';
+}
+
+/** SvelteKit `onNavigate` helper. Resolves inside `startViewTransition` so the DOM swap is captured. */
+export function applyNavTransition(
+	navigation: NavLike,
+	doc: Document = document
+): void | Promise<void> {
+	if (!navigation.to) return;
+	const from = navigation.from?.url.pathname ?? null;
+	const to = navigation.to.url.pathname;
+	const dir = navDirection(from, to);
+	if (dir === 'none' || !canStartViewTransition(doc)) return;
+
+	const vtDoc = doc as ViewTransitionDocument;
+	vtDoc.documentElement.dataset.navDir = dir;
+	return new Promise((resolve) => {
+		const done = () => {
+			delete vtDoc.documentElement.dataset.navDir;
+		};
+		try {
+			const transition = vtDoc.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+			void transition.finished.then(done, done);
+		} catch {
+			done();
+			resolve();
+		}
+	});
+}

@@ -58,7 +58,7 @@ It does **not** change an open application’s `Application.lang`. That remains 
 
 ## Notices
 
-A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms (`short4` + standard easing), opacity only, and a confirmation dismisses itself. The auto-dismiss timer pauses while the notice is hovered **or** focused and resumes only when both are false. Copy is resolved from the current studio language so a language toggle re-renders an already-shown notice. Caution and failure stay until dismissed. Dismissing a global notice moves focus to a remaining dismiss control, else the page heading/`main` — not to `document.body`. When the JobSpec “requirements updated” notice goes away, focus moves to the JobSpec heading if it was on the notice — not to `document.body`.
+A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms (`short4` + standard easing), opacity only, and a confirmation dismisses itself. The auto-dismiss timer pauses while the notice is hovered **or** focused and resumes only when both are false. Copy is resolved from the current studio language so a language toggle re-renders an already-shown notice. Caution and failure stay until dismissed. Dismissing a global notice moves focus to a remaining dismiss control, else `[data-notice-focus]` on the nearby page heading, else the first `h1`/`h2`/`h3`, else `main` — not to `document.body`. A `tabindex="-1"` added for that move is removed on blur so it is not permanent. When the JobSpec “requirements updated” notice goes away, focus moves to the JobSpec heading if it was on the notice — not to `document.body`.
 
 Failures the person must fix stay on the control that failed. “Needs review” stays on the profile fields as a caution note.
 
@@ -127,3 +127,9 @@ Public connection metadata is stored in `localStorage` (`intro-ai-connection-v1`
 ## Template previews
 
 Selecting a CV model shows a miniature paper preview (`TemplatePreview`) of section order and heading style — structure only, never copyrighted sample content.
+
+---
+
+## Screen transitions
+
+Studio route changes use the View Transitions API (`onNavigate` + `document.startViewTransition`) with M3 shared-axis X (forward slides left, back slides right). If the API is missing or `prefers-reduced-motion: reduce` is on, the swap is instant. Wizard step changes use the same axis on `.wizard-pane` and move focus to `#wizard-step-heading` after the transition.

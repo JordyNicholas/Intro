@@ -18,6 +18,9 @@
 	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
+	import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
+	import { prefersReducedMotion } from '$lib/ux/motion';
+	import { wizardAxisDirection, type AxisDirection } from '$lib/ux/view-transition';
 	import {
 		WIZARD_FIELD,
 		firstJobPendingId,
@@ -156,12 +159,43 @@
 	function goCompany() {
 		step = 'company';
 	}
+
+	const stepLabel = $derived(steps.find((s) => s.id === step)?.label ?? '');
+	let axisDir = $state<AxisDirection>('none');
+	let previousStep: WizardStepId | undefined;
+
+	$effect.pre(() => {
+		const next = step;
+		if (previousStep === undefined || previousStep === next || prefersReducedMotion()) {
+			axisDir = 'none';
+		} else {
+			axisDir = wizardAxisDirection(previousStep, next);
+		}
+	});
+
+	$effect(() => {
+		const current = step;
+		const prev = previousStep;
+		previousStep = current;
+		if (prev === undefined || prev === current || typeof document === 'undefined') return;
+		const heading = document.getElementById('wizard-step-heading');
+		if (!(heading instanceof HTMLElement)) return;
+		const focus = () => heading.focus();
+		if (prefersReducedMotion() || axisDir === 'none') {
+			focus();
+			return;
+		}
+		const id = window.setTimeout(focus, M3_MOTION_DURATION_MS.medium2);
+		return () => window.clearTimeout(id);
+	});
 </script>
 
 <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-		<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
+		<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
+			{t.heading}
+		</h1>
 		<p class="text-ink-muted leading-relaxed">{t.lead}</p>
 	</div>
 
@@ -174,229 +208,261 @@
 		</div>
 	{/if}
 
-	{#if step === 'job'}
-		<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
-			{#if busy}
-				<BusyBar label={t.fetchingJob} />
-			{/if}
-			<Field
-				id={WIZARD_FIELD.jobUrl}
-				label={t.jobUrl}
-				type="url"
-				placeholder="https://…"
-				bind:value={jobUrl}
-				error={fieldError}
-				oninput={clearFieldError}
-			/>
-			<Field
-				id={WIZARD_FIELD.jobTitle}
-				label={t.jobTitle}
-				placeholder={t.jobTitlePlaceholder}
-				hint={t.jobTitleHint}
-				bind:value={manualTitle}
-			/>
-			<Field
-				id={WIZARD_FIELD.jobPaste}
-				label={t.jobPaste}
-				placeholder={t.jobPastePlaceholder}
-				multiline
-				class="min-h-40"
-				bind:value={jobPaste}
-				oninput={clearFieldError}
-			/>
-			<label class="flex items-start gap-3 text-sm text-ink">
-				<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
-				<span>
-					{t.assistJob}
-					<span class="block text-ink-muted">
-						{#if canAssist}
-							{t.assistJobOn}
-						{:else}
-							{t.assistOff}
-						{/if}
-					</span>
-				</span>
-			</label>
-			<div class="flex flex-wrap gap-3">
-				<Button variant="filled" bind:buttonEl={actionButton} disabled={busy} onclick={goNextJob}>
-					{busy ? t.fetching : copy.next}
-				</Button>
-				<Button variant="outlined" bind:buttonEl={leaveButton} onclick={requestLeave}
-					>{copy.cancel}</Button
-				>
-				{#if busy && stepSlow}
-					<Button variant="outlined" onclick={cancelStep}>{t.stopFetch}</Button>
-				{/if}
-			</div>
-			{#if error}
-				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">{copy.issue}</span>
-					{error}
-				</p>
-			{/if}
-		</div>
-	{:else if step === 'company'}
-		<div class="space-y-5" aria-busy={busy}>
-			{#if busy}
-				<BusyBar label={t.researching} />
-			{/if}
-			{#if job}
-				<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
+	{#key step}
+		<section class="wizard-pane" data-axis={axisDir} aria-labelledby="wizard-step-heading">
+			<h2 id="wizard-step-heading" class="sr-only" tabindex="-1">{stepLabel}</h2>
+			{#if step === 'job'}
+				<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
+					{#if busy}
+						<BusyBar label={t.fetchingJob} />
+					{/if}
+					<Field
+						id={WIZARD_FIELD.jobUrl}
+						label={t.jobUrl}
+						type="url"
+						placeholder="https://…"
+						bind:value={jobUrl}
+						error={fieldError}
+						oninput={clearFieldError}
+					/>
 					<Field
 						id={WIZARD_FIELD.jobTitle}
 						label={t.jobTitle}
+						placeholder={t.jobTitlePlaceholder}
+						hint={t.jobTitleHint}
 						bind:value={manualTitle}
-						oninput={() => {
-							if (job) job = { ...job, jobTitle: manualTitle.trim() || undefined };
-						}}
 					/>
-					<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
-				</div>
-			{/if}
-			<div class="space-y-5">
-				<Field
-					id="wizard-field-company-site"
-					label={t.companySite}
-					type="url"
-					placeholder="https://company.com"
-					bind:value={companyWebsite}
-				/>
-				<Field
-					id="wizard-field-company-notes"
-					label={t.notes}
-					placeholder={t.notesPlaceholder}
-					multiline
-					class="min-h-28"
-					bind:value={companyNotes}
-				/>
-				<label class="flex items-start gap-3 text-sm text-ink">
-					<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
-					<span>
-						{t.assistFacts}
-						<span class="block text-ink-muted">
-							{#if canAssist}
-								{t.assistFactsOn}
-							{:else}
-								{t.assistFactsOff}
-							{/if}
+					<Field
+						id={WIZARD_FIELD.jobPaste}
+						label={t.jobPaste}
+						placeholder={t.jobPastePlaceholder}
+						multiline
+						class="min-h-40"
+						bind:value={jobPaste}
+						oninput={clearFieldError}
+					/>
+					<label class="flex items-start gap-3 text-sm text-ink">
+						<input
+							type="checkbox"
+							class="mt-1"
+							bind:checked={assist}
+							disabled={!canAssist || busy}
+						/>
+						<span>
+							{t.assistJob}
+							<span class="block text-ink-muted">
+								{#if canAssist}
+									{t.assistJobOn}
+								{:else}
+									{t.assistOff}
+								{/if}
+							</span>
 						</span>
-					</span>
-				</label>
-				<div class="flex flex-wrap gap-3">
-					<Button variant="text" onclick={goJob}>{copy.back}</Button>
-					<Button variant="text" disabled={busy} onclick={skipCompany}>{t.skip}</Button>
-					<Button
-						variant="filled"
-						bind:buttonEl={actionButton}
-						disabled={busy}
-						onclick={researchCompany}
-					>
-						{busy ? t.researchingBtn : copy.next}
-					</Button>
-					{#if busy && stepSlow}
-						<Button variant="outlined" onclick={cancelStep}>{t.stopResearch}</Button>
+					</label>
+					<div class="flex flex-wrap gap-3">
+						<Button
+							variant="filled"
+							bind:buttonEl={actionButton}
+							disabled={busy}
+							onclick={goNextJob}
+						>
+							{busy ? t.fetching : copy.next}
+						</Button>
+						<Button variant="outlined" bind:buttonEl={leaveButton} onclick={requestLeave}
+							>{copy.cancel}</Button
+						>
+						{#if busy && stepSlow}
+							<Button variant="outlined" onclick={cancelStep}>{t.stopFetch}</Button>
+						{/if}
+					</div>
+					{#if error}
+						<p
+							id="wizard-action-error"
+							tabindex="-1"
+							class="status-note"
+							data-tone="fail"
+							role="alert"
+						>
+							<span class="status-note__label">{copy.issue}</span>
+							{error}
+						</p>
 					{/if}
 				</div>
-				{#if error}
-					<p
-						id="wizard-action-error"
+			{:else if step === 'company'}
+				<div class="space-y-5" aria-busy={busy}>
+					{#if busy}
+						<BusyBar label={t.researching} />
+					{/if}
+					{#if job}
+						<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
+							<Field
+								id={WIZARD_FIELD.jobTitle}
+								label={t.jobTitle}
+								bind:value={manualTitle}
+								oninput={() => {
+									if (job) job = { ...job, jobTitle: manualTitle.trim() || undefined };
+								}}
+							/>
+							<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
+						</div>
+					{/if}
+					<div class="space-y-5">
+						<Field
+							id="wizard-field-company-site"
+							label={t.companySite}
+							type="url"
+							placeholder="https://company.com"
+							bind:value={companyWebsite}
+						/>
+						<Field
+							id="wizard-field-company-notes"
+							label={t.notes}
+							placeholder={t.notesPlaceholder}
+							multiline
+							class="min-h-28"
+							bind:value={companyNotes}
+						/>
+						<label class="flex items-start gap-3 text-sm text-ink">
+							<input
+								type="checkbox"
+								class="mt-1"
+								bind:checked={assist}
+								disabled={!canAssist || busy}
+							/>
+							<span>
+								{t.assistFacts}
+								<span class="block text-ink-muted">
+									{#if canAssist}
+										{t.assistFactsOn}
+									{:else}
+										{t.assistFactsOff}
+									{/if}
+								</span>
+							</span>
+						</label>
+						<div class="flex flex-wrap gap-3">
+							<Button variant="text" onclick={goJob}>{copy.back}</Button>
+							<Button variant="text" disabled={busy} onclick={skipCompany}>{t.skip}</Button>
+							<Button
+								variant="filled"
+								bind:buttonEl={actionButton}
+								disabled={busy}
+								onclick={researchCompany}
+							>
+								{busy ? t.researchingBtn : copy.next}
+							</Button>
+							{#if busy && stepSlow}
+								<Button variant="outlined" onclick={cancelStep}>{t.stopResearch}</Button>
+							{/if}
+						</div>
+						{#if error}
+							<p
+								id="wizard-action-error"
+								tabindex="-1"
+								class="status-note"
+								data-tone="fail"
+								role="alert"
+							>
+								<span class="status-note__label">{copy.issue}</span>
+								{error}
+							</p>
+						{/if}
+					</div>
+				</div>
+			{:else}
+				<div class="space-y-6">
+					<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
+
+					<div class="space-y-2">
+						<p class="text-sm font-medium text-ink">{t.appLang}</p>
+						<p class="text-xs text-ink-muted">{t.appLangHint}</p>
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={lang === 'en'}
+								onclick={() => setLang('en')}
+							>
+								{t.english}
+							</button>
+							<button
+								type="button"
+								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={lang === 'pt'}
+								onclick={() => setLang('pt')}
+							>
+								{t.portuguese}
+							</button>
+						</div>
+					</div>
+
+					<div
+						id={WIZARD_FIELD.outputs}
+						class="flex flex-wrap gap-3"
 						tabindex="-1"
-						class="status-note"
-						data-tone="fail"
-						role="alert"
+						aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
 					>
-						<span class="status-note__label">{copy.issue}</span>
-						{error}
-					</p>
-				{/if}
-			</div>
-		</div>
-	{:else}
-		<div class="space-y-6">
-			<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
+						{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
+							<button
+								type="button"
+								class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
+								aria-pressed={outputs.includes(opt.id)}
+								onclick={() => toggleOutput(opt.id)}
+							>
+								{opt.label}
+							</button>
+						{/each}
+					</div>
+					{#if fieldError}
+						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
+					{/if}
 
-			<div class="space-y-2">
-				<p class="text-sm font-medium text-ink">{t.appLang}</p>
-				<p class="text-xs text-ink-muted">{t.appLangHint}</p>
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-						aria-pressed={lang === 'en'}
-						onclick={() => setLang('en')}
-					>
-						{t.english}
-					</button>
-					<button
-						type="button"
-						class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-						aria-pressed={lang === 'pt'}
-						onclick={() => setLang('pt')}
-					>
-						{t.portuguese}
-					</button>
-				</div>
-			</div>
+					{#if outputs.includes('letter')}
+						<div class="border-t border-rule/70 pt-5">
+							<LetterTemplatePicker
+								templates={letterTemplates}
+								selectedId={letterTemplateId}
+								onSelect={selectLetterTemplate}
+								lang={studioLang.current}
+							/>
+						</div>
+					{/if}
 
-			<div
-				id={WIZARD_FIELD.outputs}
-				class="flex flex-wrap gap-3"
-				tabindex="-1"
-				aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
-			>
-				{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
-					<button
-						type="button"
-						class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
-						aria-pressed={outputs.includes(opt.id)}
-						onclick={() => toggleOutput(opt.id)}
-					>
-						{opt.label}
-					</button>
-				{/each}
-			</div>
-			{#if fieldError}
-				<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
-			{/if}
+					{#if outputs.includes('cv')}
+						<div class="border-t border-rule/70 pt-5">
+							<TemplatePicker
+								{templates}
+								selectedId={templateId}
+								onSelect={selectTemplate}
+								browseHref="/app/templates?return=/app/applications/new"
+								browseLabel={t.browseTemplates}
+								lang={studioLang.current}
+							/>
+						</div>
+					{/if}
 
-			{#if outputs.includes('letter')}
-				<div class="border-t border-rule/70 pt-5">
-					<LetterTemplatePicker
-						templates={letterTemplates}
-						selectedId={letterTemplateId}
-						onSelect={selectLetterTemplate}
-						lang={studioLang.current}
-					/>
+					<div class="flex flex-wrap gap-3">
+						<Button variant="text" onclick={goCompany}>{copy.back}</Button>
+						<Button variant="filled" bind:buttonEl={actionButton} onclick={goCreate}>
+							{t.create}
+						</Button>
+					</div>
+					{#if error}
+						<p
+							id="wizard-action-error"
+							tabindex="-1"
+							class="status-note"
+							data-tone="fail"
+							role="alert"
+						>
+							<span class="status-note__label">{copy.issue}</span>
+							{error}
+						</p>
+					{/if}
 				</div>
 			{/if}
-
-			{#if outputs.includes('cv')}
-				<div class="border-t border-rule/70 pt-5">
-					<TemplatePicker
-						{templates}
-						selectedId={templateId}
-						onSelect={selectTemplate}
-						browseHref="/app/templates?return=/app/applications/new"
-						browseLabel={t.browseTemplates}
-						lang={studioLang.current}
-					/>
-				</div>
-			{/if}
-
-			<div class="flex flex-wrap gap-3">
-				<Button variant="text" onclick={goCompany}>{copy.back}</Button>
-				<Button variant="filled" bind:buttonEl={actionButton} onclick={goCreate}>
-					{t.create}
-				</Button>
-			</div>
-			{#if error}
-				<p id="wizard-action-error" tabindex="-1" class="status-note" data-tone="fail" role="alert">
-					<span class="status-note__label">{copy.issue}</span>
-					{error}
-				</p>
-			{/if}
-		</div>
-	{/if}
+		</section>
+	{/key}
 </div>
 
 <Dialog

@@ -234,7 +234,9 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
+				{t.heading}
+			</h1>
 			<p class="max-w-2xl text-ink-muted leading-relaxed">{t.lead}</p>
 			{#if returnTo === '/app/applications/new' || hasWizardDraft}
 				<p class="status-note" data-tone="ok" role="status">
@@ -508,7 +510,9 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight">{t.heading}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
+				{t.heading}
+			</h1>
 		</div>
 		<div class="list-skeleton" aria-busy="true">
 			<span class="list-skeleton__row" aria-hidden="true"></span>

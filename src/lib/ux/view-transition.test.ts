@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	applyNavTransition,
+	canStartViewTransition,
+	navDirection,
+	wizardAxisDirection
+} from './view-transition';
+
+describe('navDirection', () => {
+	it('uses shared-axis X: deeper/next is forward, shallower/back is back', () => {
+		expect(navDirection(null, '/app')).toBe('none');
+		expect(navDirection('/', '/app')).toBe('none');
+		expect(navDirection('/app', '/app')).toBe('none');
+		expect(navDirection('/app', '/app/profile')).toBe('forward');
+		expect(navDirection('/app/profile', '/app')).toBe('back');
+		expect(navDirection('/app/profile', '/app/templates')).toBe('forward');
+		expect(navDirection('/app/templates', '/app/profile')).toBe('back');
+		expect(navDirection('/app', '/app/applications/job-1')).toBe('forward');
+		expect(navDirection('/app/applications/job-1', '/app')).toBe('back');
+		expect(navDirection('/app', '/setup/ai')).toBe('forward');
+		expect(navDirection('/setup/ai', '/app')).toBe('back');
+	});
+});
+
+describe('wizardAxisDirection', () => {
+	it('slides next left (forward) and back right', () => {
+		expect(wizardAxisDirection('job', 'company')).toBe('forward');
+		expect(wizardAxisDirection('company', 'outputs')).toBe('forward');
+		expect(wizardAxisDirection('outputs', 'company')).toBe('back');
+		expect(wizardAxisDirection('company', 'job')).toBe('back');
+		expect(wizardAxisDirection('job', 'job')).toBe('none');
+	});
+});
+
+describe('view transition fallbacks', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('skips the API under reduced motion', () => {
+		vi.stubGlobal('window', {
+			matchMedia: (query: string) => ({ matches: query.includes('reduce') })
+		});
+		const doc = {
+			startViewTransition: vi.fn(),
+			documentElement: { dataset: {} as Record<string, string> }
+		} as unknown as Document;
+		expect(canStartViewTransition(doc)).toBe(false);
+		expect(
+			applyNavTransition(
+				{
+					from: { url: { pathname: '/app' } },
+					to: { url: { pathname: '/app/profile' } },
+					complete: Promise.resolve()
+				},
+				doc
+			)
+		).toBeUndefined();
+		expect(
+			(doc as Document & { startViewTransition: ReturnType<typeof vi.fn> }).startViewTransition
+		).not.toHaveBeenCalled();
+	});
+
+	it('skips animation when startViewTransition is missing', () => {
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		const doc = {
+			documentElement: { dataset: {} as Record<string, string> }
+		} as unknown as Document;
+		expect(canStartViewTransition(doc)).toBe(false);
+		expect(
+			applyNavTransition(
+				{
+					from: { url: { pathname: '/app' } },
+					to: { url: { pathname: '/app/profile' } },
+					complete: Promise.resolve()
+				},
+				doc
+			)
+		).toBeUndefined();
+	});
+
+	it('runs startViewTransition and sets the nav direction', async () => {
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+			expect(dataset.navDir).toBe('forward');
+			void cb();
+			return { finished: Promise.resolve() };
+		});
+		const dataset: Record<string, string> = {};
+		const doc = {
+			startViewTransition,
+			documentElement: { dataset }
+		} as unknown as Document;
+		const result = applyNavTransition(
+			{
+				from: { url: { pathname: '/app' } },
+				to: { url: { pathname: '/app/profile' } },
+				complete: Promise.resolve()
+			},
+			doc
+		);
+		expect(result).toBeInstanceOf(Promise);
+		await result;
+		expect(startViewTransition).toHaveBeenCalledOnce();
+		await Promise.resolve();
+		expect(dataset.navDir).toBeUndefined();
+	});
+});
