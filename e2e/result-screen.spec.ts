@@ -75,7 +75,11 @@ const SUCCESS_WITH_WARNING = envelope({
 	status: {
 		source: 'llm',
 		code: null,
-		warnings: [{ kind: 'unsupported_claim', sectionId: 'experience', message: INVENTED }]
+		warnings: [{ kind: 'unsupported_claim', sectionId: 'experience', message: INVENTED }],
+		coverage: [
+			{ requirement: 'TypeScript', status: 'covered', quote: 'TypeScript' },
+			{ requirement: 'Kubernetes', status: 'gap' }
+		]
 	}
 });
 
@@ -134,6 +138,11 @@ test.describe('tela de resultado E-F2a (tailor_cv)', () => {
 		await expect(view.locator('[data-generation="unsupported-list"]')).toContainText(
 			'Certified Kubernetes Administrator'
 		);
+		const coverage = view.locator('[data-requirement-status-list]');
+		await expect(coverage).toContainText('TypeScript');
+		await expect(coverage).toContainText('Covered');
+		await expect(coverage).toContainText('Kubernetes');
+		await expect(coverage).toContainText('Gap');
 		await expect(view.locator('[data-generation="fallback"]')).toHaveCount(0);
 		await expect(view.locator('[data-stage="tailor_cv"]')).toHaveAttribute(
 			'data-stage-state',

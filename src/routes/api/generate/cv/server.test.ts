@@ -224,6 +224,9 @@ describe('POST /api/generate/cv', () => {
 				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
 			)
 		).toBe(true);
+		expect(String(json.html)).not.toMatch(/Kubernetes/i);
+		const coverage = json.status.coverage as { requirement: string; status: string }[];
+		expect(coverage.find((row) => /kubernetes/i.test(row.requirement))?.status).toBe('gap');
 	});
 
 	it('returns errorCode invalid_json when the body is not JSON', async () => {

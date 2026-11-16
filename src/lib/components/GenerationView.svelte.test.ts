@@ -5,6 +5,9 @@ import GenerationView from './GenerationView.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
 import { GENERATION_FIXTURES } from '$lib/ui/generation-view.fixtures';
 import { generationCopy, statusMessage, type GenerationViewModel } from '$lib/ui/generation-view';
+import { emptyProfile } from '$lib/domain/profile';
+import { coverMustHave } from '$lib/job/requirement-coverage';
+import { tailorStatus } from '$lib/cv/tailor-schema';
 
 async function mount(view: GenerationViewModel, lang: 'en' | 'pt' = 'en', onCancel?: () => void) {
 	return render(GenerationView, { view, lang, onCancel });
@@ -117,12 +120,29 @@ describe('GenerationView', () => {
 		await expectAxeClean(screen.container);
 	});
 
-	it('lists mustHave coverage with icon plus text, not color alone', async () => {
-		const screen = await mount(GENERATION_FIXTURES.coverage, 'pt');
+	it('lists mustHave coverage from job × profile evidence, with icon plus text', async () => {
+		const coverage = coverMustHave(
+			{ mustHave: ['TypeScript', 'Kubernetes'] },
+			emptyProfile({ skills: ['TypeScript', 'PostgreSQL'] })
+		);
+		expect(coverage).toEqual([
+			expect.objectContaining({ requirement: 'TypeScript', status: 'covered' }),
+			expect.objectContaining({ requirement: 'Kubernetes', status: 'gap' })
+		]);
+		const screen = await mount(
+			{
+				status: tailorStatus({ source: 'llm', code: null, coverage }),
+				sections: [{ id: 'skills', title: 'Skills', content: 'TypeScript', claims: [] }],
+				stages: [{ step: 'tailor_cv', state: 'ok' }]
+			},
+			'pt'
+		);
 		const list = screen.container.querySelector('[data-requirement-status-list]');
-		expect(list?.textContent).toContain('Requisitos');
+		expect(list?.textContent).toContain('TypeScript');
+		expect(list?.textContent).toContain('Kubernetes');
 		expect(list?.textContent).toContain('Coberto');
 		expect(list?.textContent).toContain('Em falta');
+		expect(list?.textContent).toContain('TypeScript');
 		expect(list?.querySelector('.requirement-status-row__icon')).not.toBeNull();
 		await expectAxeClean(screen.container);
 	});

@@ -220,6 +220,11 @@ describe('tailorCv grounding', () => {
 			)
 		).toBe(true);
 		expect(result.html).not.toMatch(/Kubernetes/i);
+		const coverage = result.status.coverage ?? [];
+		expect(coverage.length).toBeGreaterThan(0);
+		expect(coverage.find((row) => /kubernetes/i.test(row.requirement))?.status).toBe('gap');
+		expect(coverage.find((row) => /\bREST\b/i.test(row.requirement))?.status).toBe('covered');
+		expect(coverage.find((row) => /\bREST\b/i.test(row.requirement))?.quote).toMatch(/REST/i);
 	});
 
 	it('emits unsupported_claim for invented year, metric, and org instead of silent revert', async () => {

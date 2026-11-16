@@ -155,6 +155,16 @@ describe('tailorLetter', () => {
 		expect(result.via).toBe('llm');
 		expect(result.paragraphs).not.toContain(leakSentence);
 		expect(result.paragraphs.join('\n')).not.toMatch(/certified Kubernetes administrator/i);
+		expect(result.html).not.toMatch(/kubernetes/i);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+		expect(result.status.coverage?.some((row) => /kubernetes/i.test(row.requirement))).toBe(true);
+		expect(result.status.coverage?.find((row) => /kubernetes/i.test(row.requirement))?.status).toBe(
+			'gap'
+		);
 	});
 
 	it('does not keep Kubernetes licensed only by a short skill or a vacancy title', async () => {

@@ -266,6 +266,17 @@ export async function tailorLetter(
 			candidateHistory(input.profile)
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
+		const revertWarnings: GenerationWarning[] = [];
+		for (let index = 0; index < mixed.length; index++) {
+			const llmText = paragraphs[index];
+			const kept = mixed[index];
+			if (!kept || kept.source === 'llm' || !llmText || llmText === kept.text) continue;
+			revertWarnings.push({
+				kind: 'unsupported_claim',
+				sectionId: `p${index}`,
+				message: `Claim is not in the candidate history: ${llmText.slice(0, 120)}`
+			});
+		}
 		const llmLang = languageMismatchWarning(mixed.map((p) => p.text).join('\n\n'), input.lang);
 		const safe = mixed.map((p) => p.text);
 		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {
@@ -283,7 +294,7 @@ export async function tailorLetter(
 					via: 'deterministic',
 					fallbackReason: 'ungrounded'
 				},
-				...grounding(base.paragraphs, 'fallback', 'fallback')
+				...grounding(base.paragraphs, 'fallback', 'fallback', { warnings: revertWarnings })
 			};
 		}
 
@@ -316,7 +327,7 @@ export async function tailorLetter(
 				lang: input.lang,
 				source: 'llm',
 				state: 'ok',
-				warnings: llmLang ? [llmLang] : []
+				warnings: [...revertWarnings, ...(llmLang ? [llmLang] : [])]
 			})
 		};
 	} catch (err) {

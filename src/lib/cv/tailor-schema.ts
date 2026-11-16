@@ -535,7 +535,8 @@ function unitIsUnsafe(
 	unit: string,
 	terms: string[],
 	history: HistoryEntry[],
-	unsupported: TailorClaim[]
+	unsupported: TailorClaim[],
+	dropUnsupportedShortLines: boolean
 ): boolean {
 	const trimmed = unit.trim();
 	if (!trimmed) return false;
@@ -543,7 +544,8 @@ function unitIsUnsafe(
 		return true;
 	}
 	// Short skill/list lines that are themselves an unsupported claim.
-	// Long prose is left to keepDraft*; dropping it here emptied grounded letters.
+	// Letter prose is longer than a skill line; dropping it emptied grounded letters.
+	if (!dropUnsupportedShortLines) return false;
 	return unsupported.some(
 		(claim) => foldLower(trimmed) === foldLower(claim.text) && trimmed.length <= 80
 	);
@@ -592,10 +594,16 @@ export function neutralizeDeliveredSections(input: {
 	jobSpec?: JobSpec | null;
 	repaired?: boolean;
 	draftById?: Map<string, string>;
+	/** Vacancy title/company/location — letters must name these. */
+	allowTerms?: readonly string[];
+	/** Drop short list lines that equal an unsupported claim. Off for letter prose. */
+	dropUnsupportedShortLines?: boolean;
 }): { sections: TailorSection[]; warnings: GenerationWarning[]; revertedIds: Set<string> } {
 	const audited = auditTailorSections(input);
 	const history = candidateHistory(input.profile);
-	const terms = jdTerms(input.jobSpec);
+	const allowed = new Set((input.allowTerms ?? []).map((term) => foldLower(term)));
+	const terms = jdTerms(input.jobSpec).filter((term) => !allowed.has(foldLower(term)));
+	const dropUnsupportedShortLines = input.dropUnsupportedShortLines !== false;
 	const revertedIds = new Set<string>();
 	const strippedBySection = new Map<string, TailorClaim[]>();
 
@@ -605,7 +613,7 @@ export function neutralizeDeliveredSections(input: {
 		const kept: string[] = [];
 		const stripped: TailorClaim[] = [];
 		for (const unit of units) {
-			if (unitIsUnsafe(unit, terms, history, unsupported)) {
+			if (unitIsUnsafe(unit, terms, history, unsupported, dropUnsupportedShortLines)) {
 				stripped.push(...claimsFromUnsafeUnit(unit, terms, history, unsupported));
 				continue;
 			}
