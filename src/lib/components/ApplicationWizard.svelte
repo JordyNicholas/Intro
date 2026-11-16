@@ -81,7 +81,9 @@
 		selectLetterTemplate,
 		setLang,
 		restoring = false,
-		profile = null
+		profile = null,
+		/** `buildFitMap` arrives with Eng E-F3b — keep off in the page until then. */
+		fitEnabled = false
 	}: {
 		step: WizardStepId;
 		jobUrl: string;
@@ -118,10 +120,9 @@
 		/** True while the parent is applying a persisted draft — do not focus the step heading. */
 		restoring?: boolean;
 		profile?: Profile | null;
+		/** When false, restored `fit` is unselected and the Fit card stays unavailable. */
+		fitEnabled?: boolean;
 	} = $props();
-
-	/** `buildFitMap` arrives with Eng E-F3b — treat restored `fit` as unselected until then. */
-	const fitEnabled = false;
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
@@ -241,29 +242,21 @@
 	}
 
 	function goNextOutputs() {
-		const gate =
-			blockingGate ??
-			(outputs.length === 0
-				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
-				: null);
-		if (gate) {
-			showBlocking(gate);
+		if (blockingGate) {
+			showBlocking(blockingGate);
 			return;
 		}
 		clearFieldError();
 		if (vis.ids.includes('details')) {
 			step = 'details';
+			return;
 		}
+		create();
 	}
 
 	function goCreate() {
-		const gate =
-			blockingGate ??
-			(outputs.length === 0
-				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
-				: null);
-		if (gate) {
-			showBlocking(gate);
+		if (blockingGate) {
+			showBlocking(blockingGate);
 			return;
 		}
 		clearFieldError();

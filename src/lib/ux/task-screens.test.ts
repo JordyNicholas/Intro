@@ -45,6 +45,10 @@ describe('new application task', () => {
 		expect(outputs).not.toContain('<BusyBar');
 		expect(outputs).toContain("aria-disabled={noneSelected ? 'true' : undefined}");
 		expect(outputs).toContain('onclick={goNextOutputs}');
+		expect(outputs).not.toContain('outputs.length === 0');
+		expect(wizard).not.toContain('outputs.length === 0');
+		expect(page).toContain('wizardCreateErrorMessage');
+		expect(page).not.toContain('err instanceof Error ? err.message');
 
 		const details = wizard.slice(wizard.indexOf("currentId === 'outputs'"));
 		const detailsPane = details.slice(details.indexOf('{:else}'));

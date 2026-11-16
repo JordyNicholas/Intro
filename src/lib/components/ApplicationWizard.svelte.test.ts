@@ -274,6 +274,27 @@ describe('ApplicationWizard steps', () => {
 		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
 	});
 
+	it('does not block fit-only Continue when the fit card is enabled', async () => {
+		const create = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			outputs: [],
+			fit: true,
+			fitEnabled: true,
+			create,
+			...filledJob
+		});
+		const continueBtn = screen.getByRole('button', { name: 'Continue' });
+		expect(continueBtn.element().getAttribute('aria-disabled')).toBeNull();
+		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
+		expect(fit.disabled).toBe(false);
+		expect(fit.checked).toBe(true);
+		await userEvent.click(continueBtn);
+		expect(create).toHaveBeenCalledOnce();
+		expect(screen.container.textContent).not.toContain(studioCopy('en').wizard.outputsNeedOne);
+		await expectAxeClean(screen.container, 'wizard-fit-only-enabled');
+	});
+
 	it('keeps the Fit map card disabled and announced as coming soon', async () => {
 		const toggleFit = vi.fn();
 		const screen = await mount({
