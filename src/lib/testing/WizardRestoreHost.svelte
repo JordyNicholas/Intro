@@ -17,7 +17,7 @@
 	/** Same flush as the page: applyDraft and hydrated=true in one handler. */
 	function restoreDraft() {
 		(document.activeElement as HTMLElement | null)?.blur();
-		step = 'company';
+		step = 'details';
 		restoring = false;
 	}
 </script>
@@ -35,6 +35,7 @@
 		{job}
 		facts={[]}
 		outputs={['letter']}
+		fit={false}
 		templates={listTemplates()}
 		letterTemplates={listLetterTemplates()}
 		templateId="harvard-college"
@@ -48,11 +49,11 @@
 		warning={null}
 		ingestJob={() => undefined}
 		researchCompany={() => undefined}
-		skipCompany={() => undefined}
 		create={() => undefined}
 		cancelStep={() => undefined}
 		leave={() => undefined}
 		toggleOutput={() => undefined}
+		toggleFit={() => undefined}
 		selectTemplate={() => undefined}
 		selectLetterTemplate={() => undefined}
 		setLang={() => undefined}

@@ -9,6 +9,7 @@
 		variant = 'filled',
 		type = 'button',
 		disabled = false,
+		ariaDisabled = false,
 		onclick,
 		class: className = '',
 		buttonEl = $bindable(null),
@@ -17,6 +18,7 @@
 		variant?: Variant;
 		type?: HTMLButtonAttributes['type'];
 		disabled?: boolean;
+		ariaDisabled?: boolean;
 		onclick?: HTMLButtonAttributes['onclick'];
 		class?: string;
 		buttonEl?: HTMLButtonElement | null;
@@ -31,6 +33,7 @@
 <BitsButton.Root
 	{type}
 	{disabled}
+	aria-disabled={ariaDisabled ? 'true' : undefined}
 	{onclick}
 	class="m3-btn m3-btn--{variant} m3-state-layer {variantClass} overflow-hidden rounded-full {className}"
 	bind:ref={buttonEl}

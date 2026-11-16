@@ -7,12 +7,13 @@ import {
 	type CompanyFact,
 	type JobTarget
 } from '$lib/domain/application';
+import { toStepId } from './wizard-state';
 
 export const WIZARD_DRAFT_STORAGE_KEY = 'intro-application-wizard-v1';
 
 export const WIZARD_DRAFT_VERSION = 2 as const;
 
-const WizardStepSchema = v.picklist(['job', 'outputs', 'details', 'company']);
+const WizardStepSchema = v.picklist(['job', 'outputs', 'details']);
 
 export const WizardDraftSchema = v.object({
 	draftVersion: v.literal(WIZARD_DRAFT_VERSION),
@@ -45,13 +46,6 @@ function asOptionalString(value: unknown): string | undefined {
 	return value;
 }
 
-function migrateStep(value: unknown): WizardDraft['step'] {
-	if (value === 'outputs' || value === 'details' || value === 'company' || value === 'job') {
-		return value;
-	}
-	return 'job';
-}
-
 function parseLegacyJob(value: unknown): JobTarget | null {
 	if (value == null) return null;
 	const parsed = v.safeParse(JobTargetSchema, value);
@@ -68,11 +62,18 @@ function parseLegacyFacts(value: unknown): CompanyFact[] {
 	return facts;
 }
 
+function withLogicStep(raw: Record<string, unknown>): Record<string, unknown> {
+	return {
+		...raw,
+		step: toStepId(typeof raw.step === 'string' ? raw.step : undefined)
+	};
+}
+
 function migrateLegacyDraft(raw: Record<string, unknown>): WizardDraft {
 	const lang = raw.lang === 'en' || raw.lang === 'pt' ? raw.lang : undefined;
 	return {
 		draftVersion: WIZARD_DRAFT_VERSION,
-		step: migrateStep(raw.step),
+		step: toStepId(typeof raw.step === 'string' ? raw.step : undefined),
 		jobUrl: asString(raw.jobUrl),
 		jobPaste: asString(raw.jobPaste),
 		jobTitle: asOptionalString(raw.jobTitle),
@@ -93,12 +94,13 @@ function migrateLegacyDraft(raw: Record<string, unknown>): WizardDraft {
  * Parse a session dump. Invalid JSON is handled by the caller.
  * Any object without `draftVersion: 2` (including factory `outputs: ['letter']`)
  * becomes “not chosen”, preserving job/company fields. v2 dumps are kept.
+ * Stored `company` is mapped through `toStepId` onto `details`.
  */
 export function parseWizardDraft(data: unknown): WizardDraft | null {
 	if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
 	const raw = data as Record<string, unknown>;
 	if (raw.draftVersion === WIZARD_DRAFT_VERSION) {
-		const parsed = v.safeParse(WizardDraftSchema, raw);
+		const parsed = v.safeParse(WizardDraftSchema, withLogicStep(raw));
 		return parsed.success ? parsed.output : null;
 	}
 	return migrateLegacyDraft(raw);
@@ -153,6 +155,7 @@ export function saveWizardDraft(
 	const payload: WizardDraft = {
 		...draft,
 		draftVersion: WIZARD_DRAFT_VERSION,
+		step: toStepId(draft.step),
 		fit: draft.fit ?? false,
 		outputs: draft.outputs,
 		updatedAt: new Date().toISOString()

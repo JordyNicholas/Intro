@@ -4,10 +4,13 @@ import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import ApplicationWizard from './ApplicationWizard.svelte';
 import WizardRestoreHost from '$lib/testing/WizardRestoreHost.svelte';
+import WizardToggleHost from '$lib/testing/WizardToggleHost.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
 import StudioLangHostPt from '$lib/testing/StudioLangHostPt.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
+import { stubReducedMotion } from '$lib/testing/reduced-motion';
 import { emptyJobTarget } from '$lib/domain/application';
+import { emptyProfile } from '$lib/domain/profile';
 import { listTemplates } from '$lib/cv/templates';
 import { listLetterTemplates } from '$lib/letter/templates';
 import { studioCopy } from '$lib/ux/studio-copy';
@@ -15,25 +18,6 @@ import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 import type { ComponentProps } from 'svelte';
 
 type WizardProps = ComponentProps<typeof ApplicationWizard>;
-
-function stubReducedMotion() {
-	const original = window.matchMedia;
-	window.matchMedia = ((query: string) => ({
-		matches: String(query).includes('reduce'),
-		media: query,
-		onchange: null,
-		addListener() {},
-		removeListener() {},
-		addEventListener() {},
-		removeEventListener() {},
-		dispatchEvent() {
-			return false;
-		}
-	})) as typeof window.matchMedia;
-	return () => {
-		window.matchMedia = original;
-	};
-}
 
 function baseProps(overrides: Partial<WizardProps> = {}): WizardProps {
 	return {
@@ -45,7 +29,8 @@ function baseProps(overrides: Partial<WizardProps> = {}): WizardProps {
 		companyNotes: '',
 		job: null,
 		facts: [],
-		outputs: ['letter'],
+		outputs: [],
+		fit: false,
 		templates: listTemplates(),
 		letterTemplates: listLetterTemplates(),
 		templateId: 'harvard-college',
@@ -59,14 +44,26 @@ function baseProps(overrides: Partial<WizardProps> = {}): WizardProps {
 		warning: null,
 		ingestJob: vi.fn(),
 		researchCompany: vi.fn(),
-		skipCompany: vi.fn(),
 		create: vi.fn(),
 		cancelStep: vi.fn(),
 		leave: vi.fn(),
 		toggleOutput: vi.fn(),
+		toggleFit: vi.fn(),
 		selectTemplate: vi.fn(),
 		selectLetterTemplate: vi.fn(),
 		setLang: vi.fn(),
+		profile: emptyProfile({
+			id: 'profile-acme',
+			skills: ['TypeScript'],
+			experience: [
+				{
+					id: 'exp-1',
+					company: 'Acme Cloud',
+					title: 'Platform Engineer',
+					bullets: ['Shipped billing APIs.']
+				}
+			]
+		}),
 		...overrides
 	};
 }
@@ -84,6 +81,16 @@ async function expectAxeClean(container: HTMLElement, routeId: string) {
 	expect(failing).toEqual([]);
 }
 
+const filledJob = {
+	job: emptyJobTarget({
+		companyName: 'Acme Cloud',
+		jobTitle: 'Platform Engineer',
+		rawText: 'Acme Cloud is hiring a Platform Engineer.'
+	}),
+	jobUrl: 'https://example.com/jobs/platform',
+	manualTitle: 'Platform Engineer'
+};
+
 describe('ApplicationWizard steps', () => {
 	it('job step validates, focuses the first pending field, and stays bilingual', async () => {
 		const ingestJob = vi.fn();
@@ -91,6 +98,7 @@ describe('ApplicationWizard steps', () => {
 		await expect.element(screen.getByRole('heading', { name: 'Target the job' })).toBeVisible();
 		await expect.element(screen.getByRole('list', { name: 'Steps' })).toBeVisible();
 		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain('Job');
+		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 1');
 
 		await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 		expect(ingestJob).not.toHaveBeenCalled();
@@ -120,7 +128,7 @@ describe('ApplicationWizard steps', () => {
 			const screen = await render(WizardRestoreHost);
 			expect(document.activeElement?.id).not.toBe('wizard-step-heading');
 			await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
-			expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+			expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Details');
 			expect(
 				document.activeElement === document.body ||
 					document.activeElement === document.documentElement ||
@@ -134,13 +142,8 @@ describe('ApplicationWizard steps', () => {
 
 	it('does not steal focus from a field the user is already in', async () => {
 		const screen = await mount({
-			step: 'company',
-			job: emptyJobTarget({
-				companyName: 'Acme Cloud',
-				jobTitle: 'Platform Engineer',
-				rawText: 'Acme Cloud is hiring a Platform Engineer.'
-			}),
-			manualTitle: 'Platform Engineer'
+			step: 'outputs',
+			...filledJob
 		});
 		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 		const url = document.getElementById('wizard-field-job-url');
@@ -155,13 +158,8 @@ describe('ApplicationWizard steps', () => {
 		const restoreMotion = stubReducedMotion();
 		try {
 			const screen = await mount({
-				step: 'company',
-				job: emptyJobTarget({
-					companyName: 'Acme Cloud',
-					jobTitle: 'Platform Engineer',
-					rawText: 'Acme Cloud is hiring a Platform Engineer.'
-				}),
-				manualTitle: 'Platform Engineer'
+				step: 'outputs',
+				...filledJob
 			});
 			expect(screen.container.querySelector('.wizard-pane')?.getAttribute('data-axis')).toBe(
 				'none'
@@ -179,90 +177,206 @@ describe('ApplicationWizard steps', () => {
 
 	it('moves focus to the new step heading after a step change', async () => {
 		const screen = await mount({
-			step: 'company',
-			job: emptyJobTarget({
-				companyName: 'Acme Cloud',
-				jobTitle: 'Platform Engineer',
-				rawText: 'Acme Cloud is hiring a Platform Engineer.'
-			}),
-			manualTitle: 'Platform Engineer'
+			step: 'outputs',
+			...filledJob
 		});
-		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Outputs');
 		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 		await expect.poll(() => document.activeElement?.id).toBe('wizard-step-heading');
 		expect(document.activeElement?.textContent).toBe('Job');
 		await expectAxeClean(screen.container, 'wizard-step-focus');
 	});
 
-	it('company step exposes clear Back, Skip, and Next', async () => {
-		const researchCompany = vi.fn();
-		const skipCompany = vi.fn();
-		const screen = await mount({
-			step: 'company',
-			job: emptyJobTarget({
-				companyName: 'Acme Cloud',
-				jobTitle: 'Platform Engineer',
-				rawText: 'Acme Cloud is hiring a Platform Engineer.'
-			}),
-			manualTitle: 'Platform Engineer',
-			researchCompany,
-			skipCompany
-		});
-		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
-			'Company'
-		);
-		await expect.element(screen.getByRole('button', { name: 'Back' })).toBeVisible();
-		await expect.element(screen.getByRole('button', { name: 'Skip research' })).toBeVisible();
-		await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-		expect(researchCompany).toHaveBeenCalledOnce();
-		await userEvent.click(screen.getByRole('button', { name: 'Skip research' }));
-		expect(skipCompany).toHaveBeenCalledOnce();
-		await expectAxeClean(screen.container, 'wizard-company');
-	});
+	it('renders the stepper for none, map only, letter, and cv+letter', async () => {
+		const none = await mount({ step: 'outputs', ...filledJob });
+		expect(none.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(none.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		expect(none.container.querySelector('[aria-current="step"]')?.textContent).toContain('Outputs');
+		await expectAxeClean(none.container, 'wizard-stepper-none');
+		none.unmount();
 
-	it('outputs step creates the application and can go back', async () => {
-		const create = vi.fn();
-		const screen = await mount({
+		const map = await mount({ step: 'outputs', fit: true, ...filledJob });
+		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(map.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		map.unmount();
+
+		const letter = await mount({
 			step: 'outputs',
-			job: emptyJobTarget({
-				companyName: 'Acme Cloud',
-				jobTitle: 'Platform Engineer',
-				rawText: 'Acme Cloud is hiring a Platform Engineer.'
-			}),
-			create
+			outputs: ['letter'],
+			...filledJob
 		});
-		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
-			'Outputs'
+		expect(letter.container.querySelector('[data-stepper-caption]')?.textContent).toBe(
+			'Step 2 of 3'
 		);
-		expect(
-			screen.getByRole('button', { name: 'Cover letter' }).element().getAttribute('aria-pressed')
-		).toBe('true');
-		expect(screen.getByRole('button', { name: 'CV' }).element().getAttribute('aria-pressed')).toBe(
-			'false'
-		);
-		await expect.element(screen.getByRole('button', { name: 'Back' })).toBeVisible();
-		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
-		expect(create).toHaveBeenCalledOnce();
-		await expectAxeClean(screen.container, 'wizard-outputs');
+		expect(letter.container.querySelectorAll('.m3-stepper__item')).toHaveLength(3);
+		letter.unmount();
+
+		const both = await mount({
+			step: 'details',
+			outputs: ['cv', 'letter'],
+			...filledJob
+		});
+		expect(both.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 3 of 3');
+		expect(both.container.querySelectorAll('.m3-stepper__item')).toHaveLength(3);
+		expect(both.container.querySelector('[aria-current="step"]')?.textContent).toContain('Details');
 	});
 
-	it('outputs step describes the empty-output error', async () => {
+	it('keeps Continue aria-disabled until an output is chosen, then alerts and focuses the group', async () => {
 		const create = vi.fn();
 		const screen = await mount({
 			step: 'outputs',
 			outputs: [],
+			create,
+			...filledJob
+		});
+		const continueBtn = screen
+			.getByRole('button', { name: 'Continue' })
+			.element() as HTMLButtonElement;
+		expect(continueBtn.getAttribute('aria-disabled')).toBe('true');
+		expect(continueBtn.disabled).toBe(false);
+		continueBtn.click();
+		expect(create).not.toHaveBeenCalled();
+		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
+		expect(
+			screen.container.querySelector('#wizard-field-outputs')?.getAttribute('aria-describedby')
+		).toBe('wizard-field-outputs-error');
+		expect(
+			screen.container.querySelector('#wizard-field-outputs-error')?.getAttribute('role')
+		).toBe('alert');
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-field-outputs');
+		await expectAxeClean(screen.container, 'wizard-outputs-empty');
+	});
+
+	it('does not create when only the fit map is selected', async () => {
+		const create = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			outputs: [],
+			fit: true,
+			create,
+			...filledJob
+		});
+		const continueBtn = screen
+			.getByRole('button', { name: 'Continue' })
+			.element() as HTMLButtonElement;
+		expect(continueBtn.getAttribute('aria-disabled')).toBe('true');
+		continueBtn.click();
+		expect(create).not.toHaveBeenCalled();
+		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
+	});
+
+	it('keeps the Fit map card disabled and announced as coming soon', async () => {
+		const toggleFit = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			fit: true,
+			toggleFit,
+			...filledJob
+		});
+		const copy = studioCopy('en').wizard;
+		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
+		expect(fit.disabled).toBe(true);
+		expect(fit.checked).toBe(false);
+		expect(fit.getAttribute('aria-labelledby')).toBe(
+			'wizard-output-fit-title wizard-output-fit-soon'
+		);
+		expect(fit.getAttribute('aria-describedby')).toBe('wizard-output-fit-lead');
+		const card = fit.closest('.m3-choice-card');
+		expect(card?.getAttribute('data-disabled')).toBe('true');
+		expect(screen.container.querySelector('#wizard-output-fit-soon')?.textContent).toBe(
+			copy.comingSoon
+		);
+		await expect.element(screen.getByText(copy.fitMapLead)).toBeVisible();
+		expect(toggleFit).not.toHaveBeenCalled();
+		await expectAxeClean(screen.container, 'wizard-fit-coming-soon');
+	});
+
+	it('outputs checkboxes are keyboard operable and describe the combination', async () => {
+		const toggleOutput = vi.fn();
+		const toggleFit = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			toggleOutput,
+			toggleFit,
+			...filledJob
+		});
+		await expect.element(screen.getByRole('checkbox', { name: 'Cover letter' })).toBeVisible();
+		await expect.element(screen.getByRole('checkbox', { name: 'CV' })).toBeVisible();
+		await expect.element(screen.getByRole('checkbox', { name: 'Fit map' })).toBeVisible();
+		expect(screen.container.querySelector('[data-output-combo]')?.textContent).toBe(
+			studioCopy('en').wizard.comboNone
+		);
+		screen.getByRole('checkbox', { name: 'Cover letter' }).element().focus();
+		await userEvent.keyboard(' ');
+		expect(toggleOutput).toHaveBeenCalledWith('letter');
+		await expectAxeClean(screen.container, 'wizard-outputs');
+	});
+
+	it('letter requires a job title and cv alone does not', async () => {
+		const create = vi.fn();
+		const letter = await mount({
+			step: 'details',
+			outputs: ['letter'],
+			manualTitle: '',
+			create,
 			job: emptyJobTarget({
 				companyName: 'Acme Cloud',
-				jobTitle: 'Platform Engineer',
 				rawText: 'Acme Cloud is hiring a Platform Engineer.'
 			}),
+			jobUrl: 'https://example.com/jobs/platform'
+		});
+		await expect.element(letter.getByText(studioCopy('en').wizard.gateJobTitle)).toBeVisible();
+		await userEvent.click(letter.getByRole('button', { name: 'Create application' }));
+		expect(create).not.toHaveBeenCalled();
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-field-job-title');
+		letter.unmount();
+
+		const cv = await mount({
+			...filledJob,
+			step: 'details',
+			outputs: ['cv'],
+			manualTitle: '',
 			create
 		});
-		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
-		expect(create).not.toHaveBeenCalled();
-		const group = screen.container.querySelector('#wizard-field-outputs');
-		expect(group?.getAttribute('aria-describedby')).toBe('wizard-field-outputs-error');
-		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
+		expect(cv.container.textContent).not.toContain(studioCopy('en').wizard.gateJobTitle);
+		await userEvent.click(cv.getByRole('button', { name: 'Create application' }));
+		expect(create).toHaveBeenCalledOnce();
+	});
+
+	it('unchecking an output keeps its data for a later recheck', async () => {
+		const screen = await render(WizardToggleHost);
+		await expect.element(screen.getByRole('option', { name: 'Harvard MCS' })).toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		expect(screen.getByRole('checkbox', { name: 'Cover letter' }).element()).toHaveProperty(
+			'checked',
+			false
+		);
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+		await expect.element(screen.getByRole('option', { name: 'Harvard MCS' })).toBeVisible();
+		expect(
+			(screen.container.querySelector('#wizard-field-company-notes') as HTMLTextAreaElement | null)
+				?.value
+		).toBe('Knew the team from a meetup.');
+	});
+
+	it('details step exposes language, templates, and optional company research', async () => {
+		const researchCompany = vi.fn();
+		const screen = await mount({
+			step: 'details',
+			outputs: ['letter'],
+			researchCompany,
+			...filledJob
+		});
+		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
+			'Details'
+		);
+		await expect.element(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+		await expect.element(screen.getByRole('button', { name: 'Gather facts' })).toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Gather facts' }));
+		expect(researchCompany).toHaveBeenCalledOnce();
+		await expectAxeClean(screen.container, 'wizard-details-company');
 	});
 
 	it('opens the M3 dialog instead of window.confirm when leaving with progress', async () => {

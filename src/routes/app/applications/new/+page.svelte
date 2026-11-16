@@ -16,8 +16,10 @@
 		clearWizardDraft,
 		loadWizardDraft,
 		saveWizardDraft,
+		WIZARD_DRAFT_VERSION,
 		type WizardDraft
 	} from '$lib/job/wizard-draft';
+	import { toStepId } from '$lib/job/wizard-state';
 	import { loadProfile } from '$lib/profile/store';
 	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
@@ -36,6 +38,7 @@
 	} from '$lib/letter/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
+	import type { Profile } from '$lib/domain/profile';
 	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { loadStudioLang, STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
@@ -55,7 +58,6 @@
 	let job = $state<JobTarget | null>(null);
 	let facts = $state<CompanyFact[]>([]);
 	let outputs = $state<ApplicationOutput[]>([]);
-	/** Fit map is not on this UI yet (U-F3-6); keep it so a v2 dump is not wiped. */
 	let fit = $state(false);
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
@@ -74,6 +76,7 @@
 	let warning = $state<string | null>(null);
 	let actionButton = $state<HTMLButtonElement | null>(null);
 	let hydrated = $state(false);
+	let profile = $state<Profile | null>(null);
 
 	function suggestLangFromModels(
 		cvId: string,
@@ -90,8 +93,8 @@
 
 	function snapshot(): Omit<WizardDraft, 'updatedAt'> {
 		return {
-			draftVersion: 2,
-			step,
+			draftVersion: WIZARD_DRAFT_VERSION,
+			step: toStepId(step),
 			jobUrl,
 			jobPaste,
 			jobTitle: manualTitle,
@@ -112,14 +115,8 @@
 		saveWizardDraft(snapshot());
 	}
 
-	function toWizardUiStep(id: WizardDraft['step']): WizardStepId {
-		if (id === 'outputs') return 'outputs';
-		if (id === 'details' || id === 'company') return 'company';
-		return 'job';
-	}
-
 	function applyDraft(draft: WizardDraft) {
-		step = toWizardUiStep(draft.step);
+		step = toStepId(draft.step);
 		jobUrl = draft.jobUrl;
 		jobPaste = draft.jobPaste;
 		manualTitle = draft.jobTitle ?? draft.job?.jobTitle ?? '';
@@ -144,7 +141,8 @@
 			return;
 		}
 		canAssist = connection.status === 'ready' && !connectionMissingApiKey(connection);
-		if (!profileLooksReady(loadProfile())) {
+		profile = loadProfile();
+		if (!profileLooksReady(profile)) {
 			goto(resolve('/app/profile?return=/app/applications/new'));
 			return;
 		}
@@ -197,7 +195,6 @@
 
 	function toggleOutput(o: ApplicationOutput) {
 		if (outputs.includes(o)) {
-			if (outputs.length === 1) return;
 			outputs = outputs.filter((x) => x !== o);
 		} else {
 			outputs = [...outputs, o];
@@ -205,6 +202,10 @@
 		if (!langTouched) {
 			lang = suggestLangFromModels(templateId, letterTemplateId, outputs);
 		}
+	}
+
+	function toggleFit() {
+		fit = !fit;
 	}
 
 	function selectTemplate(id: string) {
@@ -295,7 +296,7 @@
 			} else {
 				warning = data.warning ? String(data.warning) : null;
 			}
-			step = 'company';
+			step = 'outputs';
 		} catch (err) {
 			if (!isAbortError(err)) fail('Could not reach job ingest.');
 		} finally {
@@ -306,7 +307,6 @@
 
 	async function researchCompany() {
 		if (!companyWebsite.trim() && !companyNotes.trim()) {
-			step = 'outputs';
 			return;
 		}
 		busy = true;
@@ -339,7 +339,6 @@
 				}
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
-			step = 'outputs';
 		} catch (err) {
 			if (!isAbortError(err)) fail('Could not reach company research.');
 		} finally {
@@ -348,14 +347,9 @@
 		}
 	}
 
-	function skipCompany() {
-		step = 'outputs';
-	}
-
 	function create() {
 		if (!job) return;
 		if (manualTitle.trim()) job = { ...job, jobTitle: manualTitle.trim() };
-		const profile = loadProfile();
 		const app = createApplication({
 			job,
 			outputs,
@@ -393,6 +387,7 @@
 	bind:job
 	{facts}
 	bind:outputs
+	bind:fit
 	{templates}
 	{letterTemplates}
 	{templateId}
@@ -407,12 +402,13 @@
 	bind:actionButton
 	{ingestJob}
 	{researchCompany}
-	{skipCompany}
 	{create}
 	{cancelStep}
 	{leave}
 	{toggleOutput}
+	{toggleFit}
 	{selectTemplate}
 	{selectLetterTemplate}
 	{setLang}
+	{profile}
 />

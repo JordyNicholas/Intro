@@ -11,16 +11,16 @@ describe('shouldFocusWizardStepHeading', () => {
 			shouldFocusWizardStepHeading({ previous: undefined, next: 'job', restoring: true })
 		).toBe(false);
 		expect(
-			shouldFocusWizardStepHeading({ previous: 'job', next: 'company', restoring: true })
+			shouldFocusWizardStepHeading({ previous: 'job', next: 'outputs', restoring: true })
 		).toBe(false);
 		expect(
-			shouldFocusWizardStepHeading({ previous: 'job', next: 'company', restoring: false })
+			shouldFocusWizardStepHeading({ previous: 'job', next: 'outputs', restoring: false })
 		).toBe(true);
 		expect(
-			shouldFocusWizardStepHeading({ previous: 'company', next: 'company', restoring: false })
+			shouldFocusWizardStepHeading({ previous: 'outputs', next: 'outputs', restoring: false })
 		).toBe(false);
 		expect(
-			shouldFocusWizardStepHeading({ previous: undefined, next: 'company', restoring: false })
+			shouldFocusWizardStepHeading({ previous: undefined, next: 'outputs', restoring: false })
 		).toBe(false);
 	});
 });

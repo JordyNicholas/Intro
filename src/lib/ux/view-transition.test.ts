@@ -24,10 +24,10 @@ describe('navDirection', () => {
 
 describe('wizardAxisDirection', () => {
 	it('slides next left (forward) and back right', () => {
-		expect(wizardAxisDirection('job', 'company')).toBe('forward');
-		expect(wizardAxisDirection('company', 'outputs')).toBe('forward');
-		expect(wizardAxisDirection('outputs', 'company')).toBe('back');
-		expect(wizardAxisDirection('company', 'job')).toBe('back');
+		expect(wizardAxisDirection('job', 'outputs')).toBe('forward');
+		expect(wizardAxisDirection('outputs', 'details')).toBe('forward');
+		expect(wizardAxisDirection('details', 'outputs')).toBe('back');
+		expect(wizardAxisDirection('outputs', 'job')).toBe('back');
 		expect(wizardAxisDirection('job', 'job')).toBe('none');
 	});
 });
