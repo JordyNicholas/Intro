@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as v from 'valibot';
 import { createApplication, emptyJobTarget } from '$lib/domain/application';
 import {
@@ -104,9 +106,10 @@ describe('wizard draft v2', () => {
 			updatedAt: '2026-11-16T00:00:00.000Z'
 		};
 		const parsed = parseWizardDraft(v2);
-		expect(FIT_CARD_SELECTABLE).toBe(false);
-		expect(parsed).toEqual({ ...v2, fit: false });
+		expect(FIT_CARD_SELECTABLE).toBe(true);
+		expect(parsed).toEqual(v2);
 		expect(parsed?.outputs).toEqual(['cv']);
+		expect(parsed?.fit).toBe(true);
 		const none = parseWizardDraft({ ...v2, outputs: [], fit: false });
 		expect(none?.outputs).toEqual([]);
 		expect(none?.fit).toBe(false);
@@ -118,7 +121,7 @@ describe('wizard draft v2', () => {
 		expect(normalizeWizardDraftFit(false, true)).toBe(false);
 	});
 
-	it('restored fit:true with cv/letter does not create Application.fit while the card is off', () => {
+	it('restored fit:true with cv/letter records Application.fit when the card is on', () => {
 		const job = emptyJobTarget({
 			companyName: 'Acme Cloud',
 			jobTitle: 'Platform Engineer',
@@ -142,18 +145,48 @@ describe('wizard draft v2', () => {
 			updatedAt: '2026-11-16T00:00:00.000Z'
 		};
 		const draft = parseWizardDraft(dump);
-		expect(draft?.fit).toBe(false);
+		expect(draft?.fit).toBe(true);
 		expect(draft?.outputs).toEqual(['cv', 'letter']);
 		expect(draft?.job).not.toBeNull();
-		// Same inputs as new/+page.svelte create(): outputs + fit from the restored draft.
+		// Same inputs as new/+page.svelte create(): normalized fit, never dump.fit raw.
 		const app = createApplication({
 			job: draft!.job!,
 			outputs: draft!.outputs,
-			fit: draft!.fit
+			fit: normalizeWizardDraftFit(draft!.fit)
 		});
 		expect(app.outputs).toEqual(['cv', 'letter']);
+		expect(app.fit).toEqual({ enabled: true });
+	});
+
+	it('new application page normalizes fit instead of passing the raw draft flag', () => {
+		const src = readFileSync(
+			resolve(import.meta.dirname, '../../routes/app/applications/new/+page.svelte'),
+			'utf8'
+		);
+		expect(src).toContain('fit: normalizeWizardDraftFit(fit)');
+		expect(src).toContain('fit = normalizeWizardDraftFit(draft.fit)');
+		const wizard = readFileSync(
+			resolve(import.meta.dirname, '../components/ApplicationWizard.svelte'),
+			'utf8'
+		);
+		expect(wizard).toContain('FIT_CARD_SELECTABLE');
+		expect(wizard).not.toContain('fitEnabled');
+		expect(wizard).not.toContain('comingSoon');
+	});
+
+	it('does not pass a raw dump.fit through when the card is off', () => {
+		expect(normalizeWizardDraftFit(true, false)).toBe(false);
+		const job = emptyJobTarget({
+			companyName: 'Acme Cloud',
+			jobTitle: 'Platform Engineer',
+			rawText: 'Acme Cloud is hiring a Platform Engineer.'
+		});
+		const app = createApplication({
+			job,
+			outputs: ['letter'],
+			fit: normalizeWizardDraftFit(true, false)
+		});
 		expect(app.fit).toBeUndefined();
-		expect(app.fit?.enabled).not.toBe(true);
 	});
 
 	it('returns null for invalid JSON and non-objects', () => {

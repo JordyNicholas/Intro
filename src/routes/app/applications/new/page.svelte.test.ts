@@ -111,4 +111,38 @@ describe('new application page restore', () => {
 			restoreMotion();
 		}
 	});
+
+	it('restores a v2 draft with fit checked', async () => {
+		seedStudio();
+		saveWizardDraft({
+			step: 'outputs',
+			jobUrl: 'https://example.com/jobs/platform',
+			jobPaste: '',
+			jobTitle: 'Platform Engineer',
+			companyWebsite: '',
+			companyNotes: '',
+			job,
+			facts: [],
+			outputs: [],
+			fit: true,
+			draftVersion: WIZARD_DRAFT_VERSION,
+			templateId: 'harvard-college',
+			letterTemplateId: 'harvard-mcs',
+			lang: 'en'
+		});
+		const restoreMotion = stubReducedMotion();
+		try {
+			await render(NewApplicationPageHost);
+			await expect
+				.poll(() => document.getElementById('wizard-step-heading')?.textContent)
+				.toBe('Outputs');
+			const fit = document.getElementById('wizard-output-fit') as HTMLInputElement | null;
+			expect(fit?.checked).toBe(true);
+			expect(fit?.disabled).toBe(false);
+			expect(document.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2 of 2');
+			expect(document.body.textContent).not.toContain('Coming soon');
+		} finally {
+			restoreMotion();
+		}
+	});
 });

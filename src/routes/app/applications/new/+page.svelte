@@ -15,6 +15,7 @@
 	import {
 		clearWizardDraft,
 		loadWizardDraft,
+		normalizeWizardDraftFit,
 		saveWizardDraft,
 		WIZARD_DRAFT_VERSION,
 		type WizardDraft
@@ -126,7 +127,7 @@
 		job = draft.job;
 		facts = draft.facts;
 		outputs = [...draft.outputs];
-		fit = Boolean(draft.fit);
+		fit = normalizeWizardDraftFit(draft.fit);
 		templateId = draft.templateId ?? 'harvard-college';
 		letterTemplateId = draft.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID;
 		if (draft.lang === 'en' || draft.lang === 'pt') {
@@ -356,7 +357,7 @@
 			app = createApplication({
 				job,
 				outputs,
-				fit,
+				fit: normalizeWizardDraftFit(fit),
 				profileId: profile?.id,
 				templateId: outputs.includes('cv') ? templateId : undefined,
 				letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,

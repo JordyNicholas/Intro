@@ -69,7 +69,7 @@ const LegacyClientSchema = v.object({
 });
 
 describe('createApplication fit / outputs', () => {
-	it('keeps a letter-only app without a fit key (wizard card still off)', () => {
+	it('keeps a letter-only app without a fit key when fit is off', () => {
 		const app = createApplication({ job, outputs: ['letter'], fit: false });
 		expect(app.outputs).toEqual(['letter']);
 		expect(app.fit).toBeUndefined();

@@ -230,6 +230,24 @@ describe('buildFitMap matching', () => {
 		expect(result.map.items[1]?.evidence[0]?.quote).toBe('Node');
 	});
 
+	it('evidences Node.js and C as listed in skills when the spec uses the same forms', () => {
+		const person = profile({ skills: ['C', 'Node.js'] });
+		const result = buildFitMap({
+			spec: spec(['C', 'Node.js']),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.map.items.map((item) => [item.term, item.status])).toEqual([
+			['C', 'evidenced'],
+			['Node.js', 'evidenced']
+		]);
+		expect(result.map.items[0]?.evidence[0]?.quote).toBe('C');
+		expect(result.map.items[1]?.evidence[0]?.quote).toBe('Node.js');
+		expectQuotesLiteral(result.map, person);
+	});
+
 	it('folds accents before tokenizing so experiencia/gestao match Experiência/Gestão', () => {
 		const person = profile({
 			summary: 'Experiência em Gestão de times.'
