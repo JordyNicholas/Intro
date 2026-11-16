@@ -62,6 +62,7 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 
 	let first = true;
 	let settled = false;
+	let fallback: ReturnType<typeof setTimeout> | undefined;
 	const io = new IntersectionObserver(
 		(entries) => {
 			const visible = entries.some((entry) => entry.isIntersecting);
@@ -73,23 +74,48 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 			}
 			first = false;
 		},
-		{ threshold: 0.18, rootMargin: '0px 0px -8% 0px' }
+		{
+			threshold: 0,
+			rootMargin: `${REVEAL_VIEWPORT_MARGIN_PX}px 0px ${REVEAL_VIEWPORT_MARGIN_PX}px 0px`
+		}
 	);
+
+	function tryFallbackReveal() {
+		if (settled) return;
+		if (isNearViewport(node)) {
+			node.dataset.reveal = 'in';
+			settle();
+			return;
+		}
+		armFallback();
+	}
+
+	function armFallback() {
+		clearTimeout(fallback);
+		fallback = setTimeout(tryFallbackReveal, REVEAL_FALLBACK_MS);
+	}
+
+	function onViewportChange() {
+		tryFallbackReveal();
+	}
 
 	function settle() {
 		if (settled) return;
 		settled = true;
 		io.disconnect();
 		clearTimeout(fallback);
+		if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+			window.removeEventListener('scroll', onViewportChange);
+			window.removeEventListener('resize', onViewportChange);
+		}
 	}
 
-	const fallback = setTimeout(() => {
-		if (settled) return;
-		if (!isNearViewport(node)) return;
-		node.dataset.reveal = 'in';
-		settle();
-	}, REVEAL_FALLBACK_MS);
+	if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+		window.addEventListener('scroll', onViewportChange, { passive: true });
+		window.addEventListener('resize', onViewportChange, { passive: true });
+	}
 
+	armFallback();
 	io.observe(node);
 	return {
 		destroy() {

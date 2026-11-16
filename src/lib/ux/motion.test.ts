@@ -140,12 +140,19 @@ describe('section reveal', () => {
 		vi.useRealTimers();
 	});
 
-	it('keeps waiting for IntersectionObserver when the fallback fires off-screen', () => {
+	it('does not stay pending once it gets near the viewport', () => {
 		vi.useFakeTimers();
+		const listeners: Record<string, Array<() => void>> = { scroll: [], resize: [] };
 		vi.stubGlobal('window', {
 			matchMedia: () => ({ matches: false }),
 			innerWidth: 1280,
-			innerHeight: 720
+			innerHeight: 720,
+			addEventListener: (type: string, cb: () => void) => {
+				listeners[type]?.push(cb);
+			},
+			removeEventListener: (type: string, cb: () => void) => {
+				listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
+			}
 		});
 		const observers: Array<{ cb: IntersectionObserverCallback; disconnect: () => void }> = [];
 		vi.stubGlobal(
@@ -158,9 +165,10 @@ describe('section reveal', () => {
 				}
 			}
 		);
+		let rect = { top: 4000, left: 0, bottom: 4200, right: 400 };
 		const node = {
 			dataset: {},
-			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+			getBoundingClientRect: () => rect
 		} as HTMLElement;
 		const handle = revealWhenVisible(node);
 		observers[0].cb(
@@ -171,12 +179,59 @@ describe('section reveal', () => {
 		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
 		expect(node.dataset.reveal).toBe('pending');
 		expect(observers[0].disconnect).not.toHaveBeenCalled();
-		observers[0].cb(
-			[{ isIntersecting: true } as IntersectionObserverEntry],
-			{} as IntersectionObserver
-		);
+
+		rect = { top: 80, left: 0, bottom: 280, right: 400 };
+		for (const fn of listeners.scroll) fn();
 		expect(node.dataset.reveal).toBe('in');
+		expect(observers[0].disconnect).toHaveBeenCalled();
+		expect(listeners.scroll).toEqual([]);
+		expect(listeners.resize).toEqual([]);
 		handle.destroy();
+		vi.useRealTimers();
+	});
+
+	it('removes viewport listeners on settle and destroy', () => {
+		vi.useFakeTimers();
+		const listeners: Record<string, Array<() => void>> = { scroll: [], resize: [] };
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false }),
+			innerWidth: 1280,
+			innerHeight: 720,
+			addEventListener: (type: string, cb: () => void) => {
+				listeners[type]?.push(cb);
+			},
+			removeEventListener: (type: string, cb: () => void) => {
+				listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
+			}
+		});
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+			}
+		);
+		const far = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+		} as HTMLElement;
+		const pending = revealWhenVisible(far);
+		expect(listeners.scroll).toHaveLength(1);
+		expect(listeners.resize).toHaveLength(1);
+		pending.destroy();
+		expect(listeners.scroll).toEqual([]);
+		expect(listeners.resize).toEqual([]);
+
+		const near = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 80, left: 0, bottom: 200, right: 400 })
+		} as HTMLElement;
+		revealWhenVisible(near);
+		expect(listeners.scroll).toHaveLength(1);
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
+		expect(near.dataset.reveal).toBe('in');
+		expect(listeners.scroll).toEqual([]);
+		expect(listeners.resize).toEqual([]);
 		vi.useRealTimers();
 	});
 });
