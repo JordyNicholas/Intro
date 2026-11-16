@@ -7,8 +7,8 @@ describe('wizardHasProgress', () => {
 	});
 
 	it('is true once past the job step', () => {
-		expect(wizardHasProgress({ step: 'company' })).toBe(true);
 		expect(wizardHasProgress({ step: 'outputs' })).toBe(true);
+		expect(wizardHasProgress({ step: 'details' })).toBe(true);
 	});
 
 	it('is true when job URL or paste is present', () => {

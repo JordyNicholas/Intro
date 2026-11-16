@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Stepper from './Stepper.svelte';
+import { emptyWizardDraft } from '$lib/job/wizard-draft';
+import { stepPosition, visibleSteps } from '$lib/job/wizard-state';
 
-const steps = [
-	{ id: 'job' as const, label: 'Job' },
-	{ id: 'company' as const, label: 'Company' },
-	{ id: 'outputs' as const, label: 'Outputs' }
-];
+const none = visibleSteps(emptyWizardDraft());
+const letter = visibleSteps({ ...emptyWizardDraft(), outputs: ['letter'] });
 
 describe('M3 Stepper', () => {
 	it('marks the current step and completed ones', async () => {
+		const position = stepPosition(letter, 'outputs');
 		const screen = await render(Stepper, {
-			current: 'company',
+			current: 'outputs',
 			label: 'Steps',
-			steps
+			steps: [
+				{ id: 'job' as const, label: 'Job' },
+				{ id: 'outputs' as const, label: 'Outputs' },
+				{ id: 'details' as const, label: 'Details' }
+			],
+			position,
+			caption: 'Step 2 of 3'
 		});
 		const list = screen.getByRole('list', { name: 'Steps' });
 		await expect.element(list).toBeVisible();
@@ -22,5 +28,27 @@ describe('M3 Stepper', () => {
 		expect(items[0]?.getAttribute('data-done')).toBe('true');
 		expect(items[1]?.getAttribute('aria-current')).toBe('step');
 		expect(items[2]?.getAttribute('data-active')).toBe('false');
+		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe(
+			'Step 2 of 3'
+		);
+	});
+
+	it('omits the total while the choice is unknown', async () => {
+		const position = stepPosition(none, 'outputs');
+		const screen = await render(Stepper, {
+			current: 'outputs',
+			label: 'Steps',
+			steps: [
+				{ id: 'job' as const, label: 'Job' },
+				{ id: 'outputs' as const, label: 'Outputs' }
+			],
+			position,
+			caption: 'Step 2'
+		});
+		expect(screen.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
+			'Outputs'
+		);
 	});
 });

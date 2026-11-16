@@ -34,19 +34,23 @@ describe('new application task', () => {
 		expect(wizard).toContain('shouldFocusWizardStepHeading');
 		expect(wizard).toContain('createRestoreLatch');
 
-		for (const [start, end, action] of [
-			["step === 'job'", "step === 'company'", 'onclick={goNextJob}'],
-			["step === 'company'", 't.proposed', 'onclick={researchCompany}']
-		] as const) {
-			const step = between(wizard, start, end);
-			expect(step.indexOf('wizard-action-error')).toBeGreaterThan(step.indexOf(action));
-			expect(step).toContain('aria-busy={busy}');
-			expect(step.match(/<BusyBar/g)).toHaveLength(1);
-		}
+		const job = between(wizard, "currentId === 'job'", "currentId === 'outputs'");
+		expect(job.indexOf('wizard-action-error')).toBeGreaterThan(job.indexOf('onclick={goNextJob}'));
+		expect(job).toContain('aria-busy={busy}');
+		expect(job.match(/<BusyBar/g)).toHaveLength(1);
 
-		const outputs = wizard.slice(wizard.indexOf('t.proposed'));
-		expect(outputs.match(/variant="filled"/g)).toHaveLength(1);
+		const outputs = between(wizard, "currentId === 'outputs'", '{:else}');
+		expect(outputs.match(/btn-primary/g)).toHaveLength(1);
 		expect(outputs).not.toContain('<BusyBar');
+		expect(outputs).toContain("aria-disabled={noneSelected ? 'true' : undefined}");
+		expect(outputs).toContain('onclick={goNextOutputs}');
+
+		const details = wizard.slice(wizard.indexOf("currentId === 'outputs'"));
+		const detailsPane = details.slice(details.indexOf('{:else}'));
+		expect(detailsPane).toContain('onclick={researchCompany}');
+		expect(detailsPane).toContain('t.proposed');
+		expect(detailsPane.match(/variant="filled"/g)).toHaveLength(1);
+		expect(detailsPane).toContain('<BusyBar');
 	});
 });
 

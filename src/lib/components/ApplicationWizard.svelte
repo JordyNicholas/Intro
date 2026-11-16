@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
 	import type {
 		ApplicationLang,
 		ApplicationOutput,
@@ -21,6 +21,7 @@
 	import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { wizardAxisDirection, type AxisDirection } from '$lib/ux/view-transition';
+	import { createTotalAnnouncer } from '$lib/ux/wizard-step-announce';
 	import {
 		canMoveWizardStepFocus,
 		createRestoreLatch,
@@ -29,10 +30,19 @@
 	import {
 		WIZARD_FIELD,
 		firstJobPendingId,
-		firstOutputsPendingId,
 		focusWizardPending,
 		type WizardStepId
 	} from '$lib/ux/wizard-validate';
+	import { WIZARD_DRAFT_VERSION, type WizardDraft } from '$lib/job/wizard-draft';
+	import {
+		gates,
+		selectedOutputs,
+		stepPosition,
+		toStepId,
+		visibleSteps,
+		type Gate
+	} from '$lib/job/wizard-state';
+	import type { Profile } from '$lib/domain/profile';
 
 	let {
 		step = $bindable(),
@@ -44,6 +54,7 @@
 		job = $bindable(),
 		facts,
 		outputs = $bindable(),
+		fit = $bindable(false),
 		templates,
 		letterTemplates,
 		templateId,
@@ -58,15 +69,16 @@
 		actionButton = $bindable(null),
 		ingestJob,
 		researchCompany,
-		skipCompany,
 		create,
 		cancelStep,
 		leave,
 		toggleOutput,
+		toggleFit,
 		selectTemplate,
 		selectLetterTemplate,
 		setLang,
-		restoring = false
+		restoring = false,
+		profile = null
 	}: {
 		step: WizardStepId;
 		jobUrl: string;
@@ -77,6 +89,7 @@
 		job: JobTarget | null;
 		facts: CompanyFact[];
 		outputs: ApplicationOutput[];
+		fit?: boolean;
 		templates: CvTemplate[];
 		letterTemplates: LetterTemplate[];
 		templateId: string;
@@ -91,30 +104,97 @@
 		actionButton?: HTMLButtonElement | null;
 		ingestJob: () => void;
 		researchCompany: () => void;
-		skipCompany: () => void;
 		create: () => void;
 		cancelStep: () => void;
 		leave: () => void;
 		toggleOutput: (o: ApplicationOutput) => void;
+		toggleFit: () => void;
 		selectTemplate: (id: string) => void;
 		selectLetterTemplate: (id: string) => void;
 		setLang: (next: ApplicationLang) => void;
 		/** True while the parent is applying a persisted draft — do not focus the step heading. */
 		restoring?: boolean;
+		profile?: Profile | null;
 	} = $props();
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
 	const t = $derived(copy.wizard);
-	const steps = $derived([
-		{ id: 'job' as const, label: t.job },
-		{ id: 'company' as const, label: t.company },
-		{ id: 'outputs' as const, label: t.outputs }
-	]);
+	const logicDraft = $derived({
+		draftVersion: WIZARD_DRAFT_VERSION,
+		step: toStepId(step),
+		jobUrl,
+		jobPaste,
+		jobTitle: manualTitle,
+		companyWebsite,
+		companyNotes,
+		job,
+		facts,
+		outputs,
+		fit,
+		templateId,
+		letterTemplateId,
+		lang,
+		updatedAt: ''
+	} satisfies WizardDraft);
+	const vis = $derived(visibleSteps(logicDraft));
+	const pos = $derived(stepPosition(vis, toStepId(step)));
+	const currentId = $derived(pos.id);
+	const selected = $derived(selectedOutputs(logicDraft));
+	const steps = $derived(
+		vis.ids.map((id) => ({
+			id,
+			label: id === 'job' ? t.job : id === 'outputs' ? t.outputs : t.details
+		}))
+	);
+	const caption = $derived(
+		pos.total != null ? t.stepNofM(pos.index, pos.total) : t.stepN(pos.index)
+	);
+	const comboText = $derived(
+		selected.none
+			? t.comboNone
+			: selected.cv && selected.letter && selected.fit
+				? t.comboAll
+				: selected.cv && selected.letter
+					? t.comboBoth
+					: selected.letter && selected.fit
+						? t.comboLetterFit
+						: selected.cv && selected.fit
+							? t.comboCvFit
+							: selected.letter
+								? t.comboLetter
+								: selected.cv
+									? t.comboCv
+									: t.comboMap
+	);
+	const gateList = $derived(gates(logicDraft, profile));
+	const noneSelected = $derived(gateList.some((g) => g.code === 'no_output_selected'));
+	const wantsLetter = $derived(selected.letter);
+	const titleGate = $derived(
+		gateList.find((g) => g.code === 'missing_job_title' && g.blocking) ?? null
+	);
+	const inlineGates = $derived(
+		gateList.filter((g) => g.blocking && g.fieldRef && g.code !== 'missing_job_title')
+	);
+	const basicDrafts = $derived(gateList.filter((g) => g.code === 'jd_empty' && !g.blocking));
 
 	let fieldError = $state<string | null>(null);
 	let leaveOpen = $state(false);
 	let leaveButton = $state<HTMLButtonElement | null>(null);
+	let liveText = $state('');
+	const announcer = createTotalAnnouncer((text) => {
+		liveText = text;
+	});
+	onDestroy(() => announcer.dispose());
+
+	function gateCopy(gate: Gate): string {
+		if (gate.code === 'jd_empty' && gate.blocking) return t.gateJdFit;
+		if (gate.code === 'jd_empty') return t.basicDraft;
+		if (gate.code === 'review_pending') return t.gateReview;
+		if (gate.code === 'profile_empty') return t.gateProfile;
+		if (gate.code === 'missing_job_title') return t.gateJobTitle;
+		return t.outputsNeedOne;
+	}
 
 	function clearFieldError() {
 		fieldError = null;
@@ -131,11 +211,24 @@
 		ingestJob();
 	}
 
-	function goCreate() {
-		const pending = firstOutputsPendingId(outputs);
-		if (pending) {
+	function goNextOutputs() {
+		if (noneSelected) {
 			fieldError = t.outputsNeedOne;
-			focusWizardPending(pending);
+			focusWizardPending(WIZARD_FIELD.outputs);
+			return;
+		}
+		clearFieldError();
+		if (vis.ids.includes('details')) {
+			step = 'details';
+			return;
+		}
+		create();
+	}
+
+	function goCreate() {
+		if (titleGate) {
+			fieldError = t.gateJobTitle;
+			focusWizardPending(WIZARD_FIELD.jobTitle);
 			return;
 		}
 		clearFieldError();
@@ -164,11 +257,23 @@
 		step = 'job';
 	}
 
-	function goCompany() {
-		step = 'company';
+	function goOutputs() {
+		step = 'outputs';
 	}
 
-	const stepLabel = $derived(steps.find((s) => s.id === step)?.label ?? '');
+	$effect(() => {
+		const id = toStepId(step);
+		if (!vis.ids.includes(id)) {
+			step = vis.ids[vis.ids.length - 1] ?? 'job';
+		}
+	});
+
+	$effect(() => {
+		const total = vis.total;
+		announcer.note(total, total != null ? t.stepsChanged(total) : t.stepsUnknown);
+	});
+
+	const stepLabel = $derived(steps.find((s) => s.id === currentId)?.label ?? '');
 	let axisDir = $state<AxisDirection>('none');
 	let previousStep: WizardStepId | undefined;
 	let oldStepRoot: HTMLElement | null = null;
@@ -176,7 +281,7 @@
 
 	$effect.pre(() => {
 		restoreLatch.note(restoring);
-		const next = step;
+		const next = currentId;
 		if (typeof document !== 'undefined' && previousStep !== undefined && previousStep !== next) {
 			oldStepRoot = document.querySelector<HTMLElement>('.wizard-pane');
 		}
@@ -188,7 +293,7 @@
 	});
 
 	$effect(() => {
-		const current = step;
+		const current = currentId;
 		const prev = previousStep;
 		previousStep = current;
 		if (typeof document === 'undefined') return;
@@ -220,7 +325,7 @@
 		<p class="text-ink-muted leading-relaxed">{t.lead}</p>
 	</div>
 
-	<Stepper current={step} label={t.stepsAria} {steps} />
+	<Stepper current={currentId} label={t.stepsAria} {steps} position={pos} {caption} {liveText} />
 
 	{#if warning}
 		<div class="status-note" role="status">
@@ -229,10 +334,10 @@
 		</div>
 	{/if}
 
-	{#key step}
+	{#key currentId}
 		<section class="wizard-pane" data-axis={axisDir} aria-labelledby="wizard-step-heading">
 			<h2 id="wizard-step-heading" class="sr-only" tabindex="-1">{stepLabel}</h2>
-			{#if step === 'job'}
+			{#if currentId === 'job'}
 				<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
 					{#if busy}
 						<BusyBar label={t.fetchingJob} />
@@ -309,25 +414,171 @@
 						</p>
 					{/if}
 				</div>
-			{:else if step === 'company'}
-				<div class="space-y-5" aria-busy={busy}>
+			{:else if currentId === 'outputs'}
+				<div class="space-y-6">
+					<fieldset
+						id={WIZARD_FIELD.outputs}
+						class="m3-choice-group"
+						tabindex="-1"
+						aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
+					>
+						<legend class="m3-choice-group__legend">{t.outputsGroup}</legend>
+						<label class="m3-choice-card" data-checked={outputs.includes('letter')}>
+							<input
+								id="wizard-output-letter"
+								type="checkbox"
+								checked={outputs.includes('letter')}
+								aria-labelledby="wizard-output-letter-title"
+								aria-describedby="wizard-output-letter-lead"
+								onchange={() => toggleOutput('letter')}
+							/>
+							<span>
+								<span id="wizard-output-letter-title" class="m3-choice-card__title"
+									>{t.coverLetter}</span
+								>
+								<span id="wizard-output-letter-lead" class="m3-choice-card__lead"
+									>{t.coverLetterLead}</span
+								>
+							</span>
+						</label>
+						<label class="m3-choice-card" data-checked={outputs.includes('cv')}>
+							<input
+								id="wizard-output-cv"
+								type="checkbox"
+								checked={outputs.includes('cv')}
+								aria-labelledby="wizard-output-cv-title"
+								aria-describedby="wizard-output-cv-lead"
+								onchange={() => toggleOutput('cv')}
+							/>
+							<span>
+								<span id="wizard-output-cv-title" class="m3-choice-card__title">{t.cv}</span>
+								<span id="wizard-output-cv-lead" class="m3-choice-card__lead">{t.cvLead}</span>
+							</span>
+						</label>
+						<label class="m3-choice-card" data-checked={fit}>
+							<input
+								id="wizard-output-fit"
+								type="checkbox"
+								checked={fit}
+								aria-labelledby="wizard-output-fit-title"
+								aria-describedby="wizard-output-fit-lead"
+								onchange={() => toggleFit()}
+							/>
+							<span>
+								<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
+								<span id="wizard-output-fit-lead" class="m3-choice-card__lead">{t.fitMapLead}</span>
+							</span>
+						</label>
+					</fieldset>
+					<p class="text-sm text-ink-muted" data-output-combo>{comboText}</p>
+					{#if fieldError}
+						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
+					{/if}
+					{#each inlineGates as g (g.code + g.output)}
+						<p class="status-note" data-tone="fail" role="status">{gateCopy(g)}</p>
+					{/each}
+					<div class="flex flex-wrap gap-3">
+						<Button variant="text" onclick={goJob}>{copy.back}</Button>
+						<button
+							type="button"
+							class="m3-btn m3-btn--filled m3-state-layer btn-primary overflow-hidden rounded-full"
+							aria-disabled={noneSelected ? 'true' : undefined}
+							bind:this={actionButton}
+							onclick={goNextOutputs}
+						>
+							{copy.continue}
+						</button>
+					</div>
+					{#if error}
+						<p
+							id="wizard-action-error"
+							tabindex="-1"
+							class="status-note"
+							data-tone="fail"
+							role="alert"
+						>
+							<span class="status-note__label">{copy.issue}</span>
+							{error}
+						</p>
+					{/if}
+				</div>
+			{:else}
+				<div class="space-y-6" aria-busy={busy}>
 					{#if busy}
 						<BusyBar label={t.researching} />
 					{/if}
-					{#if job}
-						<div class="space-y-3 border-y border-rule/70 py-3 text-sm">
-							<Field
-								id={WIZARD_FIELD.jobTitle}
-								label={t.jobTitle}
-								bind:value={manualTitle}
-								oninput={() => {
-									if (job) job = { ...job, jobTitle: manualTitle.trim() || undefined };
-								}}
+
+					{#if wantsLetter}
+						<Field
+							id={WIZARD_FIELD.jobTitle}
+							label={t.jobTitle}
+							placeholder={t.jobTitlePlaceholder}
+							hint={t.jobTitleRequired}
+							bind:value={manualTitle}
+							error={titleGate ? t.gateJobTitle : fieldError}
+							oninput={clearFieldError}
+						/>
+					{/if}
+
+					{#each inlineGates as g (g.code + g.output)}
+						<p class="status-note" data-tone="fail" role="status">{gateCopy(g)}</p>
+					{/each}
+					{#each basicDrafts as g (g.code + g.output)}
+						<p class="status-note" role="status">{gateCopy(g)}</p>
+					{/each}
+
+					<div class="space-y-2">
+						<p class="text-sm font-medium text-ink">{t.appLang}</p>
+						<p class="text-xs text-ink-muted">{t.appLangHint}</p>
+						<div class="flex flex-wrap gap-2">
+							<button
+								type="button"
+								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={lang === 'en'}
+								onclick={() => setLang('en')}
+							>
+								{t.english}
+							</button>
+							<button
+								type="button"
+								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={lang === 'pt'}
+								onclick={() => setLang('pt')}
+							>
+								{t.portuguese}
+							</button>
+						</div>
+					</div>
+
+					{#if outputs.includes('letter')}
+						<div class="border-t border-rule/70 pt-5">
+							<LetterTemplatePicker
+								templates={letterTemplates}
+								selectedId={letterTemplateId}
+								onSelect={selectLetterTemplate}
+								lang={studioLang.current}
 							/>
-							<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
 						</div>
 					{/if}
-					<div class="space-y-5">
+
+					{#if outputs.includes('cv')}
+						<div class="border-t border-rule/70 pt-5">
+							<TemplatePicker
+								{templates}
+								selectedId={templateId}
+								onSelect={selectTemplate}
+								browseHref="/app/templates?return=/app/applications/new"
+								browseLabel={t.browseTemplates}
+								lang={studioLang.current}
+							/>
+						</div>
+					{/if}
+
+					<div class="space-y-5 border-t border-rule/70 pt-5">
+						<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
+						{#if job}
+							<p class="text-ink-muted">{job.companyName ?? t.companyTbd}</p>
+						{/if}
 						<Field
 							id="wizard-field-company-site"
 							label={t.companySite}
@@ -362,108 +613,17 @@
 							</span>
 						</label>
 						<div class="flex flex-wrap gap-3">
-							<Button variant="text" onclick={goJob}>{copy.back}</Button>
-							<Button variant="text" disabled={busy} onclick={skipCompany}>{t.skip}</Button>
-							<Button
-								variant="filled"
-								bind:buttonEl={actionButton}
-								disabled={busy}
-								onclick={researchCompany}
-							>
-								{busy ? t.researchingBtn : copy.next}
+							<Button variant="outlined" disabled={busy} onclick={researchCompany}>
+								{busy ? t.researchingBtn : t.gather}
 							</Button>
 							{#if busy && stepSlow}
 								<Button variant="outlined" onclick={cancelStep}>{t.stopResearch}</Button>
 							{/if}
 						</div>
-						{#if error}
-							<p
-								id="wizard-action-error"
-								tabindex="-1"
-								class="status-note"
-								data-tone="fail"
-								role="alert"
-							>
-								<span class="status-note__label">{copy.issue}</span>
-								{error}
-							</p>
-						{/if}
 					</div>
-				</div>
-			{:else}
-				<div class="space-y-6">
-					<p class="text-sm text-ink-muted">{t.proposed(facts.length)}</p>
-
-					<div class="space-y-2">
-						<p class="text-sm font-medium text-ink">{t.appLang}</p>
-						<p class="text-xs text-ink-muted">{t.appLangHint}</p>
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-								aria-pressed={lang === 'en'}
-								onclick={() => setLang('en')}
-							>
-								{t.english}
-							</button>
-							<button
-								type="button"
-								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-								aria-pressed={lang === 'pt'}
-								onclick={() => setLang('pt')}
-							>
-								{t.portuguese}
-							</button>
-						</div>
-					</div>
-
-					<div
-						id={WIZARD_FIELD.outputs}
-						class="flex flex-wrap gap-3"
-						tabindex="-1"
-						aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
-					>
-						{#each [{ id: 'letter' as const, label: t.coverLetter }, { id: 'cv' as const, label: t.cv }] as opt (opt.id)}
-							<button
-								type="button"
-								class={outputs.includes(opt.id) ? 'chip-btn-active px-4' : 'chip-btn px-4'}
-								aria-pressed={outputs.includes(opt.id)}
-								onclick={() => toggleOutput(opt.id)}
-							>
-								{opt.label}
-							</button>
-						{/each}
-					</div>
-					{#if fieldError}
-						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
-					{/if}
-
-					{#if outputs.includes('letter')}
-						<div class="border-t border-rule/70 pt-5">
-							<LetterTemplatePicker
-								templates={letterTemplates}
-								selectedId={letterTemplateId}
-								onSelect={selectLetterTemplate}
-								lang={studioLang.current}
-							/>
-						</div>
-					{/if}
-
-					{#if outputs.includes('cv')}
-						<div class="border-t border-rule/70 pt-5">
-							<TemplatePicker
-								{templates}
-								selectedId={templateId}
-								onSelect={selectTemplate}
-								browseHref="/app/templates?return=/app/applications/new"
-								browseLabel={t.browseTemplates}
-								lang={studioLang.current}
-							/>
-						</div>
-					{/if}
 
 					<div class="flex flex-wrap gap-3">
-						<Button variant="text" onclick={goCompany}>{copy.back}</Button>
+						<Button variant="text" onclick={goOutputs}>{copy.back}</Button>
 						<Button variant="filled" bind:buttonEl={actionButton} onclick={goCreate}>
 							{t.create}
 						</Button>

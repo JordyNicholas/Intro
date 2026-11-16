@@ -55,7 +55,7 @@ describe('wizard draft v2', () => {
 		expect(migrated?.draftVersion).toBe(2);
 		expect(migrated?.outputs).toEqual([]);
 		expect(migrated?.fit).toBe(false);
-		expect(migrated?.step).toBe('company');
+		expect(migrated?.step).toBe('details');
 		expect(migrated?.jobUrl).toBe('https://example.com/jobs/platform');
 		expect(migrated?.jobTitle).toBe('Platform Engineer');
 		expect(migrated?.job?.companyName).toBe('Acme Cloud');
@@ -64,6 +64,24 @@ describe('wizard draft v2', () => {
 		expect(migrated?.facts).toHaveLength(1);
 		expect(migrated?.templateId).toBe('harvard-college');
 		expect(migrated?.letterTemplateId).toBe('harvard-mcs');
+	});
+
+	it('maps a stored company step through toStepId onto details', () => {
+		const parsed = parseWizardDraft({
+			draftVersion: 2,
+			step: 'company',
+			jobUrl: '',
+			jobPaste: '',
+			companyWebsite: '',
+			companyNotes: '',
+			job: null,
+			facts: [],
+			outputs: ['letter'],
+			fit: false,
+			updatedAt: '2026-11-16T00:00:00.000Z'
+		});
+		expect(parsed?.step).toBe('details');
+		expect(parsed?.outputs).toEqual(['letter']);
 	});
 
 	it('preserves a v2 dump including empty outputs and fit', () => {

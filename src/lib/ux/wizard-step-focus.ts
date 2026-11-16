@@ -29,17 +29,6 @@ export function createRestoreLatch() {
 	};
 }
 
-function isDisabledControl(active: unknown): boolean {
-	if (typeof active !== 'object' || active === null) return false;
-	const el = active as {
-		disabled?: boolean;
-		getAttribute?: (name: string) => string | null;
-	};
-	if (el.disabled === true) return true;
-	if (el.getAttribute?.('aria-disabled') === 'true') return true;
-	return false;
-}
-
 type StepRoot = { contains: (node: never) => boolean } | null;
 
 function inStepContainer(active: unknown, root: StepRoot): boolean {
@@ -49,7 +38,6 @@ function inStepContainer(active: unknown, root: StepRoot): boolean {
 /**
  * Delayed heading focus must not steal a field the user already moved into.
  * Body (or no active element) and the departing step are free to move.
- * A disabled busy control counts only when it is still inside the old pane.
  */
 export function canMoveWizardStepFocus(
 	active: unknown,
@@ -57,8 +45,5 @@ export function canMoveWizardStepFocus(
 	body: unknown = null
 ): boolean {
 	if (!active || active === body) return true;
-	const inOld = inStepContainer(active, oldStepRoot);
-	if (isDisabledControl(active) && inOld) return true;
-	if (inOld) return true;
-	return false;
+	return inStepContainer(active, oldStepRoot);
 }

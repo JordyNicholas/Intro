@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	firstJobPendingId,
-	firstOutputsPendingId,
-	JOB_PASTE_MIN,
-	WIZARD_FIELD
-} from './wizard-validate';
+import { firstJobPendingId, JOB_PASTE_MIN, stepIndex, WIZARD_FIELD } from './wizard-validate';
 
 describe('wizard step validation', () => {
 	it('treats a URL as a complete job source', () => {
@@ -20,9 +15,11 @@ describe('wizard step validation', () => {
 		expect(firstJobPendingId('  ', '')).toBe(WIZARD_FIELD.jobUrl);
 	});
 
-	it('points at outputs when none are selected', () => {
-		expect(firstOutputsPendingId([])).toBe(WIZARD_FIELD.outputs);
-		expect(firstOutputsPendingId(['letter'])).toBeNull();
+	it('maps the legacy company step onto details for axis order', () => {
+		expect(stepIndex('job')).toBe(0);
+		expect(stepIndex('outputs')).toBe(1);
+		expect(stepIndex('details')).toBe(2);
+		expect(stepIndex('company')).toBe(2);
 		expect(WIZARD_FIELD.outputsError).toBe('wizard-field-outputs-error');
 	});
 });

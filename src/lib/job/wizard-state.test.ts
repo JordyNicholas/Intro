@@ -129,13 +129,14 @@ describe('visibleSteps', () => {
 	});
 
 	it('maps a legacy company dump to hidden details after outputs are cleared', () => {
-		const legacy = draft({
-			step: 'company',
-			outputs: ['letter'],
+		expect(toStepId('company')).toBe('details');
+		const none = draft({
+			step: toStepId('company'),
+			outputs: [],
+			fit: false,
 			companyWebsite: 'https://example.com'
 		});
-		const none: WizardDraft = { ...legacy, outputs: [], fit: false };
-		expect(toStepId(none.step)).toBe('details');
+		expect(none.step).toBe('details');
 		expect(visibleSteps(none).hidden).toEqual(['details']);
 	});
 });
