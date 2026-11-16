@@ -688,7 +688,6 @@ main[tabindex='-1']:focus-visible {
 
 /* Opacity only. Standard default effects, short4. No travel. */
 .motion-fade,
-.route-fade,
 .content-fade {
 	animation: fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard) both;
 }

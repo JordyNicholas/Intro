@@ -411,6 +411,7 @@ describe('motion on the screens', () => {
 		expect(read('src/lib/components/brand/BrandMark.svelte')).not.toContain('motion-mark');
 		expect(layout).toContain('onNavigate((navigation) => applyNavTransition(navigation))');
 		expect(layout).not.toContain('class:route-fade');
+		expect(css).not.toContain('.route-fade');
 		expect(layout).toContain('<BrandLockup size="sm" />');
 	});
 

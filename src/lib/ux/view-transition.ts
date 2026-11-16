@@ -50,6 +50,8 @@ export function canStartViewTransition(doc: Document = document): boolean {
 	return typeof (doc as ViewTransitionDocument).startViewTransition === 'function';
 }
 
+let navDirGeneration = 0;
+
 /** SvelteKit `onNavigate` helper. Resolves inside `startViewTransition` so the DOM swap is captured. */
 export function applyNavTransition(
 	navigation: NavLike,
@@ -62,9 +64,11 @@ export function applyNavTransition(
 	if (dir === 'none' || !canStartViewTransition(doc)) return;
 
 	const vtDoc = doc as ViewTransitionDocument;
+	const token = ++navDirGeneration;
 	vtDoc.documentElement.dataset.navDir = dir;
 	return new Promise((resolve) => {
 		const done = () => {
+			if (token !== navDirGeneration) return;
 			delete vtDoc.documentElement.dataset.navDir;
 		};
 		try {

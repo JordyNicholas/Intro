@@ -367,6 +367,7 @@
 </svelte:head>
 
 <ApplicationWizard
+	restoring={!hydrated}
 	bind:step
 	bind:jobUrl
 	bind:jobPaste
