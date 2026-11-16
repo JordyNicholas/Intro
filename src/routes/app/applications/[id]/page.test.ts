@@ -15,6 +15,17 @@ describe('application desk JobSpec save', () => {
 		expect(desk).toContain('applicationId={app.id}');
 		expect(desk).toContain('function saveJobSpecFor');
 		expect(desk).toContain('onSave={(spec, id) => saveJobSpecFor(id, spec)}');
+		expect(desk).toContain('FitMapView');
+		expect(desk).toContain('markFitCompleted');
+		expect(desk).toContain('app.fit?.enabled');
+		const fitMapView = readFileSync(
+			resolve(import.meta.dirname, '../../../../lib/components/FitMapView.svelte'),
+			'utf8'
+		);
+		expect(fitMapView).toContain('RequirementStatusRow');
+		expect(fitMapView).toContain('requirement={item.term}');
+		expect(fitMapView).toContain('citation={item.evidence.map');
+		expect(fitMapView).toContain("action={item.status === 'not_found'");
 	});
 
 	it('keeps a pending excerpt on the original application when page.params.id changes', () => {

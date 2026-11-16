@@ -58,6 +58,7 @@ export type GenerationCopy = {
 	fallback: string;
 	unsupportedList: string;
 	unsupportedMark: string;
+	coverageHeading: string;
 	cancel: string;
 	noticeLabel: string;
 	statusLabel: string;
@@ -71,6 +72,7 @@ const EN: GenerationCopy = {
 	fallback: 'Basic draft — AI did not rewrite this document.',
 	unsupportedList: 'Unsupported by the record',
 	unsupportedMark: 'This passage is not supported by the record.',
+	coverageHeading: 'Requirements',
 	cancel: 'Cancel',
 	noticeLabel: 'Notice',
 	statusLabel: 'Status',
@@ -112,6 +114,7 @@ const PT: GenerationCopy = {
 	fallback: 'Rascunho básico — a IA não reescreveu este documento.',
 	unsupportedList: 'Sem respaldo no histórico',
 	unsupportedMark: 'Este trecho não tem respaldo no histórico.',
+	coverageHeading: 'Requisitos',
 	cancel: 'Cancelar',
 	noticeLabel: 'Aviso',
 	statusLabel: 'Estado',

@@ -2,7 +2,7 @@
 
 **Status:** Locked architecture; implementation status in [`../ROADMAP.md`](../ROADMAP.md)  
 **Scope:** Domain model, ports & adapters, pipelines, prompt library, UX flow wiring.  
-**Companions:** [`STACK.md`](./STACK.md) · [`../ROADMAP.md`](../ROADMAP.md) · [`../reference/branding.md`](../reference/branding.md) · [`../reference/ai-connection.md`](../reference/ai-connection.md)
+**Companions:** [`STACK.md`](./STACK.md) · [`../ROADMAP.md`](../ROADMAP.md) · [`../reference/branding.md`](../reference/branding.md) · [`../reference/ai-connection.md`](../reference/ai-connection.md) · [`../reference/fit-map.md`](../reference/fit-map.md)
 
 ---
 
@@ -13,7 +13,7 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
   → Generate (cv | letter | both) → Edit in-app → Export DOCX | PDF
 ```
 
-Outputs are optional: user selects **CV**, **Cover letter**, or **both**. Shared inputs; branched generate prompts.
+Outputs are optional: user selects **CV**, **Cover letter**, **fit map**, or a combination. Shared inputs; branched generate prompts. A map-only application has empty `outputs` and `fit.enabled`.
 
 ---
 
@@ -95,7 +95,7 @@ AiConnection  // see ai-connection.md
 
 **Language:** `Application.lang` is the single language for briefing, CV, letter, and revise. Legacy `cvLang` / `letterLang` are read aliases only.
 
-**Fit map (E-F3a):** `createApplication({ fit?: boolean })` records `{ enabled: true }` when `fit` is true. Empty `outputs` is allowed only then; otherwise it throws `no_output_selected` (`Error` + `code`, same pattern as LLM adapters). Unchecking keeps `completedAt`. "Mapa pronto" is `enabled && completedAt`. N-1 dumps without `fit` still parse; `v.object` strips unknown keys (including any map payload) so old clients can read new records.
+**Fit map (E-F3a / E-F3b / U-F3-13):** `createApplication({ fit?: boolean })` records `{ enabled: true }` when `fit` is true. Empty `outputs` is allowed only then; otherwise it throws `no_output_selected`. Unchecking keeps `completedAt`. "Mapa pronto" is `enabled && completedAt`. The map payload is never stored. `buildFitMap({ spec, profile, lang, jobText? })` is a pure, deterministic gate (`jd_empty` | `profile_empty`) over JobSpec + a profile-only evidence corpus (`src/lib/profile/evidence.ts`). An invalid stored `fit` is dropped without discarding the application. The Fit card is gated by `FIT_CARD_SELECTABLE` alone. Desk UI: [`FitMapView`](../../src/lib/components/FitMapView.svelte). Spec: [`../reference/fit-map.md`](../reference/fit-map.md) (§4.15 evidence, §10.9 wizard, §10.10 panel).
 
 **Allowlist for generation:** Profile facts + **approved** CompanyFacts are **claims** (employers, dates, metrics). JobSpec (`keywords` / `mustHave` / excerpt) is **vocabulary** for overlap — JD wording may appear in rewrites; it must not invent career facts. Nothing else may appear as a hard claim.
 

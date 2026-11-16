@@ -6,7 +6,7 @@ import {
 	type HistoryEntry
 } from '$lib/cv/tailor-schema';
 import type { Profile } from '$lib/domain/profile';
-import type { RequirementStatus } from '$lib/ux/requirement-status-copy';
+import type { RequirementStatus } from '$lib/ui/requirement-row';
 
 export type { RequirementStatus };
 

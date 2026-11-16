@@ -138,12 +138,16 @@ describe('GenerationView', () => {
 			'pt'
 		);
 		const list = screen.container.querySelector('[data-requirement-status-list]');
+		await expect.element(screen.getByRole('heading', { name: 'Requisitos' })).toBeVisible();
 		expect(list?.textContent).toContain('TypeScript');
 		expect(list?.textContent).toContain('Kubernetes');
 		expect(list?.textContent).toContain('Coberto');
 		expect(list?.textContent).toContain('Em falta');
 		expect(list?.textContent).toContain('TypeScript');
-		expect(list?.querySelector('.requirement-status-row__icon')).not.toBeNull();
+		expect(list?.querySelector('.requirement-row__icon')).not.toBeNull();
+		expect(list?.querySelector('li[data-requirement="TypeScript"]')?.parentElement?.tagName).toBe(
+			'UL'
+		);
 		await expectAxeClean(screen.container);
 	});
 

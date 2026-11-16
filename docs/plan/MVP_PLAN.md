@@ -51,14 +51,14 @@ Checklist:
 
 ## Slices
 
-| #   | Slice         | Branch / PR                  | What it closes                                                                                                                      |
-| --- | ------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Grounding     | `eng/f1-grounding` (this PR) | No invented facts in CV/letter. mustHave covered or gap. `lang_mismatch` on product warnings.                                       |
-| 2   | Full fit map  | `eng/e-f3b-fit-map` (#141)   | Deterministic fit map + synonyms/evidence matching. Reuses `RequirementStatusRow`. `fitEnabled` stays a wizard prop, default false. |
-| 3   | Useful review | not started                  | Only what the milestone test still shows is missing after 1+2.                                                                      |
-| 4   | Reliable AI   | not started                  | Only what the milestone test still shows is missing after 1+2.                                                                      |
+| #   | Slice         | Branch / PR                  | What it closes                                                                                                                               |
+| --- | ------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Grounding     | `eng/f1-grounding` (this PR) | No invented facts in CV/letter. mustHave covered or gap. `lang_mismatch` on product warnings.                                                |
+| 2   | Full fit map  | **Done** (#141, `ddfc069`)   | Deterministic fit map + synonyms/evidence matching. Shared `RequirementStatusRow`. See [`../reference/fit-map.md`](../reference/fit-map.md). |
+| 3   | Useful review | not started                  | Only what the milestone test still shows is missing after 1+2.                                                                               |
+| 4   | Reliable AI   | not started                  | Only what the milestone test still shows is missing after 1+2.                                                                               |
 
-Slice 2 files this PR must **not** import or edit: `src/lib/fit/**`, `src/lib/profile/evidence.ts`, `src/lib/text/synonyms.ts`, `ApplicationWizard.svelte`, `wizard-state.ts`. Fit-map matching lives on #141.
+Slice 2 is on `main` as of #141. This PR consumes its `RequirementStatusRow` on the generation screen; it does not change the row API.
 
 ---
 
@@ -80,13 +80,13 @@ Steps: `job` → `outputs` → `details`. Company is not a logic step. `Applicat
 
 - **Support:** `historySupports` in `src/lib/cv/tailor-schema.ts`. Consecutive whole tokens. Hyphen, `&`, `.`, `+`, `#` stay inside a token (`C-level`, `R&D`/`P&D`, `go-to-market`, `Node.js`, `C++`). One-token `c` / `r` / `go` / `node` only match `skills[]`. `P&D` folds onto `R&D`.
 - **Delivery:** `auditTailorSections` flags `unsupported_claim` / job-only vocab. `neutralizeDeliveredSections` **strips** those lines (or reverts the section to the profile draft) so they never reach HTML. Generation still succeeds; the user is warned.
-- **Coverage:** `coverMustHave` in `src/lib/job/requirement-coverage.ts` → `GenerationStatus.coverage`. UI: `RequirementStatusRow` + `RequirementStatusList` (generation-free props: requirement, `covered` \| `partial` \| `gap`, optional quote, optional action snippet). Status is icon + text, PT/EN, keyboard-safe.
+- **Coverage:** `coverMustHave` in `src/lib/job/requirement-coverage.ts` → `GenerationStatus.coverage`. UI: the shared `RequirementStatusRow` from #141 (`requirement`, `status`, `citation`, `action`) inside a `<ul>` on `GenerationView`. Status is icon + text, PT/EN, keyboard-safe.
 - **Language:** `langMismatch` in `src/lib/text/language.ts` (shared with eval). Product warning `lang_mismatch`. AI errors on the desk use translated `statusMessage`, not raw codes.
 - **Eval:** existing golden cassettes + six synthetic F1 pairs in `src/lib/eval/grounding-fixtures.test.ts`. Invented facts in **final** output are blocking (`jd_vocab_leak` / `lang_mismatch`).
 
-### Fit map (slice 2, not this PR)
+### Fit map (slice 2 — **Done** #141)
 
-`buildFitMap` / synonym tables / evidence quotes are #141. Slice 1 must not depend on them. The fit-map panel is expected to reuse `RequirementStatusRow`.
+`buildFitMap`, synonyms, and evidence quotes live in [`../reference/fit-map.md`](../reference/fit-map.md). The generation screen and the map panel share one `RequirementStatusRow`.
 
 ---
 

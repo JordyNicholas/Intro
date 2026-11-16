@@ -13,10 +13,12 @@
 	import {
 		approvedFacts,
 		joinApplicationMeta,
+		markFitCompleted,
 		resolveApplicationLang
 	} from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
+	import FitMapView from '$lib/components/FitMapView.svelte';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
@@ -30,6 +32,7 @@
 		savePreferredLetterTemplateId
 	} from '$lib/letter/templates';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
+	import type { Profile } from '$lib/domain/profile';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { debounce } from '$lib/ux/debounce';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
@@ -71,6 +74,7 @@
 	type ActionError = 'cv' | 'letter' | 'revise-cv' | 'revise-letter';
 
 	let app = $state<Application | null>(null);
+	let profile = $state<Profile | null>(null);
 	let ready = $state(false);
 	let notice = $state<string | null>(null);
 	let error = $state<string | null>(null);
@@ -151,7 +155,9 @@
 		const nextApp = hinted;
 		const nextTemplates = listTemplates();
 		const nextLetterTemplates = listLetterTemplates();
+		const nextProfile = loadProfile();
 		app = nextApp;
+		profile = nextProfile;
 		templates = nextTemplates;
 		letterTemplates = nextLetterTemplates;
 		if (nextApp) {
@@ -688,6 +694,7 @@
 						<p class="text-sm text-ink-muted leading-relaxed">
 							{joinApplicationMeta([
 								app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · '),
+								app.fit?.enabled ? ui.wizard.fitMap : '',
 								app.job.jobTitle || app.job.companyName
 									? [app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)
 									: '',
@@ -811,6 +818,19 @@
 							onSave={(spec, id) => saveJobSpecFor(id, spec)}
 						/>
 					{/key}
+					{#if app.fit?.enabled}
+						<FitMapView
+							job={app.job}
+							jobSpec={app.jobSpec}
+							{profile}
+							lang={studioLang.current}
+							applicationId={app.id}
+							onReady={() => {
+								if (!app?.fit?.enabled || app.fit.completedAt) return;
+								persist(markFitCompleted(app));
+							}}
+						/>
+					{/if}
 					{#if !app.companyFacts.length}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
 							{d.noFacts}

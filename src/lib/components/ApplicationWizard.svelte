@@ -36,7 +36,11 @@
 		stepForGateField,
 		type WizardStepId
 	} from '$lib/ux/wizard-validate';
-	import { WIZARD_DRAFT_VERSION, type WizardDraft } from '$lib/job/wizard-draft';
+	import {
+		FIT_CARD_SELECTABLE,
+		WIZARD_DRAFT_VERSION,
+		type WizardDraft
+	} from '$lib/job/wizard-draft';
 	import {
 		gates,
 		selectedOutputs,
@@ -81,9 +85,7 @@
 		selectLetterTemplate,
 		setLang,
 		restoring = false,
-		profile = null,
-		/** `buildFitMap` arrives with Eng E-F3b — keep off in the page until then. */
-		fitEnabled = false
+		profile = null
 	}: {
 		step: WizardStepId;
 		jobUrl: string;
@@ -120,9 +122,9 @@
 		/** True while the parent is applying a persisted draft — do not focus the step heading. */
 		restoring?: boolean;
 		profile?: Profile | null;
-		/** When false, restored `fit` is unselected and the Fit card stays unavailable. */
-		fitEnabled?: boolean;
 	} = $props();
+
+	const fitSelectable = FIT_CARD_SELECTABLE;
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
@@ -138,7 +140,7 @@
 		job,
 		facts,
 		outputs,
-		fit: fitEnabled && fit,
+		fit: fitSelectable && fit,
 		templateId,
 		letterTemplateId,
 		lang,
@@ -516,25 +518,24 @@
 								<span id="wizard-output-cv-lead" class="m3-choice-card__lead">{t.cvLead}</span>
 							</span>
 						</label>
-						<label class="m3-choice-card" data-disabled={!fitEnabled ? 'true' : undefined}>
+						<label
+							class="m3-choice-card"
+							data-checked={fitSelectable && fit}
+							data-disabled={!fitSelectable ? 'true' : undefined}
+						>
 							<input
 								id="wizard-output-fit"
 								type="checkbox"
-								disabled={!fitEnabled}
-								checked={fitEnabled && fit}
-								aria-labelledby="wizard-output-fit-title wizard-output-fit-soon"
+								disabled={!fitSelectable}
+								checked={fitSelectable && fit}
+								aria-labelledby="wizard-output-fit-title"
 								aria-describedby="wizard-output-fit-lead"
 								onchange={() => {
-									if (fitEnabled) toggleFit();
+									if (fitSelectable) toggleFit();
 								}}
 							/>
 							<span>
-								<span class="m3-choice-card__heading">
-									<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
-									<span id="wizard-output-fit-soon" class="m3-choice-card__soon"
-										>{t.comingSoon}</span
-									>
-								</span>
+								<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
 								<span id="wizard-output-fit-lead" class="m3-choice-card__lead">{t.fitMapLead}</span>
 							</span>
 						</label>

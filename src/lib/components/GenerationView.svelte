@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
-	import RequirementStatusList from '$lib/components/RequirementStatusList.svelte';
+	import RequirementStatusRow from '$lib/components/RequirementStatusRow.svelte';
 	import {
 		claimKey,
 		documentWarnings,
@@ -69,7 +69,19 @@
 	{/each}
 
 	{#if view.status.coverage?.length}
-		<RequirementStatusList items={view.status.coverage} {lang} />
+		<section class="space-y-2" data-requirement-status-list>
+			<h3 class="font-display text-lg font-semibold text-ink">{copy.coverageHeading}</h3>
+			<ul class="m-0 list-none space-y-1 p-0">
+				{#each view.status.coverage as item (item.requirement)}
+					<RequirementStatusRow
+						requirement={item.requirement}
+						status={item.status}
+						citation={item.quote}
+						{lang}
+					/>
+				{/each}
+			</ul>
+		</section>
 	{/if}
 
 	{#if running || view.stages.length}

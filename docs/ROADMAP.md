@@ -40,19 +40,19 @@ Landing → AI setup (test) → Import profile → Template → Job (+ company f
 
 ## Shipped on `main` (usable path)
 
-| Area                    | What works                                                                                                      | Where                                                                     |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Landing + studio chrome | Brand-first landing; nav; connection chip; theme toggle                                                         | `src/routes/+page.svelte`, `StudioNav`, `ThemeToggle`                     |
-| AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                                                        | `/setup/ai`, `POST /api/ai/test`                                          |
-| Profile                 | File / URL / paste + optional AI assist                                                                         | `/app/profile`, `api/profile/*`                                           |
-| Templates               | 6 CV + blank + uploaded-from-file                                                                               | `/app/templates`, `infer-template-schema.ts`                              |
-| Applications            | Job + company research (+ assist) + fact review, then generate; TipTap edits prose; PDF and print use the draft | `/app/applications/*`                                                     |
-| Export                  | DOCX + PDF + Print                                                                                              | `export/pdf.ts` (Times; the print dialog uses the same layout as the PDF) |
-| Secrets                 | Session vault (browser) · keychain adapter (desktop)                                                            | `secret-vault.ts`                                                         |
-| Durable sync            | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs                                                   | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty`             |
-| Desktop                 | Tauri 2 + packaged studio + lazy Bun (optional embed)                                                           | `tauri:build` / `tauri:build:embedded`, `ensure_studio`                   |
-| CI                      | Unit/e2e; unsigned Linux+Windows; signed macOS/Windows when secrets set                                         | `.github/workflows/`                                                      |
-| E2E                     | Playwright smoke                                                                                                | `e2e/smoke.spec.ts`                                                       |
+| Area                    | What works                                                                                                                                             | Where                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Landing + studio chrome | Brand-first landing; nav; connection chip; theme toggle                                                                                                | `src/routes/+page.svelte`, `StudioNav`, `ThemeToggle`                     |
+| AI setup                | Wizard (API / Local / CLI / Manual); multi-provider test                                                                                               | `/setup/ai`, `POST /api/ai/test`                                          |
+| Profile                 | File / URL / paste + optional AI assist                                                                                                                | `/app/profile`, `api/profile/*`                                           |
+| Templates               | 6 CV + blank + uploaded-from-file                                                                                                                      | `/app/templates`, `infer-template-schema.ts`                              |
+| Applications            | Job + company research (+ assist) + fact review, then generate; optional **fit map** from the profile; TipTap edits prose; PDF and print use the draft | `/app/applications/*`, [`reference/fit-map.md`](./reference/fit-map.md)   |
+| Export                  | DOCX + PDF + Print                                                                                                                                     | `export/pdf.ts` (Times; the print dialog uses the same layout as the PDF) |
+| Secrets                 | Session vault (browser) · keychain adapter (desktop)                                                                                                   | `secret-vault.ts`                                                         |
+| Durable sync            | Opt-in Drizzle/libSQL mirror + pull-on-empty + template prefs                                                                                          | `INTRO_DATABASE_URL`, `/api/sync`, `hydrateFromMirrorIfEmpty`             |
+| Desktop                 | Tauri 2 + packaged studio + lazy Bun (optional embed)                                                                                                  | `tauri:build` / `tauri:build:embedded`, `ensure_studio`                   |
+| CI                      | Unit/e2e; unsigned Linux+Windows; signed macOS/Windows when secrets set                                                                                | `.github/workflows/`                                                      |
+| E2E                     | Playwright smoke                                                                                                                                       | `e2e/smoke.spec.ts`                                                       |
 
 ---
 
@@ -96,7 +96,7 @@ Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation
 
 ## Remaining / follow-ups
 
-**MVP slices** (see [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md)): (1) grounding — this track; (2) full fit map — `eng/e-f3b-fit-map` (#141); (3) useful review and (4) reliable AI only for gaps the milestone test still shows after 1+2.
+**MVP slices** (see [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md)): (1) grounding — this track; (2) full fit map — **Done** (#141), [`reference/fit-map.md`](./reference/fit-map.md); (3) useful review and (4) reliable AI only for gaps the milestone test still shows after 1+2.
 
 Generate-quality Phases 1–4 and the three OOS follow-ups (studio lang, soft one-page warn, deeper e2e) closed in #50; see [`backlog/generate-quality.md`](./backlog/generate-quality.md). Job fetch, company facts, paper layout, and desk review shipped in #51. Permanent skips stay listed there / under **Skipped for v1+** above.
 

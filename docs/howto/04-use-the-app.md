@@ -32,9 +32,10 @@ Studio → **Applications** → new.
 1. Paste or fetch a **job** description.
 2. Optionally research the **company** (site / notes); approve proposed facts.
 3. Choose **application language** (EN or PT) — one language for briefing, CV, and letter. Suggested from BR models, else from the studio Lang preference in the header.
-4. Choose outputs: CV, letter, or both; pick models.
+4. Choose outputs: CV, letter, **fit map**, or a combination; pick models for CV/letter. A map-only application skips the details step and does not generate a CV or letter.
 5. On the application page:
    - Review **facts** first. Job fields are context. Notes, the company site, and LinkedIn are separate groups. Approve or reject each claim, then **Continue to generate**. Generate is not on the page until that review is done.
+   - If you chose the **fit map**, each posting requirement is **Covered** (with a quote from your profile), **Partial**, or a **Gap**. Gaps point you to edit the profile. An empty posting blocks only the map; a profile with no evidence shows what to fill in instead of a zeroed map. Details: [fit map](../reference/fit-map.md).
    - **Generate** CV and/or letter. On a wide window, the draft sits beside the facts. On a narrower window, one of those panes is on screen at a time.
    - **Edit and export** is the draft pane. An empty editor says the draft will appear there and does not offer a second Generate. After a draft exists, edit in place and export **DOCX**, **PDF**, or print. A soft **Length** note appears if the CV may run past one page (never auto-truncated). CV and letter share a row only on a wide window after both drafts exist.
 6. Regenerate (or change model / language when a draft exists) asks once before replacing work — see [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).

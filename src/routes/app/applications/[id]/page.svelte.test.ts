@@ -8,9 +8,12 @@ import {
 	emptyJobTarget
 } from '$lib/domain/application';
 import { STORAGE_KEY as CONNECTION_STORAGE_KEY } from '$lib/domain/ai-connection';
+import { PROFILE_STORAGE_KEY, emptyProfile } from '$lib/domain/profile';
 import { resetNotices, showNotice } from '$lib/ux/notice';
 import { studioCopy } from '$lib/ux/studio-copy';
 import { sourceTypeLabel } from '$lib/ux/source-type';
+import { fitMapCopy } from '$lib/ui/fit-map-view';
+import { jobSourceHash } from '$lib/ui/jobspec-view';
 
 const deskParams = vi.hoisted(() => ({ id: '' }));
 
@@ -91,5 +94,130 @@ describe('application desk page', () => {
 		await expect.element(screen.getByText('Atualizado')).toBeVisible();
 		expect(screen.container.textContent).not.toContain('Profile saved.');
 		expect(source()?.textContent).not.toMatch(/job_post/);
+	});
+
+	it('renders a fit map with citations when the application selected the map', async () => {
+		const job = emptyJobTarget({
+			source: 'paste',
+			rawText: 'Acme Cloud is hiring a Platform Engineer who uses TypeScript and Kubernetes.',
+			companyName: 'Acme Cloud',
+			jobTitle: 'Platform Engineer',
+			keywords: []
+		});
+		const app = createApplication({
+			job,
+			outputs: [],
+			fit: true,
+			jobSpec: {
+				mustHave: ['TypeScript', 'Kubernetes'],
+				keywords: [],
+				excerpt: job.rawText,
+				edited: true,
+				sourceHash: jobSourceHash(job.rawText)
+			}
+		});
+		deskParams.id = app.id;
+		localStorage.setItem(
+			CONNECTION_STORAGE_KEY,
+			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+		);
+		localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify([app]));
+		localStorage.setItem(
+			PROFILE_STORAGE_KEY,
+			JSON.stringify(
+				emptyProfile({
+					id: 'desk-profile',
+					identity: { fullName: 'Jordan Example' },
+					skills: ['TypeScript']
+				})
+			)
+		);
+		const screen = await render(DeskPageHost);
+		const en = fitMapCopy('en');
+		await expect.element(screen.getByRole('heading', { name: en.title })).toBeVisible();
+		const covered = screen.container.querySelector('[data-requirement-term="TypeScript"]');
+		expect(covered?.getAttribute('data-requirement-status')).toBe('covered');
+		expect(covered?.querySelector('[data-fit-quote]')?.textContent).toBe('TypeScript');
+		const gap = screen.container.querySelector('[data-requirement-term="Kubernetes"]');
+		expect(gap?.getAttribute('data-requirement-status')).toBe('gap');
+		expect(gap?.textContent).toContain(en.gap);
+		expect(gap?.querySelector('a')?.getAttribute('href')).toContain('/app/profile');
+	});
+
+	it('keeps CV generation available when an empty job post only blocks the map', async () => {
+		const app = createApplication({
+			job: emptyJobTarget({
+				source: 'paste',
+				rawText: '',
+				companyName: 'Acme Cloud',
+				jobTitle: 'Platform Engineer',
+				keywords: []
+			}),
+			outputs: ['cv'],
+			fit: true
+		});
+		deskParams.id = app.id;
+		localStorage.setItem(
+			CONNECTION_STORAGE_KEY,
+			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+		);
+		localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify([app]));
+		localStorage.setItem(
+			PROFILE_STORAGE_KEY,
+			JSON.stringify(
+				emptyProfile({
+					id: 'desk-profile',
+					identity: { fullName: 'Jordan Example' },
+					skills: ['TypeScript']
+				})
+			)
+		);
+		const screen = await render(DeskPageHost);
+		const en = fitMapCopy('en');
+		await expect.element(screen.getByText(en.emptyJdTitle)).toBeVisible();
+		expect(screen.container.querySelector('[data-requirement-term]')).toBeNull();
+		await expect.element(screen.getByRole('heading', { name: 'Company facts' })).toBeVisible();
+	});
+
+	it('explains what to fill when the profile has no evidence', async () => {
+		const job = emptyJobTarget({
+			source: 'paste',
+			rawText: 'Acme Cloud is hiring a TypeScript engineer.',
+			companyName: 'Acme Cloud',
+			jobTitle: 'Platform Engineer',
+			keywords: []
+		});
+		const app = createApplication({
+			job,
+			outputs: [],
+			fit: true,
+			jobSpec: {
+				mustHave: ['TypeScript'],
+				keywords: [],
+				excerpt: job.rawText,
+				edited: true,
+				sourceHash: jobSourceHash(job.rawText)
+			}
+		});
+		deskParams.id = app.id;
+		localStorage.setItem(
+			CONNECTION_STORAGE_KEY,
+			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+		);
+		localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify([app]));
+		localStorage.setItem(
+			PROFILE_STORAGE_KEY,
+			JSON.stringify(
+				emptyProfile({
+					id: 'identity-only',
+					identity: { fullName: 'Jordan Example', headline: 'TypeScript' }
+				})
+			)
+		);
+		const screen = await render(DeskPageHost);
+		const en = fitMapCopy('en');
+		await expect.element(screen.getByText(en.emptyProfileTitle)).toBeVisible();
+		await expect.element(screen.getByText(en.emptyProfileBody)).toBeVisible();
+		expect(screen.container.querySelector('[data-requirement-term]')).toBeNull();
 	});
 });
