@@ -10,18 +10,17 @@ export function createTotalAnnouncer(
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
 	return {
-		note(total: number | null, text: string) {
+		note(total: number | null, text: string, silent = false) {
 			if (!primed) {
 				primed = true;
 				last = total;
 				return;
 			}
 			if (total === last) return;
-			const prev = last;
 			last = total;
-			// Restore/initial load go null → N. Only a user-caused change
-			// between two known totals should speak.
-			if (prev == null || total == null) return;
+			// Restore/initial load pass silent. A user choosing the first
+			// output is null → N and should speak once; N → null stays quiet.
+			if (silent || total == null) return;
 			if (timer) clearTimeout(timer);
 			timer = setTimeout(() => {
 				timer = null;

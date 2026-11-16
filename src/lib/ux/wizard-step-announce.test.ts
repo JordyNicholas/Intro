@@ -22,11 +22,27 @@ describe('createTotalAnnouncer', () => {
 		announcer.dispose();
 	});
 
-	it('does not announce restore or initial load from a null total', () => {
+	it('announces once when the user makes the total known after first paint', () => {
 		vi.useFakeTimers();
 		const announce = vi.fn();
 		const announcer = createTotalAnnouncer(announce);
 		announcer.note(null, 'Step count not set until you choose an output.');
+		announcer.note(3, 'Now 3 steps.');
+		expect(announce).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
+		expect(announce).toHaveBeenCalledOnce();
+		expect(announce).toHaveBeenCalledWith('Now 3 steps.');
+		announcer.dispose();
+	});
+
+	it('does not announce restore or initial load', () => {
+		vi.useFakeTimers();
+		const announce = vi.fn();
+		const announcer = createTotalAnnouncer(announce);
+		announcer.note(null, 'Step count not set until you choose an output.', true);
+		announcer.note(3, 'Now 3 steps.', true);
+		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
+		expect(announce).not.toHaveBeenCalled();
 		announcer.note(3, 'Now 3 steps.');
 		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
 		expect(announce).not.toHaveBeenCalled();
