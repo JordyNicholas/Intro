@@ -3,6 +3,8 @@ import * as v from 'valibot';
 import { emptyJobTarget } from '$lib/domain/application';
 import {
 	emptyWizardDraft,
+	FIT_CARD_SELECTABLE,
+	normalizeWizardDraftFit,
 	parseWizardDraft,
 	parseWizardDraftJson,
 	WizardDraftSchema,
@@ -102,10 +104,18 @@ describe('wizard draft v2', () => {
 			updatedAt: '2026-11-16T00:00:00.000Z'
 		};
 		const parsed = parseWizardDraft(v2);
-		expect(parsed).toEqual(v2);
+		expect(FIT_CARD_SELECTABLE).toBe(false);
+		expect(parsed).toEqual({ ...v2, fit: false });
+		expect(parsed?.outputs).toEqual(['cv']);
 		const none = parseWizardDraft({ ...v2, outputs: [], fit: false });
 		expect(none?.outputs).toEqual([]);
 		expect(none?.fit).toBe(false);
+	});
+
+	it('normalizes draft.fit to the real card selection', () => {
+		expect(normalizeWizardDraftFit(true, false)).toBe(false);
+		expect(normalizeWizardDraftFit(true, true)).toBe(true);
+		expect(normalizeWizardDraftFit(false, true)).toBe(false);
 	});
 
 	it('returns null for invalid JSON and non-objects', () => {

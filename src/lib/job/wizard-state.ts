@@ -6,7 +6,10 @@
  * The v2 draft has no pending-review signal, so `gates()` never emits it.
  */
 import type { Profile } from '$lib/domain/profile';
+import { profileHasEvidence } from '$lib/profile/evidence';
 import type { WizardDraft } from './wizard-draft';
+
+export { profileHasEvidence } from '$lib/profile/evidence';
 
 export type StepId = 'job' | 'outputs' | 'details';
 
@@ -118,47 +121,6 @@ function jobTextOf(draft: WizardDraft): string {
 
 function jobTitleOf(draft: WizardDraft): string {
 	return (draft.jobTitle ?? draft.job?.jobTitle ?? '').trim();
-}
-
-function itemHasText(value: string | undefined): boolean {
-	return Boolean(value?.trim());
-}
-
-function experienceHasEvidence(
-	items: readonly { title?: string; company?: string; bullets?: readonly string[] }[] | undefined
-): boolean {
-	if (!items?.length) return false;
-	return items.some(
-		(item) =>
-			itemHasText(item.title) ||
-			itemHasText(item.company) ||
-			(item.bullets?.some((bullet) => itemHasText(bullet)) ?? false)
-	);
-}
-
-function educationHasEvidence(
-	items: readonly { school?: string; degree?: string; details?: readonly string[] }[] | undefined
-): boolean {
-	if (!items?.length) return false;
-	return items.some(
-		(item) =>
-			itemHasText(item.school) ||
-			itemHasText(item.degree) ||
-			(item.details?.some((detail) => itemHasText(detail)) ?? false)
-	);
-}
-
-/** True when the profile has any evidence item (not identity-only). */
-export function profileHasEvidence(profile: Profile | null | undefined): boolean {
-	if (!profile) return false;
-	if (itemHasText(profile.summary)) return true;
-	if (experienceHasEvidence(profile.experience)) return true;
-	if (experienceHasEvidence(profile.leadership)) return true;
-	if (educationHasEvidence(profile.education)) return true;
-	if (profile.skills.some((item) => itemHasText(item))) return true;
-	if (profile.languages.some((item) => itemHasText(item))) return true;
-	if (profile.certifications?.some((item) => itemHasText(item))) return true;
-	return false;
 }
 
 export function gates(draft: WizardDraft, profile: Profile | null | undefined): Gate[] {

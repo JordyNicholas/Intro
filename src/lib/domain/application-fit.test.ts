@@ -203,7 +203,21 @@ describe('N-1 ↔ N schema', () => {
 
 	it('drops a structurally invalid fit object instead of coercing letter', () => {
 		const parsed = parseApplicationRecord(legacyDump({ outputs: [], fit: { enabled: 'yes' } }));
-		expect(parsed).toBeNull();
+		expect(parsed).not.toBeNull();
+		expect(parsed?.outputs).toEqual([]);
+		expect(parsed?.fit).toBeUndefined();
+		expect(parsed?.label).toBe('Acme Cloud · Platform Engineer');
+		expect(parsed?.job.companyName).toBe('Acme Cloud');
+	});
+
+	it('keeps a letter application when only fit is malformed', () => {
+		const parsed = parseApplicationRecord(
+			legacyDump({ outputs: ['letter'], fit: { enabled: true, completedAt: 1 } })
+		);
+		expect(parsed).not.toBeNull();
+		expect(parsed?.outputs).toEqual(['letter']);
+		expect(parsed?.fit).toBeUndefined();
+		expect(parsed?.id).toBe('app-legacy-acme');
 	});
 });
 

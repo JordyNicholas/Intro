@@ -95,7 +95,7 @@ AiConnection  // see ai-connection.md
 
 **Language:** `Application.lang` is the single language for briefing, CV, letter, and revise. Legacy `cvLang` / `letterLang` are read aliases only.
 
-**Fit map (E-F3a):** `createApplication({ fit?: boolean })` records `{ enabled: true }` when `fit` is true. Empty `outputs` is allowed only then; otherwise it throws `no_output_selected` (`Error` + `code`, same pattern as LLM adapters). Unchecking keeps `completedAt`. "Mapa pronto" is `enabled && completedAt`. N-1 dumps without `fit` still parse; `v.object` strips unknown keys (including any map payload) so old clients can read new records.
+**Fit map (E-F3a / E-F3b):** `createApplication({ fit?: boolean })` records `{ enabled: true }` when `fit` is true. Empty `outputs` is allowed only then; otherwise it throws `no_output_selected`. Unchecking keeps `completedAt`. "Mapa pronto" is `enabled && completedAt`. The map payload is never stored. `buildFitMap({ spec, profile, lang })` is a pure, deterministic gate (`jd_empty` | `profile_empty`) over `buildJobSpec` + a profile-only evidence corpus (`src/lib/profile/evidence.ts`). An invalid stored `fit` is dropped without discarding the application.
 
 **Allowlist for generation:** Profile facts + **approved** CompanyFacts are **claims** (employers, dates, metrics). JobSpec (`keywords` / `mustHave` / excerpt) is **vocabulary** for overlap — JD wording may appear in rewrites; it must not invent career facts. Nothing else may appear as a hard claim.
 
