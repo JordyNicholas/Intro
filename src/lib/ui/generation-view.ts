@@ -58,6 +58,7 @@ export type GenerationCopy = {
 	fallback: string;
 	unsupportedList: string;
 	unsupportedMark: string;
+	coverageHeading: string;
 	cancel: string;
 	noticeLabel: string;
 	statusLabel: string;
@@ -71,6 +72,7 @@ const EN: GenerationCopy = {
 	fallback: 'Basic draft — AI did not rewrite this document.',
 	unsupportedList: 'Unsupported by the record',
 	unsupportedMark: 'This passage is not supported by the record.',
+	coverageHeading: 'Requirements',
 	cancel: 'Cancel',
 	noticeLabel: 'Notice',
 	statusLabel: 'Status',
@@ -103,7 +105,8 @@ const EN: GenerationCopy = {
 	warning: {
 		unsupported_claim: 'A claim in this section is not supported by the record.',
 		schema_repaired: 'The AI response was repaired to match the schema.',
-		truncated: 'This section was truncated.'
+		truncated: 'This section was truncated.',
+		lang_mismatch: 'The generated text is not in the language you asked for.'
 	}
 };
 
@@ -111,6 +114,7 @@ const PT: GenerationCopy = {
 	fallback: 'Rascunho básico — a IA não reescreveu este documento.',
 	unsupportedList: 'Sem respaldo no histórico',
 	unsupportedMark: 'Este trecho não tem respaldo no histórico.',
+	coverageHeading: 'Requisitos',
 	cancel: 'Cancelar',
 	noticeLabel: 'Aviso',
 	statusLabel: 'Estado',
@@ -143,7 +147,8 @@ const PT: GenerationCopy = {
 	warning: {
 		unsupported_claim: 'Há uma afirmação nesta seção sem respaldo no histórico.',
 		schema_repaired: 'A resposta da IA foi reparada para caber no esquema.',
-		truncated: 'Esta seção foi truncada.'
+		truncated: 'Esta seção foi truncada.',
+		lang_mismatch: 'O texto gerado não está no idioma que pediu.'
 	}
 };
 

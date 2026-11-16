@@ -5,6 +5,7 @@ import type { TailorCvResult } from '$lib/cv/tailor';
 import {
 	auditTailorSections,
 	candidateHistory,
+	contentHasTerm,
 	historySupports,
 	parseTailorCvLlm,
 	type TailorCvLlmOutput,
@@ -64,11 +65,11 @@ export function jdVocabLeaks(
 	const findings: EvalFinding[] = [];
 	for (const section of sections) {
 		for (const term of jdTerms(jobSpec)) {
-			if (!foldLower(section.content).includes(foldLower(term))) continue;
+			if (!contentHasTerm(section.content, term)) continue;
 			if (historySupports(term, history)) continue;
 			findings.push({
 				kind: 'jd_vocab_leak',
-				blocking: false,
+				blocking: true,
 				sectionId: section.id,
 				message: `Job-post vocabulary is not in the candidate history: ${term}`
 			});
@@ -152,6 +153,13 @@ export function evaluateTailorResult(
 			findings.push({
 				kind: warning.kind,
 				blocking: false,
+				sectionId: warning.sectionId,
+				message: warning.message
+			});
+		} else if (warning.kind === 'lang_mismatch') {
+			findings.push({
+				kind: 'lang_mismatch',
+				blocking: true,
 				sectionId: warning.sectionId,
 				message: warning.message
 			});

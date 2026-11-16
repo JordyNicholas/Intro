@@ -2,7 +2,9 @@ import * as v from 'valibot';
 import type { GenerationErrorCode } from '$lib/ai/generation-trace';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
+import type { RequirementCoverage } from '$lib/job/requirement-coverage';
 import { foldToken } from '$lib/text/fold';
+import { langMismatch } from '$lib/text/language';
 
 export type TailorClaimSpan = { start: number; end: number };
 
@@ -20,7 +22,8 @@ export type TailorSection = {
 	claims: TailorClaim[];
 };
 
-export type GenerationWarningKind = 'unsupported_claim' | 'schema_repaired' | 'truncated';
+export type GenerationWarningKind =
+	'unsupported_claim' | 'schema_repaired' | 'truncated' | 'lang_mismatch';
 
 export type GenerationWarning = {
 	kind: GenerationWarningKind;
@@ -32,6 +35,7 @@ export type GenerationStatus = {
 	source: 'llm' | 'fallback';
 	code: GenerationErrorCode | null;
 	warnings: GenerationWarning[];
+	coverage?: RequirementCoverage[];
 };
 
 export type GenerationStageStep = 'tailor_cv' | 'tailor_letter' | 'revise';
@@ -207,17 +211,35 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	return entries;
 }
 
-/** Whole tokens — 'SQL' must not match 'PostgreSQL', 'Java' must not match 'JavaScript'. */
-function historyTokens(text: string): string[] {
+/**
+ * Whole tokens — 'SQL' must not match 'PostgreSQL', 'Java' must not match 'JavaScript'.
+ * Keep '-', '&', '.', '+', '#' so C-level, R&D, go-to-market, Node.js, C++ stay one token.
+ * P&D (PT pesquisa e desenvolvimento) folds onto R&D so a sibling acronym still supports.
+ */
+export function historyTokens(text: string): string[] {
 	return foldLower(text)
-		.replace(/[^a-z0-9+#.]+/g, ' ')
+		.replace(/[^a-z0-9+#.&-]+/g, ' ')
 		.split(/\s+/)
-		.map((token) => token.replace(/^[.#]+|[.#]+$/g, ''))
-		.filter((token) => token.length >= 2);
+		.map((token) => token.replace(/^[.#-]+|[.#-]+$/g, ''))
+		.filter((token) => token.length >= 2 || token === 'c' || token === 'r')
+		.map((token) => (token === 'p&d' ? 'r&d' : token));
+}
+
+/**
+ * One-token claims that collide with ordinary English/PT prose. Only a skills[]
+ * entry may support them — "Walked each node of the graph" must not license Node.
+ */
+const SKILL_SCOPED_TOKENS = new Set(['c', 'r', 'go', 'node']);
+
+function scopedHistory(claimTokens: readonly string[], history: HistoryEntry[]): HistoryEntry[] {
+	if (claimTokens.length === 1 && SKILL_SCOPED_TOKENS.has(claimTokens[0] ?? '')) {
+		return history.filter((entry) => entry.sourceRef.startsWith('skills'));
+	}
+	return history;
 }
 
 /** Glue around a real history phrase — not facts, years, or metrics. */
-const WRAP_STOPWORDS = new Set(
+export const WRAP_STOPWORDS = new Set(
 	'a an the and or of in on at to for from by with as into over via per across within than also plus both all using through during after before between about including since until while under without'.split(
 		' '
 	)
@@ -267,8 +289,9 @@ function supportAtomic(
 ): HistoryEntry | undefined {
 	const claimTokens = historyTokens(text);
 	if (!claimTokens.length) return undefined;
+	const scoped = scopedHistory(claimTokens, history);
 
-	const contained = history.find((entry) =>
+	const contained = scoped.find((entry) =>
 		hasConsecutiveTokens(historyTokens(entry.text), claimTokens)
 	);
 	if (contained) return contained;
@@ -278,8 +301,8 @@ function supportAtomic(
 	// (stopwords / org suffixes / measure words). Meaning-changing verbs are
 	// not glue — they count only when they appear on the matched entry.
 	if (!allowShortWrap && claimTokens.join('').length < 24) return undefined;
-	const licensedByRef = tokensBySourceRef(history);
-	return history.find((entry) => {
+	const licensedByRef = tokensBySourceRef(scoped);
+	return scoped.find((entry) => {
 		const histTokens = historyTokens(entry.text);
 		if (histTokens.length < 2) return false;
 		if (!hasConsecutiveTokens(claimTokens, histTokens)) return false;
@@ -406,7 +429,7 @@ function splitSkillTokens(content: string): string[] {
 	return content
 		.split(/[\n,•|/]+/)
 		.map((part) => part.replace(/^[-*]\s+/, '').trim())
-		.filter((part) => part.length >= 2 && part.length <= 80);
+		.filter((part) => (part.length >= 2 || /^[CR]$/i.test(part)) && part.length <= 80);
 }
 
 function extractContentClaims(section: TailorSection): TailorClaim[] {
@@ -435,7 +458,7 @@ function jdTerms(jobSpec: JobSpec | null | undefined): string[] {
 	return out;
 }
 
-function contentHasTerm(content: string, term: string): boolean {
+export function contentHasTerm(content: string, term: string): boolean {
 	return hasConsecutiveTokens(historyTokens(content), historyTokens(term));
 }
 
@@ -499,6 +522,204 @@ export function auditTailorSections(input: {
 		};
 	});
 	return { sections, warnings };
+}
+
+export function splitContentUnits(content: string): { units: string[]; joiner: string } {
+	if (content.includes('\n')) return { units: content.split('\n'), joiner: '\n' };
+	const units = content.split(/(?<=[.!?])\s+/);
+	if (units.length > 1) return { units, joiner: ' ' };
+	return { units: [content], joiner: '' };
+}
+
+function stripListPrefix(unit: string): { prefix: string; body: string } {
+	const match = unit.match(/^([ \t]*[-*•]\s+)/);
+	if (!match) return { prefix: '', body: unit };
+	return { prefix: match[1]!, body: unit.slice(match[1]!.length) };
+}
+
+/** Sentence, then semicolon, then coordinating clauses — keep grounded rest of a long line. */
+function splitDeliveredClauses(body: string): string[] {
+	const trimmed = body.trim();
+	if (!trimmed) return [];
+	const sentences = trimmed.split(/(?<=[.!?])\s+/);
+	if (sentences.length > 1) return sentences.filter((part) => part.trim());
+	const semi = trimmed.split(/(?<=;)\s+/);
+	if (semi.length > 1) return semi.filter((part) => part.trim());
+	const clauses = trimmed.split(/\s+(?:and|e|but|mas)\s+/i);
+	if (clauses.length > 1) return clauses.filter((part) => part.trim());
+	return [trimmed];
+}
+
+function licensedDigitTokens(history: HistoryEntry[]): Set<string> {
+	const out = new Set<string>();
+	for (const entry of history) {
+		for (const token of historyTokens(entry.text)) {
+			if (/\d/.test(token)) out.add(token);
+		}
+	}
+	return out;
+}
+
+function clauseHasUngroundedDigits(text: string, licensed: Set<string>): boolean {
+	return historyTokens(text).some((token) => /\d/.test(token) && !licensed.has(token));
+}
+
+function clauseMatchesUnsupportedClaim(text: string, unsupported: TailorClaim[]): boolean {
+	const folded = foldLower(text);
+	if (!folded) return false;
+	return unsupported.some((claim) => foldLower(claim.text) === folded);
+}
+
+function unitIsUnsafe(
+	unit: string,
+	terms: string[],
+	history: HistoryEntry[],
+	unsupported: TailorClaim[],
+	licensedDigits: Set<string>,
+	dropUnsupportedClaims: boolean
+): boolean {
+	const trimmed = unit.trim();
+	if (!trimmed) return false;
+	if (terms.some((term) => contentHasTerm(trimmed, term) && !historySupports(term, history))) {
+		return true;
+	}
+	if (!dropUnsupportedClaims) return false;
+	if (clauseMatchesUnsupportedClaim(trimmed, unsupported)) return true;
+	return clauseHasUngroundedDigits(trimmed, licensedDigits);
+}
+
+function claimsFromUnsafeUnit(
+	unit: string,
+	terms: string[],
+	history: HistoryEntry[],
+	unsupported: TailorClaim[]
+): TailorClaim[] {
+	const trimmed = unit.trim();
+	const folded = foldLower(trimmed);
+	const out: TailorClaim[] = [];
+	for (const claim of unsupported) {
+		const claimFolded = foldLower(claim.text);
+		if (folded.includes(claimFolded) || claimFolded.includes(folded)) {
+			out.push({ ...claim, supported: false, span: null });
+		}
+	}
+	for (const term of terms) {
+		if (!contentHasTerm(trimmed, term) || historySupports(term, history)) continue;
+		out.push({ text: term, supported: false, span: null });
+	}
+	return out;
+}
+
+function dedupeWarnings(warnings: GenerationWarning[]): GenerationWarning[] {
+	const seen = new Set<string>();
+	const out: GenerationWarning[] = [];
+	for (const warning of warnings) {
+		const key = `${warning.kind}|${warning.sectionId ?? ''}|${foldLower(warning.message)}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(warning);
+	}
+	return out;
+}
+
+/**
+ * Strip JD-only / unsupported lines from delivered section content. Empty
+ * sections fall back to the original profile draft for that id. Generation
+ * still succeeds; the user is warned via unsupported_claim.
+ */
+export function neutralizeDeliveredSections(input: {
+	sections: TailorSection[];
+	profile: Profile;
+	jobSpec?: JobSpec | null;
+	repaired?: boolean;
+	draftById?: Map<string, string>;
+	/** Vacancy title/company/location — letters must name these. */
+	allowTerms?: readonly string[];
+	/** Drop unsupported claims from delivered CV lines. Off for letter prose. */
+	dropUnsupportedShortLines?: boolean;
+}): { sections: TailorSection[]; warnings: GenerationWarning[]; revertedIds: Set<string> } {
+	const audited = auditTailorSections(input);
+	const history = candidateHistory(input.profile);
+	const allowed = new Set((input.allowTerms ?? []).map((term) => foldLower(term)));
+	const terms = jdTerms(input.jobSpec).filter((term) => !allowed.has(foldLower(term)));
+	const dropUnsupportedClaims = input.dropUnsupportedShortLines !== false;
+	const licensedDigits = licensedDigitTokens(history);
+	const revertedIds = new Set<string>();
+	const strippedBySection = new Map<string, TailorClaim[]>();
+
+	const nextSections = audited.sections.map((section) => {
+		const unsupported = section.claims.filter((claim) => !claim.supported);
+		const { units, joiner } = splitContentUnits(section.content);
+		const kept: string[] = [];
+		const stripped: TailorClaim[] = [];
+		for (const unit of units) {
+			const { prefix, body } = stripListPrefix(unit);
+			if (!unitIsUnsafe(body, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)) {
+				kept.push(unit);
+				continue;
+			}
+			const clauses = splitDeliveredClauses(body);
+			const keptClauses: string[] = [];
+			for (const clause of clauses) {
+				if (
+					unitIsUnsafe(clause, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)
+				) {
+					stripped.push(...claimsFromUnsafeUnit(clause, terms, history, unsupported));
+					continue;
+				}
+				keptClauses.push(clause);
+			}
+			if (!keptClauses.length) {
+				stripped.push(...claimsFromUnsafeUnit(body, terms, history, unsupported));
+				continue;
+			}
+			kept.push(`${prefix}${keptClauses.join(' ')}`);
+		}
+		let content = kept
+			.join(joiner)
+			.replace(/[ \t]+\n/g, '\n')
+			.trim();
+		const draft = input.draftById?.get(section.id);
+		if (!content && draft) {
+			revertedIds.add(section.id);
+			content = draft;
+		}
+		if (stripped.length) strippedBySection.set(section.id, stripped);
+		return { id: section.id, title: section.title, content, claims: [] as TailorClaim[] };
+	});
+
+	const reaudited = auditTailorSections({
+		sections: nextSections,
+		profile: input.profile,
+		jobSpec: input.jobSpec,
+		repaired: input.repaired
+	});
+	const sections = reaudited.sections.map((section) =>
+		appendUnsupportedClaims(section, strippedBySection.get(section.id))
+	);
+	return {
+		sections,
+		warnings: dedupeWarnings([
+			...audited.warnings.filter((warning) => warning.kind === 'unsupported_claim'),
+			...reaudited.warnings
+		]),
+		revertedIds
+	};
+}
+
+export function languageMismatchWarning(
+	text: string,
+	lang: 'en' | 'pt'
+): GenerationWarning | undefined {
+	if (!langMismatch(text, lang)) return undefined;
+	return {
+		kind: 'lang_mismatch',
+		message: `Output language does not match the requested language (${lang}).`
+	};
+}
+
+export function sectionsTextBlob(sections: readonly TailorSection[]): string {
+	return sections.map((section) => `${section.title}\n${section.content}`).join('\n\n');
 }
 
 /**
@@ -595,11 +816,13 @@ export function tailorStatus(input: {
 	source: 'llm' | 'fallback';
 	code?: GenerationErrorCode | null;
 	warnings?: GenerationWarning[];
+	coverage?: RequirementCoverage[];
 }): GenerationStatus {
 	return {
 		source: input.source,
 		code: input.code ?? null,
-		warnings: input.warnings ?? []
+		warnings: input.warnings ?? [],
+		...(input.coverage && input.coverage.length ? { coverage: input.coverage } : {})
 	};
 }
 
@@ -608,4 +831,13 @@ export function tailorCvStage(
 	errorCode?: GenerationErrorCode
 ): GenerationStage[] {
 	return errorCode ? [{ step: 'tailor_cv', state, errorCode }] : [{ step: 'tailor_cv', state }];
+}
+
+export function tailorLetterStage(
+	state: GenerationStage['state'],
+	errorCode?: GenerationErrorCode
+): GenerationStage[] {
+	return errorCode
+		? [{ step: 'tailor_letter', state, errorCode }]
+		: [{ step: 'tailor_letter', state }];
 }

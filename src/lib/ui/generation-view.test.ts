@@ -141,6 +141,7 @@ describe('generation-view adapter', () => {
 				'aborted',
 				'unknown',
 				'warnings',
+				'coverage',
 				'running'
 			])
 		);

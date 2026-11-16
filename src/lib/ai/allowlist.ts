@@ -2,7 +2,12 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 import { tokenizeJobText } from '$lib/job/job-spec';
-import type { HistoryEntry } from '$lib/cv/tailor-schema';
+import {
+	contentHasTerm,
+	historyTokens,
+	splitContentUnits,
+	type HistoryEntry
+} from '$lib/cv/tailor-schema';
 import { foldToken } from '$lib/text/fold';
 
 function clean(s: string | undefined): string {
@@ -99,12 +104,15 @@ export function skillVocabFromJobSpec(spec: JobSpec, vacancyTerms: string[] = []
 		const key = foldLower(trimmed);
 		if (!key || seen.has(key)) continue;
 		const tokens = groundingTokens(trimmed);
-		if (!tokens.length) continue;
-		const identityOnly =
-			tokens.every((token) => identity.has(token)) &&
-			!mustHaveKeys.has(key) &&
-			!tokens.some((token) => mustHaveTokens.has(token));
-		if (identityOnly) continue;
+		const shortSkill = isSingleCharTechTerm(trimmed);
+		if (!tokens.length && !shortSkill) continue;
+		if (tokens.length) {
+			const identityOnly =
+				tokens.every((token) => identity.has(token)) &&
+				!mustHaveKeys.has(key) &&
+				!tokens.some((token) => mustHaveTokens.has(token));
+			if (identityOnly) continue;
+		}
 		seen.add(key);
 		out.push(trimmed);
 	}
@@ -327,7 +335,15 @@ function hasInventedClaims(text: string, claims: string[]): boolean {
 	return false;
 }
 
+function isSingleCharTechTerm(term: string): boolean {
+	const tokens = historyTokens(term);
+	return tokens.length === 1 && (tokens[0] === 'c' || tokens[0] === 'r');
+}
+
 function termCoveredBy(term: string, phrases: string[]): boolean {
+	if (isSingleCharTechTerm(term)) {
+		return phrases.some((phrase) => contentHasTerm(phrase, term));
+	}
 	const needles = groundingTokens(term);
 	if (!needles.length) return false;
 	return phrases.some((phrase) => hasConsecutiveTokens(groundingTokens(phrase), needles));
@@ -342,6 +358,14 @@ function hasUnsupportedJobSpecTerms(
 ): boolean {
 	const haystack = groundingTokens(text);
 	for (const term of vocab) {
+		if (isSingleCharTechTerm(term)) {
+			if (!contentHasTerm(text, term)) continue;
+			if (termCoveredBy(term, historyPhrases)) continue;
+			if (coveredByVacancyNaming(historyTokens(text), historyTokens(term), vacancyTerms)) {
+				continue;
+			}
+			return true;
+		}
 		const needles = groundingTokens(term);
 		if (!needles.length) continue;
 		if (!hasConsecutiveTokens(haystack, needles)) continue;
@@ -672,6 +696,37 @@ export function keepDraftSectionsWhenUngrounded<T extends { id: string; body: st
 }
 
 export type GroundedParagraph = { text: string; source: 'llm' | 'draft' };
+
+/**
+ * Drop only sentences `hasUnsupportedJobSpecTerms` already flags.
+ * Grounded sentences are unchanged. Empty paragraphs are omitted.
+ */
+export function stripUnsupportedJobSpecSentences(
+	paragraphs: readonly string[],
+	historyPhrases: string[],
+	vocab: string[],
+	vacancyTerms: string[] = []
+): { paragraphs: string[]; dropped: string[] } {
+	const dropped: string[] = [];
+	const next: string[] = [];
+	for (const paragraph of paragraphs) {
+		const { units, joiner } = splitContentUnits(paragraph);
+		const kept: string[] = [];
+		for (const unit of units) {
+			if (hasUnsupportedJobSpecTerms(unit, historyPhrases, vocab, vacancyTerms)) {
+				dropped.push(unit);
+				continue;
+			}
+			kept.push(unit);
+		}
+		const content = kept
+			.join(joiner)
+			.replace(/[ \t]+\n/g, '\n')
+			.trim();
+		if (content) next.push(content);
+	}
+	return { paragraphs: next, dropped };
+}
 
 /** Per-slot letter fallback: ungrounded LLM prose yields the deterministic paragraph, not a drop. */
 export function keepDraftParagraphsWhenUngrounded(

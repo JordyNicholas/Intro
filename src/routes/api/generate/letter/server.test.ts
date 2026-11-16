@@ -214,6 +214,14 @@ describe('POST /api/generate/letter', () => {
 		expect(json.fallbackReason).toBeUndefined();
 		expect(json.html).toEqual(expect.any(String));
 		expect(String(json.html).length).toBeGreaterThan(0);
+		expect(json.sections).toEqual(expect.any(Array));
+		expect(json.status).toEqual(
+			expect.objectContaining({
+				source: 'llm',
+				coverage: expect.any(Array)
+			})
+		);
+		expect(json.stages).toEqual(expect.any(Array));
 		expect(vi.mocked(resolveProvider)).toHaveBeenCalledOnce();
 	});
 

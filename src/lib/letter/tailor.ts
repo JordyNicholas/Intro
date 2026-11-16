@@ -22,13 +22,26 @@ import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
-	skillVocabFromJobSpec
+	skillVocabFromJobSpec,
+	stripUnsupportedJobSpecSentences
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
-import { candidateHistory } from '$lib/cv/tailor-schema';
+import { coverMustHave } from '$lib/job/requirement-coverage';
+import {
+	candidateHistory,
+	languageMismatchWarning,
+	sectionsTextBlob,
+	tailorLetterStage,
+	tailorStatus,
+	type GenerationStage,
+	type GenerationStatus,
+	type GenerationWarning,
+	type TailorSection
+} from '$lib/cv/tailor-schema';
+import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 
 export type TailorLetterInput = LetterBuildInput & {
@@ -45,7 +58,49 @@ export type TailorLetterResult = BuiltLetter & {
 	fallbackReason?: TailorFallbackReason;
 	errorCode?: GenerationErrorCode;
 	trace?: GenerationTrace;
+	sections: TailorSection[];
+	status: GenerationStatus;
+	stages: GenerationStage[];
 };
+
+function paragraphsAsSections(paragraphs: string[]): TailorSection[] {
+	return paragraphs.map((content, index) => ({
+		id: `p${index}`,
+		title: index === 0 ? 'Letter' : '',
+		content,
+		claims: []
+	}));
+}
+
+function letterGrounding(
+	paragraphs: string[],
+	opts: {
+		profile: Profile;
+		jobSpec: JobSpec;
+		lang: 'en' | 'pt';
+		source: 'llm' | 'fallback';
+		state: GenerationStage['state'];
+		warnings?: GenerationWarning[];
+		errorCode?: GenerationErrorCode;
+	}
+): Pick<TailorLetterResult, 'sections' | 'status' | 'stages'> {
+	const sections = paragraphsAsSections(paragraphs);
+	const warnings = [...(opts.warnings ?? [])];
+	const langWarning = languageMismatchWarning(sectionsTextBlob(sections), opts.lang);
+	if (langWarning && !warnings.some((warning) => warning.kind === 'lang_mismatch')) {
+		warnings.push(langWarning);
+	}
+	return {
+		sections,
+		status: tailorStatus({
+			source: opts.source,
+			code: opts.errorCode ?? null,
+			warnings,
+			coverage: coverMustHave(opts.jobSpec, opts.profile)
+		}),
+		stages: tailorLetterStage(opts.state, opts.errorCode)
+	};
+}
 
 /**
  * Prefer LLM-tailored letter when a provider is ready; fall back to deterministic.
@@ -57,10 +112,31 @@ export async function tailorLetter(
 ): Promise<TailorLetterResult> {
 	const template: LetterTemplate = input.template ?? getLetterTemplate(input.templateId);
 	const job = jobWithUrlHints(input.job);
+	const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
 	const withTemplate: LetterBuildInput = { ...input, template, job };
 	const base = buildLetterDeterministic(withTemplate);
+	const grounding = (
+		paragraphs: string[],
+		source: 'llm' | 'fallback',
+		state: GenerationStage['state'],
+		extra?: { warnings?: GenerationWarning[]; errorCode?: GenerationErrorCode }
+	) =>
+		letterGrounding(paragraphs, {
+			profile: input.profile,
+			jobSpec,
+			lang: input.lang,
+			source,
+			state,
+			warnings: extra?.warnings,
+			errorCode: extra?.errorCode
+		});
 	if (base.blockedReason === 'missing_job_title') {
-		return { ...base, via: 'deterministic', fallbackReason: 'incomplete' };
+		return {
+			...base,
+			via: 'deterministic',
+			fallbackReason: 'incomplete',
+			...grounding(base.paragraphs, 'fallback', 'error')
+		};
 	}
 
 	const facts = input.companyFacts?.length
@@ -85,7 +161,13 @@ export async function tailorLetter(
 		));
 
 	if (!provider) {
-		return { ...base, via: 'deterministic', companyBriefing, fallbackReason: 'no_provider' };
+		return {
+			...base,
+			via: 'deterministic',
+			companyBriefing,
+			fallbackReason: 'no_provider',
+			...grounding(base.paragraphs, 'fallback', 'fallback')
+		};
 	}
 
 	const claims = allowlistFromProfileJobFacts({
@@ -109,7 +191,6 @@ export async function tailorLetter(
 	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('letter', template.id);
-		const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
 		const vacancyTerms = [job.jobTitle, job.companyName, job.location].filter(
 			(item): item is string => Boolean(item)
 		);
@@ -170,23 +251,50 @@ export async function tailorLetter(
 					latencyMs,
 					via: 'deterministic',
 					fallbackReason: 'incomplete'
-				}
+				},
+				...grounding(base.paragraphs, 'fallback', 'fallback')
 			};
 		}
 
-		const mixed = keepDraftParagraphsWhenUngrounded(
+		const historyPhrases = allowlistFromProfileFacts({
+			profile: input.profile,
+			approvedFacts: []
+		});
+		const stripped = stripUnsupportedJobSpecSentences(
 			paragraphs,
+			historyPhrases,
+			vocab,
+			vacancyTerms
+		);
+		const mixed = keepDraftParagraphsWhenUngrounded(
+			stripped.paragraphs,
 			base.paragraphs,
 			claims,
 			vocab,
 			candidateFacts,
 			vacancyTerms,
-			allowlistFromProfileFacts({ profile: input.profile, approvedFacts: [] }),
+			historyPhrases,
 			candidateHistory(input.profile)
 		);
-		const safe = mixed.map((p) => p.text);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
-		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {
+		const revertWarnings: GenerationWarning[] = stripped.dropped.map((unit, index) => ({
+			kind: 'unsupported_claim' as const,
+			sectionId: `p${index}`,
+			message: `Claim is not in the candidate history: ${unit}`
+		}));
+		for (let index = 0; index < mixed.length; index++) {
+			const llmText = stripped.paragraphs[index];
+			const kept = mixed[index];
+			if (!kept || kept.source === 'llm' || !llmText || llmText === kept.text) continue;
+			revertWarnings.push({
+				kind: 'unsupported_claim',
+				sectionId: `p${index}`,
+				message: `Claim is not in the candidate history: ${llmText.slice(0, 120)}`
+			});
+		}
+		const llmLang = languageMismatchWarning(mixed.map((p) => p.text).join('\n\n'), input.lang);
+		const safe = mixed.map((p) => p.text);
+		if (!usedLlm || safe.length === 0 || !letterNamesJobTitle(safe, role)) {
 			return {
 				...base,
 				via: 'deterministic',
@@ -200,7 +308,8 @@ export async function tailorLetter(
 					latencyMs,
 					via: 'deterministic',
 					fallbackReason: 'ungrounded'
-				}
+				},
+				...grounding(base.paragraphs, 'fallback', 'fallback', { warnings: revertWarnings })
 			};
 		}
 
@@ -226,7 +335,15 @@ export async function tailorLetter(
 				providerId: provider.id,
 				latencyMs,
 				via: 'llm'
-			}
+			},
+			...letterGrounding(safe, {
+				profile: input.profile,
+				jobSpec,
+				lang: input.lang,
+				source: 'llm',
+				state: 'ok',
+				warnings: [...revertWarnings, ...(llmLang ? [llmLang] : [])]
+			})
 		};
 	} catch (err) {
 		const errorCode = errorCodeFrom(err);
@@ -248,7 +365,8 @@ export async function tailorLetter(
 							fallbackReason: 'error',
 							errorCode
 						}
-					: undefined
+					: undefined,
+			...grounding(base.paragraphs, 'fallback', 'error', { errorCode })
 		};
 	}
 }

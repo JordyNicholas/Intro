@@ -48,7 +48,13 @@
 	import { sourceTypeLabel } from '$lib/ux/source-type';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
-	import { runningView, viewFromOutcome, type GenerationViewModel } from '$lib/ui/generation-view';
+	import {
+		isGenerationErrorCode,
+		runningView,
+		statusMessage,
+		viewFromOutcome,
+		type GenerationViewModel
+	} from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
 	import type { Component } from 'svelte';
@@ -206,6 +212,15 @@
 		if (scope === 'cv') cvView = null;
 		else letterView = null;
 		reportError(scope, message, button);
+	}
+
+	function aiErrorMessage(
+		fallback: string,
+		data: { message?: string; errorCode?: unknown }
+	): string {
+		if (isGenerationErrorCode(data.errorCode))
+			return statusMessage(data.errorCode, studioLang.current);
+		return deskFailure(fallback, data.message);
 	}
 
 	function clearError() {
@@ -368,7 +383,7 @@
 			if (!data.ok) {
 				reportGenerateError(
 					'letter',
-					deskFailure(copy.letterFailed, data.message),
+					aiErrorMessage(copy.letterFailed, data),
 					letterGenerateButton
 				);
 				return;
@@ -459,7 +474,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				reportGenerateError('cv', deskFailure(copy.cvFailed, data.message), cvGenerateButton);
+				reportGenerateError('cv', aiErrorMessage(copy.cvFailed, data), cvGenerateButton);
 				return;
 			}
 			cvView = viewFromOutcome({

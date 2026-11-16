@@ -8,7 +8,5 @@ export const CLAIM_AUDIT_GAPS = {
 	numbersInWords:
 		'Digit-to-word swaps that keep the numeral ("28 percent", "10 por cento") now wrap the original bullet; "quinze por cento" for 15% still does not.',
 	meaningPreservingSynonym:
-		'#101 has no synonym table; a meaning-preserving verb swap (Apoiou→Ajudou, Led→Guided) is flagged unsupported.',
-	noLangCheck:
-		'#101 status.warnings has no lang_mismatch; wrong-language output is eval-only unless the eval heuristic runs.'
+		'#101 has no synonym table; a meaning-preserving verb swap (Apoiou→Ajudou, Led→Guided) is flagged unsupported.'
 } as const;

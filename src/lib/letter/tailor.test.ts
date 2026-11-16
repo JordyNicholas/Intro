@@ -155,6 +155,140 @@ describe('tailorLetter', () => {
 		expect(result.via).toBe('llm');
 		expect(result.paragraphs).not.toContain(leakSentence);
 		expect(result.paragraphs.join('\n')).not.toMatch(/certified Kubernetes administrator/i);
+		expect(result.html).not.toMatch(/kubernetes/i);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+		expect(result.status.coverage?.some((row) => /kubernetes/i.test(row.requirement))).toBe(true);
+		expect(result.status.coverage?.find((row) => /kubernetes/i.test(row.requirement))?.status).toBe(
+			'gap'
+		);
+	});
+
+	it('strips only the job-only sentence from a mixed paragraph keepDraft would accept', async () => {
+		const draft = draftLetter();
+		const grounded = 'At Acme Cloud I implemented partner integrations for internal operators.';
+		const leak = 'Também lidero squads de Kubernetes.';
+		const mixed = `${grounded} ${leak}`;
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, mixed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs.some((paragraph) => paragraph.includes(grounded))).toBe(true);
+		expect(result.paragraphs.join('\n')).not.toMatch(/kubernetes/i);
+		expect(result.html).not.toMatch(/kubernetes/i);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+	});
+
+	it('does not remove Node from a grounded letter when Node.js is in the profile', async () => {
+		const withNode = { ...profile, skills: [...profile.skills, 'Node.js'] };
+		const draft = draftLetter({ profile: withNode });
+		const sentence = 'At Acme Cloud I implemented partner integrations with Node for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withNode }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+	});
+
+	it('removes a JobSpec-only C sentence when C is not in the profile', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'TypeScript'],
+			excerpt: 'Requirements include C and TypeScript.'
+		};
+		const draft = draftLetter({ jobSpec: spec });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const usedC = 'I used C.';
+		const result = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, `${sentence} ${usedC}`, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs.join('\n')).not.toMatch(/\bC\b/);
+		expect(result.html).not.toMatch(/\bC\b/);
+		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('keeps C-level and R&D when C/R are JobSpec-only, and still drops I used C.', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'R'],
+			excerpt: 'Requirements include C and R.'
+		};
+		const draft = draftLetter({ jobSpec: spec });
+		const cLevel = 'At Acme Cloud I implemented partner integrations for C-level stakeholders.';
+		const cSuite = 'At Acme Cloud I implemented partner integrations with C-suite operators.';
+		const rnd = 'At Acme Cloud I implemented partner integrations for R&D operators.';
+		const rndHtml = 'At Acme Cloud I implemented partner integrations for R&amp;D operators.';
+		const gtm = 'At Acme Cloud I implemented partner integrations for go-to-market operators.';
+		const usedC = 'I used C.';
+		const mixed = `${cLevel} ${cSuite} ${rnd} ${rndHtml} ${gtm} ${usedC}`;
+		const result = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, mixed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		const body = result.paragraphs.join('\n');
+		expect(body).toContain(cLevel);
+		expect(body).toContain(cSuite);
+		expect(body).toContain(rnd);
+		expect(body).toContain(rndHtml);
+		expect(body).toContain(gtm);
+		expect(body).not.toContain(usedC);
+		expect(result.html).not.toContain(usedC);
+		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('keeps C in the letter when C is in mustHave and in skills', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'TypeScript'],
+			excerpt: 'Requirements include C and TypeScript.'
+		};
+		const withC = { ...profile, skills: [...profile.skills, 'C'] };
+		const draft = draftLetter({ profile: withC, jobSpec: spec });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withC, jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+	});
+
+	it('does not remove C from a grounded letter when C is in skills', async () => {
+		const withC = { ...profile, skills: [...profile.skills, 'C'] };
+		const draft = draftLetter({ profile: withC });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withC }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
 	});
 
 	it('does not keep Kubernetes licensed only by a short skill or a vacancy title', async () => {

@@ -6,6 +6,8 @@ import {
 	candidateHistory,
 	historySupports,
 	historySupportsHeader,
+	historyTokens,
+	neutralizeDeliveredSections,
 	parseTailorCvLlm,
 	sectionsFromDraft
 } from './tailor-schema';
@@ -911,5 +913,137 @@ describe('sectionsFromDraft', () => {
 		expect(
 			sectionsFromDraft([{ id: 'experience', heading: 'Experience', body: 'Acme Cloud' }])
 		).toEqual([{ id: 'experience', title: 'Experience', content: 'Acme Cloud', claims: [] }]);
+	});
+});
+
+describe('historyTokens hyphen / ampersand isolation', () => {
+	it('keeps C-level, R&D, go-to-market, and Node.js as single tokens', () => {
+		expect(historyTokens('C-level')).toEqual(['c-level']);
+		expect(historyTokens('R&D')).toEqual(['r&d']);
+		expect(historyTokens('P&D')).toEqual(['r&d']);
+		expect(historyTokens('go-to-market')).toEqual(['go-to-market']);
+		expect(historyTokens('Node.js')).toEqual(['node.js']);
+	});
+
+	it('supports C firmware without licensing C-level', () => {
+		const history = candidateHistory(emptyProfile({ skills: ['C (embedded firmware)'] }));
+		expect(historySupports('C', history)?.sourceRef).toBe('skills[0]');
+		expect(historySupports('C-level', history)).toBeUndefined();
+	});
+
+	it('does not treat Walked each node of the graph as Node.js', () => {
+		const history = candidateHistory(
+			emptyProfile({
+				experience: [
+					{
+						id: 'e1',
+						title: 'Platform Engineer',
+						company: 'Acme Cloud',
+						bullets: ['Walked each node of the graph']
+					}
+				],
+				skills: ['TypeScript']
+			})
+		);
+		expect(historySupports('Node.js', history)).toBeUndefined();
+		expect(historySupports('Node', history)).toBeUndefined();
+	});
+
+	it('supports Node.js from a skills line Node.js 20 / Express', () => {
+		const history = candidateHistory(emptyProfile({ skills: ['Node.js 20 / Express'] }));
+		expect(historySupports('Node.js', history)?.sourceRef).toBe('skills[0]');
+	});
+
+	it('treats P&D as the Portuguese sibling of R&D', () => {
+		const history = candidateHistory(emptyProfile({ skills: ['P&D'] }));
+		expect(historySupports('R&D', history)?.sourceRef).toBe('skills[0]');
+		expect(historySupports('P&D', history)?.sourceRef).toBe('skills[0]');
+	});
+
+	it('does not treat Go as go-to-market, and keeps the GTM phrase in a sibling bullet', () => {
+		expect(
+			historySupports('go-to-market', candidateHistory(emptyProfile({ skills: ['Go'] })))
+		).toBe(undefined);
+		expect(
+			historySupports(
+				'go-to-market',
+				candidateHistory(
+					emptyProfile({
+						experience: [
+							{
+								id: 'e1',
+								title: 'Product Manager',
+								company: 'Acme Cloud',
+								bullets: ['lançamento go-to-market de produto']
+							}
+						]
+					})
+				)
+			)?.sourceRef
+		).toBe('experience[0]');
+	});
+});
+
+describe('neutralizeDeliveredSections', () => {
+	it('strips a job-only skill line and keeps the profile skills', () => {
+		const { sections, warnings } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'skills',
+					title: 'Skills',
+					content: 'TypeScript\nPostgreSQL\nKubernetes',
+					claims: []
+				}
+			],
+			profile,
+			jobSpec: {
+				keywords: ['kubernetes'],
+				mustHave: ['Kubernetes'],
+				excerpt: 'Requirements:\n- Kubernetes'
+			}
+		});
+		expect(sections[0]?.content).toContain('TypeScript');
+		expect(sections[0]?.content).not.toMatch(/kubernetes/i);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('strips an unsupported metric from a long line and keeps the grounded rest', () => {
+		const grounded = 'At Acme Cloud I implemented partner integrations';
+		const leak = 'increased conversion by 47% across the billing API';
+		const line = `${grounded} and ${leak}.`;
+		expect(line.length).toBeGreaterThan(80);
+		const { sections, warnings } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: `- ${line}`,
+					claims: []
+				}
+			],
+			profile
+		});
+		expect(sections[0]?.content).toContain(grounded);
+		expect(sections[0]?.content).not.toMatch(/47%/);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('keeps a long fully grounded line intact', () => {
+		const clause = 'At Acme Cloud I implemented partner integrations';
+		const line = `${clause}. ${clause}.`;
+		expect(line.length).toBeGreaterThan(80);
+		const { sections, warnings } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: `- ${line}`,
+					claims: []
+				}
+			],
+			profile
+		});
+		expect(sections[0]?.content).toContain(line);
+		expect(warnings.filter((warning) => warning.kind === 'unsupported_claim')).toEqual([]);
 	});
 });
