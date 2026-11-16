@@ -11,7 +11,7 @@
 	import { loadWizardDraft } from '$lib/job/wizard-draft';
 	import type { AiConnection } from '$lib/domain/ai-connection';
 	import type { Profile } from '$lib/domain/profile';
-	import type { Application } from '$lib/domain/application';
+	import { joinApplicationMeta, type Application } from '$lib/domain/application';
 
 	let connection = $state<AiConnection | null>(null);
 	let profile = $state<Profile | null>(null);
@@ -126,9 +126,13 @@
 								>
 									<span class="font-medium text-ink">{item.label}</span>
 									<span class="text-sm text-ink-muted">
-										{item.outputs.join(', ')} · {item.status} · {t.approvedFacts(
-											item.companyFacts.filter((f) => f.status === 'approved').length
-										)}
+										{joinApplicationMeta([
+											item.outputs.join(', '),
+											item.status,
+											t.approvedFacts(
+												item.companyFacts.filter((f) => f.status === 'approved').length
+											)
+										])}
 									</span>
 								</a>
 							</li>

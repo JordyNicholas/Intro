@@ -162,6 +162,21 @@ describe('POST /api/generate/cv', () => {
 		expect(json.status.source).toBe('fallback');
 	});
 
+	it('returns 422 output_disabled for a fit-only application (empty outputs)', async () => {
+		const application = createApplication({
+			job,
+			outputs: [],
+			fit: true,
+			templateId: 'harvard-college',
+			lang: 'en',
+			profileId: profile.id
+		});
+		application.companyBriefing = briefing;
+		const { status, json } = await postCv({ application, profile });
+		expect(status).toBe(422);
+		expect(json).toMatchObject({ ok: false, code: 'output_disabled' });
+	});
+
 	it('marks a JobSpec mustHave absent from candidate history as unsupported', async () => {
 		vi.mocked(resolveProvider).mockReturnValue({
 			id: 'noop',
