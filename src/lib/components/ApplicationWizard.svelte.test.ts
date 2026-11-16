@@ -201,10 +201,11 @@ describe('ApplicationWizard steps', () => {
 		none.unmount();
 
 		const map = await mount({ step: 'outputs', fit: true, ...filledJob });
-		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2 of 2');
 		expect(map.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
-		expect(map.container.querySelector('[data-stepper-pending]')?.textContent).toBe(
-			studioCopy('en').wizard.stepsPending
+		expect(map.container.querySelector('[data-stepper-pending]')).toBeNull();
+		expect(map.container.querySelector('[data-output-combo]')?.textContent).toBe(
+			studioCopy('en').wizard.comboMap
 		);
 		map.unmount();
 
@@ -256,7 +257,7 @@ describe('ApplicationWizard steps', () => {
 		await expectAxeClean(screen.container, 'wizard-outputs-empty');
 	});
 
-	it('does not create when only the fit map is selected', async () => {
+	it('creates a map-only application when Fit is the only output', async () => {
 		const create = vi.fn();
 		const screen = await mount({
 			step: 'outputs',
@@ -265,60 +266,58 @@ describe('ApplicationWizard steps', () => {
 			create,
 			...filledJob
 		});
-		const continueBtn = screen
-			.getByRole('button', { name: 'Continue' })
-			.element() as HTMLButtonElement;
-		expect(continueBtn.getAttribute('aria-disabled')).toBe('true');
-		continueBtn.click();
-		expect(create).not.toHaveBeenCalled();
-		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
-	});
-
-	it('does not block fit-only Continue when the fit card is enabled', async () => {
-		const create = vi.fn();
-		const screen = await mount({
-			step: 'outputs',
-			outputs: [],
-			fit: true,
-			fitEnabled: true,
-			create,
-			...filledJob
-		});
+		const copy = studioCopy('en').wizard;
 		const continueBtn = screen.getByRole('button', { name: 'Continue' });
 		expect(continueBtn.element().getAttribute('aria-disabled')).toBeNull();
 		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
 		expect(fit.disabled).toBe(false);
 		expect(fit.checked).toBe(true);
+		expect(fit.getAttribute('aria-labelledby')).toBe('wizard-output-fit-title');
+		expect(screen.container.textContent).not.toContain('Coming soon');
+		expect(screen.container.textContent).not.toContain('Em breve');
+		await expect.element(screen.getByText(copy.fitMapLead)).toBeVisible();
 		await userEvent.click(continueBtn);
 		expect(create).toHaveBeenCalledOnce();
-		expect(screen.container.textContent).not.toContain(studioCopy('en').wizard.outputsNeedOne);
-		await expectAxeClean(screen.container, 'wizard-fit-only-enabled');
+		expect(screen.container.textContent).not.toContain(copy.outputsNeedOne);
+		await expectAxeClean(screen.container, 'wizard-fit-only');
 	});
 
-	it('keeps the Fit map card disabled and announced as coming soon', async () => {
-		const toggleFit = vi.fn();
-		const screen = await mount({
+	it('empty job posting blocks only the fit map', async () => {
+		const create = vi.fn();
+		const cv = await mount({
 			step: 'outputs',
-			fit: true,
-			toggleFit,
-			...filledJob
+			outputs: ['cv'],
+			jobPaste: '',
+			job: emptyJobTarget({ companyName: 'Acme Cloud', rawText: '' }),
+			create
 		});
-		const copy = studioCopy('en').wizard;
-		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
-		expect(fit.disabled).toBe(true);
-		expect(fit.checked).toBe(false);
-		expect(fit.getAttribute('aria-labelledby')).toBe(
-			'wizard-output-fit-title wizard-output-fit-soon'
-		);
-		expect(fit.getAttribute('aria-describedby')).toBe('wizard-output-fit-lead');
-		const card = fit.closest('.m3-choice-card');
-		expect(card?.getAttribute('data-disabled')).toBe('true');
-		expect(screen.container.querySelector('#wizard-output-fit-soon')?.textContent).toBe(
-			copy.comingSoon
-		);
-		await expect.element(screen.getByText(copy.fitMapLead)).toBeVisible();
-		expect(toggleFit).not.toHaveBeenCalled();
-		await expectAxeClean(screen.container, 'wizard-fit-coming-soon');
+		expect(
+			cv.getByRole('button', { name: 'Continue' }).element().getAttribute('aria-disabled')
+		).toBeNull();
+		expect(cv.container.textContent).not.toContain(studioCopy('en').wizard.gateJdFit);
+		await userEvent.click(cv.getByRole('button', { name: 'Continue' }));
+		await expect
+			.poll(() => document.getElementById('wizard-step-heading')?.textContent)
+			.toBe('Details');
+		await expect.element(cv.getByText(studioCopy('en').wizard.basicDraft)).toBeVisible();
+		expect(create).not.toHaveBeenCalled();
+		cv.unmount();
+
+		const fitOnly = await mount({
+			step: 'outputs',
+			outputs: [],
+			fit: true,
+			jobPaste: '',
+			job: emptyJobTarget({ companyName: 'Acme Cloud', rawText: '' }),
+			create
+		});
+		expect(
+			fitOnly.getByRole('button', { name: 'Continue' }).element().getAttribute('aria-disabled')
+		).toBeNull();
+		await expect.element(fitOnly.getByText(studioCopy('en').wizard.gateJdFit)).toBeVisible();
+		await userEvent.click(fitOnly.getByRole('button', { name: 'Continue' }));
+		expect(create).not.toHaveBeenCalled();
+		await expectAxeClean(fitOnly.container, 'wizard-fit-jd-empty');
 	});
 
 	it('outputs checkboxes are keyboard operable and describe the combination', async () => {
@@ -339,6 +338,9 @@ describe('ApplicationWizard steps', () => {
 		screen.getByRole('checkbox', { name: 'Cover letter' }).element().focus();
 		await userEvent.keyboard(' ');
 		expect(toggleOutput).toHaveBeenCalledWith('letter');
+		screen.getByRole('checkbox', { name: 'Fit map' }).element().focus();
+		await userEvent.keyboard(' ');
+		expect(toggleFit).toHaveBeenCalledOnce();
 		await expectAxeClean(screen.container, 'wizard-outputs');
 	});
 
@@ -465,7 +467,7 @@ describe('ApplicationWizard steps', () => {
 		await expectAxeClean(details.container, 'wizard-profile-empty-details');
 	});
 
-	it('restored fit plus cv/letter is 3 steps and Create uses only the documents', async () => {
+	it('restored fit plus cv/letter stays checked and Create records fit', async () => {
 		const screen = await render(WizardFitCreateHost);
 		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe(
 			'Step 3 of 3'
@@ -474,8 +476,8 @@ describe('ApplicationWizard steps', () => {
 		expect(screen.container.querySelector('[data-stepper-pending]')).toBeNull();
 		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
-		expect(fit.disabled).toBe(true);
-		expect(fit.checked).toBe(false);
+		expect(fit.disabled).toBe(false);
+		expect(fit.checked).toBe(true);
 		await expectAxeClean(screen.container, 'wizard-fit-restore-create');
 		await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));

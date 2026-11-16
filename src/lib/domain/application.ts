@@ -244,9 +244,19 @@ export function joinApplicationMeta(parts: readonly (string | null | undefined)[
 		.join(' · ');
 }
 
+/**
+ * Parse one stored application. An invalid `fit` object is dropped so the rest
+ * of the record still loads (QA backlog: do not discard the whole dump).
+ */
 export function parseApplicationRecord(raw: unknown): Application | null {
 	const result = v.safeParse(ApplicationSchema, raw);
-	return result.success ? result.output : null;
+	if (result.success) return result.output;
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	if (!('fit' in raw)) return null;
+	const rest = { ...(raw as Record<string, unknown>) };
+	delete rest.fit;
+	const retry = v.safeParse(ApplicationSchema, rest);
+	return retry.success ? retry.output : null;
 }
 
 export function parseApplicationRecords(raw: unknown): Application[] {

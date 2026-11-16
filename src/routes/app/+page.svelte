@@ -128,6 +128,7 @@
 									<span class="text-sm text-ink-muted">
 										{joinApplicationMeta([
 											item.outputs.join(', '),
+											item.fit?.enabled ? copy.wizard.fitMap : '',
 											item.status,
 											t.approvedFacts(
 												item.companyFacts.filter((f) => f.status === 'approved').length

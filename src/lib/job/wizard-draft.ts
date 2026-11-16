@@ -13,6 +13,26 @@ export const WIZARD_DRAFT_STORAGE_KEY = 'intro-application-wizard-v1';
 
 export const WIZARD_DRAFT_VERSION = 2 as const;
 
+/**
+ * Single source for the Fit card. `ApplicationWizard` imports this constant
+ * (no separate `fitEnabled` prop). The new-application page always runs
+ * {@link normalizeWizardDraftFit} in `applyDraft` / `create` so a raw dump
+ * `fit` never reaches `createApplication`.
+ */
+export const FIT_CARD_SELECTABLE = true;
+
+/**
+ * Draft.fit follows the real checkbox. `parseWizardDraft` / `saveWizardDraft`
+ * and the new-application page all run this so a restored `fit: true` cannot
+ * reach `createApplication` as `fit.enabled` while the card is off.
+ */
+export function normalizeWizardDraftFit(
+	fit: boolean | undefined,
+	cardSelectable: boolean = FIT_CARD_SELECTABLE
+): boolean {
+	return Boolean(cardSelectable && fit);
+}
+
 const WizardStepSchema = v.picklist(['job', 'outputs', 'details']);
 
 export const WizardDraftSchema = v.object({
@@ -101,7 +121,8 @@ export function parseWizardDraft(data: unknown): WizardDraft | null {
 	const raw = data as Record<string, unknown>;
 	if (raw.draftVersion === WIZARD_DRAFT_VERSION) {
 		const parsed = v.safeParse(WizardDraftSchema, withLogicStep(raw));
-		return parsed.success ? parsed.output : null;
+		if (!parsed.success) return null;
+		return { ...parsed.output, fit: normalizeWizardDraftFit(parsed.output.fit) };
 	}
 	return migrateLegacyDraft(raw);
 }
@@ -156,7 +177,7 @@ export function saveWizardDraft(
 		...draft,
 		draftVersion: WIZARD_DRAFT_VERSION,
 		step: toStepId(draft.step),
-		fit: draft.fit ?? false,
+		fit: normalizeWizardDraftFit(draft.fit ?? false),
 		outputs: draft.outputs,
 		updatedAt: new Date().toISOString()
 	};
