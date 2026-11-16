@@ -4,6 +4,7 @@
 	import { emptyJobTarget } from '$lib/domain/application';
 	import { listTemplates } from '$lib/cv/templates';
 	import { listLetterTemplates } from '$lib/letter/templates';
+	import { emptyProfile } from '$lib/domain/profile';
 	import type { WizardStepId } from '$lib/ux/wizard-validate';
 
 	let restoring = $state(true);
@@ -57,5 +58,17 @@
 		selectTemplate={() => undefined}
 		selectLetterTemplate={() => undefined}
 		setLang={() => undefined}
+		profile={emptyProfile({
+			id: 'profile-acme',
+			skills: ['TypeScript'],
+			experience: [
+				{
+					id: 'exp-1',
+					company: 'Acme Cloud',
+					title: 'Platform Engineer',
+					bullets: ['Shipped billing APIs.']
+				}
+			]
+		})}
 	/>
 </StudioLangHost>
