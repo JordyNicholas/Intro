@@ -15,13 +15,17 @@ function read(path: string): string {
 	return readFileSync(resolve(root, path), 'utf8');
 }
 
+const HOME_PATH = '/home/jane/.local/share/cursor/agent/bin/agent-linux-x64';
+const WIN_PATH = 'C:\\Users\\jane\\AppData\\Local\\agent.exe';
+const DETAIL_PATH = '/opt/cursor/agent/bin/agent-linux-x64';
+
 describe('error surface mapper', () => {
 	it('maps known codes to a short EN title, summary, and 1–3 steps', () => {
 		const en = studioCopy('en');
 		expect(en.setup.couldNotConnect).toBe('Couldn’t connect');
 		for (const code of ERROR_SURFACE_CODES) {
 			const surface = connectionErrorSurface(
-				{ code, message: `raw ${code}`, detail: '/opt/cursor/agent/bin/agent' },
+				{ code, message: `raw ${code}`, detail: DETAIL_PATH },
 				'en'
 			);
 			expect(surface.title).toBe('Couldn’t connect');
@@ -30,7 +34,7 @@ describe('error surface mapper', () => {
 			expect(surface.steps.length).toBeGreaterThanOrEqual(1);
 			expect(surface.steps.length).toBeLessThanOrEqual(3);
 			expect(surface.details).toContain(`Code: ${code}`);
-			expect(surface.details).toContain('/opt/cursor/agent/bin/agent');
+			expect(surface.details).toContain(DETAIL_PATH);
 		}
 	});
 
@@ -47,11 +51,45 @@ describe('error surface mapper', () => {
 		expect(surface.steps).toContain('Cole a chave de API de novo.');
 	});
 
-	it('maps Cursor CLI Workspace Trust from a dedicated code or the message text', () => {
+	it('uses Eng summary[lang] on the card and keeps PATH-shaped message out of details', () => {
+		const summary = {
+			en: 'CLI not found on PATH. Paste the full binary path into the wizard.',
+			pt: 'CLI não encontrado no PATH. Cole o caminho completo do binário no assistente.'
+		};
+		const pt = connectionErrorSurface(
+			{
+				code: 'unreachable',
+				message: `spawn ${HOME_PATH} ENOENT (${WIN_PATH})`,
+				summary,
+				detail: 'CLI not found on PATH (agent)'
+			},
+			'pt'
+		);
+		expect(pt.summary).toBe(summary.pt);
+		expect(pt.details).toContain('CLI not found on PATH (agent)');
+		expect(pt.details).not.toContain(HOME_PATH);
+		expect(pt.details).not.toContain('/home/jane');
+		expect(pt.details).not.toContain(WIN_PATH);
+		expect(pt.details).not.toContain('C:\\Users\\jane');
+
+		const en = connectionErrorSurface(
+			{
+				code: 'unreachable',
+				message: `spawn ${HOME_PATH} ENOENT (${WIN_PATH})`,
+				summary,
+				detail: 'CLI not found on PATH (agent)'
+			},
+			'en'
+		);
+		expect(en.summary).toBe(summary.en);
+		expect(en.details).not.toContain('/home/jane');
+		expect(en.details).not.toContain('C:\\Users\\jane');
+	});
+
+	it('maps only cli_workspace_trust (and trust phrasing) to the trust hint', () => {
 		expect(resolveErrorSurfaceCode('cli_workspace_trust')).toBe('workspace_trust');
-		expect(resolveErrorSurfaceCode('workspace_trust')).toBe('workspace_trust');
-		expect(resolveErrorSurfaceCode('workspace_trust_required')).toBe('workspace_trust');
-		expect(resolveErrorSurfaceCode('workspace-trust-required')).toBe('workspace_trust');
+		expect(resolveErrorSurfaceCode('workspace_trust_required')).toBe('unknown');
+		expect(resolveErrorSurfaceCode('workspace-trust-required')).toBe('unknown');
 		expect(resolveErrorSurfaceCode('unreachable', 'Workspace Trust Required')).toBe(
 			'workspace_trust'
 		);
@@ -76,12 +114,30 @@ describe('error surface mapper', () => {
 		expect(fromMessage.steps[0]).toContain('--trust');
 	});
 
-	it('explains schema_invalid as not strict JSON and shows expected ping next to received', () => {
+	it('keeps schema_invalid ping copy even when Eng attached a generic CLI summary', () => {
+		const surface = connectionErrorSurface(
+			{
+				code: 'schema_invalid',
+				message: 'The CLI started but failed. Check the provider response below.',
+				summary: {
+					en: 'The CLI started but failed. Check the provider response below.',
+					pt: 'O CLI iniciou, mas falhou. Veja a resposta do provedor abaixo.'
+				},
+				detail: 'sure, here is some prose'
+			},
+			'en'
+		);
+		expect(surface.summary).toBe('The response was not strict JSON.');
+		expect(surface.details).toContain('Received: sure, here is some prose');
+		expect(surface.details).not.toContain('The CLI started but failed');
+	});
+
+	it('explains schema_invalid as not strict JSON and shows expected ping next to received detail', () => {
 		const received = 'sure, here is some prose\nnot json';
 		const en = connectionErrorSurface(
 			{
 				code: 'schema_invalid',
-				message: 'Model response was not valid JSON.',
+				message: `Model response was not valid JSON. ${HOME_PATH}`,
 				detail: received
 			},
 			'en'
@@ -91,6 +147,7 @@ describe('error surface mapper', () => {
 		expect(en.details).toContain('Received:');
 		expect(en.details).toContain(received);
 		expect(en.details).toContain('Code: schema_invalid');
+		expect(en.details).not.toContain(HOME_PATH);
 
 		const pt = connectionErrorSurface(
 			{
@@ -103,6 +160,21 @@ describe('error surface mapper', () => {
 		expect(pt.summary).toBe('A resposta não era JSON estrito.');
 		expect(pt.details).toContain('Esperado: {"ok":true}');
 		expect(pt.details).toContain('Recebido: {"ok":false}');
+		expect(pt.details).not.toContain('Model response was not valid JSON.');
+	});
+
+	it('uses Expected/Received for invalid_json connection ping from detail only', () => {
+		const surface = connectionErrorSurface(
+			{
+				code: 'invalid_json',
+				message: `Model responded, but the ping payload was not {"ok":true}. ${HOME_PATH}`,
+				detail: '{"ok":false,"reason":"nope"}'
+			},
+			'en'
+		);
+		expect(surface.details).toContain('Expected: {"ok":true}');
+		expect(surface.details).toContain('Received: {"ok":false,"reason":"nope"}');
+		expect(surface.details).not.toContain(HOME_PATH);
 	});
 
 	it('falls back to unknown for a new Eng code without a Workspace Trust phrase', () => {
@@ -115,15 +187,21 @@ describe('error surface mapper', () => {
 		expect(surface.steps).toHaveLength(3);
 	});
 
-	it('keeps raw details including long paths', () => {
-		const path = '/home/jane/.local/share/cursor/agent/bin/agent-linux-x64';
+	it('keeps raw details including long paths when there is no summary', () => {
 		expect(
 			formatErrorDetails({
 				code: 'unreachable',
-				message: `spawn ${path} ENOENT`,
-				detail: path
+				message: `spawn ${DETAIL_PATH} ENOENT`,
+				detail: DETAIL_PATH
 			})
-		).toContain(path);
+		).toContain(DETAIL_PATH);
+		expect(
+			formatErrorDetails({
+				code: 'unreachable',
+				message: `spawn ${DETAIL_PATH} ENOENT`,
+				detail: DETAIL_PATH
+			})
+		).toContain(`spawn ${DETAIL_PATH} ENOENT`);
 	});
 });
 
@@ -154,7 +232,7 @@ describe('error surface chrome', () => {
 		expect(css).toContain('max-height: 12rem');
 	});
 
-	it('keeps the setup connection error inline with Retest and a details disclosure', () => {
+	it('keeps the setup connection error inline with Retest and a named focused group', () => {
 		const page = read('src/routes/setup/ai/+page.svelte');
 		expect(page).toContain('<ErrorCard');
 		expect(page).toContain('id="ai-test-error"');
@@ -162,10 +240,12 @@ describe('error surface chrome', () => {
 		expect(page).not.toContain('<Dialog');
 		expect(page).not.toContain('role="alert"');
 		const card = read('src/lib/components/ErrorCard.svelte');
-		expect(card).toContain('aria-live="polite"');
-		expect(card).toContain('aria-expanded={expanded}');
-		expect(card).toContain('aria-controls={detailsId}');
-		expect(card).not.toContain('role="alert"');
+		expect(card).toContain('role="group"');
+		expect(card).toContain('aria-labelledby={titleId}');
+		expect(card).toContain('aria-describedby={summaryId}');
+		expect(card).toContain('role="alert"');
+		expect(card).toContain('tabindex="-1"');
+		expect(card).not.toContain('aria-live');
 		expect(card).not.toContain('<dialog');
 		expect(read('src/lib/components/NoticeRegion.svelte')).toContain('<ErrorGlyph');
 	});

@@ -32,6 +32,8 @@
 	} = $props();
 
 	const detailsId = $derived(`${id}-details`);
+	const titleId = $derived(`${id}-title`);
+	const summaryId = $derived(`${id}-summary`);
 	const visibleSteps = $derived(steps.slice(0, 3).filter((step) => step.trim().length > 0));
 	let expanded = $state(false);
 	let copied = $state(false);
@@ -68,12 +70,20 @@
 	}
 </script>
 
-<div class="error-card" {id} tabindex="-1" data-tone="fail">
+<div
+	class="error-card"
+	{id}
+	tabindex="-1"
+	data-tone="fail"
+	role="group"
+	aria-labelledby={titleId}
+	aria-describedby={summaryId}
+>
 	<div class="error-card__header">
 		<ErrorGlyph />
 		<div class="error-card__body">
-			<p class="error-card__title">{title}</p>
-			<p class="error-card__summary" aria-live="polite">{summary}</p>
+			<p class="error-card__title" id={titleId}>{title}</p>
+			<p class="error-card__summary" id={summaryId} role="alert">{summary}</p>
 		</div>
 	</div>
 	{#if visibleSteps.length}

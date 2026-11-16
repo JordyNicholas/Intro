@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ConnectionTestSummary } from '$lib/domain/ai-connection';
 	import type { ApplicationLang } from '$lib/domain/application';
 	import { connectionErrorSurface } from '$lib/ux/error-surface';
 	import { studioCopy } from '$lib/ux/studio-copy';
@@ -8,18 +9,20 @@
 		lang = 'en',
 		code = 'unreachable',
 		message = 'Could not reach the Intro test endpoint.',
-		detail = '/home/jane/.local/share/cursor/agent/bin/agent-linux-x64: Workspace Trust Required',
+		summary,
+		detail = '/opt/cursor/agent/bin/agent-linux-x64',
 		onRetry
 	}: {
 		lang?: ApplicationLang;
 		code?: string;
 		message?: string;
+		summary?: ConnectionTestSummary;
 		detail?: string;
 		onRetry?: () => void;
 	} = $props();
 
 	const copy = $derived(studioCopy(lang));
-	const surface = $derived(connectionErrorSurface({ code, message, detail }, lang));
+	const surface = $derived(connectionErrorSurface({ code, message, summary, detail }, lang));
 </script>
 
 <ErrorCard

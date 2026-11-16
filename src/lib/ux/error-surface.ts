@@ -1,3 +1,4 @@
+import type { ConnectionTestSummary } from '$lib/domain/ai-connection';
 import type { ApplicationLang } from '$lib/domain/application';
 import { studioCopy } from './studio-copy';
 
@@ -20,6 +21,7 @@ export type ErrorSurfaceCode = (typeof ERROR_SURFACE_CODES)[number];
 export type ConnectionFailure = {
 	code: string;
 	message: string;
+	summary?: ConnectionTestSummary;
 	detail?: string;
 };
 
@@ -33,17 +35,11 @@ export type ConnectionErrorSurface = {
 
 const KNOWN = new Set<string>(ERROR_SURFACE_CODES);
 
-/** Cursor CLI workspace-trust codes from Eng (`cli-error.ts`) plus aliases. */
-const WORKSPACE_TRUST_CODES = new Set([
-	'cli_workspace_trust',
-	'workspace_trust',
-	'workspace_trust_required',
-	'workspace_trust_denied'
-]);
+const PING_DETAIL_CODES = new Set<ErrorSurfaceCode>(['schema_invalid', 'invalid_json']);
 
 export function resolveErrorSurfaceCode(code?: string, message?: string): ErrorSurfaceCode {
 	const normalized = (code ?? '').trim().toLowerCase().replace(/-/g, '_');
-	if (WORKSPACE_TRUST_CODES.has(normalized)) return 'workspace_trust';
+	if (normalized === 'cli_workspace_trust') return 'workspace_trust';
 	if (
 		message &&
 		(/workspace trust/i.test(message) ||
@@ -57,6 +53,10 @@ export function resolveErrorSurfaceCode(code?: string, message?: string): ErrorS
 	return 'unknown';
 }
 
+function appendLabeledBlock(parts: string[], label: string, value: string) {
+	parts.push(value.includes('\n') ? `${label}\n${value}` : `${label} ${value}`);
+}
+
 export function formatErrorDetails(
 	failure: ConnectionFailure,
 	lang: ApplicationLang = 'en'
@@ -64,27 +64,18 @@ export function formatErrorDetails(
 	const copy = studioCopy(lang);
 	const resolved = resolveErrorSurfaceCode(failure.code, failure.message);
 	const parts: string[] = [];
+	const detail = failure.detail?.trim() ?? '';
 
-	if (resolved === 'schema_invalid') {
-		const received = failure.detail?.trim() || failure.message.trim();
+	if (PING_DETAIL_CODES.has(resolved)) {
 		parts.push(`${copy.errorSurface.expectedLabel} ${copy.errorSurface.expectedPing}`);
-		if (received) {
-			parts.push(
-				received.includes('\n')
-					? `${copy.errorSurface.receivedLabel}\n${received}`
-					: `${copy.errorSurface.receivedLabel} ${received}`
-			);
-		}
+		if (detail) appendLabeledBlock(parts, copy.errorSurface.receivedLabel, detail);
 		if (failure.code.trim()) parts.push(`Code: ${failure.code.trim()}`);
-		if (failure.detail?.trim() && failure.message.trim() && failure.message.trim() !== received) {
-			parts.push(failure.message.trim());
-		}
 		return parts.join('\n\n');
 	}
 
 	if (failure.code.trim()) parts.push(`Code: ${failure.code.trim()}`);
-	if (failure.message.trim()) parts.push(failure.message.trim());
-	if (failure.detail?.trim()) parts.push(failure.detail.trim());
+	if (!failure.summary && failure.message.trim()) parts.push(failure.message.trim());
+	if (detail) parts.push(detail);
 	return parts.join('\n\n');
 }
 
@@ -94,11 +85,15 @@ export function connectionErrorSurface(
 ): ConnectionErrorSurface {
 	const copy = studioCopy(lang);
 	const code = resolveErrorSurfaceCode(failure.code, failure.message);
+	const fromSummary = failure.summary?.[lang]?.trim();
 	const steps = copy.errorSurface.steps[code].slice(0, 3);
+	const summary = PING_DETAIL_CODES.has(code)
+		? copy.errorSurface.summaries[code]
+		: fromSummary || copy.errorSurface.summaries[code];
 	return {
 		code,
 		title: copy.setup.couldNotConnect,
-		summary: copy.errorSurface.summaries[code],
+		summary,
 		steps,
 		details: formatErrorDetails(failure, lang)
 	};
