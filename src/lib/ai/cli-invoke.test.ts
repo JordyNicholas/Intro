@@ -18,6 +18,7 @@ describe('cli-invoke', () => {
 	it('builds Cursor print-mode args with ask mode and json output, prompt not on argv', () => {
 		expect(buildCliArgs('cursor-cli', 'auto')).toEqual([
 			'-p',
+			'--trust',
 			'--output-format',
 			'json',
 			'--mode',
@@ -37,7 +38,7 @@ describe('cli-invoke', () => {
 	});
 
 	it('lists models only for Cursor CLI', () => {
-		expect(buildListModelsArgs('cursor-cli')).toEqual(['--list-models']);
+		expect(buildListModelsArgs('cursor-cli')).toEqual(['--trust', '--list-models']);
 		expect(buildListModelsArgs('gemini-cli')).toBeNull();
 	});
 

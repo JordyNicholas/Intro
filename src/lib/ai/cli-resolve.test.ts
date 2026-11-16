@@ -34,6 +34,7 @@ describe('buildSpawnTarget', () => {
 		expect(target.args[0]).toBe('/d');
 		expect(target.args[2]).toBe('/c');
 		expect(target.windowsVerbatimArguments).toBe(true);
+		expect(target.shell).toBe(false);
 		expect(target.args[3]).toContain('agent.cmd');
 		expect(target.args[3]).toContain('--list-models');
 	});

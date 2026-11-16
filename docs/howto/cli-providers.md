@@ -61,13 +61,13 @@ Gemini CLI may stay local depending on how you configured it; still tick allow-e
 
 ### 6. How Intro invokes the CLI
 
-Intro builds a prompt that asks for **JSON only** matching a small schema, then spawns the binary non-interactively. The prompt is written to **stdin** (not argv), so quotes, newlines, and non-ASCII survive Windows `cmd.exe` quoting:
+Intro builds a prompt that asks for **JSON only** matching a small schema, then spawns the binary non-interactively. The prompt is written to **stdin** (not argv), so quotes, newlines, and non-ASCII survive Windows `cmd.exe` quoting (`shell: false`):
 
-| Provider    | Shape (simplified)                                              |
-| ----------- | --------------------------------------------------------------- |
-| Cursor      | `agent -p --output-format json --mode ask [--model id]` + stdin |
-| Gemini CLI  | `gemini [-m id]` + stdin                                        |
-| Claude Code | `claude -p [--model id]` + stdin                                |
+| Provider    | Shape (simplified)                                                      |
+| ----------- | ----------------------------------------------------------------------- |
+| Cursor      | `agent -p --trust --output-format json --mode ask [--model id]` + stdin |
+| Gemini CLI  | `gemini [-m id]` + stdin                                                |
+| Claude Code | `claude -p [--model id]` + stdin                                        |
 
 Adapters: `src/lib/ai/cli-invoke.ts`, `cli-spawn.ts`, `cli-provider.ts`. Wizard **Test** / generate call `invokeCliComplete` in-process; `POST /api/ai/cli-complete` remains for direct HTTP use.
 
@@ -149,13 +149,14 @@ Then in Intro: **CLI → Cursor CLI** → allow external → pick model → **Ru
 
 ## Failure codes (CLI-specific)
 
-| `code`             | Typical cause                                      | What to do                                                         |
-| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
-| `external_blocked` | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external                                  |
-| `unreachable`      | Binary missing, auth error, non-zero exit          | Fix PATH, set **Binary path**, `agent login`, retest in a terminal |
-| `timeout`          | Slow first run or overloaded account               | Retry; try a faster model                                          |
-| `invalid_json`     | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model  |
-| `model_not_found`  | Id not on your plan                                | `agent --list-models` and pick a listed id                         |
+| `code`                | Typical cause                                      | What to do                                                         |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `external_blocked`    | Browser without desktop flag, or allowExternal off | `tauri:dev` / tick allow-external                                  |
+| `unreachable`         | Binary missing (ENOENT only) or other CLI failure  | Fix PATH, set **Binary path**, `agent login`, retest in a terminal |
+| `cli_workspace_trust` | Cursor CLI asked to trust the folder               | Update CLI (`--trust` is documented) or accept trust in a terminal |
+| `timeout`             | Slow first run or overloaded account               | Retry; try a faster model                                          |
+| `invalid_json`        | CLI returned prose / wrong JSON shape              | Retest after pull; check **Provider response**; try another model  |
+| `model_not_found`     | Id not on your plan                                | `agent --list-models` and pick a listed id                         |
 
 ---
 

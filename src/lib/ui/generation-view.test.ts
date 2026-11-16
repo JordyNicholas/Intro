@@ -35,6 +35,8 @@ describe('generation-view adapter', () => {
 		expect(statusMessage('schema_invalid', 'en')).toContain("wasn't usable");
 		expect(statusMessage('model_not_found', 'en')).toContain('model was not found');
 		expect(statusMessage('unreachable', 'pt')).toContain('provedor');
+		expect(statusMessage('cli_workspace_trust', 'en')).toMatch(/workspace trust/i);
+		expect(statusMessage('cli_workspace_trust', 'pt')).toMatch(/confiança/i);
 		expect(statusMessage('aborted', 'pt')).toBe('Geração cancelada');
 		expect(statusMessage('aborted', 'en')).toBe('Generation cancelled');
 		expect(generationCopy('en').noticeLabel).toBe('Notice');

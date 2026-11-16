@@ -46,6 +46,7 @@ const ERROR_CODES: readonly GenerationErrorCode[] = [
 	'unauthorized',
 	'model_not_found',
 	'unreachable',
+	'cli_workspace_trust',
 	'invalid_json',
 	'schema_invalid',
 	'aborted',
@@ -92,6 +93,8 @@ const EN: GenerationCopy = {
 		unauthorized: 'The provider rejected the key. Check the connection.',
 		model_not_found: 'The selected model was not found. Check the connection.',
 		unreachable: 'Could not reach the provider. Check the connection.',
+		cli_workspace_trust:
+			'Cursor CLI needs workspace trust. Update the CLI or accept the trust prompt in a terminal.',
 		invalid_json: "The AI response wasn't usable. Showing the basic draft.",
 		schema_invalid: "The AI response wasn't usable. Showing the basic draft.",
 		aborted: 'Generation cancelled',
@@ -130,6 +133,8 @@ const PT: GenerationCopy = {
 		unauthorized: 'O provedor recusou a chave. Verifique a conexão.',
 		model_not_found: 'O modelo escolhido não foi encontrado. Verifique a conexão.',
 		unreachable: 'Não foi possível alcançar o provedor. Verifique a conexão.',
+		cli_workspace_trust:
+			'O Cursor CLI pede confiança na pasta. Atualize o CLI ou aceite o aviso no terminal.',
 		invalid_json: 'A IA não respondeu de forma utilizável. Mostramos o rascunho básico.',
 		schema_invalid: 'A IA não respondeu de forma utilizável. Mostramos o rascunho básico.',
 		aborted: 'Geração cancelada',

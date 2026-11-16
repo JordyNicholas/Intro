@@ -6,6 +6,7 @@ const CODES: GenerationErrorCode[] = [
 	'unauthorized',
 	'model_not_found',
 	'unreachable',
+	'cli_workspace_trust',
 	'schema_invalid',
 	'aborted',
 	'rate_limited',

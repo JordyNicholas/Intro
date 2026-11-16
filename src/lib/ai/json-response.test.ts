@@ -7,6 +7,11 @@ describe('extractJson', () => {
 		expect(extractJson('```json\n{"b":2}\n```')).toEqual({ b: 2 });
 	});
 
+	it('rejects unquoted keys — ping stays strict JSON, no repair', () => {
+		expect(() => extractJson('{ok:true}')).toThrow(/not valid JSON/);
+		expect(() => extractJson("{'ok':true}")).toThrow(/not valid JSON/);
+	});
+
 	it('attaches rawText on schema_invalid errors', () => {
 		try {
 			extractJson('not json at all');
@@ -14,10 +19,6 @@ describe('extractJson', () => {
 		} catch (error) {
 			expect(error).toMatchObject({ code: 'schema_invalid', rawText: 'not json at all' });
 		}
-	});
-
-	it('stays strict for generation — unquoted keys are not JSON', () => {
-		expect(() => extractJson('{ok:true}')).toThrow(/not valid JSON/);
 	});
 });
 

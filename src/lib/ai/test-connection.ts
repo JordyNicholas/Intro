@@ -1,40 +1,11 @@
 import type { AiConnection, ConnectionTestResult } from '$lib/domain/ai-connection';
+import { cliFailureFromUnknown } from './cli-error';
 import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
 import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
-
-/** Ping-only: strip fences/prose and accept unquoted keys / single quotes for {ok:true}. */
-export function parseConnectionPing(text: string): unknown {
-	const trimmed = text.trim();
-	const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-	const candidate = (fenced?.[1] ?? trimmed).trim();
-	const start = candidate.indexOf('{');
-	const end = candidate.lastIndexOf('}');
-	if (start === -1 || end === -1 || end < start) {
-		throw Object.assign(new Error('Model response did not contain JSON.'), {
-			code: 'schema_invalid',
-			rawText: trimmed
-		});
-	}
-	const slice = candidate.slice(start, end + 1);
-	try {
-		return JSON.parse(slice);
-	} catch {
-		const relaxed = slice
-			.replace(/'([^']*)'/g, (_match, inner: string) => JSON.stringify(inner))
-			.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
-		try {
-			return JSON.parse(relaxed);
-		} catch {
-			throw Object.assign(new Error('Model response was not valid JSON.'), {
-				code: 'schema_invalid',
-				rawText: trimmed
-			});
-		}
-	}
-}
+import { extractJson } from './json-response';
 
 const DETAIL_MAX = 1_200;
 
@@ -78,7 +49,7 @@ export function coercePingPayload(value: unknown): unknown {
 	const inner = record.result;
 	if (typeof inner === 'string') {
 		try {
-			return parseConnectionPing(inner);
+			return extractJson(inner);
 		} catch {
 			return { __raw: inner };
 		}
@@ -131,12 +102,14 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 				};
 			}
 		} catch (error) {
-			const code =
-				error && typeof error === 'object' && 'code' in error
-					? String((error as { code: string }).code)
-					: 'unreachable';
-			const message = error instanceof Error ? error.message : 'Ollama not reachable.';
-			return { ok: false, code, message };
+			const failure = cliFailureFromUnknown(error);
+			return {
+				ok: false,
+				code: failure.code,
+				message: failure.message,
+				summary: failure.summary,
+				detail: failure.detail
+			};
 		}
 	}
 
@@ -155,8 +128,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		const rawResult = await provider.completeJson<unknown>({
 			messages: ping.messages,
 			schema: ping.schema,
-			timeoutMs: connection.kind === 'local' || connection.kind === 'cli' ? 60_000 : 30_000,
-			skipRepair: true
+			timeoutMs: connection.kind === 'local' || connection.kind === 'cli' ? 60_000 : 30_000
 		});
 		const result = coercePingPayload(rawResult);
 
@@ -175,35 +147,17 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 			model: connection.model || connection.provider
 		};
 	} catch (error) {
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'unreachable';
+		const failure = cliFailureFromUnknown(error);
 		const raw =
 			error && typeof error === 'object' && 'rawText' in error
 				? String((error as { rawText?: string }).rawText ?? '')
 				: '';
-		// Recover only a schema_invalid ping body. Spawn/argv/CLI failures stay visible.
-		if ((code === 'schema_invalid' || code === 'invalid_json') && raw.trim()) {
-			try {
-				const recovered = coercePingPayload(parseConnectionPing(raw));
-				if (isConnectionPingOk(recovered)) {
-					return {
-						ok: true,
-						latencyMs: Date.now() - started,
-						model: connection.model || connection.provider
-					};
-				}
-			} catch {
-				// Fall through to the original provider error.
-			}
-		}
-		const message = error instanceof Error ? error.message : 'Connection test failed.';
 		return {
 			ok: false,
-			code,
-			message,
-			detail: raw.trim() ? formatTestDetail(raw) : undefined
+			code: failure.code,
+			message: failure.message,
+			summary: failure.summary,
+			detail: failure.detail ?? (raw.trim() ? formatTestDetail(raw) : undefined)
 		};
 	}
 }

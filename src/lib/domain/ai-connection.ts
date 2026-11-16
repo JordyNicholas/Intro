@@ -19,9 +19,18 @@ export type AiConnection = {
 	status: AiConnectionStatus;
 };
 
+export type ConnectionTestSummary = { en: string; pt: string };
+
 export type ConnectionTestResult =
 	| { ok: true; latencyMs: number; model: string }
-	| { ok: false; code: string; message: string; detail?: string };
+	| {
+			ok: false;
+			code: string;
+			/** English summary — field the wizard already renders. */
+			message: string;
+			summary?: ConnectionTestSummary;
+			detail?: string;
+	  };
 
 export type LlmMessage = {
 	role: 'system' | 'user' | 'assistant';

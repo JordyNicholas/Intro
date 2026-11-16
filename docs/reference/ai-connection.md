@@ -83,7 +83,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 | `model`         | no       | Empty = CLI default                                |
 | `allowExternal` | depends  | Required when excerpts/prompts leave the machine   |
 
-**Test:** non-interactive invoke (`-p` / headless) with tiny prompt; parse JSON; surface timeout/PATH errors.
+**Test:** non-interactive invoke (`-p` / headless) with the prompt on stdin (never argv); parse strict JSON; surface timeout/PATH errors.
 
 CLI adapters run in the **desktop/local runtime**, never in the browser alone.
 
@@ -97,18 +97,26 @@ No connect fields. Studio works; LLM path is off. Generate uses the deterministi
 
 ```ts
 type ConnectionTestResult =
-	{ ok: true; latencyMs: number; model: string } | { ok: false; code: string; message: string };
+	| { ok: true; latencyMs: number; model: string }
+	| {
+			ok: false;
+			code: string;
+			message: string;
+			summary?: { en: string; pt: string };
+			detail?: string;
+	  };
 ```
 
-| `code` (examples)  | Meaning                                 |
-| ------------------ | --------------------------------------- |
-| `unreachable`      | Endpoint / daemon / binary missing      |
-| `unauthorized`     | Bad API key                             |
-| `model_not_found`  | Model id unknown                        |
-| `invalid_json`     | Request body was not JSON (routes only) |
-| `schema_invalid`   | Model returned non-JSON / failed schema |
-| `timeout`          | Exceeded timeout                        |
-| `external_blocked` | CLI needs `allowExternal`               |
+| `code` (examples)     | Meaning                                     |
+| --------------------- | ------------------------------------------- |
+| `unreachable`         | Endpoint / daemon / binary missing (ENOENT) |
+| `cli_workspace_trust` | Cursor CLI workspace-trust prompt           |
+| `unauthorized`        | Bad API key                                 |
+| `model_not_found`     | Model id unknown                            |
+| `invalid_json`        | Request body was not JSON (routes only)     |
+| `schema_invalid`      | Model returned non-JSON / failed schema     |
+| `timeout`             | Exceeded timeout                            |
+| `external_blocked`    | CLI needs `allowExternal`                   |
 
 Confirm is **disabled** until `ok: true` (except Manual only).
 

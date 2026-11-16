@@ -56,11 +56,11 @@ Choose **Manual only** to import, edit, and generate deterministic drafts with n
 
 ## Troubleshooting
 
-| Symptom               | Try                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| Connection test fails | Key, model id, endpoint; see [failure codes](../reference/ai-integration.md)         |
-| `external_blocked`    | CLI in browser — use `tauri:dev` / `INTRO_DESKTOP=1`                                 |
-| CLI not found         | Binary on `PATH`, or set binary path; fully restart the IDE after installing the CLI |
+| Symptom               | Try                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection test fails | Key, model id, endpoint; see [failure codes](../reference/ai-integration.md)                                                                                                        |
+| `external_blocked`    | CLI in browser — use `tauri:dev` / `INTRO_DESKTOP=1`                                                                                                                                |
+| CLI not found         | Binary on `PATH`, or set binary path; fully restart the IDE after installing the CLI. `CLI not found` is only for spawn ENOENT — a Workspace Trust prompt is `cli_workspace_trust`. |
 
 ---
 

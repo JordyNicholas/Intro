@@ -21,7 +21,7 @@ export function defaultBinaryFor(provider: string): string {
 /**
  * Build non-interactive argv for a provider CLI.
  * The prompt is written to stdin (never argv) so Windows cmd.exe quoting cannot
- * mangle quotes, newlines, or non-ASCII.
+ * strip double quotes or mangle newlines / non-ASCII.
  */
 export function buildCliArgs(provider: string, model: string | undefined): string[] {
 	const trimmedModel = model?.trim();
@@ -29,9 +29,10 @@ export function buildCliArgs(provider: string, model: string | undefined): strin
 		case 'cursor-cli': {
 			// Print mode + ask mode: no file edits. Prefer json envelope so we can
 			// read `.result` reliably (text mode often returns prose without JSON).
+			// `--trust` is the documented headless flag that skips the workspace
+			// trust prompt (https://cursor.com/docs/cli/reference/parameters).
 			// Prompt is on stdin when no positional prompt is supplied.
-			// See https://cursor.com/docs/cli/reference/output-format
-			const args = ['-p', '--output-format', 'json', '--mode', 'ask'];
+			const args = ['-p', '--trust', '--output-format', 'json', '--mode', 'ask'];
 			if (trimmedModel) args.push('--model', trimmedModel);
 			return args;
 		}
@@ -95,7 +96,7 @@ export function unwrapCliStdout(provider: string, stdout: string): string {
 /** Args to list models for a CLI provider (when supported). */
 export function buildListModelsArgs(provider: string): string[] | null {
 	if (provider === 'cursor-cli') {
-		return ['--list-models'];
+		return ['--trust', '--list-models'];
 	}
 	return null;
 }
