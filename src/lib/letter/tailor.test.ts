@@ -167,6 +167,58 @@ describe('tailorLetter', () => {
 		);
 	});
 
+	it('strips only the job-only sentence from a mixed paragraph keepDraft would accept', async () => {
+		const draft = draftLetter();
+		const grounded = 'At Acme Cloud I implemented partner integrations for internal operators.';
+		const leak = 'Também lidero squads de Kubernetes.';
+		const mixed = `${grounded} ${leak}`;
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, mixed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs.some((paragraph) => paragraph.includes(grounded))).toBe(true);
+		expect(result.paragraphs.join('\n')).not.toMatch(/kubernetes/i);
+		expect(result.html).not.toMatch(/kubernetes/i);
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && /kubernetes/i.test(w.message)
+			)
+		).toBe(true);
+	});
+
+	it('does not remove Node from a grounded letter when Node.js is in the profile', async () => {
+		const withNode = { ...profile, skills: [...profile.skills, 'Node.js'] };
+		const draft = draftLetter({ profile: withNode });
+		const sentence = 'At Acme Cloud I implemented partner integrations with Node for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withNode }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+	});
+
+	it('does not remove C from a grounded letter when C is in skills', async () => {
+		const withC = { ...profile, skills: [...profile.skills, 'C'] };
+		const draft = draftLetter({ profile: withC });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withC }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+	});
+
 	it('does not keep Kubernetes licensed only by a short skill or a vacancy title', async () => {
 		const kubeJob: JobTarget = { ...job, jobTitle: 'Kubernetes Engineer' };
 		const kubeProfile = { ...profile, skills: [...profile.skills, 'C', 'R'] };

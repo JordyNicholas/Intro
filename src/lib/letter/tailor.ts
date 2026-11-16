@@ -22,7 +22,8 @@ import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
 	keepDraftParagraphsWhenUngrounded,
-	skillVocabFromJobSpec
+	skillVocabFromJobSpec,
+	stripUnsupportedJobSpecSentences
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
@@ -255,20 +256,34 @@ export async function tailorLetter(
 			};
 		}
 
-		const mixed = keepDraftParagraphsWhenUngrounded(
+		const historyPhrases = allowlistFromProfileFacts({
+			profile: input.profile,
+			approvedFacts: []
+		});
+		const stripped = stripUnsupportedJobSpecSentences(
 			paragraphs,
+			historyPhrases,
+			vocab,
+			vacancyTerms
+		);
+		const mixed = keepDraftParagraphsWhenUngrounded(
+			stripped.paragraphs,
 			base.paragraphs,
 			claims,
 			vocab,
 			candidateFacts,
 			vacancyTerms,
-			allowlistFromProfileFacts({ profile: input.profile, approvedFacts: [] }),
+			historyPhrases,
 			candidateHistory(input.profile)
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
-		const revertWarnings: GenerationWarning[] = [];
+		const revertWarnings: GenerationWarning[] = stripped.dropped.map((unit, index) => ({
+			kind: 'unsupported_claim' as const,
+			sectionId: `p${index}`,
+			message: `Claim is not in the candidate history: ${unit}`
+		}));
 		for (let index = 0; index < mixed.length; index++) {
-			const llmText = paragraphs[index];
+			const llmText = stripped.paragraphs[index];
 			const kept = mixed[index];
 			if (!kept || kept.source === 'llm' || !llmText || llmText === kept.text) continue;
 			revertWarnings.push({
@@ -279,7 +294,7 @@ export async function tailorLetter(
 		}
 		const llmLang = languageMismatchWarning(mixed.map((p) => p.text).join('\n\n'), input.lang);
 		const safe = mixed.map((p) => p.text);
-		if (!usedLlm || safe.length < min || !letterNamesJobTitle(safe, role)) {
+		if (!usedLlm || safe.length === 0 || !letterNamesJobTitle(safe, role)) {
 			return {
 				...base,
 				via: 'deterministic',

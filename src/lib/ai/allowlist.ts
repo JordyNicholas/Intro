@@ -2,7 +2,7 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 import { tokenizeJobText } from '$lib/job/job-spec';
-import type { HistoryEntry } from '$lib/cv/tailor-schema';
+import { splitContentUnits, type HistoryEntry } from '$lib/cv/tailor-schema';
 import { foldToken } from '$lib/text/fold';
 
 function clean(s: string | undefined): string {
@@ -672,6 +672,37 @@ export function keepDraftSectionsWhenUngrounded<T extends { id: string; body: st
 }
 
 export type GroundedParagraph = { text: string; source: 'llm' | 'draft' };
+
+/**
+ * Drop only sentences `hasUnsupportedJobSpecTerms` already flags.
+ * Grounded sentences are unchanged. Empty paragraphs are omitted.
+ */
+export function stripUnsupportedJobSpecSentences(
+	paragraphs: readonly string[],
+	historyPhrases: string[],
+	vocab: string[],
+	vacancyTerms: string[] = []
+): { paragraphs: string[]; dropped: string[] } {
+	const dropped: string[] = [];
+	const next: string[] = [];
+	for (const paragraph of paragraphs) {
+		const { units, joiner } = splitContentUnits(paragraph);
+		const kept: string[] = [];
+		for (const unit of units) {
+			if (hasUnsupportedJobSpecTerms(unit, historyPhrases, vocab, vacancyTerms)) {
+				dropped.push(unit);
+				continue;
+			}
+			kept.push(unit);
+		}
+		const content = kept
+			.join(joiner)
+			.replace(/[ \t]+\n/g, '\n')
+			.trim();
+		if (content) next.push(content);
+	}
+	return { paragraphs: next, dropped };
+}
 
 /** Per-slot letter fallback: ungrounded LLM prose yields the deterministic paragraph, not a drop. */
 export function keepDraftParagraphsWhenUngrounded(

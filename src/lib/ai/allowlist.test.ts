@@ -5,6 +5,7 @@ import {
 	keepDraftParagraphsWhenUngrounded,
 	keepDraftSectionsWhenUngrounded,
 	skillVocabFromJobSpec,
+	stripUnsupportedJobSpecSentences,
 	textLooksGrounded,
 	vocabAllowlistFromJobSpec
 } from './allowlist';
@@ -606,5 +607,55 @@ describe('keepDraftParagraphsWhenUngrounded', () => {
 		expect(mixed[0]?.source).toBe('llm');
 		expect(mixed[1]?.source).toBe('draft');
 		expect(mixed.some((p) => /Kubernetes administrator/.test(p.text))).toBe(false);
+	});
+});
+
+describe('stripUnsupportedJobSpecSentences', () => {
+	const profileClaims = ['Acme Cloud', 'Implemented partner integrations', 'TypeScript'];
+	const vocab = vocabAllowlistFromJobSpec(buildJobSpec(springJob));
+	const vacancy = ['Backend Engineer', 'Northwind Labs'];
+
+	it('drops only the job-only sentence from a mixed paragraph', () => {
+		const grounded = 'At Acme Cloud I implemented partner integrations for internal operators.';
+		const leak = 'Também lidero squads de Kubernetes.';
+		const result = stripUnsupportedJobSpecSentences(
+			[`${grounded} ${leak}`],
+			profileClaims,
+			vocab,
+			vacancy
+		);
+		expect(result.paragraphs).toEqual([grounded]);
+		expect(result.dropped.some((unit) => /kubernetes/i.test(unit))).toBe(true);
+	});
+
+	it('omits a paragraph that becomes empty', () => {
+		const leak = 'Também lidero squads de Kubernetes.';
+		const result = stripUnsupportedJobSpecSentences([leak], profileClaims, vocab, vacancy);
+		expect(result.paragraphs).toEqual([]);
+		expect(result.dropped).toEqual([leak]);
+	});
+
+	it('does not remove Node when Node.js is in the profile', () => {
+		const sentence = 'At Acme Cloud I implemented partner integrations with Node for operators.';
+		const result = stripUnsupportedJobSpecSentences(
+			[sentence],
+			[...profileClaims, 'Node.js'],
+			vocab,
+			vacancy
+		);
+		expect(result.paragraphs).toEqual([sentence]);
+		expect(result.dropped).toEqual([]);
+	});
+
+	it('does not remove C when C is in skills', () => {
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const result = stripUnsupportedJobSpecSentences(
+			[sentence],
+			[...profileClaims, 'C'],
+			vocab,
+			vacancy
+		);
+		expect(result.paragraphs).toEqual([sentence]);
+		expect(result.dropped).toEqual([]);
 	});
 });

@@ -524,7 +524,7 @@ export function auditTailorSections(input: {
 	return { sections, warnings };
 }
 
-function splitContentUnits(content: string): { units: string[]; joiner: string } {
+export function splitContentUnits(content: string): { units: string[]; joiner: string } {
 	if (content.includes('\n')) return { units: content.split('\n'), joiner: '\n' };
 	const units = content.split(/(?<=[.!?])\s+/);
 	if (units.length > 1) return { units, joiner: ' ' };
