@@ -93,6 +93,23 @@ describe('ApplicationWizard steps', () => {
 		expect(ingestJob).toHaveBeenCalledOnce();
 	});
 
+	it('moves focus to the new step heading after a step change', async () => {
+		const screen = await mount({
+			step: 'company',
+			job: emptyJobTarget({
+				companyName: 'Acme Cloud',
+				jobTitle: 'Platform Engineer',
+				rawText: 'Acme Cloud is hiring a Platform Engineer.'
+			}),
+			manualTitle: 'Platform Engineer'
+		});
+		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-step-heading');
+		expect(document.activeElement?.textContent).toBe('Job');
+		await expectAxeClean(screen.container, 'wizard-step-focus');
+	});
+
 	it('company step exposes clear Back, Skip, and Next', async () => {
 		const researchCompany = vi.fn();
 		const skipCompany = vi.fn();

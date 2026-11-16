@@ -72,9 +72,11 @@ describe('shared control state layer', () => {
 		expect(appCss).toContain('.btn-primary:active:not(:disabled)::before');
 		expect(appCss).toContain('.btn-primary:disabled::before');
 		expect(appCss).toContain('.studio-nav__link:hover::before');
-		expect(appCss).toContain('.m3-stepper__item:hover::before');
-		expect(appCss).toContain('.wizard-steps__item:hover::before');
+		expect(appCss).not.toContain('.m3-stepper__item:hover::before');
+		expect(appCss).not.toContain('.wizard-steps__item:hover::before');
 		expect(appCss).toContain('.list-row:hover::before');
+		expect(appCss).toContain("main[tabindex='-1']:focus");
+		expect(appCss).toContain("main[tabindex='-1']:focus-visible");
 		expect(appCss).toContain('transition-duration: 0s;');
 		expect(appCss).not.toContain('translateY(1px)');
 		expect(appCss).toContain('outline: 2px solid var(--accent);');

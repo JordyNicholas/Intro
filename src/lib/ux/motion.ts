@@ -32,6 +32,7 @@ export function dialogFade(): { duration: number; easing: (t: number) => number 
 
 /** If IntersectionObserver never fires, still reveal so the section is not stuck at opacity 0. */
 export const REVEAL_FALLBACK_MS = 800;
+export const REVEAL_FALLBACK_MAX_ARMS = 8;
 export const REVEAL_VIEWPORT_MARGIN_PX = 64;
 
 /** True when `node` intersects the viewport plus a small margin. */
@@ -62,7 +63,10 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 
 	let first = true;
 	let settled = false;
+	let sawScroll = false;
+	let fallbackArms = 0;
 	let fallback: ReturnType<typeof setTimeout> | undefined;
+	let frame = 0;
 	const io = new IntersectionObserver(
 		(entries) => {
 			const visible = entries.some((entry) => entry.isIntersecting);
@@ -87,16 +91,35 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 			settle();
 			return;
 		}
+		if (sawScroll || fallbackArms >= REVEAL_FALLBACK_MAX_ARMS) {
+			clearTimeout(fallback);
+			fallback = undefined;
+			return;
+		}
 		armFallback();
 	}
 
 	function armFallback() {
 		clearTimeout(fallback);
+		fallbackArms += 1;
 		fallback = setTimeout(tryFallbackReveal, REVEAL_FALLBACK_MS);
 	}
 
-	function onViewportChange() {
-		tryFallbackReveal();
+	function scheduleViewportCheck() {
+		if (settled || frame) return;
+		frame = scheduleFrame(() => {
+			frame = 0;
+			tryFallbackReveal();
+		});
+	}
+
+	function onScroll() {
+		sawScroll = true;
+		scheduleViewportCheck();
+	}
+
+	function onResize() {
+		scheduleViewportCheck();
 	}
 
 	function settle() {
@@ -104,15 +127,20 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 		settled = true;
 		io.disconnect();
 		clearTimeout(fallback);
+		fallback = undefined;
+		if (frame) {
+			cancelFrame(frame);
+			frame = 0;
+		}
 		if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-			window.removeEventListener('scroll', onViewportChange);
-			window.removeEventListener('resize', onViewportChange);
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onResize);
 		}
 	}
 
 	if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-		window.addEventListener('scroll', onViewportChange, { passive: true });
-		window.addEventListener('resize', onViewportChange, { passive: true });
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onResize, { passive: true });
 	}
 
 	armFallback();
@@ -132,6 +160,28 @@ export function shouldFadeRoute(previous: string | null, next: string): boolean 
 
 function isStudioPath(path: string): boolean {
 	return path.startsWith('/app') || path.startsWith('/setup');
+}
+
+function scheduleFrame(cb: (time: number) => void): number {
+	if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+		return window.requestAnimationFrame(cb);
+	}
+	if (typeof requestAnimationFrame === 'function') {
+		return requestAnimationFrame(cb);
+	}
+	return setTimeout(() => cb(0), 0) as unknown as number;
+}
+
+function cancelFrame(id: number) {
+	if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+		window.cancelAnimationFrame(id);
+		return;
+	}
+	if (typeof cancelAnimationFrame === 'function') {
+		cancelAnimationFrame(id);
+		return;
+	}
+	clearTimeout(id);
 }
 
 function clampUnit(t: number): number {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	DEFAULT_EFFECTS_MS,
 	FAST_EFFECTS_MS,
+	REVEAL_FALLBACK_MAX_ARMS,
 	REVEAL_FALLBACK_MS,
 	dialogFade,
 	isNearViewport,
@@ -12,6 +13,33 @@ import {
 	standardDefaultEffects,
 	standardFastEffects
 } from './motion';
+
+function stubWindow(
+	extra: Record<string, unknown> = {}
+): Record<string, Array<(...args: never[]) => void>> {
+	const listeners: Record<string, Array<(...args: never[]) => void>> = {
+		scroll: [],
+		resize: []
+	};
+	vi.stubGlobal('window', {
+		matchMedia: () => ({ matches: false }),
+		innerWidth: 1280,
+		innerHeight: 720,
+		addEventListener: (type: string, cb: (...args: never[]) => void) => {
+			listeners[type]?.push(cb);
+		},
+		removeEventListener: (type: string, cb: (...args: never[]) => void) => {
+			listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
+		},
+		requestAnimationFrame: (cb: FrameRequestCallback) => {
+			cb(0);
+			return 1;
+		},
+		cancelAnimationFrame: vi.fn(),
+		...extra
+	});
+	return listeners;
+}
 
 const root = resolve(import.meta.dirname, '../../..');
 
@@ -140,20 +168,39 @@ describe('section reveal', () => {
 		vi.useRealTimers();
 	});
 
+	it('reveals when the section becomes near via the timer only, without a scroll', () => {
+		vi.useFakeTimers();
+		const listeners = stubWindow();
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+			}
+		);
+		let rect = { top: 4000, left: 0, bottom: 4200, right: 400 };
+		const node = {
+			dataset: {},
+			getBoundingClientRect: () => rect
+		} as HTMLElement;
+		const handle = revealWhenVisible(node);
+		expect(node.dataset.reveal).toBeUndefined();
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
+		expect(node.dataset.reveal).toBeUndefined();
+		expect(listeners.scroll).toHaveLength(1);
+
+		rect = { top: 80, left: 0, bottom: 280, right: 400 };
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
+		expect(node.dataset.reveal).toBe('in');
+		expect(listeners.scroll).toEqual([]);
+		handle.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		vi.useRealTimers();
+	});
+
 	it('does not stay pending once it gets near the viewport', () => {
 		vi.useFakeTimers();
-		const listeners: Record<string, Array<() => void>> = { scroll: [], resize: [] };
-		vi.stubGlobal('window', {
-			matchMedia: () => ({ matches: false }),
-			innerWidth: 1280,
-			innerHeight: 720,
-			addEventListener: (type: string, cb: () => void) => {
-				listeners[type]?.push(cb);
-			},
-			removeEventListener: (type: string, cb: () => void) => {
-				listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
-			}
-		});
+		const listeners = stubWindow();
 		const observers: Array<{ cb: IntersectionObserverCallback; disconnect: () => void }> = [];
 		vi.stubGlobal(
 			'IntersectionObserver',
@@ -190,20 +237,62 @@ describe('section reveal', () => {
 		vi.useRealTimers();
 	});
 
+	it('clears fallback timers on destroy', () => {
+		vi.useFakeTimers();
+		stubWindow();
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+			}
+		);
+		const far = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+		} as HTMLElement;
+		const pending = revealWhenVisible(far);
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		pending.destroy();
+		expect(vi.getTimerCount()).toBe(0);
+		vi.useRealTimers();
+	});
+
+	it('stops re-arming the fallback after the first scroll and after a cap', () => {
+		vi.useFakeTimers();
+		const listeners = stubWindow();
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+			}
+		);
+		const far = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+		} as HTMLElement;
+		const handle = revealWhenVisible(far);
+		expect(vi.getTimerCount()).toBe(1);
+		for (const fn of listeners.scroll) fn();
+		expect(vi.getTimerCount()).toBe(0);
+		expect(far.dataset.reveal).toBeUndefined();
+		handle.destroy();
+
+		const capped = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+		} as HTMLElement;
+		revealWhenVisible(capped);
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS * REVEAL_FALLBACK_MAX_ARMS);
+		expect(capped.dataset.reveal).toBeUndefined();
+		expect(vi.getTimerCount()).toBe(0);
+		vi.useRealTimers();
+	});
+
 	it('removes viewport listeners on settle and destroy', () => {
 		vi.useFakeTimers();
-		const listeners: Record<string, Array<() => void>> = { scroll: [], resize: [] };
-		vi.stubGlobal('window', {
-			matchMedia: () => ({ matches: false }),
-			innerWidth: 1280,
-			innerHeight: 720,
-			addEventListener: (type: string, cb: () => void) => {
-				listeners[type]?.push(cb);
-			},
-			removeEventListener: (type: string, cb: () => void) => {
-				listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
-			}
-		});
+		const listeners = stubWindow();
 		vi.stubGlobal(
 			'IntersectionObserver',
 			class {
@@ -221,6 +310,7 @@ describe('section reveal', () => {
 		pending.destroy();
 		expect(listeners.scroll).toEqual([]);
 		expect(listeners.resize).toEqual([]);
+		expect(vi.getTimerCount()).toBe(0);
 
 		const near = {
 			dataset: {},
@@ -304,6 +394,9 @@ describe('motion on the screens', () => {
 		expect(css).not.toContain('cubic-bezier(0.34, 0.8, 0.34, 1)');
 		expect(css).not.toContain('cubic-bezier(0.31, 0.94, 0.34, 1)');
 		expect(css).toContain('transition-duration: 0s;');
+		expect(css).toContain("html[data-nav-dir='forward']::view-transition-new(root)");
+		expect(css).toContain(".wizard-pane[data-axis='forward']");
+		expect(css).toContain("main[tabindex='-1']:focus");
 	});
 
 	it('fades the landing hero and reveals #how when motion is allowed', () => {
@@ -316,7 +409,8 @@ describe('motion on the screens', () => {
 		expect(how).not.toContain('motion-fade');
 		expect(how).not.toContain('animation-delay');
 		expect(read('src/lib/components/brand/BrandMark.svelte')).not.toContain('motion-mark');
-		expect(layout).toContain('class:route-fade={fadeRoute}');
+		expect(layout).toContain('onNavigate((navigation) => applyNavTransition(navigation))');
+		expect(layout).not.toContain('class:route-fade');
 		expect(layout).toContain('<BrandLockup size="sm" />');
 	});
 

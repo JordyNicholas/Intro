@@ -56,7 +56,9 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
 		<div class="space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t.heading}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl" data-notice-focus>
+				{t.heading}
+			</h1>
 		</div>
 		<section class="space-y-4 border-t border-rule/70 pt-8" aria-busy="true">
 			<h2 class="font-display text-xl font-semibold">{t.recent}</h2>
@@ -71,7 +73,9 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
 		<div class="space-y-3">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t.heading}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl" data-notice-focus>
+				{t.heading}
+			</h1>
 			<p class="max-w-xl text-ink-muted leading-relaxed">
 				{t.connection(connectionLabel(connection, studioLang.current), profileLabel)}
 			</p>

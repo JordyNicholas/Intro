@@ -16,6 +16,9 @@ Motion and state-layer tokens are also **static** in `src/app.css`:
 `long1`–`long4`, and state-layer opacities hover `0.08`, focus/pressed `0.10`,
 dragged `0.16`. Components use these custom properties (no leftover 150/200ms
 beziers). `prefers-reduced-motion` still zeros animation/transition duration.
+Route and wizard shared-axis X animations use `medium2` + emphasized
+accelerate/decelerate. Non-interactive stepper / `.wizard-steps__item` have no
+state layer.
 
 Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · ADR
 [003](../decisions/003-material-3-padrao.md) (S6: uma linha `color-mix` no

@@ -379,7 +379,9 @@
 	{#if showExistingGate && existing}
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{s.settings}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">{s.already}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
+				{s.already}
+			</h1>
 			<p class="text-ink-muted leading-relaxed">{s.alreadyLead}</p>
 		</div>
 		<div class="status-note" data-tone="ok" role="status">
@@ -396,7 +398,9 @@
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 				{s.setupEyebrow} · {stepLabel}
 			</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink">{s.connect}</h1>
+			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
+				{s.connect}
+			</h1>
 			<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
 			{#if missingKey && existing}
 				<div class="status-note" data-tone="fail" role="status">

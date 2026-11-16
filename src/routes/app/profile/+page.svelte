@@ -312,7 +312,7 @@
 <div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
-		<h1 class="font-display text-3xl font-semibold tracking-tight">
+		<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
 			{profile?.identity.fullName?.trim() || (profile ? copy.home.unnamed : copy.home.noProfile)}
 		</h1>
 		<p class="max-w-3xl text-ink-muted leading-relaxed">
