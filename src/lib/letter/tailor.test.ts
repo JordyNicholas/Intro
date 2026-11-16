@@ -204,6 +204,46 @@ describe('tailorLetter', () => {
 		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
 	});
 
+	it('removes a JobSpec-only C sentence when C is not in the profile', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'TypeScript'],
+			excerpt: 'Requirements include C and TypeScript.'
+		};
+		const draft = draftLetter({ jobSpec: spec });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const usedC = 'I used C.';
+		const result = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, `${sentence} ${usedC}`, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs.join('\n')).not.toMatch(/\bC\b/);
+		expect(result.html).not.toMatch(/\bC\b/);
+		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('keeps C in the letter when C is in mustHave and in skills', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'TypeScript'],
+			excerpt: 'Requirements include C and TypeScript.'
+		};
+		const withC = { ...profile, skills: [...profile.skills, 'C'] };
+		const draft = draftLetter({ profile: withC, jobSpec: spec });
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const result = await tailorLetter(
+			letterInput({ profile: withC, jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, sentence, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs).toContain(sentence);
+		expect(result.status.warnings.filter((w) => w.kind === 'unsupported_claim')).toEqual([]);
+	});
+
 	it('does not remove C from a grounded letter when C is in skills', async () => {
 		const withC = { ...profile, skills: [...profile.skills, 'C'] };
 		const draft = draftLetter({ profile: withC });

@@ -1006,4 +1006,44 @@ describe('neutralizeDeliveredSections', () => {
 		expect(sections[0]?.content).not.toMatch(/kubernetes/i);
 		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
 	});
+
+	it('strips an unsupported metric from a long line and keeps the grounded rest', () => {
+		const grounded = 'At Acme Cloud I implemented partner integrations';
+		const leak = 'increased conversion by 47% across the billing API';
+		const line = `${grounded} and ${leak}.`;
+		expect(line.length).toBeGreaterThan(80);
+		const { sections, warnings } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: `- ${line}`,
+					claims: []
+				}
+			],
+			profile
+		});
+		expect(sections[0]?.content).toContain(grounded);
+		expect(sections[0]?.content).not.toMatch(/47%/);
+		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
+	});
+
+	it('keeps a long fully grounded line intact', () => {
+		const clause = 'At Acme Cloud I implemented partner integrations';
+		const line = `${clause}. ${clause}.`;
+		expect(line.length).toBeGreaterThan(80);
+		const { sections, warnings } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: `- ${line}`,
+					claims: []
+				}
+			],
+			profile
+		});
+		expect(sections[0]?.content).toContain(line);
+		expect(warnings.filter((warning) => warning.kind === 'unsupported_claim')).toEqual([]);
+	});
 });

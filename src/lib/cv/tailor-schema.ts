@@ -531,24 +531,61 @@ export function splitContentUnits(content: string): { units: string[]; joiner: s
 	return { units: [content], joiner: '' };
 }
 
+function stripListPrefix(unit: string): { prefix: string; body: string } {
+	const match = unit.match(/^([ \t]*[-*•]\s+)/);
+	if (!match) return { prefix: '', body: unit };
+	return { prefix: match[1]!, body: unit.slice(match[1]!.length) };
+}
+
+/** Sentence, then semicolon, then coordinating clauses — keep grounded rest of a long line. */
+function splitDeliveredClauses(body: string): string[] {
+	const trimmed = body.trim();
+	if (!trimmed) return [];
+	const sentences = trimmed.split(/(?<=[.!?])\s+/);
+	if (sentences.length > 1) return sentences.filter((part) => part.trim());
+	const semi = trimmed.split(/(?<=;)\s+/);
+	if (semi.length > 1) return semi.filter((part) => part.trim());
+	const clauses = trimmed.split(/\s+(?:and|e|but|mas)\s+/i);
+	if (clauses.length > 1) return clauses.filter((part) => part.trim());
+	return [trimmed];
+}
+
+function licensedDigitTokens(history: HistoryEntry[]): Set<string> {
+	const out = new Set<string>();
+	for (const entry of history) {
+		for (const token of historyTokens(entry.text)) {
+			if (/\d/.test(token)) out.add(token);
+		}
+	}
+	return out;
+}
+
+function clauseHasUngroundedDigits(text: string, licensed: Set<string>): boolean {
+	return historyTokens(text).some((token) => /\d/.test(token) && !licensed.has(token));
+}
+
+function clauseMatchesUnsupportedClaim(text: string, unsupported: TailorClaim[]): boolean {
+	const folded = foldLower(text);
+	if (!folded) return false;
+	return unsupported.some((claim) => foldLower(claim.text) === folded);
+}
+
 function unitIsUnsafe(
 	unit: string,
 	terms: string[],
 	history: HistoryEntry[],
 	unsupported: TailorClaim[],
-	dropUnsupportedShortLines: boolean
+	licensedDigits: Set<string>,
+	dropUnsupportedClaims: boolean
 ): boolean {
 	const trimmed = unit.trim();
 	if (!trimmed) return false;
 	if (terms.some((term) => contentHasTerm(trimmed, term) && !historySupports(term, history))) {
 		return true;
 	}
-	// Short skill/list lines that are themselves an unsupported claim.
-	// Letter prose is longer than a skill line; dropping it emptied grounded letters.
-	if (!dropUnsupportedShortLines) return false;
-	return unsupported.some(
-		(claim) => foldLower(trimmed) === foldLower(claim.text) && trimmed.length <= 80
-	);
+	if (!dropUnsupportedClaims) return false;
+	if (clauseMatchesUnsupportedClaim(trimmed, unsupported)) return true;
+	return clauseHasUngroundedDigits(trimmed, licensedDigits);
 }
 
 function claimsFromUnsafeUnit(
@@ -558,9 +595,11 @@ function claimsFromUnsafeUnit(
 	unsupported: TailorClaim[]
 ): TailorClaim[] {
 	const trimmed = unit.trim();
+	const folded = foldLower(trimmed);
 	const out: TailorClaim[] = [];
 	for (const claim of unsupported) {
-		if (foldLower(trimmed).includes(foldLower(claim.text))) {
+		const claimFolded = foldLower(claim.text);
+		if (folded.includes(claimFolded) || claimFolded.includes(folded)) {
 			out.push({ ...claim, supported: false, span: null });
 		}
 	}
@@ -596,14 +635,15 @@ export function neutralizeDeliveredSections(input: {
 	draftById?: Map<string, string>;
 	/** Vacancy title/company/location — letters must name these. */
 	allowTerms?: readonly string[];
-	/** Drop short list lines that equal an unsupported claim. Off for letter prose. */
+	/** Drop unsupported claims from delivered CV lines. Off for letter prose. */
 	dropUnsupportedShortLines?: boolean;
 }): { sections: TailorSection[]; warnings: GenerationWarning[]; revertedIds: Set<string> } {
 	const audited = auditTailorSections(input);
 	const history = candidateHistory(input.profile);
 	const allowed = new Set((input.allowTerms ?? []).map((term) => foldLower(term)));
 	const terms = jdTerms(input.jobSpec).filter((term) => !allowed.has(foldLower(term)));
-	const dropUnsupportedShortLines = input.dropUnsupportedShortLines !== false;
+	const dropUnsupportedClaims = input.dropUnsupportedShortLines !== false;
+	const licensedDigits = licensedDigitTokens(history);
 	const revertedIds = new Set<string>();
 	const strippedBySection = new Map<string, TailorClaim[]>();
 
@@ -613,11 +653,27 @@ export function neutralizeDeliveredSections(input: {
 		const kept: string[] = [];
 		const stripped: TailorClaim[] = [];
 		for (const unit of units) {
-			if (unitIsUnsafe(unit, terms, history, unsupported, dropUnsupportedShortLines)) {
-				stripped.push(...claimsFromUnsafeUnit(unit, terms, history, unsupported));
+			const { prefix, body } = stripListPrefix(unit);
+			if (!unitIsUnsafe(body, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)) {
+				kept.push(unit);
 				continue;
 			}
-			kept.push(unit);
+			const clauses = splitDeliveredClauses(body);
+			const keptClauses: string[] = [];
+			for (const clause of clauses) {
+				if (
+					unitIsUnsafe(clause, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)
+				) {
+					stripped.push(...claimsFromUnsafeUnit(clause, terms, history, unsupported));
+					continue;
+				}
+				keptClauses.push(clause);
+			}
+			if (!keptClauses.length) {
+				stripped.push(...claimsFromUnsafeUnit(body, terms, history, unsupported));
+				continue;
+			}
+			kept.push(`${prefix}${keptClauses.join(' ')}`);
 		}
 		let content = kept
 			.join(joiner)

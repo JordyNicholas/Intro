@@ -144,6 +144,15 @@ describe('skillVocabFromJobSpec', () => {
 		expect(blob).toMatch(/java|kafka|sql/);
 	});
 
+	it('keeps single-char mustHave skills C and R', () => {
+		const vocab = skillVocabFromJobSpec({
+			keywords: [],
+			mustHave: ['C', 'R', 'TypeScript'],
+			excerpt: 'Requirements include C, R, and TypeScript.'
+		});
+		expect(vocab).toEqual(expect.arrayContaining(['C', 'R', 'TypeScript']));
+	});
+
 	it('keeps a mustHave skill even when the vacancy title contains it', () => {
 		const kubeJob: JobTarget = { ...springJob, jobTitle: 'Kubernetes Engineer' };
 		const vocab = skillVocabFromJobSpec(buildJobSpec(kubeJob), [
@@ -657,5 +666,27 @@ describe('stripUnsupportedJobSpecSentences', () => {
 		);
 		expect(result.paragraphs).toEqual([sentence]);
 		expect(result.dropped).toEqual([]);
+	});
+
+	it('drops JobSpec-only C and keeps C when the profile has it', () => {
+		const sentence = 'At Acme Cloud I implemented partner integrations in C for operators.';
+		const usedC = 'I used C.';
+		const vocabWithC = ['C', 'TypeScript'];
+		const dropped = stripUnsupportedJobSpecSentences(
+			[`${sentence} ${usedC}`],
+			profileClaims,
+			vocabWithC,
+			vacancy
+		);
+		expect(dropped.paragraphs.join('\n')).not.toMatch(/\bC\b/);
+		expect(dropped.dropped.some((unit) => /\bC\b/.test(unit))).toBe(true);
+		const kept = stripUnsupportedJobSpecSentences(
+			[sentence],
+			[...profileClaims, 'C'],
+			vocabWithC,
+			vacancy
+		);
+		expect(kept.paragraphs).toEqual([sentence]);
+		expect(kept.dropped).toEqual([]);
 	});
 });
