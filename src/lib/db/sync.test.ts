@@ -147,6 +147,36 @@ describe('upsertSyncedState / loadSyncedState', () => {
 		expect(afterApps.connectionPublic).toEqual(before.connectionPublic);
 	});
 
+	it('round-trips a fit-only application without dropping fit or inventing letter', async () => {
+		const deviceId = nextDeviceId();
+		const applications = [
+			createApplication({
+				job: emptyJobTarget({
+					companyName: 'Acme Cloud',
+					jobTitle: 'Platform Engineer',
+					rawText: 'Acme Cloud is hiring a Platform Engineer.'
+				}),
+				outputs: [],
+				fit: true
+			})
+		];
+		applications[0]!.fit = {
+			enabled: true,
+			completedAt: '2026-11-16T12:00:00.000Z'
+		};
+		const saved = await upsertSyncedState({ deviceId, applications });
+		expect(saved).toEqual({ ok: true });
+
+		const loaded = await mustLoad(deviceId);
+		expect(loaded.applications).toHaveLength(1);
+		expect(loaded.applications?.[0]?.outputs).toEqual([]);
+		expect(loaded.applications?.[0]?.fit).toEqual({
+			enabled: true,
+			completedAt: '2026-11-16T12:00:00.000Z'
+		});
+		expect(JSON.stringify(loaded.applications)).not.toContain('mapResult');
+	});
+
 	it('clears a stored blob when the payload sends null', async () => {
 		const deviceId = nextDeviceId();
 		const profile = emptyProfile({ identity: { fullName: 'Ada Lovelace' } });

@@ -66,6 +66,13 @@ describe('application desk JobSpec save', () => {
 		expect(current?.jobSpec).toEqual(specB);
 	});
 
+	it('does not assume outputs is non-empty in the subtitle', () => {
+		expect(desk).toContain('joinApplicationMeta([');
+		expect(desk).toContain(
+			"app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · '),"
+		);
+	});
+
 	it('reads user-visible desk labels from the EN/PT studio dictionaries', () => {
 		const en = studioCopy('en').desk;
 		const pt = studioCopy('pt').desk;

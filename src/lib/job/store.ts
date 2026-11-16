@@ -1,8 +1,7 @@
 import { browser } from '$app/environment';
-import * as v from 'valibot';
 import {
 	APPLICATIONS_STORAGE_KEY,
-	ApplicationSchema,
+	parseApplicationRecords,
 	type Application
 } from '$lib/domain/application';
 import { mirrorSync } from '$lib/db/mirror-client';
@@ -12,17 +11,7 @@ function readAll(): Application[] {
 	try {
 		const raw = localStorage.getItem(APPLICATIONS_STORAGE_KEY);
 		if (!raw) return [];
-		const parsed = JSON.parse(raw) as unknown;
-		if (!Array.isArray(parsed)) return [];
-		return parsed
-			.map((item) => {
-				try {
-					return v.parse(ApplicationSchema, item);
-				} catch {
-					return null;
-				}
-			})
-			.filter((x): x is Application => x !== null);
+		return parseApplicationRecords(JSON.parse(raw) as unknown);
 	} catch {
 		return [];
 	}
