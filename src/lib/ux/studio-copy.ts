@@ -56,12 +56,15 @@ const en = {
 			external_blocked: 'CLI needs the desktop shell.',
 			timeout: 'The connection test timed out.',
 			invalid_json: 'The model replied, but not with the ping JSON.',
-			schema_invalid: 'The model reply did not match the expected shape.',
+			schema_invalid: 'The response was not strict JSON.',
 			rate_limited: 'The provider rate-limited this request.',
 			unsupported: 'This provider is not available here.',
-			workspace_trust: 'Cursor needs this workspace to be trusted.',
+			workspace_trust: 'Cursor CLI needs workspace trust.',
 			unknown: 'The connection test did not succeed.'
 		},
+		expectedLabel: 'Expected:',
+		expectedPing: '{"ok":true}',
+		receivedLabel: 'Received:',
 		steps: {
 			unauthorized: [
 				'Paste the API key again.',
@@ -105,8 +108,8 @@ const en = {
 			],
 			unsupported: ['Pick another provider kind.', 'Check that this CLI is installed.', 'Retest.'],
 			workspace_trust: [
-				'In Cursor, trust this workspace when asked.',
-				'Restart the CLI session if it is still blocked.',
+				'Update the CLI (it supports --trust).',
+				'Or run it once in a terminal and accept the trust prompt.',
 				'Retest.'
 			],
 			unknown: ['Check the connection settings.', 'Open details for the raw error.', 'Retest.']
@@ -569,12 +572,15 @@ const pt: typeof en = {
 			external_blocked: 'O CLI precisa do aplicativo desktop.',
 			timeout: 'O teste de conexão esgotou o tempo.',
 			invalid_json: 'O modelo respondeu, mas não com o JSON do ping.',
-			schema_invalid: 'A resposta do modelo não bateu com o formato esperado.',
+			schema_invalid: 'A resposta não era JSON estrito.',
 			rate_limited: 'O provedor limitou esta requisição.',
 			unsupported: 'Este provedor não está disponível aqui.',
-			workspace_trust: 'O Cursor precisa que este workspace seja confiável.',
+			workspace_trust: 'O Cursor CLI pede confiança na pasta.',
 			unknown: 'O teste de conexão não teve êxito.'
 		},
+		expectedLabel: 'Esperado:',
+		expectedPing: '{"ok":true}',
+		receivedLabel: 'Recebido:',
 		steps: {
 			unauthorized: [
 				'Cole a chave de API de novo.',
@@ -622,8 +628,8 @@ const pt: typeof en = {
 				'Teste de novo.'
 			],
 			workspace_trust: [
-				'No Cursor, confie neste workspace quando for pedido.',
-				'Reinicie a sessão do CLI se ainda estiver bloqueada.',
+				'Atualize o CLI (ele aceita --trust).',
+				'Ou rode-o no terminal e aceite o aviso de confiança.',
 				'Teste de novo.'
 			],
 			unknown: [

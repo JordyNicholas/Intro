@@ -48,18 +48,22 @@ describe('error surface mapper', () => {
 	});
 
 	it('maps Cursor CLI Workspace Trust from a dedicated code or the message text', () => {
+		expect(resolveErrorSurfaceCode('cli_workspace_trust')).toBe('workspace_trust');
 		expect(resolveErrorSurfaceCode('workspace_trust')).toBe('workspace_trust');
 		expect(resolveErrorSurfaceCode('workspace_trust_required')).toBe('workspace_trust');
 		expect(resolveErrorSurfaceCode('workspace-trust-required')).toBe('workspace_trust');
 		expect(resolveErrorSurfaceCode('unreachable', 'Workspace Trust Required')).toBe(
 			'workspace_trust'
 		);
+		expect(
+			resolveErrorSurfaceCode('unreachable', 'Do you trust the contents of this directory?')
+		).toBe('workspace_trust');
 		const fromCode = connectionErrorSurface(
-			{ code: 'workspace_trust_required', message: 'agent: Workspace Trust Required' },
+			{ code: 'cli_workspace_trust', message: 'Cursor CLI needs workspace trust.' },
 			'en'
 		);
-		expect(fromCode.summary).toBe('Cursor needs this workspace to be trusted.');
-		expect(fromCode.steps[0]).toContain('trust this workspace');
+		expect(fromCode.summary).toBe('Cursor CLI needs workspace trust.');
+		expect(fromCode.steps[0]).toContain('--trust');
 		const fromMessage = connectionErrorSurface(
 			{
 				code: 'unreachable',
@@ -68,7 +72,37 @@ describe('error surface mapper', () => {
 			'pt'
 		);
 		expect(fromMessage.code).toBe('workspace_trust');
-		expect(fromMessage.summary).toBe('O Cursor precisa que este workspace seja confiável.');
+		expect(fromMessage.summary).toBe('O Cursor CLI pede confiança na pasta.');
+		expect(fromMessage.steps[0]).toContain('--trust');
+	});
+
+	it('explains schema_invalid as not strict JSON and shows expected ping next to received', () => {
+		const received = 'sure, here is some prose\nnot json';
+		const en = connectionErrorSurface(
+			{
+				code: 'schema_invalid',
+				message: 'Model response was not valid JSON.',
+				detail: received
+			},
+			'en'
+		);
+		expect(en.summary).toBe('The response was not strict JSON.');
+		expect(en.details).toContain('Expected: {"ok":true}');
+		expect(en.details).toContain('Received:');
+		expect(en.details).toContain(received);
+		expect(en.details).toContain('Code: schema_invalid');
+
+		const pt = connectionErrorSurface(
+			{
+				code: 'schema_invalid',
+				message: 'Model response was not valid JSON.',
+				detail: '{"ok":false}'
+			},
+			'pt'
+		);
+		expect(pt.summary).toBe('A resposta não era JSON estrito.');
+		expect(pt.details).toContain('Esperado: {"ok":true}');
+		expect(pt.details).toContain('Recebido: {"ok":false}');
 	});
 
 	it('falls back to unknown for a new Eng code without a Workspace Trust phrase', () => {

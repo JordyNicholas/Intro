@@ -107,11 +107,34 @@ describe('M3 ErrorCard', () => {
 			message: 'Workspace Trust Required',
 			onRetry: () => undefined
 		});
+		await expect.element(screen.getByText('Cursor CLI needs workspace trust.')).toBeVisible();
+		await expect.element(screen.getByText('Update the CLI (it supports --trust).')).toBeVisible();
+	});
+
+	it('maps cli_workspace_trust to the CLI trust hint', async () => {
+		screen = await render(ErrorCardHost, {
+			code: 'cli_workspace_trust',
+			message: 'Cursor CLI needs workspace trust.',
+			onRetry: () => undefined
+		});
+		const summary = screen.container.querySelector('.error-card__summary');
+		expect(summary?.textContent).toBe('Cursor CLI needs workspace trust.');
 		await expect
-			.element(screen.getByText('Cursor needs this workspace to be trusted.'))
+			.element(screen.getByText('Or run it once in a terminal and accept the trust prompt.'))
 			.toBeVisible();
-		await expect
-			.element(screen.getByText('In Cursor, trust this workspace when asked.'))
-			.toBeVisible();
+	});
+
+	it('shows schema_invalid as not strict JSON with expected ping next to received', async () => {
+		screen = await render(ErrorCardHost, {
+			code: 'schema_invalid',
+			message: 'Model response was not valid JSON.',
+			detail: 'sure, here is some prose',
+			onRetry: () => undefined
+		});
+		await expect.element(screen.getByText('The response was not strict JSON.')).toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+		const pre = screen.container.querySelector('.error-card__pre');
+		expect(pre?.textContent).toContain('Expected: {"ok":true}');
+		expect(pre?.textContent).toContain('Received: sure, here is some prose');
 	});
 });
