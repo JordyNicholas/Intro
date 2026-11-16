@@ -30,7 +30,6 @@ describe('shared control shortcuts', () => {
 		'btn-primary',
 		'btn-secondary',
 		'btn-outline',
-		'btn-tonal',
 		'chip-btn',
 		'chip-btn-active'
 	] as const;
@@ -54,6 +53,7 @@ describe('shared control shortcuts', () => {
 		expect(css).toContain('border-color:var(--accent)');
 		expect(unoSource).not.toContain('border-rule');
 		expect(unoSource).not.toContain('border-b-ink');
+		expect(unoSource).not.toContain("'btn-tonal':");
 		expect(unoSource).toContain('rounded-full');
 		expect(css).toContain('border-radius:var(--md-sys-shape-corner-full)');
 		expect(css).toContain('border-radius:var(--md-sys-shape-corner-extra-small)');

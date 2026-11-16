@@ -250,7 +250,12 @@
 			void goto(resolve('/app/applications/new'));
 			return;
 		}
-		showNotice({ tone: 'ok', label: copy.updated, message: t.profileSaved });
+		showNotice({
+			tone: 'ok',
+			label: copy.updated,
+			message: t.profileSaved,
+			localize: (c) => ({ label: c.updated, message: c.profile.profileSaved })
+		});
 	}
 
 	function resetProfile() {
@@ -258,7 +263,12 @@
 		clearProfile();
 		profile = null;
 		fileName = null;
-		showNotice({ tone: 'ok', label: copy.updated, message: t.profileCleared });
+		showNotice({
+			tone: 'ok',
+			label: copy.updated,
+			message: t.profileCleared,
+			localize: (c) => ({ label: c.updated, message: c.profile.profileCleared })
+		});
 		error = null;
 		errorOn = null;
 		panel = 'import';
@@ -270,7 +280,12 @@
 		profile = { ...sample, id: cryptoRandomId(), updatedAt: new Date().toISOString() };
 		saveProfile(profile);
 		panel = 'review';
-		showNotice({ tone: 'ok', label: copy.updated, message: t.sampleLoaded });
+		showNotice({
+			tone: 'ok',
+			label: copy.updated,
+			message: t.sampleLoaded,
+			localize: (c) => ({ label: c.updated, message: c.profile.sampleLoaded })
+		});
 		error = null;
 		errorOn = null;
 		fileName = null;

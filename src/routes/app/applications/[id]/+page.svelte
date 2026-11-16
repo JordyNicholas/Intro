@@ -38,6 +38,7 @@
 	import { deskCopy, deskFailure } from '$lib/ux/desk-copy';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
+	import { sourceTypeLabel } from '$lib/ux/source-type';
 	import { applicationWithJobHints } from '$lib/job/job-url';
 	import BusyBar from '$lib/components/BusyBar.svelte';
 	import { runningView, viewFromOutcome, type GenerationViewModel } from '$lib/ui/generation-view';
@@ -843,8 +844,11 @@
 															>
 																{fact.claim}
 															</p>
-															<p class="text-xs uppercase tracking-[0.08em] text-ink-muted">
-																{fact.sourceType.replace(/_/g, ' ')}
+															<p
+																class="text-xs uppercase tracking-[0.08em] text-ink-muted"
+																data-fact-source={fact.sourceType}
+															>
+																{sourceTypeLabel(fact.sourceType, studioLang.current)}
 																{#if fact.via}
 																	· {fact.via === 'llm' ? d.aiProposed : d.extracted}
 																{/if}

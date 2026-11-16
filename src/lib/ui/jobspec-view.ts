@@ -6,6 +6,7 @@
  */
 
 import type { Application, ApplicationJobSpec } from '$lib/domain/application';
+import { createPausableTimer, type PausableTimer } from '$lib/ux/pausable-timer';
 import {
 	JOBSPEC_EXCERPT_CHARS,
 	JOBSPEC_KEYWORD_CHARS,
@@ -210,11 +211,10 @@ export function saveJobSpecForId(
 	return current;
 }
 
-/** Start the auto-hide timer; returned function cancels it. */
+/** Start the auto-hide timer; pause while the notice is focused or hovered. */
 export function startUpdatedNoticeTimer(
 	hide: () => void,
 	ms = JOBSPEC_UPDATED_NOTICE_MS
-): () => void {
-	const timer = setTimeout(hide, ms);
-	return () => clearTimeout(timer);
+): PausableTimer {
+	return createPausableTimer(hide, ms);
 }

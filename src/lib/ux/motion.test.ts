@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	DEFAULT_EFFECTS_MS,
 	FAST_EFFECTS_MS,
+	REVEAL_FALLBACK_MS,
 	dialogFade,
 	revealWhenVisible,
 	shouldFadeRoute,
@@ -48,6 +49,7 @@ describe('effects curves', () => {
 describe('section reveal', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.useRealTimers();
 	});
 
 	it('marks in immediately when reduced motion is on', () => {
@@ -90,6 +92,75 @@ describe('section reveal', () => {
 		expect(node.dataset.reveal).toBe('in');
 		expect(observers[0].disconnect).toHaveBeenCalled();
 		handle.destroy();
+	});
+
+	it('reveals immediately when IntersectionObserver is missing', () => {
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		vi.stubGlobal('IntersectionObserver', undefined);
+		const node = { dataset: {} } as HTMLElement;
+		const handle = revealWhenVisible(node);
+		expect(node.dataset.reveal).toBe('in');
+		handle.destroy();
+	});
+
+	it('reveals after the fallback if the observer never fires', () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		const observers: Array<{ disconnect: () => void }> = [];
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+				constructor() {
+					observers.push({ disconnect: this.disconnect });
+				}
+			}
+		);
+		const node = { dataset: {} } as HTMLElement;
+		const handle = revealWhenVisible(node);
+		expect(observers).toHaveLength(1);
+		expect(node.dataset.reveal).toBeUndefined();
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS - 1);
+		expect(node.dataset.reveal).toBeUndefined();
+		vi.advanceTimersByTime(1);
+		expect(node.dataset.reveal).toBe('in');
+		expect(observers[0].disconnect).toHaveBeenCalled();
+		handle.destroy();
+		vi.useRealTimers();
+	});
+
+	it('does not stay pending when the observer never reports visible', () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		const observers: Array<{ cb: IntersectionObserverCallback; disconnect: () => void }> = [];
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+				constructor(cb: IntersectionObserverCallback) {
+					observers.push({ cb, disconnect: this.disconnect });
+				}
+			}
+		);
+		const node = { dataset: {} } as HTMLElement;
+		const handle = revealWhenVisible(node);
+		observers[0].cb(
+			[{ isIntersecting: false } as IntersectionObserverEntry],
+			{} as IntersectionObserver
+		);
+		expect(node.dataset.reveal).toBe('pending');
+		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
+		expect(node.dataset.reveal).toBe('in');
+		handle.destroy();
+		vi.useRealTimers();
 	});
 });
 

@@ -144,6 +144,8 @@ describe('JobSpecView', () => {
 			.toBeVisible();
 
 		await userEvent.click(dismiss);
+		await expect.poll(() => document.activeElement?.id).toBe('jobspec-heading');
+		expect(document.activeElement).not.toBe(document.body);
 		expect(screen.container.querySelector('[data-jobspec="updated"]')?.textContent?.trim()).toBe(
 			''
 		);

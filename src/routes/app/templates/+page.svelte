@@ -122,7 +122,12 @@
 		saveCustomBlank(blankOrder);
 		refreshTemplates();
 		selectPreferred('blank', true);
-		showNotice({ tone: 'ok', label: copy.updated, message: t.blankSaved });
+		showNotice({
+			tone: 'ok',
+			label: copy.updated,
+			message: t.blankSaved,
+			localize: (c) => ({ label: c.updated, message: c.templates.blankSaved })
+		});
 	}
 
 	function toggleUploadSection(id: CvSectionId) {

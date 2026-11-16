@@ -27,6 +27,9 @@ export function dialogFade(): { duration: number; easing: (t: number) => number 
 	};
 }
 
+/** If IntersectionObserver never fires, still reveal so the section is not stuck at opacity 0. */
+export const REVEAL_FALLBACK_MS = 800;
+
 /** Reveal a landing section when it enters the viewport. No-op under reduced motion. */
 export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 	if (prefersReducedMotion() || typeof IntersectionObserver !== 'function') {
@@ -35,12 +38,13 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 	}
 
 	let first = true;
+	let settled = false;
 	const io = new IntersectionObserver(
 		(entries) => {
 			const visible = entries.some((entry) => entry.isIntersecting);
 			if (visible) {
 				node.dataset.reveal = first ? 'ready' : 'in';
-				io.disconnect();
+				settle();
 			} else {
 				node.dataset.reveal = 'pending';
 			}
@@ -48,10 +52,24 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 		},
 		{ threshold: 0.18, rootMargin: '0px 0px -8% 0px' }
 	);
+
+	function settle() {
+		if (settled) return;
+		settled = true;
+		io.disconnect();
+		clearTimeout(fallback);
+	}
+
+	const fallback = setTimeout(() => {
+		if (settled) return;
+		node.dataset.reveal = 'in';
+		settle();
+	}, REVEAL_FALLBACK_MS);
+
 	io.observe(node);
 	return {
 		destroy() {
-			io.disconnect();
+			settle();
 		}
 	};
 }
