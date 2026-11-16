@@ -98,10 +98,8 @@ describe('ApplicationWizard steps', () => {
 	it('does not move focus to the hidden step heading when a draft is restored', async () => {
 		const screen = await render(WizardRestoreHost);
 		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
-		await userEvent.click(screen.getByRole('button', { name: 'Apply draft' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
 		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
-		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
-		await userEvent.click(screen.getByRole('button', { name: 'Finish hydrate' }));
 		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
 	});
 

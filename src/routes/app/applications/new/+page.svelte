@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import ApplicationWizard from '$lib/components/ApplicationWizard.svelte';
 	import {
 		createApplication,
@@ -150,7 +150,11 @@
 			letterTemplateId = loadPreferredLetterTemplateId();
 			lang = suggestLangFromModels(templateId, letterTemplateId, outputs);
 		}
-		hydrated = true;
+
+		void (async () => {
+			await tick();
+			hydrated = true;
+		})();
 
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (wizardHasProgress(snapshot())) {
