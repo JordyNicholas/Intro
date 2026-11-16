@@ -86,16 +86,23 @@ describe('error surface mapper', () => {
 		expect(en.details).not.toContain('C:\\Users\\jane');
 	});
 
+	it('does not treat workspace_trust as a server error-surface code', () => {
+		expect(ERROR_SURFACE_CODES).not.toContain('workspace_trust');
+		expect(ERROR_SURFACE_CODES).toContain('cli_workspace_trust');
+		expect(resolveErrorSurfaceCode('workspace_trust')).toBe('unknown');
+		expect(read('src/lib/ux/error-surface.ts')).not.toMatch(/^\s*'workspace_trust',/m);
+	});
+
 	it('maps only cli_workspace_trust (and trust phrasing) to the trust hint', () => {
-		expect(resolveErrorSurfaceCode('cli_workspace_trust')).toBe('workspace_trust');
+		expect(resolveErrorSurfaceCode('cli_workspace_trust')).toBe('cli_workspace_trust');
 		expect(resolveErrorSurfaceCode('workspace_trust_required')).toBe('unknown');
 		expect(resolveErrorSurfaceCode('workspace-trust-required')).toBe('unknown');
 		expect(resolveErrorSurfaceCode('unreachable', 'Workspace Trust Required')).toBe(
-			'workspace_trust'
+			'cli_workspace_trust'
 		);
 		expect(
 			resolveErrorSurfaceCode('unreachable', 'Do you trust the contents of this directory?')
-		).toBe('workspace_trust');
+		).toBe('cli_workspace_trust');
 		const fromCode = connectionErrorSurface(
 			{ code: 'cli_workspace_trust', message: 'Cursor CLI needs workspace trust.' },
 			'en'
@@ -109,7 +116,7 @@ describe('error surface mapper', () => {
 			},
 			'pt'
 		);
-		expect(fromMessage.code).toBe('workspace_trust');
+		expect(fromMessage.code).toBe('cli_workspace_trust');
 		expect(fromMessage.summary).toBe('O Cursor CLI pede confiança na pasta.');
 		expect(fromMessage.steps[0]).toContain('--trust');
 	});

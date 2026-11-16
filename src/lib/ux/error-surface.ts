@@ -12,7 +12,7 @@ export const ERROR_SURFACE_CODES = [
 	'schema_invalid',
 	'rate_limited',
 	'unsupported',
-	'workspace_trust',
+	'cli_workspace_trust',
 	'unknown'
 ] as const;
 
@@ -39,13 +39,13 @@ const PING_DETAIL_CODES = new Set<ErrorSurfaceCode>(['schema_invalid', 'invalid_
 
 export function resolveErrorSurfaceCode(code?: string, message?: string): ErrorSurfaceCode {
 	const normalized = (code ?? '').trim().toLowerCase().replace(/-/g, '_');
-	if (normalized === 'cli_workspace_trust') return 'workspace_trust';
 	if (
-		message &&
-		(/workspace trust/i.test(message) ||
-			/do you trust the contents of this directory/i.test(message))
+		normalized === 'cli_workspace_trust' ||
+		(message &&
+			(/workspace trust/i.test(message) ||
+				/do you trust the contents of this directory/i.test(message)))
 	) {
-		return 'workspace_trust';
+		return 'cli_workspace_trust';
 	}
 	if (normalized && KNOWN.has(normalized) && normalized !== 'unknown') {
 		return normalized as ErrorSurfaceCode;

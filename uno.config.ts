@@ -42,8 +42,6 @@ export default defineConfig({
 			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-transparent bg-transparent px-4 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'btn-outline':
 			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-transparent px-4 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
-		'btn-tonal':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-transparent bg-accent-soft px-5 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-on-accent-container transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'chip-btn':
 			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-transparent px-3 text-sm font-sans font-medium text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'chip-btn-active':

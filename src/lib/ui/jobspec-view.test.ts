@@ -209,22 +209,39 @@ describe('jobspec-view adapter', () => {
 	it('auto-hides the updated notice after the timeout', () => {
 		vi.useFakeTimers();
 		const hide = vi.fn();
-		const cancel = startUpdatedNoticeTimer(hide);
+		const timer = startUpdatedNoticeTimer(hide);
 		vi.advanceTimersByTime(JOBSPEC_UPDATED_NOTICE_MS - 1);
 		expect(hide).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1);
 		expect(hide).toHaveBeenCalledTimes(1);
-		cancel();
+		timer.cancel();
 		vi.useRealTimers();
 	});
 
 	it('cancels the updated-notice timer when dismissed early', () => {
 		vi.useFakeTimers();
 		const hide = vi.fn();
-		const cancel = startUpdatedNoticeTimer(hide);
-		cancel();
+		const timer = startUpdatedNoticeTimer(hide);
+		timer.cancel();
 		vi.advanceTimersByTime(JOBSPEC_UPDATED_NOTICE_MS);
 		expect(hide).not.toHaveBeenCalled();
+		vi.useRealTimers();
+	});
+
+	it('pauses the updated-notice timer on pause and resumes the remainder', () => {
+		vi.useFakeTimers();
+		const hide = vi.fn();
+		const timer = startUpdatedNoticeTimer(hide, 1000);
+		vi.advanceTimersByTime(400);
+		timer.pause();
+		vi.advanceTimersByTime(5000);
+		expect(hide).not.toHaveBeenCalled();
+		timer.resume();
+		vi.advanceTimersByTime(599);
+		expect(hide).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(hide).toHaveBeenCalledTimes(1);
+		timer.cancel();
 		vi.useRealTimers();
 	});
 

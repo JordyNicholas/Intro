@@ -52,7 +52,7 @@ describe('M3 shape scale', () => {
 			'border-radius: var(--md-sys-shape-corner-full);'
 		);
 		expect(read('src/lib/components/ui/Button.svelte')).toContain('rounded-full');
-		expect(uno).toContain("'btn-tonal':");
+		expect(uno).not.toContain("'btn-tonal':");
 		expect(uno).not.toContain('Editorial actions');
 	});
 });

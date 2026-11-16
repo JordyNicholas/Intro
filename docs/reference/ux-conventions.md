@@ -13,7 +13,7 @@ Shared product conventions that keep the letter-desk feel consistent across stud
 2. **One composition per viewport** — brand/section title, one support line, primary actions.
 3. **Cards only for interaction** — provider pickers, template choosers. Lists use hairline rules, not boxed grids.
 4. **Studio chrome** — sticky top lockup + connection chip + theme toggle (System / Light / Dark); **desktop (`md+`)** left rail (`StudioNav` vertical); **mobile** horizontal nav under the header (≥44px targets). Connection stays in the header (not duplicated in the rail).
-5. **Controls** — `btn-primary` (filled) / `btn-secondary` (text) / `btn-outline` / `btn-tonal` / `chip-btn` / `field-input` shortcuts. M3 shape scale: buttons and chips full/pill; fields extra-small (4dp); cards/notices medium (12dp). Document surfaces (`.paper-sheet`, `.letter-editor-surface`) stay square.
+5. **Controls** — `btn-primary` (filled) / `btn-secondary` (text) / `btn-outline` / `chip-btn` / `field-input` shortcuts. M3 shape scale: buttons and chips full/pill; fields extra-small (4dp); cards/notices medium (12dp). Document surfaces (`.paper-sheet`, `.letter-editor-surface`) stay square.
 6. **Theme** — tokens on `:root` / `[data-theme="dark"]` in `src/app.css`; preference in `intro-theme-v1`; FOUC script in `src/app.html`. CV/letter paper (`.paper-sheet`) stays light.
 
 ---
@@ -58,7 +58,7 @@ It does **not** change an open application’s `Application.lang`. That remains 
 
 ## Notices
 
-A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms, opacity only, and a confirmation dismisses itself. Caution and failure stay until dismissed.
+A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms, opacity only, and a confirmation dismisses itself. The auto-dismiss timer pauses while the notice is hovered or focused. Copy is resolved from the current studio language so a language toggle re-renders an already-shown notice. Caution and failure stay until dismissed. When the JobSpec “requirements updated” notice goes away, focus moves to the JobSpec heading if it was on the notice — not to `document.body`.
 
 Failures the person must fix stay on the control that failed. “Needs review” stays on the profile fields as a caution note.
 

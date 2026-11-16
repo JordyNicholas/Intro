@@ -27,6 +27,7 @@
 		startUpdatedNoticeTimer,
 		type JobSpecLang
 	} from '$lib/ui/jobspec-view';
+	import type { PausableTimer } from '$lib/ux/pausable-timer';
 
 	type Props = {
 		applicationId: string;
@@ -58,7 +59,7 @@
 	let confirmOpen = $state(false);
 	let lastSilentHash = $state<string | null>(null);
 	let updatedNotice = $state(false);
-	let stopNoticeTimer: (() => void) | null = null;
+	let noticeTimer: PausableTimer | null = null;
 
 	const stale = $derived(isJobSpecStale(draft, job.rawText));
 	const keywordsAtLimit = $derived(draft.keywords.length >= JOBSPEC_KEYWORD_MAX);
@@ -77,7 +78,7 @@
 	}, JOBSPEC_EXCERPT_SAVE_MS);
 
 	onDestroy(() => {
-		stopNoticeTimer?.();
+		noticeTimer?.cancel();
 		saveExcerpt.flush();
 	});
 
@@ -107,15 +108,32 @@
 	}
 
 	function dismissUpdated() {
-		stopNoticeTimer?.();
-		stopNoticeTimer = null;
+		const active = document.activeElement;
+		const wasInNotice =
+			active instanceof HTMLElement && Boolean(active.closest('[data-jobspec-updated]'));
+		noticeTimer?.cancel();
+		noticeTimer = null;
 		updatedNotice = false;
+		if (wasInNotice) {
+			queueMicrotask(() => document.getElementById('jobspec-heading')?.focus());
+		}
 	}
 
 	function showUpdatedNotice() {
 		updatedNotice = true;
-		stopNoticeTimer?.();
-		stopNoticeTimer = startUpdatedNoticeTimer(dismissUpdated, updatedNoticeMs);
+		noticeTimer?.cancel();
+		noticeTimer = startUpdatedNoticeTimer(dismissUpdated, updatedNoticeMs);
+	}
+
+	function pauseNotice() {
+		noticeTimer?.pause();
+	}
+
+	function resumeNotice(event: FocusEvent | MouseEvent) {
+		const root = event.currentTarget;
+		const next = 'relatedTarget' in event ? event.relatedTarget : null;
+		if (root instanceof Node && next instanceof Node && root.contains(next)) return;
+		noticeTimer?.resume();
 	}
 
 	function commitEdited(partial: Partial<ApplicationJobSpec>) {
@@ -222,11 +240,21 @@
 
 <section class="jobspec-view space-y-4" data-jobspec-view aria-labelledby="jobspec-heading">
 	<div class="space-y-1">
-		<h3 id="jobspec-heading" class="font-display text-lg font-semibold text-ink">{copy.title}</h3>
+		<h3 id="jobspec-heading" class="font-display text-lg font-semibold text-ink" tabindex="-1">
+			{copy.title}
+		</h3>
 		<p class="text-sm text-ink-muted">{copy.lead}</p>
 	</div>
 
-	<div class="jobspec-updated">
+	<div
+		class="jobspec-updated"
+		data-jobspec-updated
+		role="status"
+		onmouseenter={pauseNotice}
+		onmouseleave={resumeNotice}
+		onfocusin={pauseNotice}
+		onfocusout={resumeNotice}
+	>
 		<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
 			{updatedNotice ? copy.updated : ''}
 		</p>

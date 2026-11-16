@@ -3,7 +3,9 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import NoticeRegion from './NoticeRegion.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
+import StudioNoticeHost from '$lib/testing/StudioNoticeHost.svelte';
 import { getNotices, resetNotices, showNotice, type NoticeItem } from '$lib/ux/notice';
+import { studioCopy } from '$lib/ux/studio-copy';
 
 const storeFail = {
 	tone: 'fail' as const,
@@ -128,5 +130,24 @@ describe('NoticeRegion', () => {
 		expect(getComputedStyle(notice).backgroundColor).toBe('rgb(255, 218, 214)');
 		expect(getComputedStyle(notice).color).toBe('rgb(147, 0, 10)');
 		await expect.element(screen.getByText(`Could not spawn ${longPath}`)).toBeVisible();
+	});
+
+	it('re-renders an already-shown notice when the studio language toggles', async () => {
+		showNotice({
+			tone: 'ok',
+			label: studioCopy('en').updated,
+			message: studioCopy('en').profile.profileSaved,
+			persist: true,
+			localize: (c) => ({ label: c.updated, message: c.profile.profileSaved })
+		});
+
+		const screen = await render(StudioNoticeHost);
+		await expect.element(screen.getByText('Profile saved.')).toBeVisible();
+		await expect.element(screen.getByText('Updated')).toBeVisible();
+
+		await userEvent.click(screen.getByRole('button', { name: 'PT' }));
+		await expect.element(screen.getByText('Perfil salvo.')).toBeVisible();
+		await expect.element(screen.getByText('Atualizado')).toBeVisible();
+		expect(screen.container.textContent).not.toContain('Profile saved.');
 	});
 });

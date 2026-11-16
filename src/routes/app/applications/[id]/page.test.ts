@@ -85,6 +85,9 @@ describe('application desk JobSpec save', () => {
 		expect(desk).toContain('d.notFound');
 		expect(desk).toContain('d.rewriteLlm');
 		expect(desk).toContain('studioLang.current');
+		expect(desk).toContain('sourceTypeLabel(fact.sourceType, studioLang.current)');
+		expect(desk).toContain('data-fact-source={fact.sourceType}');
+		expect(desk).not.toContain("fact.sourceType.replace(/_/g, ' ')");
 		expect(desk).not.toContain('>Job title<');
 		expect(desk).not.toContain('>Print</button');
 		expect(desk).not.toContain('Refine and download');

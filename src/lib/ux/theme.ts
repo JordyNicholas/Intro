@@ -56,6 +56,37 @@ export function applyResolvedTheme(resolved: ResolvedTheme): void {
 	root.style.colorScheme = resolved;
 }
 
+type BootRoot = {
+	dataset: { theme?: string };
+	style: { colorScheme: string };
+};
+
+type BootMedia = { matches: boolean };
+
+/**
+ * Inline FOUC theme from `app.html`. On storage/private-mode failure still
+ * set `color-scheme: light dark` so native controls are not stuck.
+ */
+export function applyBootTheme(
+	root: BootRoot,
+	opts: {
+		storage?: { getItem(key: string): string | null };
+		matchMedia?: (query: string) => BootMedia;
+	} = {}
+): void {
+	try {
+		const pref = opts.storage?.getItem(THEME_STORAGE_KEY) || 'system';
+		const dark =
+			pref === 'dark' ||
+			(pref !== 'light' && Boolean(opts.matchMedia?.('(prefers-color-scheme: dark)').matches));
+		const theme: ResolvedTheme = dark ? 'dark' : 'light';
+		root.dataset.theme = theme;
+		root.style.colorScheme = theme;
+	} catch {
+		root.style.colorScheme = 'light dark';
+	}
+}
+
 export function preferenceLabel(preference: ThemePreference): string {
 	if (preference === 'system') return 'System';
 	if (preference === 'light') return 'Light';

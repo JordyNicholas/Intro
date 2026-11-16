@@ -59,7 +59,7 @@ const en = {
 			schema_invalid: 'The response was not strict JSON.',
 			rate_limited: 'The provider rate-limited this request.',
 			unsupported: 'This provider is not available here.',
-			workspace_trust: 'Cursor CLI needs workspace trust.',
+			cli_workspace_trust: 'Cursor CLI needs workspace trust.',
 			unknown: 'The connection test did not succeed.'
 		},
 		expectedLabel: 'Expected:',
@@ -107,7 +107,7 @@ const en = {
 				'Try a different model if the limit persists.'
 			],
 			unsupported: ['Pick another provider kind.', 'Check that this CLI is installed.', 'Retest.'],
-			workspace_trust: [
+			cli_workspace_trust: [
 				'Update the CLI (it supports --trust).',
 				'Or run it once in a terminal and accept the trust prompt.',
 				'Retest.'
@@ -575,7 +575,7 @@ const pt: typeof en = {
 			schema_invalid: 'A resposta não era JSON estrito.',
 			rate_limited: 'O provedor limitou esta requisição.',
 			unsupported: 'Este provedor não está disponível aqui.',
-			workspace_trust: 'O Cursor CLI pede confiança na pasta.',
+			cli_workspace_trust: 'O Cursor CLI pede confiança na pasta.',
 			unknown: 'O teste de conexão não teve êxito.'
 		},
 		expectedLabel: 'Esperado:',
@@ -627,7 +627,7 @@ const pt: typeof en = {
 				'Confira se este CLI está instalado.',
 				'Teste de novo.'
 			],
-			workspace_trust: [
+			cli_workspace_trust: [
 				'Atualize o CLI (ele aceita --trust).',
 				'Ou rode-o no terminal e aceite o aviso de confiança.',
 				'Teste de novo.'
