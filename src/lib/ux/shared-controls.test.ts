@@ -62,12 +62,19 @@ describe('shared control shortcuts', () => {
 
 describe('shared control state layer', () => {
 	it('fades one content-color overlay and leaves disabled controls quiet', () => {
-		expect(appCss).toContain('opacity: 0.08;');
-		expect(appCss).toContain('opacity: 0.1;');
+		expect(appCss).toContain('--md-sys-state-hover-state-layer-opacity: 0.08;');
+		expect(appCss).toContain('--md-sys-state-focus-state-layer-opacity: 0.1;');
+		expect(appCss).toContain('--md-sys-state-pressed-state-layer-opacity: 0.1;');
+		expect(appCss).toContain('--md-sys-state-dragged-state-layer-opacity: 0.16;');
 		expect(appCss).toContain('background: currentColor;');
-		expect(appCss).toContain('.btn-primary:hover:not(:disabled)::after');
-		expect(appCss).toContain('.btn-primary:focus-visible:not(:disabled)::after');
-		expect(appCss).toContain('.btn-primary:active:not(:disabled)::after');
+		expect(appCss).toContain('.btn-primary:hover:not(:disabled)::before');
+		expect(appCss).toContain('.btn-primary:focus-visible:not(:disabled)::before');
+		expect(appCss).toContain('.btn-primary:active:not(:disabled)::before');
+		expect(appCss).toContain('.btn-primary:disabled::before');
+		expect(appCss).toContain('.studio-nav__link:hover::before');
+		expect(appCss).toContain('.m3-stepper__item:hover::before');
+		expect(appCss).toContain('.wizard-steps__item:hover::before');
+		expect(appCss).toContain('.list-row:hover::before');
 		expect(appCss).toContain('transition-duration: 0s;');
 		expect(appCss).not.toContain('translateY(1px)');
 		expect(appCss).toContain('outline: 2px solid var(--accent);');

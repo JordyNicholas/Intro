@@ -28,6 +28,7 @@
 		type JobSpecLang
 	} from '$lib/ui/jobspec-view';
 	import type { PausableTimer } from '$lib/ux/pausable-timer';
+	import { createHoverFocusGate } from '$lib/ux/hover-focus-gate';
 
 	type Props = {
 		applicationId: string;
@@ -60,6 +61,12 @@
 	let lastSilentHash = $state<string | null>(null);
 	let updatedNotice = $state(false);
 	let noticeTimer: PausableTimer | null = null;
+	let noticeInteractionPaused = $state(false);
+	const noticeGate = createHoverFocusGate((paused) => {
+		noticeInteractionPaused = paused;
+		if (paused) noticeTimer?.pause();
+		else noticeTimer?.resume();
+	});
 
 	const stale = $derived(isJobSpecStale(draft, job.rawText));
 	const keywordsAtLimit = $derived(draft.keywords.length >= JOBSPEC_KEYWORD_MAX);
@@ -123,17 +130,7 @@
 		updatedNotice = true;
 		noticeTimer?.cancel();
 		noticeTimer = startUpdatedNoticeTimer(dismissUpdated, updatedNoticeMs);
-	}
-
-	function pauseNotice() {
-		noticeTimer?.pause();
-	}
-
-	function resumeNotice(event: FocusEvent | MouseEvent) {
-		const root = event.currentTarget;
-		const next = 'relatedTarget' in event ? event.relatedTarget : null;
-		if (root instanceof Node && next instanceof Node && root.contains(next)) return;
-		noticeTimer?.resume();
+		if (noticeInteractionPaused) noticeTimer.pause();
 	}
 
 	function commitEdited(partial: Partial<ApplicationJobSpec>) {
@@ -249,11 +246,12 @@
 	<div
 		class="jobspec-updated"
 		data-jobspec-updated
+		data-notice-paused={noticeInteractionPaused ? 'true' : 'false'}
 		role="status"
-		onmouseenter={pauseNotice}
-		onmouseleave={resumeNotice}
-		onfocusin={pauseNotice}
-		onfocusout={resumeNotice}
+		onmouseenter={() => noticeGate.mouseenter()}
+		onmouseleave={() => noticeGate.mouseleave()}
+		onfocusin={() => noticeGate.focusin()}
+		onfocusout={(event) => noticeGate.focusout(event)}
 	>
 		<p class="text-xs text-ink-muted" data-jobspec="updated" aria-live="polite">
 			{updatedNotice ? copy.updated : ''}

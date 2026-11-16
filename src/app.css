@@ -91,8 +91,27 @@
 	--md-sys-shape-corner-extra-large: 1.75rem;
 	--md-sys-shape-corner-full: 9999px;
 
+	/* M3 motion (static — not from the color generator). */
+	--md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 	--md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-	--md-sys-motion-duration-medium: 400ms;
+	--md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+	--md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+	--md-sys-motion-duration-short1: 50ms;
+	--md-sys-motion-duration-short2: 100ms;
+	--md-sys-motion-duration-short3: 150ms;
+	--md-sys-motion-duration-short4: 200ms;
+	--md-sys-motion-duration-medium1: 250ms;
+	--md-sys-motion-duration-medium2: 300ms;
+	--md-sys-motion-duration-medium3: 350ms;
+	--md-sys-motion-duration-medium4: 400ms;
+	--md-sys-motion-duration-long1: 450ms;
+	--md-sys-motion-duration-long2: 500ms;
+	--md-sys-motion-duration-long3: 550ms;
+	--md-sys-motion-duration-long4: 600ms;
+	--md-sys-state-hover-state-layer-opacity: 0.08;
+	--md-sys-state-focus-state-layer-opacity: 0.1;
+	--md-sys-state-pressed-state-layer-opacity: 0.1;
+	--md-sys-state-dragged-state-layer-opacity: 0.16;
 	color-scheme: light dark;
 }
 
@@ -427,7 +446,7 @@ label.file-btn:has(input:disabled) {
 	color: var(--ink);
 	padding: 0.7rem 0.85rem;
 	overflow-wrap: anywhere;
-	animation: notice-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
+	animation: notice-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
 }
 
 .notice[data-tone='caution'] {
@@ -656,11 +675,11 @@ label.file-btn:has(input:disabled) {
 	}
 }
 
-/* Opacity only. Standard default effects, 200ms. No travel. */
+/* Opacity only. Standard default effects, short4. No travel. */
 .motion-fade,
 .route-fade,
 .content-fade {
-	animation: fade-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1) both;
+	animation: fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard) both;
 }
 
 /* Landing section reveal — short emphasized slide. Off when reduced-motion. */
@@ -682,14 +701,14 @@ label.file-btn:has(input:disabled) {
 	}
 
 	.motion-reveal[data-reveal='in'] {
-		animation: motion-reveal var(--md-sys-motion-duration-medium)
+		animation: motion-reveal var(--md-sys-motion-duration-medium4)
 			var(--md-sys-motion-easing-emphasized) both;
 	}
 }
 
-/* Loading indicator appearing. Standard fast effects, 150ms. */
+/* Loading indicator appearing. Standard fast effects, short3. */
 .motion-indicator {
-	animation: fade-in 150ms cubic-bezier(0.31, 0.94, 0.34, 1) both;
+	animation: fade-in var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard) both;
 }
 
 .busy-bar {
@@ -762,64 +781,146 @@ label.file-btn:has(input:disabled) {
 	animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
 }
 
-/* State layer: one overlay in the content color. Hover 8% fades; focus and press are 10%. */
+/* State layer: ::before overlay in currentColor. Hover 8%, focus/press 10%, dragged 16%. */
+.m3-state-layer,
 .btn-primary,
 .btn-outline,
 .btn-secondary,
 .chip-btn,
 .chip-btn-active,
 .file-btn,
-.theme-toggle {
+.theme-toggle,
+.studio-nav__link,
+.m3-stepper__item,
+.wizard-steps__item,
+.list-row,
+.notice__dismiss {
 	position: relative;
 	isolation: isolate;
+	overflow: hidden;
 }
 
-.btn-primary::after,
-.btn-outline::after,
-.btn-secondary::after,
-.chip-btn::after,
-.chip-btn-active::after,
-.file-btn::after,
-.theme-toggle::after {
+.m3-state-layer::before,
+.btn-primary::before,
+.btn-outline::before,
+.btn-secondary::before,
+.chip-btn::before,
+.chip-btn-active::before,
+.file-btn::before,
+.theme-toggle::before,
+.studio-nav__link::before,
+.m3-stepper__item::before,
+.wizard-steps__item::before,
+.list-row::before,
+.notice__dismiss::before {
 	content: '';
 	position: absolute;
 	inset: 0;
+	z-index: 1;
 	pointer-events: none;
 	border-radius: inherit;
 	background: currentColor;
 	opacity: 0;
-	transition: opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
+	transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
-.btn-primary:hover:not(:disabled)::after,
-.btn-outline:hover:not(:disabled)::after,
-.btn-secondary:hover:not(:disabled)::after,
-.chip-btn:hover:not(:disabled)::after,
-.chip-btn-active:hover:not(:disabled)::after,
-.file-btn:hover:not(:has(input:disabled))::after,
-.theme-toggle:hover:not(:disabled)::after {
-	opacity: 0.08;
+.m3-state-layer:hover:not(:disabled):not([aria-disabled='true'])::before,
+.btn-primary:hover:not(:disabled)::before,
+.btn-outline:hover:not(:disabled)::before,
+.btn-secondary:hover:not(:disabled)::before,
+.chip-btn:hover:not(:disabled)::before,
+.chip-btn-active:hover:not(:disabled)::before,
+.file-btn:hover:not(:has(input:disabled))::before,
+.theme-toggle:hover:not(:disabled)::before,
+.studio-nav__link:hover::before,
+.m3-stepper__item:hover::before,
+.wizard-steps__item:hover::before,
+.list-row:hover::before,
+.notice__dismiss:hover:not(:disabled)::before {
+	opacity: var(--md-sys-state-hover-state-layer-opacity);
 }
 
-.btn-primary:focus-visible:not(:disabled)::after,
-.btn-outline:focus-visible:not(:disabled)::after,
-.btn-secondary:focus-visible:not(:disabled)::after,
-.chip-btn:focus-visible:not(:disabled)::after,
-.chip-btn-active:focus-visible:not(:disabled)::after,
-.file-btn:has(:focus-visible):not(:has(input:disabled))::after,
-.theme-toggle:focus-visible:not(:disabled)::after {
-	opacity: 0.1;
+.m3-state-layer:focus-visible:not(:disabled):not([aria-disabled='true'])::before,
+.btn-primary:focus-visible:not(:disabled)::before,
+.btn-outline:focus-visible:not(:disabled)::before,
+.btn-secondary:focus-visible:not(:disabled)::before,
+.chip-btn:focus-visible:not(:disabled)::before,
+.chip-btn-active:focus-visible:not(:disabled)::before,
+.file-btn:has(:focus-visible):not(:has(input:disabled))::before,
+.theme-toggle:focus-visible:not(:disabled)::before,
+.studio-nav__link:focus-visible::before,
+.list-row:focus-visible::before,
+.notice__dismiss:focus-visible:not(:disabled)::before {
+	opacity: var(--md-sys-state-focus-state-layer-opacity);
 }
 
-.btn-primary:active:not(:disabled)::after,
-.btn-outline:active:not(:disabled)::after,
-.btn-secondary:active:not(:disabled)::after,
-.chip-btn:active:not(:disabled)::after,
-.chip-btn-active:active:not(:disabled)::after,
-.file-btn:active:not(:has(input:disabled))::after,
-.theme-toggle:active:not(:disabled)::after {
-	opacity: 0.1;
+.m3-state-layer:active:not(:disabled):not([aria-disabled='true'])::before,
+.btn-primary:active:not(:disabled)::before,
+.btn-outline:active:not(:disabled)::before,
+.btn-secondary:active:not(:disabled)::before,
+.chip-btn:active:not(:disabled)::before,
+.chip-btn-active:active:not(:disabled)::before,
+.file-btn:active:not(:has(input:disabled))::before,
+.theme-toggle:active:not(:disabled)::before,
+.studio-nav__link:active::before,
+.m3-stepper__item:active::before,
+.wizard-steps__item:active::before,
+.list-row:active::before,
+.notice__dismiss:active:not(:disabled)::before {
+	opacity: var(--md-sys-state-pressed-state-layer-opacity);
 	transition-duration: 0s;
+}
+
+.m3-state-layer[data-dragging]::before,
+.btn-primary[data-dragging]:not(:disabled)::before,
+.btn-outline[data-dragging]:not(:disabled)::before,
+.btn-secondary[data-dragging]:not(:disabled)::before,
+.chip-btn[data-dragging]:not(:disabled)::before,
+.list-row[data-dragging]::before {
+	opacity: var(--md-sys-state-dragged-state-layer-opacity);
+}
+
+.m3-state-layer:disabled::before,
+.m3-state-layer[aria-disabled='true']::before,
+.btn-primary:disabled::before,
+.btn-outline:disabled::before,
+.btn-secondary:disabled::before,
+.chip-btn:disabled::before,
+.chip-btn-active:disabled::before,
+.theme-toggle:disabled::before,
+.notice__dismiss:disabled::before,
+.file-btn:has(input:disabled)::before {
+	opacity: 0;
+	content: none;
+}
+
+.m3-ripple {
+	position: absolute;
+	z-index: 2;
+	width: 12px;
+	height: 12px;
+	margin: -6px 0 0 -6px;
+	border-radius: var(--md-sys-shape-corner-full);
+	background: currentColor;
+	opacity: var(--md-sys-state-dragged-state-layer-opacity);
+	pointer-events: none;
+	transform: scale(0);
+	animation: m3-ripple var(--md-sys-motion-duration-medium2)
+		var(--md-sys-motion-easing-emphasized-decelerate) forwards;
+}
+
+@keyframes m3-ripple {
+	to {
+		transform: scale(20);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.m3-ripple {
+		display: none;
+		animation: none;
+	}
 }
 
 /* Rejected chip keeps the error role on the edge. The shortcut border does not cover it. */
@@ -919,7 +1020,8 @@ label.file-btn:has(input:disabled) {
 	/* Pane swap only. Fade, no slide. Wide desks do not use this. */
 	.desk-panes--swap[data-pane='draft'] .desk-panes__primary,
 	.desk-panes--swap[data-pane='facts'] .desk-panes__support {
-		animation: fade-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1) both;
+		animation: fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard)
+			both;
 	}
 }
 

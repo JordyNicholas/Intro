@@ -118,7 +118,7 @@
 							<li>
 								<a
 									href={resolve(`/app/applications/${item.id}`)}
-									class="flex flex-col gap-1 py-4 no-underline hover:text-accent sm:flex-row sm:items-baseline sm:justify-between"
+									class="list-row m3-state-layer flex flex-col gap-1 py-4 no-underline hover:text-accent sm:flex-row sm:items-baseline sm:justify-between"
 								>
 									<span class="font-medium text-ink">{item.label}</span>
 									<span class="text-sm text-ink-muted">

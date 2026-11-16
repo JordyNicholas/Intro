@@ -58,7 +58,7 @@ It does **not** change an open application’s `Application.lang`. That remains 
 
 ## Notices
 
-A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms, opacity only, and a confirmation dismisses itself. The auto-dismiss timer pauses while the notice is hovered or focused. Copy is resolved from the current studio language so a language toggle re-renders an already-shown notice. Caution and failure stay until dismissed. When the JobSpec “requirements updated” notice goes away, focus moves to the JobSpec heading if it was on the notice — not to `document.body`.
+A result that does not change the page (profile saved, template updated) appears in a fixed notice at the top of the viewport. It fades in over 200ms (`short4` + standard easing), opacity only, and a confirmation dismisses itself. The auto-dismiss timer pauses while the notice is hovered **or** focused and resumes only when both are false. Copy is resolved from the current studio language so a language toggle re-renders an already-shown notice. Caution and failure stay until dismissed. Dismissing a global notice moves focus to a remaining dismiss control, else the page heading/`main` — not to `document.body`. When the JobSpec “requirements updated” notice goes away, focus moves to the JobSpec heading if it was on the notice — not to `document.body`.
 
 Failures the person must fix stay on the control that failed. “Needs review” stays on the profile fields as a caution note.
 

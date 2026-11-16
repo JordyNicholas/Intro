@@ -430,7 +430,7 @@
 					{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
 						<button
 							type="button"
-							class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
+							class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
 							onclick={() => selectKind(option.id)}
 						>
 							<span class="block font-display text-lg font-semibold text-ink">{option.title}</span>
@@ -443,7 +443,7 @@
 					{#each providers as p (p.id)}
 						<button
 							type="button"
-							class="border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
+							class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
 							onclick={() => selectProvider(p.id)}
 						>
 							<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
