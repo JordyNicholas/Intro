@@ -83,7 +83,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 | `model`         | no       | Empty = CLI default                                |
 | `allowExternal` | depends  | Required when excerpts/prompts leave the machine   |
 
-**Test:** non-interactive invoke (`-p` / headless) with tiny prompt; parse JSON; surface timeout/PATH errors.
+**Test:** non-interactive invoke (`-p` / headless) with the prompt on stdin (never argv); parse strict JSON; surface timeout/PATH errors.
 
 CLI adapters run in the **desktop/local runtime**, never in the browser alone.
 
