@@ -1282,6 +1282,38 @@ main[tabindex='-1']:focus-visible {
 	background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
 
+.m3-choice-card[data-disabled='true'] {
+	cursor: not-allowed;
+	opacity: 0.38;
+}
+
+.m3-choice-card[data-disabled='true'] input {
+	cursor: not-allowed;
+}
+
+.m3-choice-card__heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.m3-choice-card__heading .m3-choice-card__title {
+	display: inline;
+}
+
+.m3-choice-card__soon {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--rule);
+	border-radius: var(--md-sys-shape-corner-full);
+	font-family: var(--font-sans);
+	font-size: var(--md-sys-typescale-label-small-size);
+	font-weight: 500;
+	color: var(--ink-muted);
+}
+
 .m3-choice-card input {
 	margin-top: 0.2rem;
 	flex-shrink: 0;

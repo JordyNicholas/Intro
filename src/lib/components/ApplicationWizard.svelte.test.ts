@@ -196,7 +196,7 @@ describe('ApplicationWizard steps', () => {
 		none.unmount();
 
 		const map = await mount({ step: 'outputs', fit: true, ...filledJob });
-		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2 of 2');
+		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
 		expect(map.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
 		map.unmount();
 
@@ -247,7 +247,7 @@ describe('ApplicationWizard steps', () => {
 		await expectAxeClean(screen.container, 'wizard-outputs-empty');
 	});
 
-	it('enables Continue with no alert when only the fit map is selected', async () => {
+	it('does not create when only the fit map is selected', async () => {
 		const create = vi.fn();
 		const screen = await mount({
 			step: 'outputs',
@@ -259,12 +259,36 @@ describe('ApplicationWizard steps', () => {
 		const continueBtn = screen
 			.getByRole('button', { name: 'Continue' })
 			.element() as HTMLButtonElement;
-		expect(continueBtn.getAttribute('aria-disabled')).toBeNull();
-		expect(continueBtn.disabled).toBe(false);
-		await userEvent.click(continueBtn);
-		expect(create).toHaveBeenCalledOnce();
-		expect(screen.container.querySelector('#wizard-field-outputs-error')).toBeNull();
-		expect(screen.container.textContent).not.toContain(studioCopy('en').wizard.outputsNeedOne);
+		expect(continueBtn.getAttribute('aria-disabled')).toBe('true');
+		continueBtn.click();
+		expect(create).not.toHaveBeenCalled();
+		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
+	});
+
+	it('keeps the Fit map card disabled and announced as coming soon', async () => {
+		const toggleFit = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			fit: true,
+			toggleFit,
+			...filledJob
+		});
+		const copy = studioCopy('en').wizard;
+		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
+		expect(fit.disabled).toBe(true);
+		expect(fit.checked).toBe(false);
+		expect(fit.getAttribute('aria-labelledby')).toBe(
+			'wizard-output-fit-title wizard-output-fit-soon'
+		);
+		expect(fit.getAttribute('aria-describedby')).toBe('wizard-output-fit-lead');
+		const card = fit.closest('.m3-choice-card');
+		expect(card?.getAttribute('data-disabled')).toBe('true');
+		expect(screen.container.querySelector('#wizard-output-fit-soon')?.textContent).toBe(
+			copy.comingSoon
+		);
+		await expect.element(screen.getByText(copy.fitMapLead)).toBeVisible();
+		expect(toggleFit).not.toHaveBeenCalled();
+		await expectAxeClean(screen.container, 'wizard-fit-coming-soon');
 	});
 
 	it('outputs checkboxes are keyboard operable and describe the combination', async () => {

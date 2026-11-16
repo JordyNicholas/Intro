@@ -117,6 +117,9 @@
 		profile?: Profile | null;
 	} = $props();
 
+	/** `buildFitMap` arrives with Eng E-F3b — treat restored `fit` as unselected until then. */
+	const fitEnabled = false;
+
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
 	const t = $derived(copy.wizard);
@@ -131,7 +134,7 @@
 		job,
 		facts,
 		outputs,
-		fit,
+		fit: fitEnabled && fit,
 		templateId,
 		letterTemplateId,
 		lang,
@@ -212,7 +215,7 @@
 	}
 
 	function goNextOutputs() {
-		if (noneSelected) {
+		if (noneSelected || outputs.length === 0) {
 			fieldError = t.outputsNeedOne;
 			focusWizardPending(WIZARD_FIELD.outputs);
 			return;
@@ -220,15 +223,16 @@
 		clearFieldError();
 		if (vis.ids.includes('details')) {
 			step = 'details';
-			return;
 		}
-		create();
 	}
 
 	function goCreate() {
 		if (titleGate) {
 			fieldError = t.gateJobTitle;
 			focusWizardPending(WIZARD_FIELD.jobTitle);
+			return;
+		}
+		if (outputs.length === 0) {
 			return;
 		}
 		clearFieldError();
@@ -455,17 +459,25 @@
 								<span id="wizard-output-cv-lead" class="m3-choice-card__lead">{t.cvLead}</span>
 							</span>
 						</label>
-						<label class="m3-choice-card" data-checked={fit}>
+						<label class="m3-choice-card" data-disabled={!fitEnabled ? 'true' : undefined}>
 							<input
 								id="wizard-output-fit"
 								type="checkbox"
-								checked={fit}
-								aria-labelledby="wizard-output-fit-title"
+								disabled={!fitEnabled}
+								checked={fitEnabled && fit}
+								aria-labelledby="wizard-output-fit-title wizard-output-fit-soon"
 								aria-describedby="wizard-output-fit-lead"
-								onchange={() => toggleFit()}
+								onchange={() => {
+									if (fitEnabled) toggleFit();
+								}}
 							/>
 							<span>
-								<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
+								<span class="m3-choice-card__heading">
+									<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
+									<span id="wizard-output-fit-soon" class="m3-choice-card__soon"
+										>{t.comingSoon}</span
+									>
+								</span>
 								<span id="wizard-output-fit-lead" class="m3-choice-card__lead">{t.fitMapLead}</span>
 							</span>
 						</label>
