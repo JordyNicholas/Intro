@@ -100,6 +100,13 @@ describe('ApplicationWizard steps', () => {
 		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
 		await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
 		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+		(document.activeElement as HTMLElement | null)?.blur();
+		expect(
+			document.activeElement === document.body ||
+				document.activeElement === document.documentElement ||
+				document.activeElement == null
+		).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
 		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
 	});
 
