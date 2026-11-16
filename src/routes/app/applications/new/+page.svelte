@@ -54,7 +54,9 @@
 	let companyNotes = $state('');
 	let job = $state<JobTarget | null>(null);
 	let facts = $state<CompanyFact[]>([]);
-	let outputs = $state<ApplicationOutput[]>(['letter']);
+	let outputs = $state<ApplicationOutput[]>([]);
+	/** Fit map is not on this UI yet (U-F3-6); keep it so a v2 dump is not wiped. */
+	let fit = $state(false);
 	let templates = $state<CvTemplate[]>([]);
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	let templateId = $state('harvard-college');
@@ -88,6 +90,7 @@
 
 	function snapshot(): Omit<WizardDraft, 'updatedAt'> {
 		return {
+			draftVersion: 2,
 			step,
 			jobUrl,
 			jobPaste,
@@ -97,6 +100,7 @@
 			job,
 			facts,
 			outputs,
+			fit,
 			templateId,
 			letterTemplateId,
 			lang
@@ -108,8 +112,14 @@
 		saveWizardDraft(snapshot());
 	}
 
+	function toWizardUiStep(id: WizardDraft['step']): WizardStepId {
+		if (id === 'outputs') return 'outputs';
+		if (id === 'details' || id === 'company') return 'company';
+		return 'job';
+	}
+
 	function applyDraft(draft: WizardDraft) {
-		step = draft.step;
+		step = toWizardUiStep(draft.step);
 		jobUrl = draft.jobUrl;
 		jobPaste = draft.jobPaste;
 		manualTitle = draft.jobTitle ?? draft.job?.jobTitle ?? '';
@@ -117,8 +127,9 @@
 		companyNotes = draft.companyNotes;
 		job = draft.job;
 		facts = draft.facts;
-		outputs = draft.outputs.length ? draft.outputs : ['letter'];
-		templateId = draft.templateId;
+		outputs = [...draft.outputs];
+		fit = Boolean(draft.fit);
+		templateId = draft.templateId ?? 'harvard-college';
 		letterTemplateId = draft.letterTemplateId ?? DEFAULT_LETTER_TEMPLATE_ID;
 		if (draft.lang === 'en' || draft.lang === 'pt') {
 			lang = draft.lang;
@@ -177,6 +188,7 @@
 		void job;
 		void facts;
 		void outputs;
+		void fit;
 		void templateId;
 		void letterTemplateId;
 		void lang;
