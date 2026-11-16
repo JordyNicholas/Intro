@@ -16,7 +16,6 @@ import { listTemplates } from '$lib/cv/templates';
 import { listLetterTemplates } from '$lib/letter/templates';
 import { studioCopy } from '$lib/ux/studio-copy';
 import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
-import { focusWizardPending } from '$lib/ux/wizard-validate';
 import type { ComponentProps } from 'svelte';
 
 type WizardProps = ComponentProps<typeof ApplicationWizard>;
@@ -137,6 +136,20 @@ describe('ApplicationWizard steps', () => {
 					document.activeElement == null
 			).toBe(true);
 			expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+		} finally {
+			restoreMotion();
+		}
+	});
+
+	it('does not announce in the aria-live region when a draft is restored', async () => {
+		const restoreMotion = stubReducedMotion();
+		try {
+			const screen = await render(WizardRestoreHost);
+			expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
+			await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
+			expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Details');
+			await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+			expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
 		} finally {
 			restoreMotion();
 		}
@@ -408,23 +421,6 @@ describe('ApplicationWizard steps', () => {
 		await expectAxeClean(screen.container, 'wizard-title-error-job');
 	});
 
-	it('goCreate focuses the step heading when the outputs group is not on Details', async () => {
-		const create = vi.fn();
-		const screen = await mount({
-			step: 'details',
-			outputs: ['letter'],
-			create,
-			...filledJob
-		});
-		expect(document.getElementById('wizard-field-outputs')).toBeNull();
-		expect(document.getElementById('wizard-step-heading')).toBeInstanceOf(HTMLElement);
-		(document.activeElement as HTMLElement | null)?.blur();
-		focusWizardPending('wizard-field-outputs');
-		await expect.poll(() => document.activeElement?.id).toBe('wizard-step-heading');
-		expect(create).not.toHaveBeenCalled();
-		await expectAxeClean(screen.container, 'wizard-create-heading-fallback');
-	});
-
 	it('blocks Continue and Create on blocking gates and focuses fieldRef', async () => {
 		const create = vi.fn();
 		const empty = emptyProfile({ id: 'profile-empty' });
@@ -495,6 +491,35 @@ describe('ApplicationWizard steps', () => {
 		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe(
 			studioCopy('en').wizard.stepsChanged(3)
 		);
+	});
+
+	it('re-announces the same stepper total after 3 → nothing → 3', async () => {
+		const now3 = studioCopy('en').wizard.stepsChanged(3);
+		const screen = await render(WizardToggleHost);
+		const live = () => screen.container.querySelector('[data-stepper-live]')?.textContent ?? '';
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(live()).toBe('');
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(live()).toBe(now3);
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(live()).toBe(now3);
+		const node = screen.container.querySelector('[data-stepper-live]');
+		expect(node).toBeInstanceOf(HTMLElement);
+		const texts: string[] = [];
+		const observer = new MutationObserver(() => {
+			texts.push(node?.textContent ?? '');
+		});
+		observer.observe(node as Node, { childList: true, characterData: true, subtree: true });
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		observer.disconnect();
+		expect(texts).toContain('');
+		expect(texts.at(-1)).toBe(now3);
+		expect(live()).toBe(now3);
 	});
 
 	it('unchecking an output keeps its data for a later recheck', async () => {

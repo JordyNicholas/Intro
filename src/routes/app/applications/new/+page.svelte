@@ -40,7 +40,11 @@
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import type { Profile } from '$lib/domain/profile';
 	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
-	import { wizardCreateErrorMessage } from '$lib/ux/wizard-create-error';
+	import {
+		wizardCreateErrorMessage,
+		wizardIngestErrorMessage,
+		wizardResearchErrorMessage
+	} from '$lib/ux/wizard-create-error';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { loadStudioLang, STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
@@ -281,7 +285,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				fail(data.message ?? 'Job ingest failed.');
+				fail(wizardIngestErrorMessage(data, studioLang.current));
 				return;
 			}
 			job = data.job as JobTarget;
@@ -299,7 +303,7 @@
 			}
 			step = 'outputs';
 		} catch (err) {
-			if (!isAbortError(err)) fail('Could not reach job ingest.');
+			if (!isAbortError(err)) fail(wizardIngestErrorMessage(err, studioLang.current));
 		} finally {
 			endStep();
 			busy = false;
@@ -328,7 +332,7 @@
 			});
 			const data = await res.json();
 			if (!data.ok && data.code !== 'no_facts') {
-				fail(data.message ?? 'Company research failed.');
+				fail(wizardResearchErrorMessage(data, studioLang.current));
 				return;
 			}
 			if (data.ok && Array.isArray(data.facts)) {
@@ -341,7 +345,7 @@
 			}
 			if (data.warnings?.length) warning = data.warnings.join(' ');
 		} catch (err) {
-			if (!isAbortError(err)) fail('Could not reach company research.');
+			if (!isAbortError(err)) fail(wizardResearchErrorMessage(err, studioLang.current));
 		} finally {
 			endStep();
 			busy = false;

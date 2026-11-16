@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onDestroy, untrack } from 'svelte';
+	import { getContext, onDestroy, tick, untrack } from 'svelte';
 	import type {
 		ApplicationLang,
 		ApplicationOutput,
@@ -21,7 +21,7 @@
 	import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { wizardAxisDirection, type AxisDirection } from '$lib/ux/view-transition';
-	import { createTotalAnnouncer } from '$lib/ux/wizard-step-announce';
+	import { createLiveTextWriter, createTotalAnnouncer } from '$lib/ux/wizard-step-announce';
 	import {
 		canMoveWizardStepFocus,
 		createRestoreLatch,
@@ -192,10 +192,16 @@
 	const outputsError = $derived(
 		fieldError?.fieldId === WIZARD_FIELD.outputs ? fieldError.message : null
 	);
-	const announcer = createTotalAnnouncer((text) => {
-		liveText = text;
+	const liveWriter = createLiveTextWriter((value) => {
+		liveText = value;
 	});
-	onDestroy(() => announcer.dispose());
+	const announcer = createTotalAnnouncer((text) => {
+		void liveWriter.write(text, tick);
+	});
+	onDestroy(() => {
+		liveWriter.cancel();
+		announcer.dispose();
+	});
 
 	function gateCopy(gate: Gate): string {
 		if (gate.code === 'jd_empty' && gate.blocking) return t.gateJdFit;

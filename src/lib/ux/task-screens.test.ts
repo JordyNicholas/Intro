@@ -48,7 +48,14 @@ describe('new application task', () => {
 		expect(outputs).not.toContain('outputs.length === 0');
 		expect(wizard).not.toContain('outputs.length === 0');
 		expect(page).toContain('wizardCreateErrorMessage');
+		expect(page).toContain('wizardIngestErrorMessage');
+		expect(page).toContain('wizardResearchErrorMessage');
 		expect(page).not.toContain('err instanceof Error ? err.message');
+		expect(page).not.toContain('data.message ??');
+		expect(page).not.toContain("'Job ingest failed.'");
+		expect(page).not.toContain("'Company research failed.'");
+		expect(page).not.toContain("'Could not reach job ingest.'");
+		expect(page).not.toContain("'Could not reach company research.'");
 
 		const details = wizard.slice(wizard.indexOf("currentId === 'outputs'"));
 		const detailsPane = details.slice(details.indexOf('{:else}'));

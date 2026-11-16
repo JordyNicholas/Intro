@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTotalAnnouncer } from './wizard-step-announce';
+import { createLiveTextWriter, createTotalAnnouncer } from './wizard-step-announce';
 import { M3_MOTION_DURATION_MS } from './m3-motion';
 
 describe('createTotalAnnouncer', () => {
@@ -58,5 +58,45 @@ describe('createTotalAnnouncer', () => {
 		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
 		expect(announce).not.toHaveBeenCalled();
 		announcer.dispose();
+	});
+
+	it('announces the same known total again after the total became unknown', () => {
+		vi.useFakeTimers();
+		const announce = vi.fn();
+		const announcer = createTotalAnnouncer(announce);
+		announcer.note(null, 'Step count not set until you choose an output.');
+		announcer.note(3, 'Now 3 steps.');
+		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
+		expect(announce).toHaveBeenCalledOnce();
+		announcer.note(null, 'Step count not set until you choose an output.');
+		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
+		expect(announce).toHaveBeenCalledOnce();
+		announcer.note(3, 'Now 3 steps.');
+		vi.advanceTimersByTime(M3_MOTION_DURATION_MS.medium2);
+		expect(announce).toHaveBeenCalledTimes(2);
+		expect(announce).toHaveBeenLastCalledWith('Now 3 steps.');
+		announcer.dispose();
+	});
+});
+
+describe('createLiveTextWriter', () => {
+	it('clears then writes so the same string is announced again', async () => {
+		const seen: string[] = [];
+		const writer = createLiveTextWriter((value) => {
+			seen.push(value);
+		});
+		let release!: () => void;
+		const afterPaint = () =>
+			new Promise<void>((resolve) => {
+				release = resolve;
+			});
+		const done = writer.write('Now 3 steps.', afterPaint);
+		expect(seen).toEqual(['']);
+		release();
+		await done;
+		expect(seen).toEqual(['', 'Now 3 steps.']);
+		await writer.write('Now 3 steps.', async () => undefined);
+		expect(seen).toEqual(['', 'Now 3 steps.', '', 'Now 3 steps.']);
+		writer.cancel();
 	});
 });

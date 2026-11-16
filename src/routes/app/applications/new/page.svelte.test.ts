@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import NewApplicationPageHost from '$lib/testing/NewApplicationPageHost.svelte';
 import { stubReducedMotion } from '$lib/testing/reduced-motion';
+import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 import { STORAGE_KEY as CONNECTION_STORAGE_KEY } from '$lib/domain/ai-connection';
 import { emptyJobTarget } from '$lib/domain/application';
 import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
@@ -66,6 +67,9 @@ describe('new application page restore', () => {
 				.toBe('Details');
 			expect(document.activeElement).toBe(document.body);
 			expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+			expect(document.querySelector('[data-stepper-live]')?.textContent).toBe('');
+			await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+			expect(document.querySelector('[data-stepper-live]')?.textContent).toBe('');
 		} finally {
 			restoreMotion();
 		}

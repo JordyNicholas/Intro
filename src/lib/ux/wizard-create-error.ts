@@ -16,3 +16,22 @@ export function wizardCreateErrorMessage(err: unknown, lang: ApplicationLang): s
 	if (errorCodeOf(err) === NO_OUTPUT_SELECTED) return t.outputsNeedOne;
 	return t.createFailed;
 }
+
+function isFailedPayload(data: unknown): boolean {
+	return typeof data === 'object' && data !== null && 'ok' in data && data.ok === false;
+}
+
+/**
+ * Ingest / research failures on the wizard page.
+ * Known failed payloads map to i18n; anything else uses a generic fallback —
+ * never `data.message` or other raw server text.
+ */
+export function wizardIngestErrorMessage(data: unknown, lang: ApplicationLang): string {
+	const t = studioCopy(lang).wizard;
+	return isFailedPayload(data) ? t.jobIngestFailed : t.requestFailed;
+}
+
+export function wizardResearchErrorMessage(data: unknown, lang: ApplicationLang): string {
+	const t = studioCopy(lang).wizard;
+	return isFailedPayload(data) ? t.companyResearchFailed : t.requestFailed;
+}
