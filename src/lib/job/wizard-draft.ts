@@ -15,12 +15,18 @@ export const WIZARD_DRAFT_VERSION = 2 as const;
 
 /**
  * While the Fit card is not selectable, persisted `draft.fit` is always false.
- * Keep in lockstep with `ApplicationWizard`'s local `fitEnabled` (still false;
- * U-F3-13 / E-F3b UI). This module does not import the Svelte component.
+ *
+ * Keep in lockstep with `ApplicationWizard`'s `fitEnabled` **prop** (default
+ * `false`; `new/+page.svelte` does not pass it). Flip this constant and that
+ * prop together in U-F3-13. This module does not import the Svelte component.
  */
 export const FIT_CARD_SELECTABLE = false;
 
-/** Draft.fit follows the real checkbox, not a restored flag on a disabled card. */
+/**
+ * Draft.fit follows the real checkbox, not a restored flag on a disabled card.
+ * `parseWizardDraft` / `saveWizardDraft` run this so a restored `fit: true`
+ * cannot reach `createApplication` as `fit.enabled` while the card is off.
+ */
 export function normalizeWizardDraftFit(
 	fit: boolean | undefined,
 	cardSelectable: boolean = FIT_CARD_SELECTABLE

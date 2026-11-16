@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { emptyJobTarget } from '$lib/domain/application';
+import { createApplication, emptyJobTarget } from '$lib/domain/application';
 import {
 	emptyWizardDraft,
 	FIT_CARD_SELECTABLE,
@@ -116,6 +116,44 @@ describe('wizard draft v2', () => {
 		expect(normalizeWizardDraftFit(true, false)).toBe(false);
 		expect(normalizeWizardDraftFit(true, true)).toBe(true);
 		expect(normalizeWizardDraftFit(false, true)).toBe(false);
+	});
+
+	it('restored fit:true with cv/letter does not create Application.fit while the card is off', () => {
+		const job = emptyJobTarget({
+			companyName: 'Acme Cloud',
+			jobTitle: 'Platform Engineer',
+			rawText: 'Acme Cloud is hiring a Platform Engineer.'
+		});
+		const dump = {
+			draftVersion: 2,
+			step: 'details',
+			jobUrl: 'https://example.com/jobs/platform',
+			jobPaste: '',
+			jobTitle: 'Platform Engineer',
+			companyWebsite: '',
+			companyNotes: '',
+			job,
+			facts: [],
+			outputs: ['cv', 'letter'],
+			fit: true,
+			templateId: 'harvard-college',
+			letterTemplateId: 'harvard-mcs',
+			lang: 'en',
+			updatedAt: '2026-11-16T00:00:00.000Z'
+		};
+		const draft = parseWizardDraft(dump);
+		expect(draft?.fit).toBe(false);
+		expect(draft?.outputs).toEqual(['cv', 'letter']);
+		expect(draft?.job).not.toBeNull();
+		// Same inputs as new/+page.svelte create(): outputs + fit from the restored draft.
+		const app = createApplication({
+			job: draft!.job!,
+			outputs: draft!.outputs,
+			fit: draft!.fit
+		});
+		expect(app.outputs).toEqual(['cv', 'letter']);
+		expect(app.fit).toBeUndefined();
+		expect(app.fit?.enabled).not.toBe(true);
 	});
 
 	it('returns null for invalid JSON and non-objects', () => {

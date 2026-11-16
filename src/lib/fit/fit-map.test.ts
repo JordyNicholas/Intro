@@ -181,6 +181,99 @@ describe('buildFitMap matching', () => {
 		expect(byTerm.Node?.evidence[0]?.matchedForm).toBe('Node.js');
 	});
 
+	it('does not treat free-text node/C-level/R&D/go-to-market as skill evidence', () => {
+		const person = profile({
+			summary: 'Walked each node of the graph.',
+			experience: [
+				{
+					id: 'exp-1',
+					title: 'Platform Engineer',
+					company: 'Acme Cloud',
+					bullets: ['Advised C-level stakeholders.', 'Led R&D.', 'Owned go-to-market.']
+				}
+			]
+		});
+		const result = buildFitMap({
+			spec: spec(['Node.js', 'C', 'R', 'Go']),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.map.items.map((item) => [item.term, item.status])).toEqual([
+			['Node.js', 'not_found'],
+			['C', 'not_found'],
+			['R', 'not_found'],
+			['Go', 'not_found']
+		]);
+		for (const item of result.map.items) {
+			expect(item.evidence).toEqual([]);
+		}
+	});
+
+	it('evidences Go, Node, and C when they are listed as skills', () => {
+		const person = profile({ skills: ['Go', 'Node', 'C'] });
+		const result = buildFitMap({
+			spec: spec(['Go', 'Node.js', 'C']),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.map.items.map((item) => [item.term, item.status])).toEqual([
+			['Go', 'evidenced'],
+			['Node.js', 'evidenced'],
+			['C', 'evidenced']
+		]);
+		expect(result.map.items[1]?.evidence[0]?.matchedBy).toBe('alias');
+		expect(result.map.items[1]?.evidence[0]?.matchedForm).toBe('Node');
+		expect(result.map.items[1]?.evidence[0]?.quote).toBe('Node');
+	});
+
+	it('folds accents before tokenizing so experiencia/gestao match Experiência/Gestão', () => {
+		const person = profile({
+			summary: 'Experiência em Gestão de times.'
+		});
+		const result = buildFitMap({
+			spec: spec(['experiencia', 'gestao']),
+			profile: person,
+			lang: 'pt'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const byTerm = Object.fromEntries(result.map.items.map((item) => [item.term, item]));
+		expect(byTerm.experiencia?.status).toBe('evidenced');
+		expect(byTerm.experiencia?.evidence[0]?.matchedBy).toBe('folded');
+		expect(byTerm.experiencia?.evidence[0]?.quote).toBe('Experiência');
+		expect(person.summary?.includes(byTerm.experiencia?.evidence[0]?.quote ?? '')).toBe(true);
+		expect(byTerm.gestao?.status).toBe('evidenced');
+		expect(byTerm.gestao?.evidence[0]?.quote).toBe('Gestão');
+	});
+
+	it('never uses a PT/EN stopword as a significant token or quote', () => {
+		const person = profile({
+			experience: [
+				{
+					id: 'exp-1',
+					title: 'Engineer',
+					company: 'Acme Cloud',
+					bullets: ['Trabalho de escritório.']
+				}
+			]
+		});
+		const result = buildFitMap({
+			spec: spec(['gestão de projetos']),
+			profile: person,
+			lang: 'pt'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const item = result.map.items[0];
+		expect(item?.status).toBe('not_found');
+		expect(item?.evidence).toEqual([]);
+		expect(JSON.stringify(result.map)).not.toContain('"quote":"de"');
+	});
+
 	it('marks weak when only some tokens of a multi-token term appear in the same span', () => {
 		const person = profile({
 			experience: [

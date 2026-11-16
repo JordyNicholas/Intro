@@ -1,10 +1,15 @@
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
-import { profileEvidenceSpans, profileHasEvidence, type EvidenceRef } from '$lib/profile/evidence';
+import {
+	profileEvidenceSpans,
+	profileHasEvidence,
+	type EvidenceRef,
+	type EvidenceSection
+} from '$lib/profile/evidence';
+import { foldLower, foldToken } from '$lib/text/fold';
+import { aliasForms, isRestrictedSkillForm } from '$lib/text/synonyms';
 
 export type { EvidenceRef, EvidenceSection } from '$lib/profile/evidence';
-import { foldLower } from '$lib/text/fold';
-import { aliasForms } from '$lib/text/synonyms';
 
 export const FIT_MAP_SCHEMA_VERSION = 1 as const;
 export const FIT_MUST_HAVE_MAX = 8;
@@ -62,11 +67,12 @@ type TextToken = {
 	end: number;
 };
 
-const TOKEN_RE = /[0-9A-Za-z+#]+(?:\.[0-9A-Za-z+#]+)*/g;
+/** Keep `-` / `&` / `.` inside a token so `C-level`, `R&D`, `Node.js` stay whole. */
+const TOKEN_RE = /[0-9A-Za-z+#]+(?:[.&-][0-9A-Za-z+#]+)*/g;
 
 /**
- * Function words dropped when deciding evidenced vs weak on a multi-token term.
- * A remaining token must all appear in the same profile span for `evidenced`.
+ * Function words are never significant tokens and never quotes.
+ * A false `not_found` is acceptable; a fabricated `evidenced` / `weak` is not.
  */
 const FIT_STOP = new Set([
 	'a',
@@ -90,6 +96,34 @@ const FIT_STOP = new Set([
 	'per',
 	'plus',
 	'using',
+	'o',
+	'os',
+	'as',
+	'um',
+	'uma',
+	'uns',
+	'umas',
+	'de',
+	'da',
+	'do',
+	'das',
+	'dos',
+	'e',
+	'em',
+	'no',
+	'na',
+	'nos',
+	'nas',
+	'para',
+	'por',
+	'com',
+	'sem',
+	'ao',
+	'aos',
+	'pelo',
+	'pela',
+	'pelos',
+	'pelas',
 	'years',
 	'year',
 	'anos',
@@ -98,26 +132,61 @@ const FIT_STOP = new Set([
 	'experiencia'
 ]);
 
+function isStopFolded(folded: string): boolean {
+	return FIT_STOP.has(folded);
+}
+
+/** Fold accents first, then tokenize, mapping offsets back onto the original. */
+function foldAlign(text: string): { folded: string; origAt: number[] } {
+	let folded = '';
+	const origAt: number[] = [];
+	for (let i = 0; i < text.length; i++) {
+		const mapped = foldToken(text[i]!.toLowerCase());
+		for (const ch of mapped) {
+			folded += ch;
+			origAt.push(i);
+		}
+	}
+	return { folded, origAt };
+}
+
 function tokenize(text: string): TextToken[] {
+	const { folded, origAt } = foldAlign(text);
 	const tokens: TextToken[] = [];
 	const re = new RegExp(TOKEN_RE.source, 'g');
 	let match: RegExpExecArray | null;
-	while ((match = re.exec(text))) {
-		const raw = match[0] ?? '';
-		const folded = foldLower(raw).replace(/^[.#]+|[.#]+$/g, '');
-		if (!folded) continue;
-		tokens.push({ raw, folded, start: match.index, end: match.index + raw.length });
+	while ((match = re.exec(folded))) {
+		const foldedRaw = match[0] ?? '';
+		const foldedTok = foldedRaw.replace(/^[.#]+|[.#]+$/g, '');
+		if (!foldedTok) continue;
+		const fs = match.index;
+		const fe = fs + foldedRaw.length;
+		const start = origAt[fs] ?? 0;
+		const end = fe < origAt.length ? (origAt[fe] ?? text.length) : text.length;
+		if (end <= start) continue;
+		const raw = text.slice(start, end);
+		tokens.push({ raw, folded: foldedTok, start, end });
 	}
 	return tokens;
 }
 
 function significantTokens(tokens: TextToken[]): TextToken[] {
-	const significant = tokens.filter((token) => {
-		if (FIT_STOP.has(token.folded)) return false;
+	return tokens.filter((token) => {
+		if (isStopFolded(token.folded)) return false;
 		if (/^[0-9]+$/.test(token.folded)) return false;
-		return token.folded.length >= 2 || /[a-z+#]/i.test(token.raw);
+		return true;
 	});
-	return significant.length ? significant : tokens;
+}
+
+function formAllowed(form: string, section: EvidenceSection): boolean {
+	if (section === 'skills') return true;
+	return !isRestrictedSkillForm(form);
+}
+
+function quoteIsStop(spanText: string, start: number, end: number, term: string): boolean {
+	const foldedQuote = foldLower(spanText.slice(start, end).trim());
+	if (!isStopFolded(foldedQuote)) return false;
+	return foldLower(term.trim()) !== foldedQuote;
 }
 
 function windowEquals(
@@ -163,12 +232,18 @@ type SpanHit = {
 	coverage: 'full' | 'partial';
 };
 
-function findNeedle(hay: TextToken[], needle: TextToken): TextToken | null {
+function findNeedle(
+	hay: TextToken[],
+	needle: TextToken,
+	section: EvidenceSection
+): TextToken | null {
+	if (!formAllowed(needle.raw, section)) return null;
 	const exact = hay.find((token) => token.raw === needle.raw);
 	if (exact) return exact;
 	const folded = hay.find((token) => token.folded === needle.folded);
 	if (folded) return folded;
 	for (const form of aliasForms(needle.raw)) {
+		if (!formAllowed(form, section)) continue;
 		const aliasTokens = tokenize(form);
 		if (aliasTokens.length === 1) {
 			const hit = hay.find((token) => token.folded === aliasTokens[0]?.folded);
@@ -182,16 +257,21 @@ function findNeedle(hay: TextToken[], needle: TextToken): TextToken | null {
 	return null;
 }
 
-function matchSpan(spanText: string, term: string): SpanHit | null {
+function matchSpan(spanText: string, term: string, section: EvidenceSection): SpanHit | null {
 	const hay = tokenize(spanText);
 	if (!hay.length) return null;
 
-	const full = phraseHit(hay, term);
-	if (full) return { ...full, coverage: 'full' };
+	if (formAllowed(term, section)) {
+		const full = phraseHit(hay, term);
+		if (full && !quoteIsStop(spanText, full.start, full.end, term)) {
+			return { ...full, coverage: 'full' };
+		}
+	}
 
 	for (const form of aliasForms(term)) {
+		if (!formAllowed(form, section)) continue;
 		const aliased = phraseHit(hay, form);
-		if (aliased) {
+		if (aliased && !quoteIsStop(spanText, aliased.start, aliased.end, term)) {
 			return {
 				matchedBy: 'alias',
 				matchedForm: form,
@@ -204,11 +284,12 @@ function matchSpan(spanText: string, term: string): SpanHit | null {
 
 	const needed = significantTokens(tokenize(term));
 	if (needed.length <= 1) return null;
-	const located = needed.map((token) => findNeedle(hay, token));
+	const located = needed.map((token) => findNeedle(hay, token, section));
 	const hits = located.filter((token): token is TextToken => token !== null);
 	if (!hits.length) return null;
 	const start = Math.min(...hits.map((token) => token.start));
 	const end = Math.max(...hits.map((token) => token.end));
+	if (quoteIsStop(spanText, start, end, term)) return null;
 	if (hits.length === needed.length) {
 		return { matchedBy: 'folded', start, end, coverage: 'full' };
 	}
@@ -257,7 +338,7 @@ function buildItem(term: string, origin: FitOrigin, index: number, profile: Prof
 	const fullHits: FitEvidence[] = [];
 	const partialHits: FitEvidence[] = [];
 	for (const span of profileEvidenceSpans(profile)) {
-		const hit = matchSpan(span.text, term);
+		const hit = matchSpan(span.text, term, span.ref.section);
 		if (!hit) continue;
 		const evidence = toEvidence(span.text, span.ref, hit);
 		if (hit.coverage === 'full') fullHits.push(evidence);
@@ -299,7 +380,8 @@ function buildItem(term: string, origin: FitOrigin, index: number, profile: Prof
  *
  * Weak: a multi-token term where at least one significant token (not a stop word)
  * appears as a whole token in a profile span, but not every significant token
- * appears in that same span. Single-token terms are never weak.
+ * appears in that same span. Single-token terms are never weak. Stopwords are
+ * never quotes. Ambiguous aliases (Node, Go, C, …) match only in `skills`.
  * Evidenced requires every significant token in the same span (consecutive
  * phrase first; exact, then folded, then alias).
  */
