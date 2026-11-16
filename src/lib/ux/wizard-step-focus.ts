@@ -40,24 +40,27 @@ function isDisabledControl(active: unknown): boolean {
 	return false;
 }
 
+type StepRoot = { contains: (node: never) => boolean } | null;
+
+function inStepContainer(active: unknown, root: StepRoot): boolean {
+	return Boolean(root && typeof root.contains === 'function' && root.contains(active as never));
+}
+
 /**
  * Delayed heading focus must not steal a field the user already moved into.
- * Only body (or no active element), a disabled busy control, and still-inside-the-old-step
- * count as free to move.
+ * Body (or no active element), the departing step, and a disabled busy control
+ * inside the old or current step container are free to move.
  */
 export function canMoveWizardStepFocus(
 	active: unknown,
-	oldStepRoot: { contains: (node: never) => boolean } | null,
-	body: unknown = null
+	oldStepRoot: StepRoot,
+	body: unknown = null,
+	currentStepRoot: StepRoot = null
 ): boolean {
 	if (!active || active === body) return true;
-	if (isDisabledControl(active)) return true;
-	if (
-		oldStepRoot &&
-		typeof oldStepRoot.contains === 'function' &&
-		oldStepRoot.contains(active as never)
-	) {
-		return true;
-	}
+	const inOld = inStepContainer(active, oldStepRoot);
+	const inCurrent = inStepContainer(active, currentStepRoot);
+	if (isDisabledControl(active) && (inOld || inCurrent)) return true;
+	if (inOld) return true;
 	return false;
 }

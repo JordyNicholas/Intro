@@ -16,6 +16,7 @@
 
 	/** Same flush as the page: applyDraft and hydrated=true in one handler. */
 	function restoreDraft() {
+		(document.activeElement as HTMLElement | null)?.blur();
 		step = 'company';
 		restoring = false;
 	}

@@ -39,10 +39,21 @@ describe('canMoveWizardStepFocus', () => {
 		expect(canMoveWizardStepFocus(other, null, body)).toBe(false);
 	});
 
-	it('allows a move when the focused control is disabled during busy', () => {
+	it('allows a move when the focused control is disabled during busy inside the step', () => {
 		const body = { id: 'body' };
 		const btn = { disabled: true };
-		expect(canMoveWizardStepFocus(btn, null, body)).toBe(true);
+		const step = { contains: (node: unknown) => node === btn };
+		expect(canMoveWizardStepFocus(btn, step, body)).toBe(true);
+		expect(canMoveWizardStepFocus(btn, null, body, step)).toBe(true);
+	});
+
+	it('does not treat a disabled control outside the step as free to move', () => {
+		const body = { id: 'body' };
+		const outside = { disabled: true };
+		const step = { contains: () => false };
+		expect(canMoveWizardStepFocus(outside, step, body)).toBe(false);
+		expect(canMoveWizardStepFocus(outside, null, body)).toBe(false);
+		expect(canMoveWizardStepFocus(outside, step, body, step)).toBe(false);
 	});
 });
 
