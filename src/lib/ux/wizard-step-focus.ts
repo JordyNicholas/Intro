@@ -48,19 +48,17 @@ function inStepContainer(active: unknown, root: StepRoot): boolean {
 
 /**
  * Delayed heading focus must not steal a field the user already moved into.
- * Body (or no active element), the departing step, and a disabled busy control
- * inside the old or current step container are free to move.
+ * Body (or no active element) and the departing step are free to move.
+ * A disabled busy control counts only when it is still inside the old pane.
  */
 export function canMoveWizardStepFocus(
 	active: unknown,
 	oldStepRoot: StepRoot,
-	body: unknown = null,
-	currentStepRoot: StepRoot = null
+	body: unknown = null
 ): boolean {
 	if (!active || active === body) return true;
 	const inOld = inStepContainer(active, oldStepRoot);
-	const inCurrent = inStepContainer(active, currentStepRoot);
-	if (isDisabledControl(active) && (inOld || inCurrent)) return true;
+	if (isDisabledControl(active) && inOld) return true;
 	if (inOld) return true;
 	return false;
 }

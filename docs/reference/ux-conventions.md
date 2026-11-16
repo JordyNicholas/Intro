@@ -74,7 +74,7 @@ New application progress is stored in `sessionStorage` under `intro-application-
 
 - **Browse templates** keeps the draft and returns via `?return=/app/applications/new`.
 - In-wizard **Back** restores the previous step from the same draft (not a blank remount).
-- Restoring a draft does not move focus to the hidden step heading (`await tick()` before ending restore, so the wizard sees the restored step while `restoring` is still true). After a user step change, delayed heading focus is skipped if the user is already in a field. A disabled busy control counts as free to move only when it is inside the old or current step container.
+- Restoring a draft does not move focus to the hidden step heading (`await tick()` before ending restore, so the wizard sees the restored step while `restoring` is still true). After a user step change, delayed heading focus is skipped if the user is already in a field. A disabled busy control counts as free to move only when it is inside the old step pane.
 
 ---
 
