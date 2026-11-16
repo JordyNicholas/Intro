@@ -43,7 +43,7 @@ describe('harness CSS must not reach .harness-cell__body descendants', () => {
 		).toBe(false);
 		expect(
 			harnessSelectorReachesCellBodyDescendants(
-				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::after"
+				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::before"
 			)
 		).toBe(false);
 	});

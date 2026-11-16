@@ -17,7 +17,7 @@
 <ol class="m3-stepper" aria-label={label}>
 	{#each steps as s, i (s.id)}
 		<li
-			class="m3-stepper__item"
+			class="m3-stepper__item m3-state-layer"
 			data-active={current === s.id}
 			data-done={currentIndex > i}
 			aria-current={current === s.id ? 'step' : undefined}

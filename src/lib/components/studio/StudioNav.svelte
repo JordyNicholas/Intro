@@ -43,7 +43,7 @@
 			<li>
 				<a
 					href={resolve(link.href)}
-					class="studio-nav__link no-underline {link.match(page.url.pathname)
+					class="studio-nav__link m3-state-layer no-underline {link.match(page.url.pathname)
 						? 'studio-nav__link--active'
 						: ''}"
 					aria-current={link.match(page.url.pathname) ? 'page' : undefined}

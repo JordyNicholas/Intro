@@ -1,10 +1,13 @@
+import { M3_MOTION_DURATION_MS, M3_MOTION_EASING } from './m3-motion';
+
 /** Standard scheme, effects tokens. Opacity only — these curves do not overshoot. */
 
-export const FAST_EFFECTS_MS = 150;
-export const DEFAULT_EFFECTS_MS = 200;
+export const FAST_EFFECTS_MS = M3_MOTION_DURATION_MS.short3;
+export const DEFAULT_EFFECTS_MS = M3_MOTION_DURATION_MS.short4;
 
-const fastEffects = cubicBezier(0.31, 0.94, 0.34, 1);
-const defaultEffects = cubicBezier(0.34, 0.8, 0.34, 1);
+const standardEasing = cubicBezier(...M3_MOTION_EASING.standard);
+const fastEffects = standardEasing;
+const defaultEffects = standardEasing;
 
 export function standardFastEffects(t: number): number {
 	return fastEffects(clampUnit(t));
@@ -29,6 +32,26 @@ export function dialogFade(): { duration: number; easing: (t: number) => number 
 
 /** If IntersectionObserver never fires, still reveal so the section is not stuck at opacity 0. */
 export const REVEAL_FALLBACK_MS = 800;
+export const REVEAL_VIEWPORT_MARGIN_PX = 64;
+
+/** True when `node` intersects the viewport plus a small margin. */
+export function isNearViewport(node: HTMLElement, marginPx = REVEAL_VIEWPORT_MARGIN_PX): boolean {
+	if (typeof node.getBoundingClientRect !== 'function') return true;
+	let rect: DOMRect;
+	try {
+		rect = node.getBoundingClientRect();
+	} catch {
+		return true;
+	}
+	const vw = typeof window === 'undefined' ? 0 : (window.innerWidth ?? 0);
+	const vh = typeof window === 'undefined' ? 0 : (window.innerHeight ?? 0);
+	return (
+		rect.bottom >= -marginPx &&
+		rect.right >= -marginPx &&
+		rect.top <= vh + marginPx &&
+		rect.left <= vw + marginPx
+	);
+}
 
 /** Reveal a landing section when it enters the viewport. No-op under reduced motion. */
 export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
@@ -62,6 +85,7 @@ export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
 
 	const fallback = setTimeout(() => {
 		if (settled) return;
+		if (!isNearViewport(node)) return;
 		node.dataset.reveal = 'in';
 		settle();
 	}, REVEAL_FALLBACK_MS);

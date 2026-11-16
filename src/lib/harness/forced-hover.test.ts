@@ -33,21 +33,22 @@ describe('harness forced hover parity', () => {
 	it('matches app.css state-layer :hover (buttons, chips, ThemeToggle overlay)', () => {
 		const pairs = [
 			[
-				'.btn-primary:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .btn-primary:not(:disabled)::after"
+				'.btn-primary:hover:not(:disabled)::before',
+				"[data-harness-state='hover'] .btn-primary:not(:disabled)::before"
 			],
 			[
-				'.chip-btn:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .chip-btn:not(:disabled)::after"
+				'.chip-btn:hover:not(:disabled)::before',
+				"[data-harness-state='hover'] .chip-btn:not(:disabled)::before"
 			],
 			[
-				'.chip-btn:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .studio-lang button:not(:disabled)::after"
+				'.chip-btn:hover:not(:disabled)::before',
+				"[data-harness-state='hover'] .studio-lang button:not(:disabled)::before"
 			],
 			[
-				'.theme-toggle:hover:not(:disabled)::after',
-				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::after"
-			]
+				'.theme-toggle:hover:not(:disabled)::before',
+				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::before"
+			],
+			['.studio-nav__link:hover::before', "[data-harness-state='hover'] .studio-nav__link::before"]
 		] as const;
 		for (const [real, forcedSel] of pairs) {
 			expect(pick(declarationsForSelector(forced, forcedSel), ['opacity'])).toEqual(

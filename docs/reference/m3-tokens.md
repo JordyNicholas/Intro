@@ -10,6 +10,13 @@ Shape scale is **static** in `src/app.css` (not the color generator):
 `full`; fields use `extra-small`; notices use `medium`; dialogs use
 `extra-large`. `.paper-sheet` and `.letter-editor-surface` stay square.
 
+Motion and state-layer tokens are also **static** in `src/app.css`:
+`--md-sys-motion-easing-standard` / `emphasized` / `emphasized-decelerate` /
+`emphasized-accelerate`, durations `short1`–`short4`, `medium1`–`medium4`,
+`long1`–`long4`, and state-layer opacities hover `0.08`, focus/pressed `0.10`,
+dragged `0.16`. Components use these custom properties (no leftover 150/200ms
+beziers). `prefers-reduced-motion` still zeros animation/transition duration.
+
 Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · ADR
 [003](../decisions/003-material-3-padrao.md) (S6: uma linha `color-mix` no
 Q-F0-T + ressalvas leves do #79).

@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import NoticeRegion from './NoticeRegion.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
 import StudioNoticeHost from '$lib/testing/StudioNoticeHost.svelte';
+import NoticeFocusHost from '$lib/testing/NoticeFocusHost.svelte';
 import { getNotices, resetNotices, showNotice, type NoticeItem } from '$lib/ux/notice';
 import { studioCopy } from '$lib/ux/studio-copy';
 
@@ -149,5 +150,63 @@ describe('NoticeRegion', () => {
 		await expect.element(screen.getByText('Perfil salvo.')).toBeVisible();
 		await expect.element(screen.getByText('Atualizado')).toBeVisible();
 		expect(screen.container.textContent).not.toContain('Profile saved.');
+	});
+
+	it('pauses the auto-dismiss timer while hovered or focused, including when only one leaves', async () => {
+		showNotice({
+			tone: 'ok',
+			label: 'Updated',
+			message: 'Profile saved.',
+			persist: true
+		});
+		const screen = await render(NoticeRegion, {}, { wrapper: StudioLangHost });
+		const notice = screen.container.querySelector('.notice') as HTMLElement;
+		const dismiss = screen.getByRole('button', { name: /Dismiss/i }).element();
+		expect(notice.dataset.noticePaused).toBe('false');
+
+		notice.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+		await expect.poll(() => notice.dataset.noticePaused).toBe('true');
+		notice.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+		await expect.poll(() => notice.dataset.noticePaused).toBe('false');
+
+		dismiss.focus();
+		await expect.poll(() => notice.dataset.noticePaused).toBe('true');
+		dismiss.blur();
+		await expect.poll(() => notice.dataset.noticePaused).toBe('false');
+
+		notice.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+		dismiss.focus();
+		notice.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+		await expect.poll(() => notice.dataset.noticePaused).toBe('true');
+	});
+
+	it('moves focus to a remaining dismiss control, then the page heading — not body', async () => {
+		showNotice({
+			tone: 'ok',
+			label: 'One',
+			message: 'First notice saved.',
+			persist: true
+		});
+		showNotice({
+			tone: 'ok',
+			label: 'Two',
+			message: 'Second notice saved.',
+			persist: true
+		});
+		const screen = await render(NoticeFocusHost);
+		const dismiss = [
+			...screen.container.querySelectorAll('.notice__dismiss')
+		] as HTMLButtonElement[];
+		expect(dismiss).toHaveLength(2);
+		await userEvent.click(dismiss[1]);
+		await expect
+			.poll(() => document.activeElement?.classList.contains('notice__dismiss'))
+			.toBe(true);
+		expect(document.activeElement).not.toBe(document.body);
+		await userEvent.click(screen.getByRole('button', { name: /Dismiss/i }));
+		await expect.poll(() => document.activeElement?.hasAttribute('data-notice-focus')).toBe(true);
+		expect(document.activeElement?.tagName).toBe('H1');
+		expect(document.activeElement).not.toBe(document.body);
+		expect(document.activeElement?.textContent).toBe('Studio');
 	});
 });

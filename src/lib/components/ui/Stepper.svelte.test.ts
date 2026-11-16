@@ -18,6 +18,7 @@ describe('M3 Stepper', () => {
 		const list = screen.getByRole('list', { name: 'Steps' });
 		await expect.element(list).toBeVisible();
 		const items = screen.container.querySelectorAll('.m3-stepper__item');
+		expect(items[0]?.classList.contains('m3-state-layer')).toBe(true);
 		expect(items[0]?.getAttribute('data-done')).toBe('true');
 		expect(items[1]?.getAttribute('aria-current')).toBe('step');
 		expect(items[2]?.getAttribute('data-active')).toBe('false');

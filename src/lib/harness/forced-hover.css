@@ -3,14 +3,18 @@
  * Parity: src/lib/harness/forced-hover.test.ts
  */
 
-[data-harness-state='hover'] .btn-primary:not(:disabled)::after,
-[data-harness-state='hover'] .btn-outline:not(:disabled)::after,
-[data-harness-state='hover'] .btn-secondary:not(:disabled)::after,
-[data-harness-state='hover'] .chip-btn:not(:disabled)::after,
-[data-harness-state='hover'] .chip-btn-active:not(:disabled)::after,
-[data-harness-state='hover'] .theme-toggle:not(:disabled)::after,
-[data-harness-state='hover'] .studio-lang button:not(:disabled)::after {
-	opacity: 0.08;
+[data-harness-state='hover'] .btn-primary:not(:disabled)::before,
+[data-harness-state='hover'] .btn-outline:not(:disabled)::before,
+[data-harness-state='hover'] .btn-secondary:not(:disabled)::before,
+[data-harness-state='hover'] .chip-btn:not(:disabled)::before,
+[data-harness-state='hover'] .chip-btn-active:not(:disabled)::before,
+[data-harness-state='hover'] .theme-toggle:not(:disabled)::before,
+[data-harness-state='hover'] .studio-lang button:not(:disabled)::before,
+[data-harness-state='hover'] .studio-nav__link::before,
+[data-harness-state='hover'] .m3-stepper__item::before,
+[data-harness-state='hover'] .wizard-steps__item::before,
+[data-harness-state='hover'] .list-row::before {
+	opacity: var(--md-sys-state-hover-state-layer-opacity);
 }
 
 [data-harness-state='hover'] .theme-toggle {

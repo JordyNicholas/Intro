@@ -254,6 +254,6 @@ describe('error surface chrome', () => {
 		expect(card).toContain('tabindex="-1"');
 		expect(card).not.toContain('aria-live');
 		expect(card).not.toContain('<dialog');
-		expect(read('src/lib/components/NoticeRegion.svelte')).toContain('<ErrorGlyph');
+		expect(read('src/lib/components/NoticeCard.svelte')).toContain('<ErrorGlyph');
 	});
 });

@@ -71,7 +71,13 @@
 	);
 </script>
 
-<button type="button" class="theme-toggle" onclick={onToggle} aria-label={aria} title={aria}>
+<button
+	type="button"
+	class="theme-toggle m3-state-layer"
+	onclick={onToggle}
+	aria-label={aria}
+	title={aria}
+>
 	{#if preference === 'system'}
 		<svg class="theme-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
 			<rect

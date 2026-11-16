@@ -6,6 +6,7 @@ import {
 	FAST_EFFECTS_MS,
 	REVEAL_FALLBACK_MS,
 	dialogFade,
+	isNearViewport,
 	revealWhenVisible,
 	shouldFadeRoute,
 	standardDefaultEffects,
@@ -105,10 +106,12 @@ describe('section reveal', () => {
 		handle.destroy();
 	});
 
-	it('reveals after the fallback if the observer never fires', () => {
+	it('reveals after the fallback if the observer never fires and the node is near the viewport', () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('window', {
-			matchMedia: () => ({ matches: false })
+			matchMedia: () => ({ matches: false }),
+			innerWidth: 1280,
+			innerHeight: 720
 		});
 		const observers: Array<{ disconnect: () => void }> = [];
 		vi.stubGlobal(
@@ -121,7 +124,10 @@ describe('section reveal', () => {
 				}
 			}
 		);
-		const node = { dataset: {} } as HTMLElement;
+		const node = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 80, left: 0, bottom: 200, right: 400 })
+		} as HTMLElement;
 		const handle = revealWhenVisible(node);
 		expect(observers).toHaveLength(1);
 		expect(node.dataset.reveal).toBeUndefined();
@@ -134,10 +140,12 @@ describe('section reveal', () => {
 		vi.useRealTimers();
 	});
 
-	it('does not stay pending when the observer never reports visible', () => {
+	it('keeps waiting for IntersectionObserver when the fallback fires off-screen', () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('window', {
-			matchMedia: () => ({ matches: false })
+			matchMedia: () => ({ matches: false }),
+			innerWidth: 1280,
+			innerHeight: 720
 		});
 		const observers: Array<{ cb: IntersectionObserverCallback; disconnect: () => void }> = [];
 		vi.stubGlobal(
@@ -150,7 +158,10 @@ describe('section reveal', () => {
 				}
 			}
 		);
-		const node = { dataset: {} } as HTMLElement;
+		const node = {
+			dataset: {},
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4200, right: 400 })
+		} as HTMLElement;
 		const handle = revealWhenVisible(node);
 		observers[0].cb(
 			[{ isIntersecting: false } as IntersectionObserverEntry],
@@ -158,9 +169,37 @@ describe('section reveal', () => {
 		);
 		expect(node.dataset.reveal).toBe('pending');
 		vi.advanceTimersByTime(REVEAL_FALLBACK_MS);
+		expect(node.dataset.reveal).toBe('pending');
+		expect(observers[0].disconnect).not.toHaveBeenCalled();
+		observers[0].cb(
+			[{ isIntersecting: true } as IntersectionObserverEntry],
+			{} as IntersectionObserver
+		);
 		expect(node.dataset.reveal).toBe('in');
 		handle.destroy();
 		vi.useRealTimers();
+	});
+});
+
+describe('isNearViewport', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('treats a rect in or just outside the viewport as near', () => {
+		vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 });
+		const node = {
+			getBoundingClientRect: () => ({ top: 10, left: 10, bottom: 80, right: 80 })
+		} as HTMLElement;
+		expect(isNearViewport(node)).toBe(true);
+	});
+
+	it('rejects a rect far below the viewport', () => {
+		vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 });
+		const node = {
+			getBoundingClientRect: () => ({ top: 4000, left: 0, bottom: 4100, right: 100 })
+		} as HTMLElement;
+		expect(isNearViewport(node)).toBe(false);
 	});
 });
 
@@ -204,9 +243,11 @@ describe('motion on the screens', () => {
 		expect(css).toContain('@keyframes motion-reveal');
 		expect(css).toContain('transform: translateY(0.75rem);');
 		expect(css).toContain('cubic-bezier(0.2, 0, 0, 1)');
-		expect(css).toContain('cubic-bezier(0.34, 0.8, 0.34, 1)');
-		expect(css).toContain('cubic-bezier(0.31, 0.94, 0.34, 1)');
-		expect(css).toContain('opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1)');
+		expect(css).toContain('var(--md-sys-motion-easing-standard)');
+		expect(css).toContain('var(--md-sys-motion-duration-short3)');
+		expect(css).toContain('var(--md-sys-motion-duration-short4)');
+		expect(css).not.toContain('cubic-bezier(0.34, 0.8, 0.34, 1)');
+		expect(css).not.toContain('cubic-bezier(0.31, 0.94, 0.34, 1)');
 		expect(css).toContain('transition-duration: 0s;');
 	});
 
@@ -240,7 +281,7 @@ describe('motion on the screens', () => {
 		expect(desk).toContain('paneSwap = false');
 		const narrow = css.slice(css.indexOf('@media (max-width: 839px)'));
 		expect(narrow).toContain(".desk-panes--swap[data-pane='draft'] .desk-panes__primary");
-		expect(narrow).toContain('fade-in 200ms');
+		expect(narrow).toContain('fade-in var(--md-sys-motion-duration-short4)');
 		expect(css.slice(0, css.indexOf('@media (max-width: 839px)'))).not.toContain(
 			'desk-panes--swap'
 		);

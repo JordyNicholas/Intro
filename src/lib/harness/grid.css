@@ -147,10 +147,12 @@
 	outline-offset: 2px;
 }
 
-.harness-cell[data-harness-state='focus'] .btn-primary:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .btn-outline:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .btn-secondary:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .chip-btn:not(:disabled)::after,
-.harness-cell[data-harness-state='focus'] .theme-toggle:not(:disabled)::after {
-	opacity: 0.1;
+.harness-cell[data-harness-state='focus'] .btn-primary:not(:disabled)::before,
+.harness-cell[data-harness-state='focus'] .btn-outline:not(:disabled)::before,
+.harness-cell[data-harness-state='focus'] .btn-secondary:not(:disabled)::before,
+.harness-cell[data-harness-state='focus'] .chip-btn:not(:disabled)::before,
+.harness-cell[data-harness-state='focus'] .theme-toggle:not(:disabled)::before,
+.harness-cell[data-harness-state='focus'] .studio-nav__link::before,
+.harness-cell[data-harness-state='focus'] .list-row::before {
+	opacity: var(--md-sys-state-focus-state-layer-opacity);
 }

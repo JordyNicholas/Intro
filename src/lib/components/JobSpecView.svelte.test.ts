@@ -171,6 +171,36 @@ describe('JobSpecView', () => {
 		);
 	});
 
+	it('pauses the updated-notice timer while hovered or focused, including when only one leaves', async () => {
+		const screen = await mount(
+			JOBSPEC_FIXTURES.staleUnedited.job,
+			JOBSPEC_FIXTURES.staleUnedited.jobSpec
+		);
+		await expect
+			.element(screen.getByText(jobspecCopy('en').updated, { exact: true }))
+			.toBeVisible();
+		const wrap = screen.container.querySelector('[data-jobspec-updated]') as HTMLElement;
+		const dismiss = screen
+			.getByRole('button', { name: jobspecCopy('en').dismissUpdated })
+			.element();
+		expect(wrap.dataset.noticePaused).toBe('false');
+
+		wrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+		await expect.poll(() => wrap.dataset.noticePaused).toBe('true');
+		wrap.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+		await expect.poll(() => wrap.dataset.noticePaused).toBe('false');
+
+		dismiss.focus();
+		await expect.poll(() => wrap.dataset.noticePaused).toBe('true');
+		dismiss.blur();
+		await expect.poll(() => wrap.dataset.noticePaused).toBe('false');
+
+		wrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+		dismiss.focus();
+		wrap.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+		await expect.poll(() => wrap.dataset.noticePaused).toBe('true');
+	});
+
 	it('persists a UTF-8 sourceHash on an edited spec so the encoding migration does not repeat', async () => {
 		const onSave = vi.fn();
 		const raw = JOBSPEC_FIXTURES.edited.job.rawText;

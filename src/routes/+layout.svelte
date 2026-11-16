@@ -33,6 +33,7 @@
 	import { hydrateFromMirrorIfEmpty } from '$lib/db/mirror-client';
 	import type { AiConnection } from '$lib/domain/ai-connection';
 	import { shouldFadeRoute } from '$lib/ux/motion';
+	import { enableM3Ripples } from '$lib/ux/m3-ripple';
 
 	let { children } = $props();
 
@@ -59,11 +60,13 @@
 
 	onMount(() => {
 		studioLangContext.current = loadStudioLang();
+		const stopRipples = enableM3Ripples();
 		void (async () => {
 			await warmSecretVault();
 			await hydrateFromMirrorIfEmpty();
 			connection = loadConnection();
 		})();
+		return () => stopRipples();
 	});
 
 	const isMarketing = $derived(page.url.pathname === '/');
@@ -156,7 +159,7 @@
 			>
 				<StudioNav orientation="vertical" />
 			</aside>
-			<main class="flex min-w-0 flex-1 flex-col bg-transparent">
+			<main class="flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">
 				{#key page.url.pathname}
 					<div class="flex min-w-0 flex-1 flex-col" class:route-fade={fadeRoute}>
 						{@render children()}
@@ -165,7 +168,7 @@
 			</main>
 		</div>
 	{:else}
-		<main class="flex flex-1 flex-col bg-transparent">
+		<main class="flex flex-1 flex-col bg-transparent" tabindex="-1">
 			{@render children()}
 		</main>
 	{/if}

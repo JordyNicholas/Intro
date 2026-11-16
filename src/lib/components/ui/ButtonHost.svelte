@@ -2,7 +2,17 @@
 	import Button from './Button.svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
-	let { onclick }: { onclick?: HTMLButtonAttributes['onclick'] } = $props();
+	let {
+		onclick,
+		variant = 'filled',
+		disabled = false,
+		label = 'Next'
+	}: {
+		onclick?: HTMLButtonAttributes['onclick'];
+		variant?: 'filled' | 'outlined' | 'text';
+		disabled?: boolean;
+		label?: string;
+	} = $props();
 </script>
 
-<Button variant="filled" {onclick}>Next</Button>
+<Button {variant} {disabled} {onclick}>{label}</Button>
