@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { buildCliArgs } from './cli-invoke';
 import { runCliProcess } from './cli-spawn';
 
 type SpawnFn = typeof spawn;
@@ -13,15 +14,34 @@ function fakeChild(opts: {
 	stdout?: string;
 	stderr?: string;
 	error?: NodeJS.ErrnoException;
+	echoStdin?: boolean;
 }) {
 	const child = new EventEmitter() as EventEmitter & {
 		stdout: EventEmitter;
 		stderr: EventEmitter;
+		stdin: EventEmitter & {
+			end: (data?: string | Buffer, encoding?: BufferEncoding) => void;
+		};
 		kill: () => void;
 	};
 	child.stdout = new EventEmitter();
 	child.stderr = new EventEmitter();
+	const stdin = new EventEmitter() as EventEmitter & {
+		end: (data?: string | Buffer, encoding?: BufferEncoding) => void;
+	};
+	stdin.end = (data?: string | Buffer, encoding?: BufferEncoding) => {
+		if (!opts.echoStdin) return;
+		queueMicrotask(() => {
+			if (data != null) {
+				const buf = typeof data === 'string' ? Buffer.from(data, encoding ?? 'utf8') : data;
+				child.stdout.emit('data', buf);
+			}
+			child.emit('close', 0);
+		});
+	};
+	child.stdin = stdin;
 	child.kill = () => undefined;
+	if (opts.echoStdin) return child;
 	queueMicrotask(() => {
 		if (opts.error) {
 			child.emit('error', opts.error);
@@ -111,5 +131,77 @@ describe('runCliProcess', () => {
 		).rejects.toMatchObject({
 			code: 'cli_workspace_trust'
 		});
+	});
+
+	it('echoes quotes, backslashes, newlines, and ç/ã/é byte-identical, including the win32 cmd path', async () => {
+		const prompt = 'say "hello"\\C:\\temp\\x\nlinha com ç, ã e é';
+		const echoCli = join(tmpdir(), `intro-echo-cli-${process.pid}.mjs`);
+		writeFileSync(
+			echoCli,
+			[
+				'const chunks = [];',
+				'for await (const chunk of process.stdin) chunks.push(chunk);',
+				'const stdin = Buffer.concat(chunks);',
+				'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), stdinB64: stdin.toString("base64") }));'
+			].join('\n'),
+			'utf8'
+		);
+		try {
+			const echoed = await runCliProcess(
+				process.execPath,
+				[echoCli, '--keep'],
+				5_000,
+				process.env,
+				{
+					stdin: prompt,
+					cwd: tmpdir()
+				}
+			);
+			const payload = JSON.parse(echoed.stdout) as { argv: string[]; stdinB64: string };
+			expect(Buffer.from(payload.stdinB64, 'base64').equals(Buffer.from(prompt, 'utf8'))).toBe(
+				true
+			);
+			expect(payload.argv).toEqual(['--keep']);
+			expect(payload.argv.some((arg) => arg.includes('"hello"') || /[çãé]/.test(arg))).toBe(false);
+		} finally {
+			try {
+				unlinkSync(echoCli);
+			} catch {
+				/* ignore */
+			}
+		}
+
+		let capturedCommand: string | undefined;
+		let capturedArgs: string[] | undefined;
+		let capturedStdio: unknown;
+		const spawnFn: SpawnFn = ((command, args, opts) => {
+			capturedCommand = String(command);
+			capturedArgs = (args ?? []).map(String);
+			capturedStdio = opts?.stdio;
+			return fakeChild({ echoStdin: true }) as ReturnType<SpawnFn>;
+		}) as SpawnFn;
+		const winEcho = await runCliProcess(
+			'C:\\Users\\me\\.local\\bin\\agent.cmd',
+			buildCliArgs('cursor-cli', 'auto'),
+			1_000,
+			{ ...process.env, ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+			{ stdin: prompt, cwd: tmpdir(), spawnFn, platform: 'win32' }
+		);
+		expect(Buffer.from(winEcho.stdout, 'utf8').equals(Buffer.from(prompt, 'utf8'))).toBe(true);
+		expect(capturedCommand?.toLowerCase()).toContain('cmd.exe');
+		expect(capturedStdio).toEqual(['pipe', 'pipe', 'pipe']);
+		expect(capturedArgs?.[0]).toBe('/d');
+		expect(capturedArgs?.some((arg) => arg.includes('"hello"') || arg.includes(prompt))).toBe(
+			false
+		);
+		expect(capturedArgs?.some((arg) => /[çãé]/.test(arg) || arg.includes('\\C:\\temp'))).toBe(
+			false
+		);
+
+		for (const provider of ['cursor-cli', 'gemini-cli', 'claude-code'] as const) {
+			const args = buildCliArgs(provider, 'auto');
+			expect(args.join('\0')).not.toContain(prompt);
+			expect(args.some((arg) => /["\\\nçãé]/.test(arg))).toBe(false);
+		}
 	});
 });
