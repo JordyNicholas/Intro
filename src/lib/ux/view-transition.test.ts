@@ -109,4 +109,56 @@ describe('view transition fallbacks', () => {
 		await Promise.resolve();
 		expect(dataset.navDir).toBeUndefined();
 	});
+
+	it('does not let the first navigation clear the second data-nav-dir', async () => {
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		let resolveFirst!: () => void;
+		let resolveSecond!: () => void;
+		const firstFinished = new Promise<void>((resolve) => {
+			resolveFirst = resolve;
+		});
+		const secondFinished = new Promise<void>((resolve) => {
+			resolveSecond = resolve;
+		});
+		let calls = 0;
+		const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+			void cb();
+			calls += 1;
+			return { finished: calls === 1 ? firstFinished : secondFinished };
+		});
+		const dataset: Record<string, string> = {};
+		const doc = {
+			startViewTransition,
+			documentElement: { dataset }
+		} as unknown as Document;
+
+		void applyNavTransition(
+			{
+				from: { url: { pathname: '/app' } },
+				to: { url: { pathname: '/app/profile' } },
+				complete: Promise.resolve()
+			},
+			doc
+		);
+		expect(dataset.navDir).toBe('forward');
+		void applyNavTransition(
+			{
+				from: { url: { pathname: '/app/profile' } },
+				to: { url: { pathname: '/app' } },
+				complete: Promise.resolve()
+			},
+			doc
+		);
+		expect(dataset.navDir).toBe('back');
+
+		resolveFirst();
+		await firstFinished;
+		expect(dataset.navDir).toBe('back');
+
+		resolveSecond();
+		await secondFinished;
+		expect(dataset.navDir).toBeUndefined();
+	});
 });

@@ -74,6 +74,7 @@ New application progress is stored in `sessionStorage` under `intro-application-
 
 - **Browse templates** keeps the draft and returns via `?return=/app/applications/new`.
 - In-wizard **Back** restores the previous step from the same draft (not a blank remount).
+- Restoring a draft does not move focus to the hidden step heading. After a user step change, delayed heading focus is skipped if the user is already in a field.
 
 ---
 

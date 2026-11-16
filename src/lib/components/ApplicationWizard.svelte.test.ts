@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import ApplicationWizard from './ApplicationWizard.svelte';
+import WizardRestoreHost from '$lib/testing/WizardRestoreHost.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
 import StudioLangHostPt from '$lib/testing/StudioLangHostPt.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
@@ -10,6 +11,7 @@ import { emptyJobTarget } from '$lib/domain/application';
 import { listTemplates } from '$lib/cv/templates';
 import { listLetterTemplates } from '$lib/letter/templates';
 import { studioCopy } from '$lib/ux/studio-copy';
+import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 import type { ComponentProps } from 'svelte';
 
 type WizardProps = ComponentProps<typeof ApplicationWizard>;
@@ -91,6 +93,73 @@ describe('ApplicationWizard steps', () => {
 		});
 		await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 		expect(ingestJob).toHaveBeenCalledOnce();
+	});
+
+	it('does not move focus to the hidden step heading when a draft is restored', async () => {
+		const screen = await render(WizardRestoreHost);
+		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+		await userEvent.click(screen.getByRole('button', { name: 'Apply draft' }));
+		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+		await userEvent.click(screen.getByRole('button', { name: 'Finish hydrate' }));
+		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+	});
+
+	it('does not steal focus from a field the user is already in', async () => {
+		const screen = await mount({
+			step: 'company',
+			job: emptyJobTarget({
+				companyName: 'Acme Cloud',
+				jobTitle: 'Platform Engineer',
+				rawText: 'Acme Cloud is hiring a Platform Engineer.'
+			}),
+			manualTitle: 'Platform Engineer'
+		});
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		const url = document.getElementById('wizard-field-job-url');
+		expect(url).toBeInstanceOf(HTMLElement);
+		url?.focus();
+		expect(document.activeElement?.id).toBe('wizard-field-job-url');
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(document.activeElement?.id).toBe('wizard-field-job-url');
+	});
+
+	it('moves focus under reduced motion without a shared-axis animation', async () => {
+		const original = window.matchMedia;
+		window.matchMedia = ((query: string) => ({
+			matches: String(query).includes('reduce'),
+			media: query,
+			onchange: null,
+			addListener() {},
+			removeListener() {},
+			addEventListener() {},
+			removeEventListener() {},
+			dispatchEvent() {
+				return false;
+			}
+		})) as typeof window.matchMedia;
+		try {
+			const screen = await mount({
+				step: 'company',
+				job: emptyJobTarget({
+					companyName: 'Acme Cloud',
+					jobTitle: 'Platform Engineer',
+					rawText: 'Acme Cloud is hiring a Platform Engineer.'
+				}),
+				manualTitle: 'Platform Engineer'
+			});
+			expect(screen.container.querySelector('.wizard-pane')?.getAttribute('data-axis')).toBe(
+				'none'
+			);
+			await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+			await expect.poll(() => document.activeElement?.id).toBe('wizard-step-heading');
+			expect(document.activeElement?.textContent).toBe('Job');
+			expect(screen.container.querySelector('.wizard-pane')?.getAttribute('data-axis')).toBe(
+				'none'
+			);
+		} finally {
+			window.matchMedia = original;
+		}
 	});
 
 	it('moves focus to the new step heading after a step change', async () => {

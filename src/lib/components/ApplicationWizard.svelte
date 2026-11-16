@@ -21,6 +21,7 @@
 	import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { wizardAxisDirection, type AxisDirection } from '$lib/ux/view-transition';
+	import { canMoveWizardStepFocus, shouldFocusWizardStepHeading } from '$lib/ux/wizard-step-focus';
 	import {
 		WIZARD_FIELD,
 		firstJobPendingId,
@@ -60,7 +61,8 @@
 		toggleOutput,
 		selectTemplate,
 		selectLetterTemplate,
-		setLang
+		setLang,
+		restoring = false
 	}: {
 		step: WizardStepId;
 		jobUrl: string;
@@ -93,6 +95,8 @@
 		selectTemplate: (id: string) => void;
 		selectLetterTemplate: (id: string) => void;
 		setLang: (next: ApplicationLang) => void;
+		/** True while the parent is applying a persisted draft — do not focus the step heading. */
+		restoring?: boolean;
 	} = $props();
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
@@ -163,9 +167,13 @@
 	const stepLabel = $derived(steps.find((s) => s.id === step)?.label ?? '');
 	let axisDir = $state<AxisDirection>('none');
 	let previousStep: WizardStepId | undefined;
+	let oldStepRoot: HTMLElement | null = null;
 
 	$effect.pre(() => {
 		const next = step;
+		if (typeof document !== 'undefined' && previousStep !== undefined && previousStep !== next) {
+			oldStepRoot = document.querySelector<HTMLElement>('.wizard-pane');
+		}
 		if (previousStep === undefined || previousStep === next || prefersReducedMotion()) {
 			axisDir = 'none';
 		} else {
@@ -177,15 +185,20 @@
 		const current = step;
 		const prev = previousStep;
 		previousStep = current;
-		if (prev === undefined || prev === current || typeof document === 'undefined') return;
+		if (typeof document === 'undefined') return;
+		if (!shouldFocusWizardStepHeading({ previous: prev, next: current, restoring })) return;
 		const heading = document.getElementById('wizard-step-heading');
 		if (!(heading instanceof HTMLElement)) return;
-		const focus = () => heading.focus();
+		const fromPane = oldStepRoot;
+		const move = () => {
+			if (!canMoveWizardStepFocus(document.activeElement, fromPane, document.body)) return;
+			heading.focus();
+		};
 		if (prefersReducedMotion() || axisDir === 'none') {
-			focus();
+			move();
 			return;
 		}
-		const id = window.setTimeout(focus, M3_MOTION_DURATION_MS.medium2);
+		const id = window.setTimeout(move, M3_MOTION_DURATION_MS.medium2);
 		return () => window.clearTimeout(id);
 	});
 </script>
