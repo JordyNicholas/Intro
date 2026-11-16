@@ -15,6 +15,7 @@ export default defineConfig({
 			accent: 'var(--accent)',
 			'accent-soft': 'var(--accent-soft)',
 			'on-accent': 'var(--on-accent)',
+			'on-accent-container': 'var(--md-sys-color-on-primary-container)',
 			rule: 'var(--rule)',
 			danger: 'var(--danger)',
 			surface: 'var(--surface)'
@@ -25,22 +26,29 @@ export default defineConfig({
 			sans: 'var(--font-sans)'
 		},
 		borderRadius: {
-			md: '2px'
+			'extra-small': 'var(--md-sys-shape-corner-extra-small)',
+			small: 'var(--md-sys-shape-corner-small)',
+			md: 'var(--md-sys-shape-corner-medium)',
+			lg: 'var(--md-sys-shape-corner-large)',
+			xl: 'var(--md-sys-shape-corner-extra-large)',
+			full: 'var(--md-sys-shape-corner-full)'
 		}
 	},
 	shortcuts: {
-		/* Editorial actions — ruled ink, not SaaS pills */
+		/* M3 actions — full/pill filled, outlined, tonal; text = btn-secondary */
 		'btn-primary':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center border border-accent bg-accent px-5 py-2 font-serif text-[0.95rem] tracking-wide text-on-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-accent px-5 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-on-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'btn-secondary':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center border border-transparent border-b-ink bg-transparent px-1 py-2 font-serif text-[0.95rem] tracking-wide text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-transparent bg-transparent px-4 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'btn-outline':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center border border-accent bg-transparent px-4 py-2 font-serif text-[0.95rem] tracking-wide text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-transparent px-4 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+		'btn-tonal':
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-transparent bg-accent-soft px-5 py-2 font-sans text-[0.875rem] font-medium tracking-wide text-on-accent-container transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'chip-btn':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center border border-accent bg-transparent px-3 text-sm font-serif text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-transparent px-3 text-sm font-sans font-medium text-ink transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'chip-btn-active':
-			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center border border-accent bg-accent px-3 text-sm font-serif text-on-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
+			'inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center overflow-hidden rounded-full border border-accent bg-accent px-3 text-sm font-sans font-medium text-on-accent transition-opacity focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40',
 		'field-input':
-			'w-full min-h-12 border-0 border-b border-accent bg-transparent px-0 py-2 font-serif text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+			'w-full min-h-12 rounded-extra-small border border-accent bg-transparent px-3 py-2 font-sans text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 	}
 });

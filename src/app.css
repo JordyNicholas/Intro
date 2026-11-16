@@ -82,6 +82,21 @@
 	--md-sys-typescale-label-small-line-height: 1rem;
 	--md-sys-typescale-label-small-tracking: 0.03125rem;
 	--md-sys-typescale-label-small-weight: 500;
+
+	/* M3 shape scale (dp at 16px root). Static — not from the color generator. */
+	--md-sys-shape-corner-extra-small: 0.25rem;
+	--md-sys-shape-corner-small: 0.5rem;
+	--md-sys-shape-corner-medium: 0.75rem;
+	--md-sys-shape-corner-large: 1rem;
+	--md-sys-shape-corner-extra-large: 1.75rem;
+	--md-sys-shape-corner-full: 9999px;
+
+	--md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+	--md-sys-motion-duration-medium: 400ms;
+	color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
 	color-scheme: light;
 }
 
@@ -124,6 +139,16 @@
 
 html {
 	min-height: 100%;
+	scroll-behavior: smooth;
+}
+
+/* Native list boxes follow the app theme (not a light OS popup with on-surface text). */
+select,
+select.field-input,
+option {
+	color-scheme: inherit;
+	color: var(--md-sys-color-on-surface);
+	background-color: var(--md-sys-color-surface-container);
 }
 
 body {
@@ -203,6 +228,7 @@ summary,
 a.btn-primary,
 a.btn-secondary,
 a.btn-outline,
+a.btn-tonal,
 label.file-btn {
 	cursor: pointer;
 }
@@ -224,12 +250,15 @@ a {
 	min-width: 48px;
 	align-items: center;
 	justify-content: center;
+	overflow: hidden;
 	border: 1px solid var(--accent);
+	border-radius: var(--md-sys-shape-corner-full);
 	background: var(--accent);
 	padding: 0.5rem 1.25rem;
-	font-family: var(--font-serif);
-	font-size: 0.95rem;
-	letter-spacing: 0.02em;
+	font-family: var(--font-sans);
+	font-size: var(--md-sys-typescale-label-large-size);
+	font-weight: var(--md-sys-typescale-label-large-weight);
+	letter-spacing: var(--md-sys-typescale-label-large-tracking);
 	color: var(--on-accent);
 	position: relative;
 }
@@ -297,7 +326,7 @@ label.file-btn:has(input:disabled) {
 	display: block;
 	width: 2.5rem;
 	height: 0.35rem;
-	border-radius: 999px;
+	border-radius: var(--md-sys-shape-corner-full);
 	background: var(--rule);
 }
 
@@ -389,6 +418,7 @@ label.file-btn:has(input:disabled) {
 	pointer-events: auto;
 	border: 1px solid var(--rule);
 	border-left: 2px solid var(--accent);
+	border-radius: var(--md-sys-shape-corner-medium);
 	background: var(--ok-wash);
 	color: var(--ink);
 	padding: 0.7rem 0.85rem;
@@ -485,6 +515,10 @@ label.file-btn:has(input:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
 	*,
 	*::before,
 	*::after {
@@ -508,6 +542,30 @@ label.file-btn:has(input:disabled) {
 .route-fade,
 .content-fade {
 	animation: fade-in 200ms cubic-bezier(0.34, 0.8, 0.34, 1) both;
+}
+
+/* Landing section reveal — short emphasized slide. Off when reduced-motion. */
+@keyframes motion-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.motion-reveal[data-reveal='pending'] {
+		opacity: 0;
+		transform: translateY(0.75rem);
+	}
+
+	.motion-reveal[data-reveal='in'] {
+		animation: motion-reveal var(--md-sys-motion-duration-medium)
+			var(--md-sys-motion-easing-emphasized) both;
+	}
 }
 
 /* Loading indicator appearing. Standard fast effects, 150ms. */
@@ -552,6 +610,14 @@ label.file-btn:has(input:disabled) {
 	.list-skeleton__row {
 		animation: none !important;
 	}
+
+	.motion-reveal,
+	.motion-reveal[data-reveal='pending'],
+	.motion-reveal[data-reveal='in'] {
+		animation: none !important;
+		opacity: 1;
+		transform: none;
+	}
 }
 
 @keyframes skeleton-pulse {
@@ -581,6 +647,7 @@ label.file-btn:has(input:disabled) {
 .btn-primary,
 .btn-outline,
 .btn-secondary,
+.btn-tonal,
 .chip-btn,
 .chip-btn-active,
 .file-btn,
@@ -592,6 +659,7 @@ label.file-btn:has(input:disabled) {
 .btn-primary::after,
 .btn-outline::after,
 .btn-secondary::after,
+.btn-tonal::after,
 .chip-btn::after,
 .chip-btn-active::after,
 .file-btn::after,
@@ -600,6 +668,7 @@ label.file-btn:has(input:disabled) {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
+	border-radius: inherit;
 	background: currentColor;
 	opacity: 0;
 	transition: opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
@@ -608,6 +677,7 @@ label.file-btn:has(input:disabled) {
 .btn-primary:hover:not(:disabled)::after,
 .btn-outline:hover:not(:disabled)::after,
 .btn-secondary:hover:not(:disabled)::after,
+.btn-tonal:hover:not(:disabled)::after,
 .chip-btn:hover:not(:disabled)::after,
 .chip-btn-active:hover:not(:disabled)::after,
 .file-btn:hover:not(:has(input:disabled))::after,
@@ -618,6 +688,7 @@ label.file-btn:has(input:disabled) {
 .btn-primary:focus-visible:not(:disabled)::after,
 .btn-outline:focus-visible:not(:disabled)::after,
 .btn-secondary:focus-visible:not(:disabled)::after,
+.btn-tonal:focus-visible:not(:disabled)::after,
 .chip-btn:focus-visible:not(:disabled)::after,
 .chip-btn-active:focus-visible:not(:disabled)::after,
 .file-btn:has(:focus-visible):not(:has(input:disabled))::after,
@@ -628,6 +699,7 @@ label.file-btn:has(input:disabled) {
 .btn-primary:active:not(:disabled)::after,
 .btn-outline:active:not(:disabled)::after,
 .btn-secondary:active:not(:disabled)::after,
+.btn-tonal:active:not(:disabled)::after,
 .chip-btn:active:not(:disabled)::after,
 .chip-btn-active:active:not(:disabled)::after,
 .file-btn:active:not(:has(input:disabled))::after,
@@ -739,7 +811,8 @@ label.file-btn:has(input:disabled) {
 
 /* M3 primitives — wizard Button / Field / Dialog / Stepper (Bits UI + own style) */
 .m3-btn {
-	border-radius: 1.25rem;
+	overflow: hidden;
+	border-radius: var(--md-sys-shape-corner-full);
 	font-family: var(--font-sans);
 	font-size: var(--md-sys-typescale-label-large-size);
 	font-weight: var(--md-sys-typescale-label-large-weight);
@@ -764,7 +837,7 @@ label.file-btn:has(input:disabled) {
 	width: 100%;
 	min-height: 48px;
 	border: 1px solid var(--rule);
-	border-radius: 0.25rem;
+	border-radius: var(--md-sys-shape-corner-extra-small);
 	background: var(--canvas);
 	padding: 0.75rem 1rem;
 	font-family: var(--font-sans);
@@ -807,7 +880,7 @@ label.file-btn:has(input:disabled) {
 	z-index: 41;
 	width: min(32rem, calc(100vw - 2rem));
 	transform: translate(-50%, -50%);
-	border-radius: 1.75rem;
+	border-radius: var(--md-sys-shape-corner-extra-large);
 	background: var(--surface);
 	color: var(--ink);
 	padding: 1.5rem;
@@ -861,7 +934,7 @@ label.file-btn:has(input:disabled) {
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
-	border-radius: 999px;
+	border-radius: var(--md-sys-shape-corner-full);
 	background: var(--canvas-muted);
 	color: var(--ink-muted);
 	font-family: var(--font-sans);

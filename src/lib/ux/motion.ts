@@ -27,6 +27,35 @@ export function dialogFade(): { duration: number; easing: (t: number) => number 
 	};
 }
 
+/** Reveal a landing section when it enters the viewport. No-op under reduced motion. */
+export function revealWhenVisible(node: HTMLElement): { destroy(): void } {
+	if (prefersReducedMotion() || typeof IntersectionObserver !== 'function') {
+		node.dataset.reveal = 'in';
+		return { destroy() {} };
+	}
+
+	let first = true;
+	const io = new IntersectionObserver(
+		(entries) => {
+			const visible = entries.some((entry) => entry.isIntersecting);
+			if (visible) {
+				node.dataset.reveal = first ? 'ready' : 'in';
+				io.disconnect();
+			} else {
+				node.dataset.reveal = 'pending';
+			}
+			first = false;
+		},
+		{ threshold: 0.18, rootMargin: '0px 0px -8% 0px' }
+	);
+	io.observe(node);
+	return {
+		destroy() {
+			io.disconnect();
+		}
+	};
+}
+
 /** Fade the studio main region only when moving between studio screens. */
 export function shouldFadeRoute(previous: string | null, next: string): boolean {
 	if (previous === null || previous === next) return false;

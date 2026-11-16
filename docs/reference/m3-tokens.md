@@ -4,6 +4,12 @@ Acompanhamento do gerador em `scripts/gen-m3-tokens.mjs`. O CSS
 `src/lib/theme/m3-tokens.generated.css` é importado em `src/routes/+layout.svelte`. Aliases em `src/app.css` (`--canvas` → `--md-sys-color-surface`, …). `--rule` → `--md-sys-color-outline` (borda funcional). `--intro-caution` → `tertiary` (U-F2-2c).
 Semente: `#1e4d6b`. SchemeTonalSpot, contraste **0**. Sem overrides de marca.
 
+Shape scale is **static** in `src/app.css` (not the color generator):
+`--md-sys-shape-corner-extra-small` 4dp, `small` 8dp, `medium` 12dp,
+`large` 16dp, `extra-large` 28dp, `full` pill. Buttons/chips/file-btn use
+`full`; fields use `extra-small`; notices use `medium`; dialogs use
+`extra-large`. `.paper-sheet` and `.letter-editor-surface` stay square.
+
 Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · ADR
 [003](../decisions/003-material-3-padrao.md) (S6: uma linha `color-mix` no
 Q-F0-T + ressalvas leves do #79).

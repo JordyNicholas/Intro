@@ -9,6 +9,7 @@
 		loadConnection
 	} from '$lib/ai/connection-store';
 	import type { AiConnection } from '$lib/domain/ai-connection';
+	import { revealWhenVisible } from '$lib/ux/motion';
 
 	let connection = $state<AiConnection | null>(null);
 
@@ -87,7 +88,7 @@
 		</div>
 	</section>
 
-	<section id="how" class="border-t border-rule/70">
+	<section id="how" class="motion-reveal border-t border-rule/70" use:revealWhenVisible>
 		<div class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-14 sm:px-6 sm:py-16">
 			<div class="max-w-2xl space-y-3">
 				<h2 class="font-display text-2xl font-semibold tracking-tight text-accent sm:text-3xl">

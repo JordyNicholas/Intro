@@ -5,6 +5,7 @@ import {
 	DEFAULT_EFFECTS_MS,
 	FAST_EFFECTS_MS,
 	dialogFade,
+	revealWhenVisible,
 	shouldFadeRoute,
 	standardDefaultEffects,
 	standardFastEffects
@@ -44,6 +45,54 @@ describe('effects curves', () => {
 	});
 });
 
+describe('section reveal', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('marks in immediately when reduced motion is on', () => {
+		vi.stubGlobal('window', {
+			matchMedia: (query: string) => ({ matches: query.includes('reduce') })
+		});
+		const node = { dataset: {} } as HTMLElement;
+		const handle = revealWhenVisible(node);
+		expect(node.dataset.reveal).toBe('in');
+		handle.destroy();
+	});
+
+	it('waits off-screen then plays the short slide', () => {
+		vi.stubGlobal('window', {
+			matchMedia: () => ({ matches: false })
+		});
+		const observers: Array<{ cb: IntersectionObserverCallback; disconnect: () => void }> = [];
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+				constructor(cb: IntersectionObserverCallback) {
+					observers.push({ cb, disconnect: this.disconnect });
+				}
+			}
+		);
+		const node = { dataset: {} } as HTMLElement;
+		const handle = revealWhenVisible(node);
+		expect(observers).toHaveLength(1);
+		observers[0].cb(
+			[{ isIntersecting: false } as IntersectionObserverEntry],
+			{} as IntersectionObserver
+		);
+		expect(node.dataset.reveal).toBe('pending');
+		observers[0].cb(
+			[{ isIntersecting: true } as IntersectionObserverEntry],
+			{} as IntersectionObserver
+		);
+		expect(node.dataset.reveal).toBe('in');
+		expect(observers[0].disconnect).toHaveBeenCalled();
+		handle.destroy();
+	});
+});
+
 describe('dialog fade', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -72,24 +121,31 @@ describe('motion on the screens', () => {
 		'src/routes/setup/ai/+page.svelte'
 	];
 
-	it('keeps reduced motion in force and drops entrance travel', () => {
+	it('keeps reduced motion in force and limits travel to the short reveal', () => {
 		expect(css).toContain('animation-duration: 0.01ms !important;');
 		expect(css).toContain('transition-duration: 0.01ms !important;');
-		expect(css).not.toContain('translateY');
+		expect(css).toContain('scroll-behavior: smooth;');
+		expect(css).toContain('scroll-behavior: auto;');
 		expect(css).not.toContain('mark-draw');
 		expect(css).not.toContain('motion-rise');
 		expect(css).not.toContain('1.06');
+		expect(css).not.toContain('translateY(1px)');
+		expect(css).toContain('@keyframes motion-reveal');
+		expect(css).toContain('transform: translateY(0.75rem);');
+		expect(css).toContain('cubic-bezier(0.2, 0, 0, 1)');
 		expect(css).toContain('cubic-bezier(0.34, 0.8, 0.34, 1)');
 		expect(css).toContain('cubic-bezier(0.31, 0.94, 0.34, 1)');
 		expect(css).toContain('opacity 150ms cubic-bezier(0.31, 0.94, 0.34, 1)');
 		expect(css).toContain('transition-duration: 0s;');
 	});
 
-	it('fades the landing hero only, and leaves the steps still', () => {
+	it('fades the landing hero and reveals #how when motion is allowed', () => {
 		expect(landing).toContain('class="motion-fade ');
 		expect(landing).not.toContain('motion-rise');
 		expect(landing).not.toContain('motion-mark');
 		const how = landing.slice(landing.indexOf('id="how"'));
+		expect(how).toContain('motion-reveal');
+		expect(how).toContain('use:revealWhenVisible');
 		expect(how).not.toContain('motion-fade');
 		expect(how).not.toContain('animation-delay');
 		expect(read('src/lib/components/brand/BrandMark.svelte')).not.toContain('motion-mark');
