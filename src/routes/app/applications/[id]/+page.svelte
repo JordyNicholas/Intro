@@ -10,7 +10,11 @@
 		ApplicationLang,
 		CompanyFact
 	} from '$lib/domain/application';
-	import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
+	import {
+		approvedFacts,
+		joinApplicationMeta,
+		resolveApplicationLang
+	} from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
@@ -667,14 +671,14 @@
 							{app.label}
 						</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
-							{app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · ')}
-							{#if app.job.jobTitle || app.job.companyName}
-								· {[app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)}
-							{/if}
-							· {d.approvedFacts(approvedFacts(app).length)}
-							{#if narrativeProposed}
-								· {d.narrativeToReview(narrativeProposed)}
-							{/if}
+							{joinApplicationMeta([
+								app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · '),
+								app.job.jobTitle || app.job.companyName
+									? [app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)
+									: '',
+								d.approvedFacts(approvedFacts(app).length),
+								narrativeProposed ? d.narrativeToReview(narrativeProposed) : ''
+							])}
 						</p>
 						<nav aria-label={d.stepsAria}>
 							<ol class="wizard-steps">

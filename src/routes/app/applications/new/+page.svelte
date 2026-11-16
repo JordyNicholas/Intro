@@ -350,17 +350,24 @@
 	function create() {
 		if (!job) return;
 		if (manualTitle.trim()) job = { ...job, jobTitle: manualTitle.trim() };
-		const app = createApplication({
-			job,
-			outputs,
-			profileId: profile?.id,
-			templateId: outputs.includes('cv') ? templateId : undefined,
-			letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,
-			companyWebsite: companyWebsite.trim() || undefined,
-			companyNotes: companyNotes.trim() || undefined,
-			companyFacts: facts,
-			lang
-		});
+		let app;
+		try {
+			app = createApplication({
+				job,
+				outputs,
+				fit,
+				profileId: profile?.id,
+				templateId: outputs.includes('cv') ? templateId : undefined,
+				letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,
+				companyWebsite: companyWebsite.trim() || undefined,
+				companyNotes: companyNotes.trim() || undefined,
+				companyFacts: facts,
+				lang
+			});
+		} catch (err) {
+			fail(err instanceof Error ? err.message : t.outputsNeedOne);
+			return;
+		}
 		saveApplication(app);
 		clearWizardDraft();
 		goto(resolve(`/app/applications/${app.id}#facts`));

@@ -26,6 +26,7 @@ describe('new application task', () => {
 		expect(wizard).toContain('t.proposed');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens that review');
 		expect(page).toContain('goto(resolve(`/app/applications/${app.id}#facts`))');
+		expect(page).toContain('fit,');
 		expect(page).not.toContain('window.confirm');
 		expect(page).not.toContain('confirmInterrupt(');
 		expect(wizard).toContain('<Dialog');
@@ -86,6 +87,7 @@ describe('other screens, one filled action', () => {
 		expect(page).toContain('t.empty');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('No applications yet');
 		expect(page).toContain('divide-y divide-rule/70');
+		expect(page).toContain('joinApplicationMeta');
 		expect(page).not.toContain('rounded');
 	});
 

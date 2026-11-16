@@ -77,7 +77,8 @@ Application {
   lang: "en" | "pt",              // whole-process language (briefing + CV + letter + revise)
   job, companyFacts[],
   jobSpec?,               // editable posting vocab { keywords, mustHave, excerpt, edited, sourceHash }
-  outputs: ("cv" | "letter")[],
+  outputs: ("cv" | "letter")[],  // empty only when fit.enabled
+  fit?: { enabled: boolean, completedAt?: string }, // ISO 8601 UTC; map payload never stored
   cvDraft?, letterDraft?,
   status
 }
@@ -93,6 +94,8 @@ AiConnection  // see ai-connection.md
 **Drafts today:** `Application.cvHtml` and `Application.letterHtml` (TipTap-bound HTML). A richer `DocumentDraft` remains optional if structured sections become necessary.
 
 **Language:** `Application.lang` is the single language for briefing, CV, letter, and revise. Legacy `cvLang` / `letterLang` are read aliases only.
+
+**Fit map (E-F3a):** `createApplication({ fit?: boolean })` records `{ enabled: true }` when `fit` is true. Empty `outputs` is allowed only then; otherwise it throws `no_output_selected` (`Error` + `code`, same pattern as LLM adapters). Unchecking keeps `completedAt`. "Mapa pronto" is `enabled && completedAt`. N-1 dumps without `fit` still parse; `v.object` strips unknown keys (including any map payload) so old clients can read new records.
 
 **Allowlist for generation:** Profile facts + **approved** CompanyFacts are **claims** (employers, dates, metrics). JobSpec (`keywords` / `mustHave` / excerpt) is **vocabulary** for overlap — JD wording may appear in rewrites; it must not invent career facts. Nothing else may appear as a hard claim.
 

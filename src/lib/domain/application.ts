@@ -37,6 +37,23 @@ export const CompanyBriefingSchema = v.object({
 
 export const ApplicationOutputSchema = v.picklist(['cv', 'letter']);
 
+/**
+ * Fit-map flag on a persisted application. The map payload is never stored —
+ * only whether the user selected it and when the last successful calc ran.
+ * Unchecking sets `enabled: false` and keeps `completedAt`.
+ * "Mapa pronto" ⇔ `enabled && completedAt`.
+ */
+export const ApplicationFitSchema = v.object({
+	enabled: v.boolean(),
+	/** ISO 8601 UTC of the last successful fit-map calculation. */
+	completedAt: v.optional(v.string())
+});
+
+export type ApplicationFit = v.InferOutput<typeof ApplicationFitSchema>;
+
+/** Same code as the wizard `no_output_selected` gate. */
+export const NO_OUTPUT_SELECTED = 'no_output_selected' as const;
+
 /** Edit caps from `ux/jobspec-ui`. Extract (`buildJobSpec`) stays tighter. */
 export const JOBSPEC_KEYWORD_MAX = 30;
 export const JOBSPEC_KEYWORD_CHARS = 60;
@@ -148,6 +165,11 @@ export const ApplicationSchema = v.object({
 	companyBriefing: v.optional(CompanyBriefingSchema),
 	jobSpec: v.optional(ApplicationJobSpecSchema),
 	outputs: v.array(ApplicationOutputSchema),
+	/**
+	 * Optional — missing on N-1 dumps. `v.object` strips unknown keys such as a
+	 * map payload, so old clients keep reading new records.
+	 */
+	fit: v.optional(ApplicationFitSchema),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
 	/**
 	 * Whole-application language — drives briefing, CV, letter, and revise.
@@ -170,6 +192,70 @@ export type ApplicationOutput = v.InferOutput<typeof ApplicationOutputSchema>;
 export type Application = v.InferOutput<typeof ApplicationSchema>;
 
 export const APPLICATIONS_STORAGE_KEY = 'intro-applications-v1';
+
+export type SelectedApplicationOutputs = {
+	cv: boolean;
+	letter: boolean;
+	fit: boolean;
+	none: boolean;
+};
+
+/** Document + fit flags for a persisted application. */
+export function selectedOutputs(
+	app: Pick<Application, 'outputs' | 'fit'>
+): SelectedApplicationOutputs {
+	const cv = app.outputs.includes('cv');
+	const letter = app.outputs.includes('letter');
+	const fit = Boolean(app.fit?.enabled);
+	return { cv, letter, fit, none: !cv && !letter && !fit };
+}
+
+/** True when the user still wants a map and a successful calc has a timestamp. */
+export function isFitMapReady(app: Pick<Application, 'fit'>): boolean {
+	return Boolean(app.fit?.enabled && app.fit.completedAt);
+}
+
+/**
+ * Toggle the fit-map flag. Unchecking keeps `completedAt` so a later re-check
+ * can still show "mapa pronto" until a new calc runs.
+ */
+export function setFitEnabled(app: Application, enabled: boolean): Application {
+	return {
+		...app,
+		fit: app.fit?.completedAt ? { enabled, completedAt: app.fit.completedAt } : { enabled }
+	};
+}
+
+export function markFitCompleted(
+	app: Application,
+	completedAt: string = new Date().toISOString()
+): Application {
+	return {
+		...app,
+		fit: { enabled: true, completedAt }
+	};
+}
+
+/** Drop empty fragments so a fit-only application does not render a leading " · ". */
+export function joinApplicationMeta(parts: readonly (string | null | undefined)[]): string {
+	return parts
+		.map((part) => part?.trim() ?? '')
+		.filter(Boolean)
+		.join(' · ');
+}
+
+export function parseApplicationRecord(raw: unknown): Application | null {
+	const result = v.safeParse(ApplicationSchema, raw);
+	return result.success ? result.output : null;
+}
+
+export function parseApplicationRecords(raw: unknown): Application[] {
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((item) => {
+		const app = parseApplicationRecord(item);
+		return app ? [app] : [];
+	});
+}
 
 /** Resolve the single language for this application (legacy dual-lang fallback). */
 export function resolveApplicationLang(
@@ -205,7 +291,14 @@ export function createApplication(partial: {
 	companyFacts?: CompanyFact[];
 	jobSpec?: ApplicationJobSpec;
 	lang?: ApplicationLang;
+	/** Wizard draft flag. Empty `outputs` is allowed only when this is true. */
+	fit?: boolean;
 }): Application {
+	if (partial.outputs.length === 0 && partial.fit !== true) {
+		throw Object.assign(new Error('Choose at least one output.'), {
+			code: NO_OUTPUT_SELECTED
+		});
+	}
 	const now = new Date().toISOString();
 	const label =
 		[partial.job.companyName, partial.job.jobTitle].filter(Boolean).join(' · ') ||
@@ -224,7 +317,8 @@ export function createApplication(partial: {
 		companyNotes: partial.companyNotes,
 		companyFacts: partial.companyFacts ?? [],
 		jobSpec: partial.jobSpec ? normalizeApplicationJobSpec(partial.jobSpec) : undefined,
-		outputs: partial.outputs.length ? partial.outputs : ['letter'],
+		outputs: partial.outputs,
+		fit: partial.fit === true ? { enabled: true } : undefined,
 		status: 'draft',
 		lang,
 		// Mirror for older readers until fully migrated

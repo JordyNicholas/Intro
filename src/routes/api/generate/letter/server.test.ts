@@ -92,12 +92,14 @@ function promptHashFromMessages(messages: CompleteJsonInput['messages'] | undefi
 
 function applicationWith(overrides: {
 	outputs?: ('cv' | 'letter')[];
+	fit?: boolean;
 	job?: JobTarget;
 	lang?: 'en' | 'pt';
 }) {
 	const application = createApplication({
 		job: overrides.job ?? job,
 		outputs: overrides.outputs ?? ['letter'],
+		fit: overrides.fit,
 		letterTemplateId: 'harvard-mcs',
 		lang: overrides.lang ?? 'en',
 		profileId: profile.id
@@ -152,6 +154,15 @@ describe('POST /api/generate/letter', () => {
 	it('returns 422 output_disabled when letter is not in outputs', async () => {
 		const { status, json } = await postLetter({
 			application: applicationWith({ outputs: ['cv'] }),
+			profile
+		});
+		expect(status).toBe(422);
+		expect(json).toMatchObject({ ok: false, code: 'output_disabled' });
+	});
+
+	it('returns 422 output_disabled for a fit-only application (empty outputs)', async () => {
+		const { status, json } = await postLetter({
+			application: applicationWith({ outputs: [], fit: true }),
 			profile
 		});
 		expect(status).toBe(422);
