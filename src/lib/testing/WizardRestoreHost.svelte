@@ -13,11 +13,16 @@
 		jobTitle: 'Platform Engineer',
 		rawText: 'Acme Cloud is hiring a Platform Engineer.'
 	});
+
+	/** Same flush as the page: applyDraft and hydrated=true in one handler. */
+	function restoreDraft() {
+		step = 'company';
+		restoring = false;
+	}
 </script>
 
 <StudioLangHost>
-	<button type="button" onclick={() => (step = 'company')}>Apply draft</button>
-	<button type="button" onclick={() => (restoring = false)}>Finish hydrate</button>
+	<button type="button" onclick={restoreDraft}>Restore draft</button>
 	<ApplicationWizard
 		{restoring}
 		bind:step

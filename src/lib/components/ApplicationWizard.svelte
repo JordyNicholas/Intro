@@ -21,7 +21,11 @@
 	import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { wizardAxisDirection, type AxisDirection } from '$lib/ux/view-transition';
-	import { canMoveWizardStepFocus, shouldFocusWizardStepHeading } from '$lib/ux/wizard-step-focus';
+	import {
+		canMoveWizardStepFocus,
+		createRestoreLatch,
+		shouldFocusWizardStepHeading
+	} from '$lib/ux/wizard-step-focus';
 	import {
 		WIZARD_FIELD,
 		firstJobPendingId,
@@ -168,8 +172,10 @@
 	let axisDir = $state<AxisDirection>('none');
 	let previousStep: WizardStepId | undefined;
 	let oldStepRoot: HTMLElement | null = null;
+	const restoreLatch = createRestoreLatch();
 
 	$effect.pre(() => {
+		restoreLatch.note(restoring);
 		const next = step;
 		if (typeof document !== 'undefined' && previousStep !== undefined && previousStep !== next) {
 			oldStepRoot = document.querySelector<HTMLElement>('.wizard-pane');
@@ -186,7 +192,9 @@
 		const prev = previousStep;
 		previousStep = current;
 		if (typeof document === 'undefined') return;
-		if (!shouldFocusWizardStepHeading({ previous: prev, next: current, restoring })) return;
+		const blocked = restoreLatch.consume(restoring);
+		if (!shouldFocusWizardStepHeading({ previous: prev, next: current, restoring: blocked }))
+			return;
 		const heading = document.getElementById('wizard-step-heading');
 		if (!(heading instanceof HTMLElement)) return;
 		const fromPane = oldStepRoot;

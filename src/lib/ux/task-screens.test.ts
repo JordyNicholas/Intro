@@ -30,7 +30,9 @@ describe('new application task', () => {
 		expect(page).not.toContain('confirmInterrupt(');
 		expect(wizard).toContain('<Dialog');
 		expect(page).toContain('restoring={!hydrated}');
+		expect(page).toContain('await tick()');
 		expect(wizard).toContain('shouldFocusWizardStepHeading');
+		expect(wizard).toContain('createRestoreLatch');
 
 		for (const [start, end, action] of [
 			["step === 'job'", "step === 'company'", 'onclick={goNextJob}'],

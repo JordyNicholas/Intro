@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { canMoveWizardStepFocus, shouldFocusWizardStepHeading } from './wizard-step-focus';
+import {
+	canMoveWizardStepFocus,
+	createRestoreLatch,
+	shouldFocusWizardStepHeading
+} from './wizard-step-focus';
 
 describe('shouldFocusWizardStepHeading', () => {
 	it('ignores the first step change coming from draft restore', () => {
@@ -33,5 +37,23 @@ describe('canMoveWizardStepFocus', () => {
 		expect(canMoveWizardStepFocus(field, oldStep, body)).toBe(true);
 		expect(canMoveWizardStepFocus(other, oldStep, body)).toBe(false);
 		expect(canMoveWizardStepFocus(other, null, body)).toBe(false);
+	});
+
+	it('allows a move when the focused control is disabled during busy', () => {
+		const body = { id: 'body' };
+		const btn = { disabled: true };
+		expect(canMoveWizardStepFocus(btn, null, body)).toBe(true);
+	});
+});
+
+describe('createRestoreLatch', () => {
+	it('keeps restore blocking when step and restoring=false land in the same flush', () => {
+		const latch = createRestoreLatch();
+		latch.note(true);
+		expect(latch.consume(true)).toBe(true);
+		latch.note(false);
+		expect(latch.consume(false)).toBe(true);
+		latch.note(false);
+		expect(latch.consume(false)).toBe(false);
 	});
 });
