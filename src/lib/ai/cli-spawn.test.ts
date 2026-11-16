@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { buildCliArgs } from './cli-invoke';
+import { buildCliArgs, CLI_BINARY_FALLBACKS, CLI_DEFAULT_BINARIES } from './cli-invoke';
+import { buildCliJsonPrompt, createCliProvider } from './cli-provider';
 import { runCliProcess } from './cli-spawn';
+import { extractJson } from './json-response';
+import { buildPrompt } from './prompts';
+import { isConnectionPingOk } from './test-connection';
 
 type SpawnFn = typeof spawn;
 
@@ -15,6 +19,7 @@ function fakeChild(opts: {
 	stderr?: string;
 	error?: NodeJS.ErrnoException;
 	echoStdin?: boolean;
+	onStdinEnd?: (data?: string | Buffer, encoding?: BufferEncoding) => void;
 }) {
 	const child = new EventEmitter() as EventEmitter & {
 		stdout: EventEmitter;
@@ -30,7 +35,13 @@ function fakeChild(opts: {
 		end: (data?: string | Buffer, encoding?: BufferEncoding) => void;
 	};
 	stdin.end = (data?: string | Buffer, encoding?: BufferEncoding) => {
-		if (!opts.echoStdin) return;
+		opts.onStdinEnd?.(data, encoding);
+		if (!opts.echoStdin) {
+			if (opts.onStdinEnd) {
+				queueMicrotask(() => child.emit('close', opts.exitCode ?? 0));
+			}
+			return;
+		}
 		queueMicrotask(() => {
 			if (data != null) {
 				const buf = typeof data === 'string' ? Buffer.from(data, encoding ?? 'utf8') : data;
@@ -41,7 +52,7 @@ function fakeChild(opts: {
 	};
 	child.stdin = stdin;
 	child.kill = () => undefined;
-	if (opts.echoStdin) return child;
+	if (opts.echoStdin || opts.onStdinEnd) return child;
 	queueMicrotask(() => {
 		if (opts.error) {
 			child.emit('error', opts.error);
@@ -203,5 +214,243 @@ describe('runCliProcess', () => {
 			expect(args.join('\0')).not.toContain(prompt);
 			expect(args.some((arg) => /["\\\nçãé]/.test(arg))).toBe(false);
 		}
+	});
+});
+
+/** Synthetic, PII-free prompts that cmd.exe used to mangle when they lived on argv. */
+const EVAL_CONNECTION_TEST = buildPrompt('connection_test', {});
+const EVAL_PING = buildCliJsonPrompt({
+	messages: EVAL_CONNECTION_TEST.messages,
+	schema: EVAL_CONNECTION_TEST.schema
+});
+const EVAL_LONG_PROMPT = `EVAL-LONG-${'x'.repeat(50 * 1024)}`;
+
+const EVAL_PROMPTS: { name: string; prompt: string }[] = [
+	{ name: 'nested double quotes', prompt: 'Responda "{\\"ok\\": true}"' },
+	{ name: 'single quotes', prompt: "Reply with 'ok' and 'não'" },
+	{
+		name: 'backslashes and Windows path',
+		prompt: 'Read C:\\work\\Intro then C:\\temp\\x\\file.txt'
+	},
+	{ name: 'LF newlines', prompt: 'line one\nline two\nação' },
+	{ name: 'CRLF newlines', prompt: 'line one\r\nline two\r\ncoração' },
+	{ name: 'Portuguese accents and cedilla', prompt: 'ação, coração, você — fill {"ok":true}' },
+	{ name: 'emoji', prompt: 'Reply 👍 with {"ok":true} 🎯' },
+	{ name: 'cmd metacharacters', prompt: 'keep & | < > ^ % intact in C:\\work\\Intro' },
+	{ name: 'long ~50KB', prompt: EVAL_LONG_PROMPT },
+	{ name: 'empty', prompt: '' },
+	{ name: 'whitespace-only', prompt: ' \t ' },
+	{ name: 'connection_test ping prompt', prompt: EVAL_PING }
+];
+
+type EvalTarget = {
+	label: string;
+	provider: string;
+	binary: string;
+	model?: string;
+	platform: NodeJS.Platform;
+};
+
+function evalLinuxTargets(): EvalTarget[] {
+	return Object.entries(CLI_DEFAULT_BINARIES).flatMap(([provider, binary]) => {
+		const names = [binary, ...(CLI_BINARY_FALLBACKS[provider] ?? [])];
+		return names.map((name) => ({
+			label: `${provider} ${name} linux`,
+			provider,
+			binary: `/usr/bin/${name}`,
+			model: provider === 'gemini-cli' ? 'gemini-2.5-flash' : 'auto',
+			platform: 'linux' as const
+		}));
+	});
+}
+
+function evalWin32Targets(): EvalTarget[] {
+	return Object.entries(CLI_DEFAULT_BINARIES).flatMap(([provider, binary]) => {
+		const names = [binary, ...(CLI_BINARY_FALLBACKS[provider] ?? [])];
+		return names.map((name) => ({
+			label: `${provider} ${name}.cmd win32`,
+			provider,
+			binary: `C:\\Users\\user\\.local\\bin\\${name}.cmd`,
+			model: provider === 'claude-code' ? 'sonnet' : 'auto',
+			platform: 'win32' as const
+		}));
+	});
+}
+
+type CapturedSpawn = {
+	command: string;
+	args: string[];
+	stdio: unknown;
+	shell: boolean | string | undefined;
+	stdinBytes: Buffer;
+	stdinEncoding: BufferEncoding | undefined;
+	stdinEndCalls: number;
+};
+
+function stdinBytesFromEnd(data?: string | Buffer, encoding?: BufferEncoding): Buffer {
+	if (data == null) return Buffer.alloc(0);
+	if (typeof data === 'string') return Buffer.from(data, encoding ?? 'utf8');
+	return Buffer.from(data);
+}
+
+function expectPromptOffArgv(args: string[], prompt: string): void {
+	for (const arg of args) {
+		if (prompt.length > 0) {
+			expect(arg).not.toBe(prompt);
+			expect(arg.includes(prompt)).toBe(false);
+		}
+		if (prompt.length >= 24) {
+			expect(arg.includes(prompt.slice(0, 24))).toBe(false);
+		}
+		if (prompt.length >= 64) {
+			expect(arg.includes(prompt.slice(16, 48))).toBe(false);
+		}
+	}
+}
+
+async function spawnPrompt(target: EvalTarget, prompt: string): Promise<CapturedSpawn> {
+	const captured: {
+		command?: string;
+		args: string[];
+		stdio?: unknown;
+		shell?: boolean | string;
+		chunks: Buffer[];
+		stdinEncoding?: BufferEncoding;
+		stdinEndCalls: number;
+	} = { args: [], chunks: [], stdinEndCalls: 0 };
+
+	const spawnFn: SpawnFn = ((command, args, opts) => {
+		captured.command = String(command);
+		captured.args = (args ?? []).map(String);
+		captured.stdio = opts?.stdio;
+		captured.shell = opts?.shell;
+		return fakeChild({
+			onStdinEnd: (data, encoding) => {
+				captured.stdinEndCalls += 1;
+				captured.stdinEncoding = encoding;
+				captured.chunks.push(stdinBytesFromEnd(data, encoding));
+			}
+		}) as ReturnType<SpawnFn>;
+	}) as SpawnFn;
+
+	const env =
+		target.platform === 'win32'
+			? { ...process.env, ComSpec: 'C:\\Windows\\System32\\cmd.exe' }
+			: process.env;
+
+	await runCliProcess(target.binary, buildCliArgs(target.provider, target.model), 1_000, env, {
+		stdin: prompt,
+		cwd: tmpdir(),
+		spawnFn,
+		platform: target.platform
+	});
+
+	return {
+		command: captured.command ?? '',
+		args: captured.args,
+		stdio: captured.stdio,
+		shell: captured.shell,
+		stdinBytes: Buffer.concat(captured.chunks),
+		stdinEncoding: captured.stdinEncoding,
+		stdinEndCalls: captured.stdinEndCalls
+	};
+}
+
+const PING_INPUT = {
+	messages: EVAL_CONNECTION_TEST.messages,
+	schema: EVAL_CONNECTION_TEST.schema
+};
+
+describe('CLI prompt stdin regression (eval)', () => {
+	it('never puts the full prompt (or a large substring) on argv for each CLI provider/binary', async () => {
+		const prompt = EVAL_PROMPTS.find((row) => row.name === 'nested double quotes')!.prompt;
+		const targets = [...evalLinuxTargets(), ...evalWin32Targets()];
+		expect(targets.length).toBeGreaterThanOrEqual(6);
+
+		for (const target of targets) {
+			const builtArgs = buildCliArgs(target.provider, target.model);
+			expectPromptOffArgv(builtArgs, prompt);
+
+			const captured = await spawnPrompt(target, prompt);
+			expectPromptOffArgv(captured.args, prompt);
+			expect(captured.stdio).toEqual(['pipe', 'pipe', 'pipe']);
+			expect(captured.shell).toBe(false);
+
+			if (target.platform === 'win32') {
+				expect(captured.command.toLowerCase()).toContain('cmd.exe');
+				expect(captured.args[0]).toBe('/d');
+				expect(captured.args[2]).toBe('/c');
+			} else {
+				expect(captured.command).toBe(target.binary);
+				expect(captured.args).toEqual(builtArgs);
+			}
+		}
+	});
+
+	it.each(EVAL_PROMPTS)(
+		'writes $name to stdin byte-exact (UTF-8 Buffer) and ends stdin',
+		async ({ prompt }) => {
+			const target = evalLinuxTargets()[0]!;
+			const captured = await spawnPrompt(target, prompt);
+			expect(captured.stdinBytes.equals(Buffer.from(prompt, 'utf8'))).toBe(true);
+			expect(captured.stdinEncoding).toBe('utf8');
+			expect(captured.stdinEndCalls).toBe(1);
+			expectPromptOffArgv(captured.args, prompt);
+		}
+	);
+
+	it('closes stdin after writing so the CLI cannot hang waiting for EOF', async () => {
+		const prompt = 'Responda "{\\"ok\\": true}"';
+		for (const target of [...evalLinuxTargets(), ...evalWin32Targets()]) {
+			const captured = await spawnPrompt(target, prompt);
+			expect(captured.stdinEndCalls).toBe(1);
+			expect(captured.stdinBytes.equals(Buffer.from(prompt, 'utf8'))).toBe(true);
+		}
+	});
+
+	it('writes identical stdin bytes on simulated win32 and linux', async () => {
+		const linuxByProvider = new Map(evalLinuxTargets().map((t) => [t.provider, t]));
+		const win32ByProvider = new Map(evalWin32Targets().map((t) => [t.provider, t]));
+		expect(linuxByProvider.size).toBe(win32ByProvider.size);
+
+		for (const { name, prompt } of EVAL_PROMPTS) {
+			for (const provider of linuxByProvider.keys()) {
+				const linux = await spawnPrompt(linuxByProvider.get(provider)!, prompt);
+				const win32 = await spawnPrompt(win32ByProvider.get(provider)!, prompt);
+				const expected = Buffer.from(prompt, 'utf8');
+				expect(linux.stdinBytes.equals(expected), `${name} ${provider} linux`).toBe(true);
+				expect(win32.stdinBytes.equals(expected), `${name} ${provider} win32`).toBe(true);
+				expect(linux.stdinBytes.equals(win32.stdinBytes), `${name} ${provider} platforms`).toBe(
+					true
+				);
+				expect(linux.stdinEndCalls).toBe(1);
+				expect(win32.stdinEndCalls).toBe(1);
+			}
+		}
+	});
+
+	it('accepts exact ping JSON and does not treat mangled {ok:true} as success', async () => {
+		const exact = '{"ok":true}';
+		expect(extractJson(exact)).toEqual({ ok: true });
+		expect(isConnectionPingOk(extractJson(exact))).toBe(true);
+
+		expect(() => extractJson('{ok:true}')).toThrow(/not valid JSON/);
+		expect(() => extractJson("{'ok':true}")).toThrow(/not valid JSON/);
+
+		const passing = createCliProvider({
+			id: 'gemini-cli',
+			invoke: async () => exact
+		});
+		await expect(passing.completeJson(PING_INPUT)).resolves.toEqual({ ok: true });
+
+		const mangled = createCliProvider({
+			id: 'cursor-cli',
+			allowExternal: true,
+			invoke: async () => '{ok:true}'
+		});
+		await expect(mangled.completeJson(PING_INPUT)).rejects.toMatchObject({
+			code: 'schema_invalid',
+			rawText: '{ok:true}'
+		});
 	});
 });
