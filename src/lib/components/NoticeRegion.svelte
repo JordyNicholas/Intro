@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import ErrorGlyph from './ErrorGlyph.svelte';
 	import { dismissNotice, getNotices, subscribeNotices, type NoticeItem } from '$lib/ux/notice';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
@@ -30,6 +31,9 @@
 	<div class="notice-region" aria-live="polite" aria-relevant="additions">
 		{#each items as item (item.id)}
 			<div class="notice" data-tone={item.tone} role={item.tone === 'fail' ? 'alert' : 'status'}>
+				{#if item.tone === 'fail'}
+					<ErrorGlyph />
+				{/if}
 				<div class="notice__body">
 					<span class="notice__label">{item.label}</span>
 					<p class="notice__message">{item.message}</p>
