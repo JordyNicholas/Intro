@@ -99,6 +99,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		letterTemplateId: letter.templateId,
 		companyBriefing: letter.companyBriefing,
 		errorCode: letter.errorCode,
-		trace: letter.trace
+		trace: letter.trace,
+		sections: letter.sections,
+		status: letter.status,
+		stages: letter.stages
 	});
 };

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
+	import RequirementStatusList from '$lib/components/RequirementStatusList.svelte';
 	import {
 		claimKey,
 		documentWarnings,
@@ -66,6 +67,10 @@
 			{warningMessage(warning.kind, lang)}
 		</p>
 	{/each}
+
+	{#if view.status.coverage?.length}
+		<RequirementStatusList items={view.status.coverage} {lang} />
+	{/if}
 
 	{#if running || view.stages.length}
 		<ol class="generation-stages space-y-2" data-generation="stages">

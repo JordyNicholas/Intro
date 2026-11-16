@@ -1,7 +1,13 @@
 # Development roadmap — Intro
 
 **Status:** Living snapshot of product completion  
-**Companions:** [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`design/STACK.md`](./design/STACK.md) · [`reference/ai-integration.md`](./reference/ai-integration.md) · [`decisions/`](./decisions/)
+**Companions:** [`design/SOLUTION_DESIGN.md`](./design/SOLUTION_DESIGN.md) · [`design/STACK.md`](./design/STACK.md) · [`reference/ai-integration.md`](./reference/ai-integration.md) · [`decisions/`](./decisions/) · [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md)
+
+**First quality milestone (16 Nov 2026):** the core Intro flow (profile → job → generate → review → export) produces a useful CV and cover letter in a real-world scenario.
+
+> O primeiro marco de qualidade vem a partir do momento que o fluxo base do Intro produzir um CV e Cover Letters úteis em um cenário real.
+
+How we verify it, the four slices, and current grounding/wizard behavior: [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md). The milestone is met when the slice-1 CI golden set is clean **and** Jordy’s manual run (after slices 1 and 2, real profile, 2–3 real postings, nothing committed) would send the documents with at most small edits.
 
 This map answers: what already ships on `main`, what is partial, and what remains to close the v1 development cycle. Prefer this file over chat history when planning the next PR.
 
@@ -89,6 +95,8 @@ Optional anytime: more CV/letter models beyond `yale-ocs` / `europass-motivation
 ---
 
 ## Remaining / follow-ups
+
+**MVP slices** (see [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md)): (1) grounding — this track; (2) full fit map — `eng/e-f3b-fit-map` (#141); (3) useful review and (4) reliable AI only for gaps the milestone test still shows after 1+2.
 
 Generate-quality Phases 1–4 and the three OOS follow-ups (studio lang, soft one-page warn, deeper e2e) closed in #50; see [`backlog/generate-quality.md`](./backlog/generate-quality.md). Job fetch, company facts, paper layout, and desk review shipped in #51. Permanent skips stay listed there / under **Skipped for v1+** above.
 

@@ -100,9 +100,12 @@ describe('tailor-revise view copy', () => {
 		expect(desk).toContain("reportGenerateError('letter', copy.importProfile");
 		expect(desk).toContain("reportGenerateError('cv', copy.finishReview");
 		expect(desk).toContain("reportGenerateError('letter', copy.finishReview");
-		expect(desk).toContain('deskFailure(copy.cvFailed, data.message)');
-		expect(desk).toContain('deskFailure(copy.letterFailed, data.message)');
-		expect(desk).toContain("reportGenerateError('cv', deskFailure(copy.cvFailed, data.message)");
+		expect(desk).toContain('function aiErrorMessage');
+		expect(desk).toContain('isGenerationErrorCode(data.errorCode)');
+		expect(desk).toContain('statusMessage(data.errorCode, studioLang.current)');
+		expect(desk).toContain('deskFailure(fallback, data.message)');
+		expect(desk).toContain("reportGenerateError('cv', aiErrorMessage(copy.cvFailed, data)");
+		expect(desk).toContain('aiErrorMessage(copy.letterFailed, data)');
 		expect(desk).not.toContain('openWait((slow)');
 		expect(desk).toContain('letterWait = openWait()');
 		expect(desk).toContain('cvWait = openWait()');

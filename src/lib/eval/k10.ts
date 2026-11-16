@@ -26,22 +26,23 @@ export type K10Report = {
 };
 
 /**
- * Recorded K10 on main @ c004694. Do not lower this by dropping FPs from the
- * count — update the snapshot only when the measured value changes.
+ * Recorded K10. Update the snapshot only when the measured value changes.
+ * F1 whole-token jd_vocab_leak dropped Java⊂JavaScript false positives on
+ * junior-pt/career-changer × Harbor and senior-en × Cedar.
  */
 export const RECORDED_K10: K10Report = {
 	perPair: [
-		{ pairId: 'junior-pt__harbor-backend-en', goldenWarnings: 2, siblingExtras: 2, total: 4 },
+		{ pairId: 'junior-pt__harbor-backend-en', goldenWarnings: 0, siblingExtras: 2, total: 2 },
 		{ pairId: 'junior-pt__nimbus-produto-pt', goldenWarnings: 0, siblingExtras: 2, total: 2 },
 		{ pairId: 'junior-pt__cedar-dados-en', goldenWarnings: 0, siblingExtras: 2, total: 2 },
 		{ pairId: 'senior-en__harbor-backend-en', goldenWarnings: 0, siblingExtras: 1, total: 1 },
 		{ pairId: 'senior-en__nimbus-produto-pt', goldenWarnings: 0, siblingExtras: 1, total: 1 },
-		{ pairId: 'senior-en__cedar-dados-en', goldenWarnings: 1, siblingExtras: 1, total: 2 },
+		{ pairId: 'senior-en__cedar-dados-en', goldenWarnings: 0, siblingExtras: 1, total: 1 },
 		{
 			pairId: 'career-changer-pt__harbor-backend-en',
-			goldenWarnings: 1,
+			goldenWarnings: 0,
 			siblingExtras: 3,
-			total: 4
+			total: 3
 		},
 		{
 			pairId: 'career-changer-pt__nimbus-produto-pt',
@@ -51,7 +52,7 @@ export const RECORDED_K10: K10Report = {
 		},
 		{ pairId: 'career-changer-pt__cedar-dados-en', goldenWarnings: 0, siblingExtras: 3, total: 3 }
 	],
-	total: 22
+	total: 18
 };
 
 export function isK10Warning(finding: EvalFinding): boolean {

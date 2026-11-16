@@ -105,5 +105,24 @@ export const GENERATION_FIXTURES = {
 		],
 		stages: [{ step: 'tailor_cv' as const, state: 'ok' as const }]
 	},
+	coverage: {
+		status: tailorStatus({
+			source: 'llm',
+			code: null,
+			coverage: [
+				{ requirement: 'TypeScript', status: 'covered', quote: 'TypeScript' },
+				{ requirement: 'Kubernetes', status: 'gap' }
+			]
+		}),
+		sections: [
+			{
+				id: 'skills',
+				title: 'Skills',
+				content: 'TypeScript',
+				claims: []
+			}
+		],
+		stages: [{ step: 'tailor_cv' as const, state: 'ok' as const }]
+	},
 	running: runningView()
 } as const satisfies Record<string, GenerationViewModel>;

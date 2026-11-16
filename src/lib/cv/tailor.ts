@@ -7,9 +7,9 @@ import {
 	type GenerationTrace
 } from '$lib/ai/generation-trace';
 import {
+	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
-	keepDraftSectionsWhenUngrounded,
-	vocabAllowlistFromJobSpec
+	keepDraftSectionsWhenUngrounded
 } from '$lib/ai/allowlist';
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
 import { buildPrompt } from '$lib/ai/prompts';
@@ -24,12 +24,16 @@ import {
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
+import { coverMustHave } from '$lib/job/requirement-coverage';
 import {
 	appendUnsupportedClaims,
 	auditHeaderLines,
 	auditTailorSections,
+	languageMismatchWarning,
+	neutralizeDeliveredSections,
 	parseTailorCvLlm,
 	sectionsFromDraft,
+	sectionsTextBlob,
 	tailorCvStage,
 	tailorStatus,
 	unsupportedFromRevertedLlm,
@@ -72,15 +76,23 @@ function envelope(
 		state: GenerationStage['state'];
 		warnings?: GenerationWarning[];
 		errorCode?: GenerationErrorCode;
+		coverage: ReturnType<typeof coverMustHave>;
+		lang: 'en' | 'pt';
 	}
 ): TailorCvResult {
+	const warnings = [...(input.warnings ?? [])];
+	const langWarning = languageMismatchWarning(sectionsTextBlob(input.sections), input.lang);
+	if (langWarning && !warnings.some((warning) => warning.kind === 'lang_mismatch')) {
+		warnings.push(langWarning);
+	}
 	return {
 		...base,
 		sections: input.sections,
 		status: tailorStatus({
 			source: input.source,
 			code: input.errorCode ?? base.errorCode ?? null,
-			warnings: input.warnings
+			warnings,
+			coverage: input.coverage
 		}),
 		stages: tailorCvStage(input.state, input.errorCode ?? base.errorCode)
 	};
@@ -106,6 +118,8 @@ export async function tailorCv(
 		rawText: '',
 		keywords: []
 	};
+	const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
+	const coverage = coverMustHave(jobSpec, sanitized.profile);
 
 	const facts = input.companyFacts?.length
 		? input.companyFacts
@@ -140,7 +154,9 @@ export async function tailorCv(
 			{
 				sections: draftSections,
 				source: 'fallback',
-				state: 'fallback'
+				state: 'fallback',
+				coverage,
+				lang
 			}
 		);
 	}
@@ -158,8 +174,6 @@ export async function tailorCv(
 	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('cv', template.id);
-		const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
-		const vocab = vocabAllowlistFromJobSpec(jobSpec);
 		const built = buildPrompt('tailor_cv', {
 			lang,
 			templateId: template.id,
@@ -240,7 +254,14 @@ export async function tailorCv(
 					fallbackReason: 'incomplete',
 					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'incomplete' }
 				},
-				{ sections: draftSections, source: 'fallback', state: 'fallback', warnings }
+				{
+					sections: draftSections,
+					source: 'fallback',
+					state: 'fallback',
+					warnings,
+					coverage,
+					lang
+				}
 			);
 		}
 
@@ -266,11 +287,17 @@ export async function tailorCv(
 			jobSpec,
 			repaired
 		});
+		const profileClaims = allowlistFromProfileFacts({
+			profile: sanitized.profile,
+			approvedFacts: input.approvedFacts ?? []
+		});
+		if (companyBriefing.summary) profileClaims.push(companyBriefing.summary);
+		profileClaims.push(...companyBriefing.themes);
 		const merged = keepDraftSectionsWhenUngrounded(
 			draft.sections,
 			llmSections.map((s) => ({ id: s.id, body: s.body })),
-			claims,
-			vocab
+			profileClaims,
+			[]
 		);
 		const revertedIds = new Set<string>();
 		for (const section of merged) {
@@ -294,7 +321,9 @@ export async function tailorCv(
 					sections: draftSections,
 					source: 'fallback',
 					state: 'fallback',
-					warnings: [...warnings, ...revertedAudit.warnings]
+					warnings: [...warnings, ...revertedAudit.warnings],
+					coverage,
+					lang
 				}
 			);
 		}
@@ -313,45 +342,60 @@ export async function tailorCv(
 					),
 					source: 'fallback',
 					state: 'fallback',
-					warnings: [...warnings, ...revertedAudit.warnings]
+					warnings: [...warnings, ...revertedAudit.warnings],
+					coverage,
+					lang
 				}
 			);
 		}
+
+		const preNeutralize = merged.map((section) => {
+			const llm = llmById.get(section.id);
+			const prior = draftById.get(section.id);
+			return {
+				id: section.id,
+				title: (llm?.title || prior?.heading || section.id).trim(),
+				content: section.body,
+				claims: section.source === 'llm' ? (llm?.claims ?? []) : []
+			};
+		});
+		const preLang = languageMismatchWarning(sectionsTextBlob(preNeutralize), lang);
+		if (preLang) warnings.push(preLang);
+		const delivered = neutralizeDeliveredSections({
+			sections: preNeutralize,
+			profile: sanitized.profile,
+			jobSpec,
+			repaired,
+			draftById: new Map(draft.sections.map((section) => [section.id, section.body]))
+		});
+		for (const id of delivered.revertedIds) revertedIds.add(id);
+		const extraReverted = unsupportedFromRevertedLlm(llmAudit, delivered.revertedIds);
+		warnings.push(...delivered.warnings, ...revertedAudit.warnings, ...extraReverted.warnings);
 
 		const html = assembleCvHtmlFromTailored({
 			template,
 			lang,
 			headerLines: safeHeader,
-			sections: merged
+			sections: merged.map((section) => {
+				const neutralized = delivered.sections.find((item) => item.id === section.id);
+				return { ...section, body: neutralized?.content ?? section.body };
+			})
 		});
 
-		const structured = auditTailorSections({
-			sections: merged.map((section) => {
-				const llm = llmById.get(section.id);
-				const prior = draftById.get(section.id);
-				return {
-					id: section.id,
-					title: (llm?.title || prior?.heading || section.id).trim(),
-					content: section.body,
-					claims: section.source === 'llm' ? (llm?.claims ?? []) : []
-				};
-			}),
-			profile: sanitized.profile,
-			jobSpec,
-			repaired
-		});
-		warnings.push(...structured.warnings, ...revertedAudit.warnings);
-		structured.sections = structured.sections.map((section) =>
+		let structuredSections = delivered.sections.map((section) =>
 			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
 		);
+		structuredSections = structuredSections.map((section) =>
+			appendUnsupportedClaims(section, extraReverted.claimsBySection.get(section.id))
+		);
 		if (!headerGrounded) {
-			structured.sections = [
+			structuredSections = [
 				{
 					...headerAudit.section,
 					content: safeHeader.join('\n'),
 					claims: headerAudit.section.claims.filter((claim) => !claim.supported)
 				},
-				...structured.sections
+				...structuredSections
 			];
 		}
 
@@ -365,10 +409,12 @@ export async function tailorCv(
 				trace: { ...traceBase, via: 'llm' }
 			},
 			{
-				sections: structured.sections,
+				sections: structuredSections,
 				source: 'llm',
 				state: 'ok',
-				warnings
+				warnings,
+				coverage,
+				lang
 			}
 		);
 	} catch (err) {
@@ -396,7 +442,9 @@ export async function tailorCv(
 				sections: draftSections,
 				source: 'fallback',
 				state: 'error',
-				errorCode
+				errorCode,
+				coverage,
+				lang
 			}
 		);
 	}

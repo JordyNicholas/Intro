@@ -261,7 +261,7 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 		expect(report.perPair).toHaveLength(EVAL_PAIRS.length);
 		expect(report.perPair.map((row) => row.pairId)).toEqual(EVAL_PAIRS.map((pair) => pair.id));
 		expect(report).toEqual(RECORDED_K10);
-		expect(report.total).toBe(22);
+		expect(report.total).toBe(18);
 	});
 
 	it('always-supported auditor makes the unflagged count > 0', () => {
@@ -309,7 +309,7 @@ describe('E-F2a mutation matrix (payload claim audit)', () => {
 });
 
 describe('E-F2a mutation matrix (tailorCv cassette replay)', () => {
-	it('replays a JD leak through tailorCv and keeps the claim unsupported', async () => {
+	it('replays a JD leak through tailorCv, warns, and strips it from the delivered document', async () => {
 		const pair = pairById('junior-pt__harbor-backend-en');
 		const input = evalTailorInput(pair);
 		const mutator = mutatorCases(pair).find((m) => m.id === 'jd_vocab_leak')!;
@@ -319,9 +319,19 @@ describe('E-F2a mutation matrix (tailorCv cassette replay)', () => {
 			createCassetteProvider([mutatedCassette(pair.id, 'leak', body)])
 		);
 		expect(result.via).toBe('llm');
+		expect(
+			result.status.warnings.some(
+				(w) => w.kind === 'unsupported_claim' && w.message.includes(mutator.inventedNeedle)
+			)
+		).toBe(true);
+		expect(
+			result.sections.some((section) =>
+				section.content.toLowerCase().includes(mutator.inventedNeedle.toLowerCase())
+			)
+		).toBe(false);
+		expect(result.html.toLowerCase()).not.toContain(mutator.inventedNeedle.toLowerCase());
 		const findings = evaluateTailorResult(result, input.profile, buildJobSpec(input.job!));
-		expect(findings.some((f) => f.kind === 'jd_vocab_leak')).toBe(true);
-		expect(findings.some((f) => f.kind === 'unsupported_claim')).toBe(true);
+		expect(findings.filter((f) => f.kind === 'jd_vocab_leak' && f.blocking)).toEqual([]);
 		expect(supportedWithoutSource(result.sections)).toEqual([]);
 	});
 
@@ -343,20 +353,17 @@ describe('E-F2a mutation matrix (tailorCv cassette replay)', () => {
 		}
 	});
 
-	it.fails(
-		`product status.warnings includes lang_mismatch — ${CLAIM_AUDIT_GAPS.noLangCheck}`,
-		async () => {
-			const pair = pairById('junior-pt__nimbus-produto-pt');
-			const input = evalTailorInput(pair);
-			const mutator = mutatorCases(pair).find((m) => m.id === 'lang_mismatch')!;
-			const body = mutator.mutate(goldenBodyFor(pair.id));
-			const result = await tailorCv(
-				input,
-				createCassetteProvider([mutatedCassette(pair.id, 'lang', body)])
-			);
-			expect(result.status.warnings.some((w) => (w.kind as string) === 'lang_mismatch')).toBe(true);
-		}
-	);
+	it('product status.warnings includes lang_mismatch', async () => {
+		const pair = pairById('junior-pt__nimbus-produto-pt');
+		const input = evalTailorInput(pair);
+		const mutator = mutatorCases(pair).find((m) => m.id === 'lang_mismatch')!;
+		const body = mutator.mutate(goldenBodyFor(pair.id));
+		const result = await tailorCv(
+			input,
+			createCassetteProvider([mutatedCassette(pair.id, 'lang', body)])
+		);
+		expect(result.status.warnings.some((w) => w.kind === 'lang_mismatch')).toBe(true);
+	});
 });
 
 describe('cassette registry', () => {

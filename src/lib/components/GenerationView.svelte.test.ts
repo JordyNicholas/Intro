@@ -117,6 +117,16 @@ describe('GenerationView', () => {
 		await expectAxeClean(screen.container);
 	});
 
+	it('lists mustHave coverage with icon plus text, not color alone', async () => {
+		const screen = await mount(GENERATION_FIXTURES.coverage, 'pt');
+		const list = screen.container.querySelector('[data-requirement-status-list]');
+		expect(list?.textContent).toContain('Requisitos');
+		expect(list?.textContent).toContain('Coberto');
+		expect(list?.textContent).toContain('Em falta');
+		expect(list?.querySelector('.requirement-status-row__icon')).not.toBeNull();
+		await expectAxeClean(screen.container);
+	});
+
 	it('renders tailor_cv stage progress and cancels through the AbortController', async () => {
 		const controller = new AbortController();
 		const onCancel = vi.fn(() => controller.abort());
