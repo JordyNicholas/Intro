@@ -40,6 +40,7 @@
 	import type { LetterTemplate } from '$lib/domain/letter-template';
 	import type { Profile } from '$lib/domain/profile';
 	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
+	import { wizardCreateErrorMessage } from '$lib/ux/wizard-create-error';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { loadStudioLang, STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
@@ -365,7 +366,7 @@
 				lang
 			});
 		} catch (err) {
-			fail(err instanceof Error ? err.message : t.outputsNeedOne);
+			fail(wizardCreateErrorMessage(err, studioLang.current));
 			return;
 		}
 		saveApplication(app);

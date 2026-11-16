@@ -16,6 +16,7 @@ import { listTemplates } from '$lib/cv/templates';
 import { listLetterTemplates } from '$lib/letter/templates';
 import { studioCopy } from '$lib/ux/studio-copy';
 import { M3_MOTION_DURATION_MS } from '$lib/ux/m3-motion';
+import { focusWizardPending } from '$lib/ux/wizard-validate';
 import type { ComponentProps } from 'svelte';
 
 type WizardProps = ComponentProps<typeof ApplicationWizard>;
@@ -273,6 +274,27 @@ describe('ApplicationWizard steps', () => {
 		await expect.element(screen.getByText(studioCopy('en').wizard.outputsNeedOne)).toBeVisible();
 	});
 
+	it('does not block fit-only Continue when the fit card is enabled', async () => {
+		const create = vi.fn();
+		const screen = await mount({
+			step: 'outputs',
+			outputs: [],
+			fit: true,
+			fitEnabled: true,
+			create,
+			...filledJob
+		});
+		const continueBtn = screen.getByRole('button', { name: 'Continue' });
+		expect(continueBtn.element().getAttribute('aria-disabled')).toBeNull();
+		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
+		expect(fit.disabled).toBe(false);
+		expect(fit.checked).toBe(true);
+		await userEvent.click(continueBtn);
+		expect(create).toHaveBeenCalledOnce();
+		expect(screen.container.textContent).not.toContain(studioCopy('en').wizard.outputsNeedOne);
+		await expectAxeClean(screen.container, 'wizard-fit-only-enabled');
+	});
+
 	it('keeps the Fit map card disabled and announced as coming soon', async () => {
 		const toggleFit = vi.fn();
 		const screen = await mount({
@@ -351,6 +373,58 @@ describe('ApplicationWizard steps', () => {
 		expect(create).toHaveBeenCalledOnce();
 	});
 
+	it('does not show the job-title error on Outputs or Job after Back', async () => {
+		const create = vi.fn();
+		const titleError = studioCopy('en').wizard.gateJobTitle;
+		const screen = await mount({
+			step: 'details',
+			outputs: ['letter'],
+			manualTitle: '',
+			create,
+			job: emptyJobTarget({
+				companyName: 'Acme Cloud',
+				rawText: 'Acme Cloud is hiring a Platform Engineer.'
+			}),
+			jobUrl: 'https://example.com/jobs/platform'
+		});
+		await expect.element(screen.getByText(titleError)).toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
+		expect(create).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await expect
+			.poll(() => document.getElementById('wizard-step-heading')?.textContent)
+			.toBe('Outputs');
+		expect(screen.container.textContent).not.toContain(titleError);
+		expect(screen.container.querySelector('#wizard-field-outputs-error')).toBeNull();
+		await expectAxeClean(screen.container, 'wizard-title-error-outputs');
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await expect
+			.poll(() => document.getElementById('wizard-step-heading')?.textContent)
+			.toBe('Job');
+		expect(screen.container.textContent).not.toContain(titleError);
+		expect(
+			screen.container.querySelector('#wizard-field-job-url')?.getAttribute('aria-invalid')
+		).not.toBe('true');
+		await expectAxeClean(screen.container, 'wizard-title-error-job');
+	});
+
+	it('goCreate focuses the step heading when the outputs group is not on Details', async () => {
+		const create = vi.fn();
+		const screen = await mount({
+			step: 'details',
+			outputs: ['letter'],
+			create,
+			...filledJob
+		});
+		expect(document.getElementById('wizard-field-outputs')).toBeNull();
+		expect(document.getElementById('wizard-step-heading')).toBeInstanceOf(HTMLElement);
+		(document.activeElement as HTMLElement | null)?.blur();
+		focusWizardPending('wizard-field-outputs');
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-step-heading');
+		expect(create).not.toHaveBeenCalled();
+		await expectAxeClean(screen.container, 'wizard-create-heading-fallback');
+	});
+
 	it('blocks Continue and Create on blocking gates and focuses fieldRef', async () => {
 		const create = vi.fn();
 		const empty = emptyProfile({ id: 'profile-empty' });
@@ -418,7 +492,9 @@ describe('ApplicationWizard steps', () => {
 		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
 		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
 		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
-		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
+		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe(
+			studioCopy('en').wizard.stepsChanged(3)
+		);
 	});
 
 	it('unchecking an output keeps its data for a later recheck', async () => {
