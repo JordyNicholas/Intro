@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onDestroy } from 'svelte';
+	import { getContext, onDestroy, untrack } from 'svelte';
 	import type {
 		ApplicationLang,
 		ApplicationOutput,
@@ -81,7 +81,9 @@
 		selectLetterTemplate,
 		setLang,
 		restoring = false,
-		profile = null
+		profile = null,
+		/** `buildFitMap` arrives with Eng E-F3b — keep off in the page until then. */
+		fitEnabled = false
 	}: {
 		step: WizardStepId;
 		jobUrl: string;
@@ -118,10 +120,9 @@
 		/** True while the parent is applying a persisted draft — do not focus the step heading. */
 		restoring?: boolean;
 		profile?: Profile | null;
+		/** When false, restored `fit` is unselected and the Fit card stays unavailable. */
+		fitEnabled?: boolean;
 	} = $props();
-
-	/** `buildFitMap` arrives with Eng E-F3b — treat restored `fit` as unselected until then. */
-	const fitEnabled = false;
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
@@ -180,11 +181,17 @@
 	const basicDrafts = $derived(gateList.filter((g) => g.code === 'jd_empty' && !g.blocking));
 	const profileHref = resolve('/app/profile?return=/app/applications/new');
 
-	let fieldError = $state<string | null>(null);
+	let fieldError = $state<{ message: string; fieldId: string } | null>(null);
 	let leaveOpen = $state(false);
 	let leaveButton = $state<HTMLButtonElement | null>(null);
 	let liveText = $state('');
 	let pendingFocusId = $state<string | null>(null);
+	const jobUrlError = $derived(
+		fieldError?.fieldId === WIZARD_FIELD.jobUrl ? fieldError.message : null
+	);
+	const outputsError = $derived(
+		fieldError?.fieldId === WIZARD_FIELD.outputs ? fieldError.message : null
+	);
 	const announcer = createTotalAnnouncer((text) => {
 		liveText = text;
 	});
@@ -203,9 +210,15 @@
 		fieldError = null;
 	}
 
+	function setFieldError(message: string, fieldId: string) {
+		fieldError = { message, fieldId };
+	}
+
 	function showBlocking(gate: Gate) {
-		if (gate.code === 'no_output_selected' || gate.code === 'missing_job_title') {
-			fieldError = gateCopy(gate);
+		if (gate.code === 'no_output_selected') {
+			setFieldError(gateCopy(gate), WIZARD_FIELD.outputs);
+		} else if (gate.code === 'missing_job_title') {
+			setFieldError(gateCopy(gate), idForGateField(gate.fieldRef));
 		}
 		const id = idForGateField(gate.fieldRef);
 		const target = stepForGateField(gate.fieldRef);
@@ -220,7 +233,7 @@
 	function goNextJob() {
 		const pending = firstJobPendingId(jobUrl, jobPaste);
 		if (pending) {
-			fieldError = t.jobNeedSource;
+			setFieldError(t.jobNeedSource, pending);
 			focusWizardPending(pending);
 			return;
 		}
@@ -229,29 +242,21 @@
 	}
 
 	function goNextOutputs() {
-		const gate =
-			blockingGate ??
-			(outputs.length === 0
-				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
-				: null);
-		if (gate) {
-			showBlocking(gate);
+		if (blockingGate) {
+			showBlocking(blockingGate);
 			return;
 		}
 		clearFieldError();
 		if (vis.ids.includes('details')) {
 			step = 'details';
+			return;
 		}
+		create();
 	}
 
 	function goCreate() {
-		const gate =
-			blockingGate ??
-			(outputs.length === 0
-				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
-				: null);
-		if (gate) {
-			showBlocking(gate);
+		if (blockingGate) {
+			showBlocking(blockingGate);
 			return;
 		}
 		clearFieldError();
@@ -277,10 +282,12 @@
 	}
 
 	function goJob() {
+		clearFieldError();
 		step = 'job';
 	}
 
 	function goOutputs() {
+		clearFieldError();
 		step = 'outputs';
 	}
 
@@ -293,7 +300,7 @@
 
 	$effect(() => {
 		const total = vis.total;
-		announcer.note(total, total != null ? t.stepsChanged(total) : t.stepsUnknown);
+		announcer.note(total, total != null ? t.stepsChanged(total) : t.stepsUnknown, restoring);
 	});
 
 	const stepLabel = $derived(steps.find((s) => s.id === currentId)?.label ?? '');
@@ -321,7 +328,9 @@
 		previousStep = current;
 		if (typeof document === 'undefined') return;
 		const blocked = restoreLatch.consume(restoring);
-		if (pendingFocusId) return;
+		// Gate-field focus owns this navigation. untrack so resetting
+		// pendingFocusId to null does not re-run and steal heading focus.
+		if (untrack(() => pendingFocusId)) return;
 		if (!shouldFocusWizardStepHeading({ previous: prev, next: current, restoring: blocked }))
 			return;
 		const heading = document.getElementById('wizard-step-heading');
@@ -400,7 +409,7 @@
 						type="url"
 						placeholder="https://…"
 						bind:value={jobUrl}
-						error={fieldError}
+						error={jobUrlError}
 						oninput={clearFieldError}
 					/>
 					<Field
@@ -472,7 +481,7 @@
 						id={WIZARD_FIELD.outputs}
 						class="m3-choice-group"
 						tabindex="-1"
-						aria-describedby={fieldError ? WIZARD_FIELD.outputsError : undefined}
+						aria-describedby={outputsError ? WIZARD_FIELD.outputsError : undefined}
 					>
 						<legend class="m3-choice-group__legend">{t.outputsGroup}</legend>
 						<label class="m3-choice-card" data-checked={outputs.includes('letter')}>
@@ -531,8 +540,10 @@
 						</label>
 					</fieldset>
 					<p class="text-sm text-ink-muted" data-output-combo>{comboText}</p>
-					{#if fieldError}
-						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
+					{#if outputsError}
+						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">
+							{outputsError}
+						</p>
 					{/if}
 					{#each inlineGates as g (g.code + g.output)}
 						{@render blockingGateNote(g)}

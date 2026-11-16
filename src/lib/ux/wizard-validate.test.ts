@@ -6,7 +6,8 @@ import {
 	JOB_PASTE_MIN,
 	stepForGateField,
 	stepIndex,
-	WIZARD_FIELD
+	WIZARD_FIELD,
+	WIZARD_STEP_HEADING
 } from './wizard-validate';
 
 describe('wizard step validation', () => {
@@ -42,5 +43,6 @@ describe('wizard step validation', () => {
 		expect(stepForGateField('jobText')).toBe('job');
 		expect(stepForGateField('jobTitle')).toBe('details');
 		expect(stepForGateField('facts')).toBe('details');
+		expect(WIZARD_STEP_HEADING).toBe('wizard-step-heading');
 	});
 });

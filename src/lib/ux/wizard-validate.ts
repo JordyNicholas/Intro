@@ -18,6 +18,8 @@ export const WIZARD_FIELD = {
 	profile: 'wizard-gate-profile'
 } as const;
 
+export const WIZARD_STEP_HEADING = 'wizard-step-heading';
+
 /** DOM id for a `Gate.fieldRef`. Outputs group is the fallback when a gate has none. */
 export const GATE_FIELD_ID: Record<GateFieldRef, string> = {
 	jobTitle: WIZARD_FIELD.jobTitle,
@@ -51,9 +53,11 @@ export function firstJobPendingId(jobUrl: string, jobPaste: string): string | nu
 }
 
 export function focusWizardPending(id: string | null): void {
-	if (!id || typeof document === 'undefined') return;
+	if (typeof document === 'undefined') return;
 	queueMicrotask(() => {
-		const el = document.getElementById(id);
+		const preferred = id ? document.getElementById(id) : null;
+		const el =
+			preferred instanceof HTMLElement ? preferred : document.getElementById(WIZARD_STEP_HEADING);
 		if (el instanceof HTMLElement) el.focus();
 	});
 }
