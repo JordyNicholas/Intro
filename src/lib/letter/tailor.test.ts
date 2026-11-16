@@ -224,6 +224,38 @@ describe('tailorLetter', () => {
 		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
 	});
 
+	it('keeps C-level and R&D when C/R are JobSpec-only, and still drops I used C.', async () => {
+		const spec = {
+			keywords: [],
+			mustHave: ['C', 'R'],
+			excerpt: 'Requirements include C and R.'
+		};
+		const draft = draftLetter({ jobSpec: spec });
+		const cLevel = 'At Acme Cloud I implemented partner integrations for C-level stakeholders.';
+		const cSuite = 'At Acme Cloud I implemented partner integrations with C-suite operators.';
+		const rnd = 'At Acme Cloud I implemented partner integrations for R&D operators.';
+		const rndHtml = 'At Acme Cloud I implemented partner integrations for R&amp;D operators.';
+		const gtm = 'At Acme Cloud I implemented partner integrations for go-to-market operators.';
+		const usedC = 'I used C.';
+		const mixed = `${cLevel} ${cSuite} ${rnd} ${rndHtml} ${gtm} ${usedC}`;
+		const result = await tailorLetter(
+			letterInput({ jobSpec: spec }),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, mixed, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.via).toBe('llm');
+		const body = result.paragraphs.join('\n');
+		expect(body).toContain(cLevel);
+		expect(body).toContain(cSuite);
+		expect(body).toContain(rnd);
+		expect(body).toContain(rndHtml);
+		expect(body).toContain(gtm);
+		expect(body).not.toContain(usedC);
+		expect(result.html).not.toContain(usedC);
+		expect(result.status.warnings.some((w) => w.kind === 'unsupported_claim')).toBe(true);
+	});
+
 	it('keeps C in the letter when C is in mustHave and in skills', async () => {
 		const spec = {
 			keywords: [],

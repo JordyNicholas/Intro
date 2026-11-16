@@ -689,4 +689,25 @@ describe('stripUnsupportedJobSpecSentences', () => {
 		expect(kept.paragraphs).toEqual([sentence]);
 		expect(kept.dropped).toEqual([]);
 	});
+
+	it('does not treat C-level, C-suite, R&D, or go-to-market as JobSpec C/R', () => {
+		const vocabWithCR = ['C', 'R', 'TypeScript'];
+		const cLevel = 'At Acme Cloud I implemented partner integrations for C-level stakeholders.';
+		const cSuite = 'At Acme Cloud I implemented partner integrations with C-suite operators.';
+		const rnd = 'At Acme Cloud I implemented partner integrations for R&D operators.';
+		const rndHtml = 'At Acme Cloud I implemented partner integrations for R&amp;D operators.';
+		const gtm = 'At Acme Cloud I implemented partner integrations for go-to-market operators.';
+		const usedC = 'I used C.';
+		const kept = stripUnsupportedJobSpecSentences(
+			[cLevel, cSuite, rnd, rndHtml, gtm],
+			profileClaims,
+			vocabWithCR,
+			vacancy
+		);
+		expect(kept.paragraphs).toEqual([cLevel, cSuite, rnd, rndHtml, gtm]);
+		expect(kept.dropped).toEqual([]);
+		const dropped = stripUnsupportedJobSpecSentences([usedC], profileClaims, vocabWithCR, vacancy);
+		expect(dropped.paragraphs).toEqual([]);
+		expect(dropped.dropped).toEqual([usedC]);
+	});
 });
