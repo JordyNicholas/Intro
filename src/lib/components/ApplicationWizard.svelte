@@ -199,9 +199,7 @@
 		if (!(heading instanceof HTMLElement)) return;
 		const fromPane = oldStepRoot;
 		const move = () => {
-			const currentPane = document.querySelector<HTMLElement>('.wizard-pane');
-			if (!canMoveWizardStepFocus(document.activeElement, fromPane, document.body, currentPane))
-				return;
+			if (!canMoveWizardStepFocus(document.activeElement, fromPane, document.body)) return;
 			heading.focus();
 		};
 		if (prefersReducedMotion() || axisDir === 'none') {

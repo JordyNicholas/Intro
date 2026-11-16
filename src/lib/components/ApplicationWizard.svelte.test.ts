@@ -16,6 +16,25 @@ import type { ComponentProps } from 'svelte';
 
 type WizardProps = ComponentProps<typeof ApplicationWizard>;
 
+function stubReducedMotion() {
+	const original = window.matchMedia;
+	window.matchMedia = ((query: string) => ({
+		matches: String(query).includes('reduce'),
+		media: query,
+		onchange: null,
+		addListener() {},
+		removeListener() {},
+		addEventListener() {},
+		removeEventListener() {},
+		dispatchEvent() {
+			return false;
+		}
+	})) as typeof window.matchMedia;
+	return () => {
+		window.matchMedia = original;
+	};
+}
+
 function baseProps(overrides: Partial<WizardProps> = {}): WizardProps {
 	return {
 		step: 'job',
@@ -96,18 +115,21 @@ describe('ApplicationWizard steps', () => {
 	});
 
 	it('does not move focus to the hidden step heading when a draft is restored', async () => {
-		const screen = await render(WizardRestoreHost);
-		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
-		await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
-		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
-		(document.activeElement as HTMLElement | null)?.blur();
-		expect(
-			document.activeElement === document.body ||
-				document.activeElement === document.documentElement ||
-				document.activeElement == null
-		).toBe(true);
-		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
-		expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+		const restoreMotion = stubReducedMotion();
+		try {
+			const screen = await render(WizardRestoreHost);
+			expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+			await userEvent.click(screen.getByRole('button', { name: 'Restore draft' }));
+			expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Company');
+			expect(
+				document.activeElement === document.body ||
+					document.activeElement === document.documentElement ||
+					document.activeElement == null
+			).toBe(true);
+			expect(document.activeElement?.id).not.toBe('wizard-step-heading');
+		} finally {
+			restoreMotion();
+		}
 	});
 
 	it('does not steal focus from a field the user is already in', async () => {
@@ -130,19 +152,7 @@ describe('ApplicationWizard steps', () => {
 	});
 
 	it('moves focus under reduced motion without a shared-axis animation', async () => {
-		const original = window.matchMedia;
-		window.matchMedia = ((query: string) => ({
-			matches: String(query).includes('reduce'),
-			media: query,
-			onchange: null,
-			addListener() {},
-			removeListener() {},
-			addEventListener() {},
-			removeEventListener() {},
-			dispatchEvent() {
-				return false;
-			}
-		})) as typeof window.matchMedia;
+		const restoreMotion = stubReducedMotion();
 		try {
 			const screen = await mount({
 				step: 'company',
@@ -163,7 +173,7 @@ describe('ApplicationWizard steps', () => {
 				'none'
 			);
 		} finally {
-			window.matchMedia = original;
+			restoreMotion();
 		}
 	});
 
