@@ -17,7 +17,11 @@ export function createTotalAnnouncer(
 				return;
 			}
 			if (total === last) return;
+			const prev = last;
 			last = total;
+			// Restore/initial load go null → N. Only a user-caused change
+			// between two known totals should speak.
+			if (prev == null || total == null) return;
 			if (timer) clearTimeout(timer);
 			timer = setTimeout(() => {
 				timer = null;

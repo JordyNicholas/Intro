@@ -1224,6 +1224,30 @@ main[tabindex='-1']:focus-visible {
 	color: var(--ink-muted);
 }
 
+.m3-stepper__pending {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: var(--md-sys-typescale-label-medium-size);
+	font-weight: 500;
+	color: var(--ink-muted);
+}
+
+.m3-gate-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	margin-left: 0.35rem;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--accent);
+	font-family: var(--font-sans);
+	font-size: var(--md-sys-typescale-label-large-size);
+	font-weight: 500;
+	cursor: pointer;
+	text-decoration: none;
+}
+
 .m3-stepper {
 	display: flex;
 	flex-wrap: wrap;

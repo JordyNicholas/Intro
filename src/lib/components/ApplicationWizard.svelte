@@ -27,10 +27,13 @@
 		createRestoreLatch,
 		shouldFocusWizardStepHeading
 	} from '$lib/ux/wizard-step-focus';
+	import { resolve } from '$app/paths';
 	import {
 		WIZARD_FIELD,
 		firstJobPendingId,
 		focusWizardPending,
+		idForGateField,
+		stepForGateField,
 		type WizardStepId
 	} from '$lib/ux/wizard-validate';
 	import { WIZARD_DRAFT_VERSION, type WizardDraft } from '$lib/job/wizard-draft';
@@ -156,22 +159,17 @@
 	const comboText = $derived(
 		selected.none
 			? t.comboNone
-			: selected.cv && selected.letter && selected.fit
-				? t.comboAll
-				: selected.cv && selected.letter
-					? t.comboBoth
-					: selected.letter && selected.fit
-						? t.comboLetterFit
-						: selected.cv && selected.fit
-							? t.comboCvFit
-							: selected.letter
-								? t.comboLetter
-								: selected.cv
-									? t.comboCv
-									: t.comboMap
+			: selected.cv && selected.letter
+				? t.comboBoth
+				: selected.letter
+					? t.comboLetter
+					: selected.cv
+						? t.comboCv
+						: t.comboMap
 	);
 	const gateList = $derived(gates(logicDraft, profile));
 	const noneSelected = $derived(gateList.some((g) => g.code === 'no_output_selected'));
+	const blockingGate = $derived(gateList.find((g) => g.blocking) ?? null);
 	const wantsLetter = $derived(selected.letter);
 	const titleGate = $derived(
 		gateList.find((g) => g.code === 'missing_job_title' && g.blocking) ?? null
@@ -180,11 +178,13 @@
 		gateList.filter((g) => g.blocking && g.fieldRef && g.code !== 'missing_job_title')
 	);
 	const basicDrafts = $derived(gateList.filter((g) => g.code === 'jd_empty' && !g.blocking));
+	const profileHref = resolve('/app/profile?return=/app/applications/new');
 
 	let fieldError = $state<string | null>(null);
 	let leaveOpen = $state(false);
 	let leaveButton = $state<HTMLButtonElement | null>(null);
 	let liveText = $state('');
+	let pendingFocusId = $state<string | null>(null);
 	const announcer = createTotalAnnouncer((text) => {
 		liveText = text;
 	});
@@ -203,6 +203,20 @@
 		fieldError = null;
 	}
 
+	function showBlocking(gate: Gate) {
+		if (gate.code === 'no_output_selected' || gate.code === 'missing_job_title') {
+			fieldError = gateCopy(gate);
+		}
+		const id = idForGateField(gate.fieldRef);
+		const target = stepForGateField(gate.fieldRef);
+		if (target && currentId !== target) {
+			pendingFocusId = id;
+			step = target;
+			return;
+		}
+		focusWizardPending(id);
+	}
+
 	function goNextJob() {
 		const pending = firstJobPendingId(jobUrl, jobPaste);
 		if (pending) {
@@ -215,9 +229,13 @@
 	}
 
 	function goNextOutputs() {
-		if (noneSelected || outputs.length === 0) {
-			fieldError = t.outputsNeedOne;
-			focusWizardPending(WIZARD_FIELD.outputs);
+		const gate =
+			blockingGate ??
+			(outputs.length === 0
+				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
+				: null);
+		if (gate) {
+			showBlocking(gate);
 			return;
 		}
 		clearFieldError();
@@ -227,12 +245,13 @@
 	}
 
 	function goCreate() {
-		if (titleGate) {
-			fieldError = t.gateJobTitle;
-			focusWizardPending(WIZARD_FIELD.jobTitle);
-			return;
-		}
-		if (outputs.length === 0) {
+		const gate =
+			blockingGate ??
+			(outputs.length === 0
+				? ({ code: 'no_output_selected', output: 'all', blocking: true } satisfies Gate)
+				: null);
+		if (gate) {
+			showBlocking(gate);
 			return;
 		}
 		clearFieldError();
@@ -302,6 +321,7 @@
 		previousStep = current;
 		if (typeof document === 'undefined') return;
 		const blocked = restoreLatch.consume(restoring);
+		if (pendingFocusId) return;
 		if (!shouldFocusWizardStepHeading({ previous: prev, next: current, restoring: blocked }))
 			return;
 		const heading = document.getElementById('wizard-step-heading');
@@ -318,7 +338,27 @@
 		const id = window.setTimeout(move, M3_MOTION_DURATION_MS.medium2);
 		return () => window.clearTimeout(id);
 	});
+
+	$effect(() => {
+		if (!pendingFocusId) return;
+		const id = pendingFocusId;
+		pendingFocusId = null;
+		focusWizardPending(id);
+	});
 </script>
+
+{#snippet blockingGateNote(g: Gate)}
+	<p class="m3-field__error" role="alert" data-gate={g.code}>
+		{gateCopy(g)}
+		{#if g.fieldRef === 'profile'}
+			<a id={idForGateField(g.fieldRef)} class="m3-gate-link" href={profileHref}>{t.goToProfile}</a>
+		{:else if g.fieldRef}
+			<button type="button" class="m3-gate-link" onclick={() => showBlocking(g)}
+				>{t.goToField}</button
+			>
+		{/if}
+	</p>
+{/snippet}
 
 <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 	<div class="space-y-2">
@@ -329,7 +369,15 @@
 		<p class="text-ink-muted leading-relaxed">{t.lead}</p>
 	</div>
 
-	<Stepper current={currentId} label={t.stepsAria} {steps} position={pos} {caption} {liveText} />
+	<Stepper
+		current={currentId}
+		label={t.stepsAria}
+		{steps}
+		position={pos}
+		{caption}
+		{liveText}
+		pendingHint={pos.totalKnown ? '' : t.stepsPending}
+	/>
 
 	{#if warning}
 		<div class="status-note" role="status">
@@ -487,7 +535,7 @@
 						<p id={WIZARD_FIELD.outputsError} class="m3-field__error" role="alert">{fieldError}</p>
 					{/if}
 					{#each inlineGates as g (g.code + g.output)}
-						<p class="status-note" data-tone="fail" role="status">{gateCopy(g)}</p>
+						{@render blockingGateNote(g)}
 					{/each}
 					<div class="flex flex-wrap gap-3">
 						<Button variant="text" onclick={goJob}>{copy.back}</Button>
@@ -527,13 +575,13 @@
 							placeholder={t.jobTitlePlaceholder}
 							hint={t.jobTitleRequired}
 							bind:value={manualTitle}
-							error={titleGate ? t.gateJobTitle : fieldError}
+							error={titleGate ? t.gateJobTitle : null}
 							oninput={clearFieldError}
 						/>
 					{/if}
 
 					{#each inlineGates as g (g.code + g.output)}
-						<p class="status-note" data-tone="fail" role="status">{gateCopy(g)}</p>
+						{@render blockingGateNote(g)}
 					{/each}
 					{#each basicDrafts as g (g.code + g.output)}
 						<p class="status-note" role="status">{gateCopy(g)}</p>
@@ -599,7 +647,7 @@
 							bind:value={companyWebsite}
 						/>
 						<Field
-							id="wizard-field-company-notes"
+							id={WIZARD_FIELD.companyNotes}
 							label={t.notes}
 							placeholder={t.notesPlaceholder}
 							multiline
