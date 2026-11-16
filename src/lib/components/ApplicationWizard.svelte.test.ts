@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import ApplicationWizard from './ApplicationWizard.svelte';
 import WizardRestoreHost from '$lib/testing/WizardRestoreHost.svelte';
 import WizardToggleHost from '$lib/testing/WizardToggleHost.svelte';
+import WizardFitCreateHost from '$lib/testing/WizardFitCreateHost.svelte';
 import StudioLangHost from '$lib/testing/StudioLangHost.svelte';
 import StudioLangHostPt from '$lib/testing/StudioLangHostPt.svelte';
 import { formatAxeViolations, partitionAxeViolations } from '$lib/testing/axe';
@@ -191,6 +192,9 @@ describe('ApplicationWizard steps', () => {
 		const none = await mount({ step: 'outputs', ...filledJob });
 		expect(none.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
 		expect(none.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		expect(none.container.querySelector('[data-stepper-pending]')?.textContent).toBe(
+			studioCopy('en').wizard.stepsPending
+		);
 		expect(none.container.querySelector('[aria-current="step"]')?.textContent).toContain('Outputs');
 		await expectAxeClean(none.container, 'wizard-stepper-none');
 		none.unmount();
@@ -198,6 +202,9 @@ describe('ApplicationWizard steps', () => {
 		const map = await mount({ step: 'outputs', fit: true, ...filledJob });
 		expect(map.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
 		expect(map.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		expect(map.container.querySelector('[data-stepper-pending]')?.textContent).toBe(
+			studioCopy('en').wizard.stepsPending
+		);
 		map.unmount();
 
 		const letter = await mount({
@@ -209,6 +216,7 @@ describe('ApplicationWizard steps', () => {
 			'Step 2 of 3'
 		);
 		expect(letter.container.querySelectorAll('.m3-stepper__item')).toHaveLength(3);
+		expect(letter.container.querySelector('[data-stepper-pending]')).toBeNull();
 		letter.unmount();
 
 		const both = await mount({
@@ -341,6 +349,76 @@ describe('ApplicationWizard steps', () => {
 		expect(cv.container.textContent).not.toContain(studioCopy('en').wizard.gateJobTitle);
 		await userEvent.click(cv.getByRole('button', { name: 'Create application' }));
 		expect(create).toHaveBeenCalledOnce();
+	});
+
+	it('blocks Continue and Create on blocking gates and focuses fieldRef', async () => {
+		const create = vi.fn();
+		const empty = emptyProfile({ id: 'profile-empty' });
+		const outputs = await mount({
+			step: 'outputs',
+			outputs: ['letter'],
+			create,
+			profile: empty,
+			...filledJob
+		});
+		const continueBtn = outputs.getByRole('button', { name: 'Continue' });
+		await userEvent.click(continueBtn);
+		expect(create).not.toHaveBeenCalled();
+		expect(document.getElementById('wizard-step-heading')?.textContent).toBe('Outputs');
+		await expect.element(outputs.getByText(studioCopy('en').wizard.gateProfile)).toBeVisible();
+		const profileLink = outputs.getByRole('link', {
+			name: studioCopy('en').wizard.goToProfile
+		});
+		await expect.element(profileLink).toBeVisible();
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-gate-profile');
+		await expectAxeClean(outputs.container, 'wizard-profile-empty-outputs');
+		outputs.unmount();
+
+		const details = await mount({
+			step: 'details',
+			outputs: ['letter'],
+			create,
+			profile: empty,
+			...filledJob
+		});
+		await userEvent.click(details.getByRole('button', { name: 'Create application' }));
+		expect(create).not.toHaveBeenCalled();
+		await expect.element(details.getByText(studioCopy('en').wizard.gateProfile)).toBeVisible();
+		expect(
+			details.container.querySelector('[data-gate="profile_empty"]')?.getAttribute('role')
+		).toBe('alert');
+		await expect.poll(() => document.activeElement?.id).toBe('wizard-gate-profile');
+		await expectAxeClean(details.container, 'wizard-profile-empty-details');
+	});
+
+	it('restored fit plus cv/letter is 3 steps and Create uses only the documents', async () => {
+		const screen = await render(WizardFitCreateHost);
+		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe(
+			'Step 3 of 3'
+		);
+		expect(screen.container.querySelectorAll('.m3-stepper__item')).toHaveLength(3);
+		expect(screen.container.querySelector('[data-stepper-pending]')).toBeNull();
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
+		expect(fit.disabled).toBe(true);
+		expect(fit.checked).toBe(false);
+		await expectAxeClean(screen.container, 'wizard-fit-restore-create');
+		await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
+		expect(screen.container.querySelector('[data-created]')?.getAttribute('data-created')).toBe(
+			JSON.stringify({ outputs: ['cv', 'letter'], fit: true })
+		);
+	});
+
+	it('does not announce a stepper total after restore or while the total is unknown', async () => {
+		const screen = await render(WizardToggleHost);
+		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
+		await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
+		await new Promise((resolve) => setTimeout(resolve, M3_MOTION_DURATION_MS.medium2 + 80));
+		expect(screen.container.querySelector('[data-stepper-live]')?.textContent).toBe('');
 	});
 
 	it('unchecking an output keeps its data for a later recheck', async () => {

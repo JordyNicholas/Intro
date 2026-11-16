@@ -47,8 +47,32 @@ describe('M3 Stepper', () => {
 		});
 		expect(screen.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
 		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(screen.container.querySelector('[data-stepper-pending]')).toBeNull();
 		expect(screen.container.querySelector('[aria-current="step"]')?.textContent).toContain(
 			'Outputs'
 		);
+	});
+
+	it('keeps Step N without a total and hints that more steps follow', async () => {
+		const position = stepPosition(none, 'outputs');
+		const screen = await render(Stepper, {
+			current: 'outputs',
+			label: 'Steps',
+			steps: [
+				{ id: 'job' as const, label: 'Job' },
+				{ id: 'outputs' as const, label: 'Outputs' }
+			],
+			position,
+			caption: 'Step 2',
+			pendingHint: 'More steps after you choose'
+		});
+		expect(screen.container.querySelectorAll('.m3-stepper__item')).toHaveLength(2);
+		expect(screen.container.querySelector('[data-stepper-caption]')?.textContent).toBe('Step 2');
+		expect(screen.container.querySelector('[data-stepper-pending]')?.textContent).toBe(
+			'More steps after you choose'
+		);
+		expect(
+			screen.getByRole('list', { name: 'Steps' }).element().getAttribute('aria-describedby')
+		).toBe('wizard-stepper-pending');
 	});
 });

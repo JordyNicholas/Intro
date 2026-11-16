@@ -7,7 +7,8 @@
 		steps,
 		position,
 		caption,
-		liveText = ''
+		liveText = '',
+		pendingHint = ''
 	}: {
 		current: StepId;
 		label: string;
@@ -15,13 +16,17 @@
 		position: StepPosition;
 		caption: string;
 		liveText?: string;
+		pendingHint?: string;
 	} = $props();
+
+	const pendingId = 'wizard-stepper-pending';
+	const showPending = $derived(!position.totalKnown && Boolean(pendingHint));
 </script>
 
 <div class="m3-stepper-wrap">
 	<p class="m3-stepper__caption" data-stepper-caption>{caption}</p>
 	<p class="sr-only" aria-live="polite" aria-atomic="true" data-stepper-live>{liveText}</p>
-	<ol class="m3-stepper" aria-label={label}>
+	<ol class="m3-stepper" aria-label={label} aria-describedby={showPending ? pendingId : undefined}>
 		{#each steps as s, i (s.id)}
 			<li
 				class="m3-stepper__item"
@@ -34,4 +39,7 @@
 			</li>
 		{/each}
 	</ol>
+	{#if showPending}
+		<p id={pendingId} class="m3-stepper__pending" data-stepper-pending>{pendingHint}</p>
+	{/if}
 </div>
