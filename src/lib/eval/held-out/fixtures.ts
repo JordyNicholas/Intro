@@ -253,7 +253,7 @@ export const releaseCases: ReleaseCase[] = [
 			mustHave: ['Tableau', 'SAP'],
 			excerpt: ptPosting
 		},
-		knownUnsupported: ['replay.cv.rework-at-wrong-employer'],
+		knownUnsupported: [],
 		requirements: [
 			{
 				id: 'tableau',

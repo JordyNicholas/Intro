@@ -81,7 +81,7 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | `revise_in_place`                                                                                                                                                                                                                    | yes    | `/api/revise` — TipTap selection rewrite on application edit (same allowlist grounding) |
 | Both tailor paths: **LLM when connection is ready**, else deterministic fallback. **Claims** from profile + job identity + approved facts (`src/lib/ai/allowlist.ts`); **vocab** from `buildJobSpec`. Briefing stays claim-grounded. |
 
-When CV claim checks remove every bullet in an experience or leadership section, Intro restores the original section if the profile draft has bullets. The generation outcome retains warnings for the rejected claims.
+CV claim checks compare recognized role headings with the profile draft. If a drafted accomplishment appears under a matching heading for a different role, Intro removes the misplaced copy and warns about the attribution. When claim checks remove every bullet in an experience or leadership section, Intro restores the original section if the profile draft has bullets.
 
 Letter drafting and rewriting check percentages against named profile employers. When a sentence names one known employer and cites a percentage from the profile, the percentage must appear under that employer in the work or leadership history. Company names with accented letters are matched as complete words.
 
