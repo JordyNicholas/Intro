@@ -537,6 +537,51 @@ function stripListPrefix(unit: string): { prefix: string; body: string } {
 	return { prefix: match[1]!, body: unit.slice(match[1]!.length) };
 }
 
+function roleBlocks(units: string[]) {
+	const blocks: { heading: string; firstBullet: number; bullets: string[][] }[] = [];
+	let start = 0;
+	for (const [end, unit] of [...units, ''].entries()) {
+		if (unit.trim()) continue;
+		const block = units.slice(start, end).map(stripListPrefix);
+		const firstBullet = block.findIndex(({ prefix }) => prefix);
+		const headingEnd = firstBullet === -1 ? block.length : firstBullet;
+		const bullets = block.slice(headingEnd);
+		if (headingEnd > 0 && bullets.every(({ prefix }) => prefix)) {
+			blocks.push({
+				heading: block
+					.slice(0, headingEnd)
+					.map(({ body }) => historyTokens(body).join(' '))
+					.join('\n'),
+				firstBullet: start + headingEnd,
+				bullets: bullets.map(({ body }) => historyTokens(body))
+			});
+		}
+		start = end + 1;
+	}
+	return blocks;
+}
+
+/** Compare complete role headings and recognizable bullets from the deterministic draft. */
+function wrongRoleBulletIndices(units: string[], draft: string): Set<number> {
+	const sourceBlocks = roleBlocks(draft.split('\n'));
+	const draftBullets = sourceBlocks.flatMap(({ bullets }) => bullets);
+	const misplaced = new Set<number>();
+	for (const { heading, firstBullet, bullets } of roleBlocks(units)) {
+		const matchingRoles = sourceBlocks.filter((block) => block.heading === heading);
+		if (!matchingRoles.length) continue;
+		const local = matchingRoles.flatMap(({ bullets }) => bullets);
+		for (const [offset, bullet] of bullets.entries()) {
+			if (
+				draftBullets.some((source) => hasConsecutiveTokens(source, bullet)) &&
+				!local.some((source) => hasConsecutiveTokens(source, bullet))
+			) {
+				misplaced.add(firstBullet + offset);
+			}
+		}
+	}
+	return misplaced;
+}
+
 /** Sentence, then semicolon, then coordinating clauses — keep grounded rest of a long line. */
 function splitDeliveredClauses(body: string): string[] {
 	const trimmed = body.trim();
@@ -645,15 +690,28 @@ export function neutralizeDeliveredSections(input: {
 	const licensedDigits = licensedDigitTokens(history);
 	const revertedIds = new Set<string>();
 	const strippedBySection = new Map<string, TailorClaim[]>();
+	const attributionWarnings: GenerationWarning[] = [];
 
 	const nextSections = audited.sections.map((section) => {
 		const unsupported = section.claims.filter((claim) => !claim.supported);
 		const { units, joiner } = splitContentUnits(section.content);
+		const draft = input.draftById?.get(section.id);
+		const isRoleSection = section.id === 'experience' || section.id === 'leadership';
+		const misplaced = isRoleSection && draft ? wrongRoleBulletIndices(units, draft) : undefined;
 		const kept: string[] = [];
 		const stripped: TailorClaim[] = [];
 		let removedBullet = false;
-		for (const unit of units) {
+		for (const [index, unit] of units.entries()) {
 			const { prefix, body } = stripListPrefix(unit);
+			if (misplaced?.has(index)) {
+				removedBullet = true;
+				attributionWarnings.push({
+					kind: 'unsupported_claim',
+					sectionId: section.id,
+					message: `Accomplishment belongs to a different role: ${body}`
+				});
+				continue;
+			}
 			if (!unitIsUnsafe(body, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)) {
 				kept.push(unit);
 				continue;
@@ -680,10 +738,9 @@ export function neutralizeDeliveredSections(input: {
 			.join(joiner)
 			.replace(/[ \t]+\n/g, '\n')
 			.trim();
-		const draft = input.draftById?.get(section.id);
 		const lostRoleBullets =
 			removedBullet &&
-			(section.id === 'experience' || section.id === 'leadership') &&
+			isRoleSection &&
 			!kept.some((unit) => stripListPrefix(unit).prefix) &&
 			draft?.split('\n').some((unit) => stripListPrefix(unit).prefix);
 		if (draft && (!content || lostRoleBullets)) {
@@ -707,6 +764,7 @@ export function neutralizeDeliveredSections(input: {
 		sections,
 		warnings: dedupeWarnings([
 			...audited.warnings.filter((warning) => warning.kind === 'unsupported_claim'),
+			...attributionWarnings,
 			...reaudited.warnings
 		]),
 		revertedIds

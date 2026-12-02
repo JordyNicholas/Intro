@@ -985,6 +985,41 @@ describe('historyTokens hyphen / ampersand isolation', () => {
 });
 
 describe('neutralizeDeliveredSections', () => {
+	it('removes a copied CV accomplishment from the wrong dated role and keeps the source copy', () => {
+		const accomplishment = 'Reduced queue time by 19%';
+		const earlierRole = {
+			id: 'e2',
+			title: 'Platform Engineer',
+			company: 'Acme Cloud',
+			start: '2019',
+			end: '2021',
+			bullets: [accomplishment]
+		};
+		const recent =
+			'Platform Engineer · Acme Cloud\n2022 – Present\n- Implemented partner integrations';
+		const earlier = `Platform Engineer · Acme Cloud\n2019 – 2021\n- ${accomplishment}`;
+		const draft = `${recent}\n\n${earlier}`;
+		const result = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: `${recent}\n- ${accomplishment}.\n\n${earlier}`,
+					claims: []
+				}
+			],
+			profile: { ...profile, experience: [...profile.experience, earlierRole] },
+			draftById: new Map([['experience', draft]])
+		});
+		expect(result.sections[0]?.content).toBe(draft);
+		expect(result.revertedIds.size).toBe(0);
+		expect(result.warnings).toContainEqual({
+			kind: 'unsupported_claim',
+			sectionId: 'experience',
+			message: `Accomplishment belongs to a different role: ${accomplishment}.`
+		});
+	});
+
 	it('strips a job-only skill line and keeps the profile skills', () => {
 		const { sections, warnings } = neutralizeDeliveredSections({
 			sections: [
