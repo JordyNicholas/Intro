@@ -5,8 +5,6 @@
 
 **First quality milestone (16 Nov 2026):** the core Intro flow (profile → job → generate → review → export) produces a useful CV and cover letter in a real-world scenario.
 
-> O primeiro marco de qualidade vem a partir do momento que o fluxo base do Intro produzir um CV e Cover Letters úteis em um cenário real.
-
 How we verify it, the four slices, and current grounding/wizard behavior: [`plan/MVP_PLAN.md`](./plan/MVP_PLAN.md). The milestone is met when the slice-1 CI golden set is clean **and** Jordy’s manual run (after slices 1 and 2, real profile, 2–3 real postings, nothing committed) would send the documents with at most small edits.
 
 This map answers: what already ships on `main`, what is partial, and what remains to close the v1 development cycle. Prefer this file over chat history when planning the next PR.

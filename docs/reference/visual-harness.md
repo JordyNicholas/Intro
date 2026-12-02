@@ -108,63 +108,57 @@ Baselines are generated on **Ubuntu 24.04 + Playwright 1.63.0 Chromium** (same f
 
 `bun run test:e2e:visual:sheet` builds `e2e/harness-visual-contact-sheet.png` (labeled 8-column grid of the 144 Linux PNGs, `height: auto` so tall cells keep their ratio). CI uploads that sheet plus light / dark / paper-sheet samples. On a visual failure CI also uploads `playwright-report/` (HTML reporter) and `test-results/` (expected / actual / diff).
 
-### Atualizar a baseline
+### Updating the baseline
 
-Dois caminhos (ver [estratégia](#estratégia-de-baseline)):
+See the [baseline strategy](#baseline-strategy) for the workflow.
 
-1. **Mantenedor / CI:** Actions → Baseline regen → branch de destino (≠ `main`). O job ubuntu-24.04 escreve só as `*-linux.png` que mudaram. O PR leva o label `baseline-update` (o mantenedor cria o label).
-2. **Local** (Ubuntu 24.04, ou `mcr.microsoft.com/playwright:v1.63.0-noble`):
+1. **Maintainer / CI:** Open **Actions → Baseline regen** and choose a branch other than `main`. The Ubuntu 24.04 job writes the changed `*-linux.png` files. The maintainer creates and applies the `baseline-update` label.
+2. **Local:** On Ubuntu 24.04 or in `mcr.microsoft.com/playwright:v1.63.0-noble`, run:
 
 ```bash
 bun run test:e2e:visual:update
 ```
 
-Abra o relatório HTML (ou `git diff --stat e2e/harness-visual.spec.ts-snapshots/`) e revise **cada** PNG. Aceite só mudanças visuais intencionais. Não regenerar no macOS/Windows — essas plataformas pulam o spec.
+Open the HTML report or inspect `git diff --stat e2e/harness-visual.spec.ts-snapshots/`. Review each PNG and accept intentional changes. The spec skips macOS and Windows.
 
-A negative proof lives in the same file: if that test starts passing, the screenshots are no longer sensitive.
+The negative test in the visual spec verifies that the comparison detects intentional mutations.
 
-Taller full-row sections (StudioNav, TemplatePicker, open SampleCvDialog) shift the document Y of cells below them. Chromium then rasterizes those later cells at a new subpixel origin (1px height or antialias). Those PNGs were regenerated on Ubuntu 24.04 after confirming the UI did not change. Cells above the first taller section stayed byte-identical.
+Taller full-row sections (StudioNav, TemplatePicker, and open SampleCvDialog) shift the vertical position of later cells. Chromium can rasterize the later cells at a different subpixel position. Those PNGs were regenerated on Ubuntu 24.04 after checking that the UI was the same. Cells above the first changed section stayed byte-identical.
 
-Pendências 1–11 below stay open (lang, long text, extra focus, selected/active, ThemeToggle prefs, caution/stack, reduced-motion cells, &lt;640px, disabled pickers, RTL N/A, StudioNav vertical / Brand sizes). They are not new PNGs in this PR.
+### Baseline strategy
 
-### Estratégia de baseline
+[ADR 004](../decisions/004-checkpoint-fase-0.md) records Jordy’s approval on October 20, 2026 at 09:04 BRT.
 
-Registrada no [ADR 004 (U-F0-12)](../decisions/004-checkpoint-fase-0.md) (Jordy, 20/10/2026 09:04 BRT). Dois workflows:
+| Workflow           | File                                   | Trigger                        | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **e2e**            | `.github/workflows/ci.yml`             | Every PR                       | Compares 144 Linux PNGs on Ubuntu 24.04.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **baseline-regen** | `.github/workflows/baseline-regen.yml` | Maintainer `workflow_dispatch` | **regen** runs `--update-snapshots` with `contents: read` and uploads the Linux PNGs. **commit** uses a clean checkout with `contents: write`, revalidates the branch, retrieves the artifact in `$RUNNER_TEMP/regen`, and copies regular files matching `^[a-z0-9-]+-linux\.png$` and the PNG signature to the snapshot directory. It commits using `--no-verify` and pushes last. The commit job runs independently of branch code and excludes `main`. |
 
-| Workflow           | Arquivo                                | Quem                                    | O quê                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------ | -------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **e2e**            | `.github/workflows/ci.yml`             | todo PR                                 | Compara as 144 `*-linux.png` no ubuntu-24.04. Não escreve.                                                                                                                                                                                                                                                                                                                                                                    |
-| **baseline-regen** | `.github/workflows/baseline-regen.yml` | **só mantenedor** (`workflow_dispatch`) | Job **regen** (`contents: read`) roda `--update-snapshots` na branch e sobe só `*-linux.png`. Job **commit** (`contents: write`) checkout limpo, revalida o input, baixa o artefato em `$RUNNER_TEMP/regen`, copia só PNG regulares (`^[a-z0-9-]+-linux\.png$` + assinatura) para `e2e/harness-visual.spec.ts-snapshots/`, `commit --no-verify`; **não** executa código da branch. Push no último passo. **Nunca na `main`**. |
+- Regenerate only changed PNGs from the Linux job. Check subpixel shifts before accepting a whole-suite diff.
+- Harness cell dimensions and positions use integer pixels in `src/lib/harness/grid.css` and `page.css`. The spec checks integer `getBoundingClientRect` coordinates and overflow on all sides. Unit tests reject relative units and fractional dimensions in the harness CSS. Runtime snapping, dynamic styles, and `calc-size` are outside this strategy.
+- GitHub dispatches the workflow when its YAML exists on `main`. A feature-branch `gh workflow run --ref` returns HTTP 404 before that. After merge, dispatch on a disposable branch using `-f branch=<review-branch>`, then remove the branch.
+- A push using `GITHUB_TOKEN` leaves CI idle. Run **CI** with `workflow_dispatch` on the same branch, or push an empty commit with a personal access token.
+- The maintainer creates the `baseline-update` label in GitHub settings and applies it to regeneration PRs.
+- The full snapshot bot is tracked under **U-F4-6**.
+- ADR 004 places the **WebKit baseline** after U-F2-2 and before Phase 3. Chromium Linux is the existing baseline.
 
-- A regra **só as PNGs que o job Linux mudar** está em vigor (deixou de ser proposta). Não regenerar o conjunto inteiro por deslocamento de subpixel.
-- Células do harness em **px inteiros** no CSS importado (`src/lib/harness/grid.css`, `page.css`): largura, altura e posição. Sem `calc-size`, sem `<style>` injetado, sem snap em tempo de execução. O spec exige `getBoundingClientRect` inteiro (x/y/width/height). Um teste unitário falha se o CSS do harness tiver `rem`, `em`, `%` ou valor fracionário em medidas. O spec também falha se o conteúdo transbordar à esquerda / ao topo / à direita / embaixo.
-- O GitHub só despacha este workflow depois que o YAML está na `main`. Antes disso, `gh workflow run --ref` devolve HTTP 404. Sem `on:` extra: depois do merge, rode numa branch descartável (`-f branch=<não-main>`) e apague-a.
-- Um push com o `GITHUB_TOKEN` **não** dispara o CI. Depois do regen, rode o workflow **CI** via `workflow_dispatch` na mesma branch (Actions → CI → Run workflow) ou um commit vazio com PAT pessoal.
-- Label `baseline-update` no PR das PNGs. O **mantenedor cria** o label no GitHub (Settings → Labels). Este repo não o cria por API.
-- **Bot completo** de snapshots fica no **U-F4-6**.
-- **Baseline WebKit** depois do U-F2-2 e antes da Fase 3. Até lá o conjunto é Chromium Linux (este U-F0-5).
+### Pending coverage for U-F0-5
 
-Local: `bun run test:e2e:visual:update` no Ubuntu 24.04 (ou `mcr.microsoft.com/playwright:v1.63.0-noble`).
+Original QA checklist from #90:
 
----
+1. **Brazilian Portuguese:** add localized states for StudioNav, StudioLangToggle, ThemeToggle, NoticeRegion (Dismiss / Dispensar), pickers, SampleCvDialog, fields, and buttons.
+2. **Long text:** long notices, field and chip labels, and template names, plus a narrow StudioNav.
+3. **Focus states:** both pickers, TemplatePreview, SampleCvDialog close, NoticeRegion dismiss, and LetterEditor.
+4. **Selected states:** picker options, `chip-btn-active`, the active StudioNav route, and the selected StudioLangToggle locale.
+5. **ThemeToggle:** fixtures for all three preferences (system, light, and dark).
+6. **NoticeRegion:** caution tone and stacked notices.
+7. **Reduced motion:** static BusyBar and an immediate dialog transition.
+8. **Widths below 640px:** check the hidden ThemeToggle label.
+9. **Disabled state:** TemplatePicker, if supported.
+10. **RTL:** outside the English and Brazilian Portuguese locale scope.
+11. **Additional variants:** vertical StudioNav and remaining BrandMark and BrandLockup sizes.
 
-## Pendências para U-F0-5
-
-Lista do QA do #90 — ainda não cobertas por células extras:
-
-1. **pt-BR** — nenhuma célula em PT. Dimensão `lang` (en/pt-BR) ao menos para StudioNav, StudioLangToggle, ThemeToggle, NoticeRegion (Dismiss/Dispensar), pickers, SampleCvDialog, field/btn.
-2. **Texto longo** — notice com mensagem longa, label de field e chip longos, nome de template longo, StudioNav estreito.
-3. **Foco faltando** — pickers, TemplatePreview, fechar do SampleCvDialog, dispensar do NoticeRegion, LetterEditor.
-4. **Selecionado/ativo** — item selecionado vs não nos pickers, `chip-btn-active`, rota atual no StudioNav, idioma atual no StudioLangToggle.
-5. **ThemeToggle** — as 3 preferências (system/light/dark) como estados fixos.
-6. **NoticeRegion** — tom `caution` e avisos empilhados.
-7. **Reduced-motion** — BusyBar estático e diálogo sem fade.
-8. **Largura &lt;640px** — o label do ThemeToggle some.
-9. **Disabled** — no TemplatePicker, se existir no componente.
-10. **RTL** — N/A (só en/pt-BR).
-11. **StudioNav vertical e os outros tamanhos de BrandMark/BrandLockup**.
-
-Também no backlog do QA (não bloqueante): chunk do harness no bundle de produção; snapshot fixo da contagem de células; congelar animações na baseline; confirmar fontes locais.
+The original QA backlog also tracked the production bundle, fixed cell inventory, animation freezing, and local fonts.
 
 ---
 
@@ -178,13 +172,13 @@ Também no backlog do QA (não bloqueante): chunk do harness no bundle de produ�
 
 ---
 
-## Axe no grid (U-F0-8)
+## Grid accessibility (U-F0-8)
 
-`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper do #87). `QA-AXE-004` (LetterEditor `aria-label` on the TipTap contenteditable) and `QA-AXE-005` (BusyBar `aria-label` on the progressbar) are fixed in the product components. Remaining named findings:
+`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper from #87). `QA-AXE-004` (LetterEditor `aria-label` on the TipTap contenteditable) and `QA-AXE-005` (BusyBar `aria-label` on the progressbar) are fixed in the product components. Remaining named findings:
 
-| Id         | Rule                          | Células / nós                                                                         | Follow-up |
-| ---------- | ----------------------------- | ------------------------------------------------------------------------------------- | --------- |
-| QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default/hover e o preview do TemplatePicker default × 3 temas (9 nós) | U-F0-8    |
+| Id         | Rule                          | Cells / nodes                                                                                          | Follow-up |
+| ---------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ | --------- |
+| QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default and hover plus TemplatePicker default preview across three themes (nine nodes) | U-F0-8    |
 
 ---
 

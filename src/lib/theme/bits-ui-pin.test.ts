@@ -13,7 +13,7 @@ describe('bits-ui pin', () => {
 
 		const stack = readFileSync(resolve(root, 'docs/design/STACK.md'), 'utf8');
 		expect(stack).toContain('**2.19.5**');
-		expect(stack).toContain('25,65 kB gzip');
+		expect(stack).toContain('25.65 kB gzip');
 		expect(stack).not.toContain('"bits-ui": "^');
 	});
 });

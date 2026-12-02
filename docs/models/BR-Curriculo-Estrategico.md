@@ -1,40 +1,38 @@
-# Modelo de Currículo Estratégico (Brasil)
+# Strategic CV model for Brazil
 
-**Source:** [Google Doc — Modelo de Currículo Estratégico](https://docs.google.com/document/d/16YWtZncwzjhWPyFdQ3KCyoijns4F0KcD528PRNlDPjU/mobilebasic)  
-**Local export:** `BR-Curriculo-Estrategico-Modelo.txt`  
-**Market:** Brazilian tech / professional applications (pt-BR first)  
-**Intro template id:** `br-estrategico`
+**Source:** [Modelo de Currículo Estratégico](https://docs.google.com/document/d/16YWtZncwzjhWPyFdQ3KCyoijns4F0KcD528PRNlDPjU/mobilebasic)
+
+**Local reference:** [Original Portuguese example](./BR-Curriculo-Estrategico-Modelo.txt)
+
+**Market:** Brazilian tech and professional applications, with Brazilian Portuguese as the default language
+
+**Intro template ID:** `br-estrategico`
 
 ## Structure Intro encodes
 
-1. **Cabeçalho** — Nome · título de atuação (headline) · contatos em uma linha (`•`)
-2. **Resumo estratégico** — pitch curto: anos de experiência + stack/foco + maior conquista (não biografia)
-3. **Experiência** — por cargo, nesta ordem:
-   - Nome da empresa
-   - Local / modelo (Remoto, cidade)
-   - Título
-   - Período (`MM/AAAA – Presente`)
-   - 3–5 bullets de **impacto**: Ação + Tecnologia/Contexto + Métrica
-4. **Educação** — instituição, curso, período; disciplinas/keywords em bullets quando a experiência é curta (ATS)
-5. **Habilidades** — **categorizadas** (Linguagens, Frameworks, Banco de Dados, Cloud & Infra, Testes, Idiomas…)
+1. **Header** — name, professional headline, and contact details on one line separated by `•`.
+2. **Strategic summary** — a short pitch with years of experience, area of focus or stack, and a supported achievement.
+3. **Experience** — for each role, show the employer, location or work arrangement, title, and dates in that order (for example, `MM/AAAA – Presente`). Aim for three to five impact bullets using an action, technology or context, and a metric when supported.
+4. **Education** — institution, course, and dates. Relevant course keywords in bullets can help when experience is limited.
+5. **Skills** — categories such as languages, frameworks, databases, cloud and infrastructure, testing, and spoken languages.
 
-## Recruiter rules (from the model)
+## Recruiter guidance from the model
 
-| Section     | Do                               | Don't                                 |
-| ----------- | -------------------------------- | ------------------------------------- |
-| Resumo      | Pitch: anos + foco + conquista   | “Sou esforçado e busco oportunidade…” |
-| Experiência | Resultado com métrica            | Lista de tarefas do dia a dia         |
-| Educação    | Keywords de disciplina se júnior | Texto longo se sênior                 |
-| Habilidades | Categorias alinhadas à vaga      | Lista bagunçada / idiomas básicos     |
+| Section    | Guidance                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Summary    | Lead with years, focus, and an achievement. Avoid generic statements about being hardworking or seeking an opportunity. |
+| Experience | Show results with supported metrics where available.                                                                    |
+| Education  | Use relevant subject keywords for junior applicants. Keep this section brief when experience is stronger.               |
+| Skills     | Use categories aligned to the job and include spoken languages at a meaningful proficiency.                             |
 
 ## Intro mapping
 
-| Model element                         | Profile / builder                                     |
-| ------------------------------------- | ----------------------------------------------------- |
-| Nome / título / contatos              | `identity.fullName`, `headline`, email/phone/location |
-| Resumo estratégico                    | `summary`                                             |
-| Experiência (empresa → local → cargo) | `experience[]` with `layout: br-strategic`            |
-| Educação (instituição → curso)        | `education[]`                                         |
-| Habilidades por categoria             | `skills[]` as `"Categoria: a, b"` lines               |
+| Model element                                   | Profile or builder                                          |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| Name, headline, and contact details             | `identity.fullName`, `headline`, email, phone, and location |
+| Strategic summary                               | `summary`                                                   |
+| Experience in employer → location → title order | `experience[]` with `layout: br-strategic`                  |
+| Education in institution → course order         | `education[]`                                               |
+| Skills by category                              | `skills[]` lines such as `"Categoria: a, b"`                |
 
-Product definition: `src/lib/domain/template.ts` (`br-estrategico`, including `guidance[]` for tailor). Builder: `src/lib/cv/build.ts`.
+See the [template domain model](../../src/lib/domain/template.ts), the [curated templates](../../src/lib/cv/templates.ts), and the [CV builder](../../src/lib/cv/build.ts).

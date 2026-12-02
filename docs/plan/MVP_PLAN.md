@@ -9,8 +9,6 @@
 
 The first quality milestone is reached when the core Intro flow produces a useful CV and cover letter in a real-world scenario.
 
-> O primeiro marco de qualidade vem a partir do momento que o fluxo base do Intro produzir um CV e Cover Letters úteis em um cenário real.
-
 Core flow: **profile → job → generate → review → export**.
 
 ### How we verify it

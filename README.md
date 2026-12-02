@@ -100,7 +100,7 @@ MIT — see [LICENSE](LICENSE).
 
 Issues and pull requests are welcome on this repository.
 
-Enquanto este repositório for privado, relate vulnerabilidades em privado com o mantenedor pelo perfil do GitHub ([@JordyNicholas](https://github.com/JordyNicholas)), sem e-mail, sem telefone e sem abrir issue pública com detalhes. Quando o repositório for publicado e o Private vulnerability reporting estiver ativo, o canal passa a ser GitHub Security Advisories (Security → Advisories → Report a vulnerability). Política: [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately through the channel described in [SECURITY.md](SECURITY.md).
 
 ---
 
