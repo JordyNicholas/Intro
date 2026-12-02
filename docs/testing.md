@@ -21,6 +21,12 @@ bunx eslint . --max-warnings 0
 
 CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **typecheck**, **test**, **build**, **e2e**. Component tests run in **test**; route axe runs in **e2e**.
 
+## Manual document artifact baseline
+
+`e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. The fixture has no live provider or personal data.
+
+Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
+
 ## Component tests
 
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.
