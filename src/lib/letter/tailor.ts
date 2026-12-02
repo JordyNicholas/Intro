@@ -1,5 +1,5 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
-import type { ApplicationJobSpec, CompanyBriefing, CompanyFact } from '$lib/domain/application';
+import type { CompanyBriefing, CompanyFact } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
 import type { TailorFallbackReason } from '$lib/ai/fallback-reason';
 import {
@@ -48,7 +48,6 @@ export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
 	companyFacts?: CompanyFact[];
 	userNotes?: string;
-	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	signal?: AbortSignal;
 };
 
@@ -113,7 +112,7 @@ export async function tailorLetter(
 	const template: LetterTemplate = input.template ?? getLetterTemplate(input.templateId);
 	const job = jobWithUrlHints(input.job);
 	const jobSpec = resolvePromptJobSpec(job, input.jobSpec);
-	const withTemplate: LetterBuildInput = { ...input, template, job };
+	const withTemplate: LetterBuildInput = { ...input, template, job, jobSpec };
 	const base = buildLetterDeterministic(withTemplate);
 	const grounding = (
 		paragraphs: string[],

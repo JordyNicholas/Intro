@@ -41,7 +41,7 @@ Run `bun run eval:documents` when comparing generation changes after tuning. The
 
 The JSON lines report retained and omitted evidence, unsupported claims, language, PDF page count, required and preferred terms, and the applicable provider and prompt metadata. The requirements report records presence in the profile and in the document. Separate evidence checks record whether a relevant accomplishment made it into the file. Save the report with the output of `git rev-parse HEAD` when comparing runs.
 
-`INTRO_REQUIRE_CLEAN_DOCUMENTS=1 bun run eval:documents` requires zero unsupported claims in the delivered texts. The default command verifies the named baseline findings and fails when they change. Both Portuguese replay documents now retain the result under its correct employer. The English replay letter keeps both supported examples and excludes the invented metric. The Portuguese Manual letter still omits relevant proof. Use the private release checks for live model quality and editorial review.
+`INTRO_REQUIRE_CLEAN_DOCUMENTS=1 bun run eval:documents` requires zero unsupported claims in the delivered texts. The default command verifies the named baseline findings and fails when they change. The English replay letter keeps both supported examples and excludes the invented metric. The Portuguese Manual letter now keeps both relevant accomplishments with their employers. The evaluator requires these examples in both file formats. Use the private release checks for live model quality and editorial review.
 
 ## Component tests
 
