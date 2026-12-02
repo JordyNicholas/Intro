@@ -39,6 +39,14 @@ export default defineConfig({
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
+			},
+			{
+				extends: './vite.config.ts',
+				test: {
+					name: 'release-eval',
+					environment: 'node',
+					include: ['src/lib/eval/held-out/**/*.eval.ts']
+				}
 			}
 		]
 	}
