@@ -506,6 +506,25 @@ describe('tailorLetter', () => {
 		expect(result.plainText).not.toContain('Globex Industries');
 	});
 
+	it('keeps a separately grounded proof sentence beside an invented metric', async () => {
+		const draft = draftLetter();
+		const proof = 'I implemented partner integrations.';
+		const invented = 'I reduced operating costs by 67%.';
+		const result = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [draft.paragraphs[0]!, `${proof} ${invented}`, draft.paragraphs[2]!]
+			})
+		);
+		expect(result.paragraphs[1]).toBe(proof);
+		expect(result.plainText).not.toContain('67%');
+		expect(result.status.warnings).toContainEqual({
+			kind: 'unsupported_claim',
+			sectionId: 'p1',
+			message: `Claim is not in the candidate history: ${invented}`
+		});
+	});
+
 	it('falls back as ungrounded when every LLM paragraph is invented', async () => {
 		const result = await tailorLetter(
 			letterInput(),

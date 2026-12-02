@@ -285,6 +285,13 @@ export async function tailorLetter(
 		for (let index = 0; index < mixed.length; index++) {
 			const llmText = stripped.paragraphs[index];
 			const kept = mixed[index];
+			for (const rejected of kept?.rejected ?? []) {
+				revertWarnings.push({
+					kind: 'unsupported_claim',
+					sectionId: `p${index}`,
+					message: `Claim is not in the candidate history: ${rejected.slice(0, 120)}`
+				});
+			}
 			if (!kept || kept.source === 'llm' || !llmText || llmText === kept.text) continue;
 			revertWarnings.push({
 				kind: 'unsupported_claim',

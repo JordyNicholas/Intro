@@ -144,6 +144,9 @@ describe('held-out document quality', () => {
 			);
 			for (const row of report) {
 				expect(row.language, `${row.mode} ${row.document} language`).toBe(fixture.lang);
+				if (fixture.documents[row.document].completeEvidenceIn?.includes(row.mode)) {
+					expect(row.omitted, `${row.mode} ${row.document} evidence omissions`).toEqual([]);
+				}
 			}
 			const unsupported = report.flatMap(({ mode, document, unsupported }) =>
 				unsupported.map((finding) => `${mode}.${document}.${finding}`)
