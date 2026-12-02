@@ -33,7 +33,7 @@ The same spec replays hand-written responses through a loopback Ollama-compatibl
 
 Run `bun run test:e2e e2e/generate-export.spec.ts --grep 'Provider replay'` for the assisted cases. The replay measures what Intro delivers with fixed responses. Live model quality and editorial sendability remain private release checks.
 
-`src/lib/eval/grounding-fixtures.test.ts` records two expected failures found by this baseline. In both languages a faithful rewrite of a CV accomplishment can be rejected while the rest of the experience section survives. The resulting document can omit the original accomplishment as well.
+The bilingual CV recovery cases replay a faithful rewrite that claim checks reject. PDF and DOCX retain the original profile accomplishment and generation still reports the rejection. `src/lib/eval/grounding-fixtures.test.ts` covers the same recovery in the generated HTML.
 
 ## Component tests
 

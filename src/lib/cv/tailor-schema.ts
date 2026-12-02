@@ -623,9 +623,8 @@ function dedupeWarnings(warnings: GenerationWarning[]): GenerationWarning[] {
 }
 
 /**
- * Strip JD-only / unsupported lines from delivered section content. Empty
- * sections fall back to the original profile draft for that id. Generation
- * still succeeds; the user is warned via unsupported_claim.
+ * Strip unsupported lines from delivered sections. Restore the original
+ * draft if a section is emptied or a role section loses all its bullets.
  */
 export function neutralizeDeliveredSections(input: {
 	sections: TailorSection[];
@@ -652,6 +651,7 @@ export function neutralizeDeliveredSections(input: {
 		const { units, joiner } = splitContentUnits(section.content);
 		const kept: string[] = [];
 		const stripped: TailorClaim[] = [];
+		let removedBullet = false;
 		for (const unit of units) {
 			const { prefix, body } = stripListPrefix(unit);
 			if (!unitIsUnsafe(body, terms, history, unsupported, licensedDigits, dropUnsupportedClaims)) {
@@ -671,6 +671,7 @@ export function neutralizeDeliveredSections(input: {
 			}
 			if (!keptClauses.length) {
 				stripped.push(...claimsFromUnsafeUnit(body, terms, history, unsupported));
+				removedBullet ||= Boolean(prefix);
 				continue;
 			}
 			kept.push(`${prefix}${keptClauses.join(' ')}`);
@@ -680,7 +681,12 @@ export function neutralizeDeliveredSections(input: {
 			.replace(/[ \t]+\n/g, '\n')
 			.trim();
 		const draft = input.draftById?.get(section.id);
-		if (!content && draft) {
+		const lostRoleBullets =
+			removedBullet &&
+			(section.id === 'experience' || section.id === 'leadership') &&
+			!kept.some((unit) => stripListPrefix(unit).prefix) &&
+			draft?.split('\n').some((unit) => stripListPrefix(unit).prefix);
+		if (draft && (!content || lostRoleBullets)) {
 			revertedIds.add(section.id);
 			content = draft;
 		}
