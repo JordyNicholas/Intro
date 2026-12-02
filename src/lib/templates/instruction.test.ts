@@ -107,7 +107,7 @@ x
 		expect(resolveInstruction('cv', 'blank')).toBeNull();
 		expect(resolveInstruction('letter', 'stanford-email')).toBeNull();
 		expect(guidanceFromInstruction('cv', 'missing', ['fallback'])).toEqual(['fallback']);
-		expect(guidanceFromInstruction('letter', 'br-formal')?.[0]).toMatch(/parágrafos|paragrafos/i);
+		expect(guidanceFromInstruction('letter', 'br-formal')?.[0]).toMatch(/four paragraphs/i);
 	});
 });
 
@@ -132,7 +132,7 @@ describe('tailor prompts consume templateInstruction', () => {
 			templateGuidance: string[];
 		};
 		expect(user.templateInstruction).toMatch(/## Voice \/ language/);
-		expect(user.templateGuidance[0]).toMatch(/Resumo/i);
+		expect(user.templateGuidance[0]).toMatch(/Keep the summary short/i);
 		expect(built.messages[0]?.content).toMatch(/jobSpec/i);
 		expect((JSON.parse(built.messages[1]!.content) as { jobSpec: unknown }).jobSpec).toBeNull();
 	});
