@@ -4,6 +4,7 @@ import type { JobSpec } from '$lib/job/job-spec';
 import { tokenizeJobText } from '$lib/job/job-spec';
 import {
 	contentHasTerm,
+	historySupports,
 	historyTokens,
 	splitContentUnits,
 	type HistoryEntry
@@ -718,7 +719,7 @@ export function keepDraftSectionsWhenUngrounded<T extends { id: string; body: st
 	return out;
 }
 
-export type GroundedParagraph = { text: string; source: 'llm' | 'draft' };
+export type GroundedParagraph = { text: string; source: 'llm' | 'draft'; rejected?: string[] };
 
 /**
  * Drop only sentences `hasUnsupportedJobSpecTerms` already flags.
@@ -751,7 +752,7 @@ export function stripUnsupportedJobSpecSentences(
 	return { paragraphs: next, dropped };
 }
 
-/** Per-slot letter fallback: ungrounded LLM prose yields the deterministic paragraph, not a drop. */
+/** Preserve independently supported sentences before falling back to the deterministic paragraph. */
 export function keepDraftParagraphsWhenUngrounded(
 	llm: string[],
 	draft: string[],
@@ -762,15 +763,30 @@ export function keepDraftParagraphsWhenUngrounded(
 	historyPhrases: string[] = factClaims,
 	history?: HistoryEntry[]
 ): GroundedParagraph[] {
+	const grounded = (text: string) =>
+		textLooksGrounded(text, claims, vocab, factClaims, vacancyTerms, historyPhrases, history);
 	const out: GroundedParagraph[] = [];
 	for (let i = 0; i < llm.length; i++) {
 		const candidate = llm[i];
-		if (
-			candidate &&
-			textLooksGrounded(candidate, claims, vocab, factClaims, vacancyTerms, historyPhrases, history)
-		) {
+		if (candidate && grounded(candidate)) {
 			out.push({ text: candidate, source: 'llm' });
 			continue;
+		}
+		if (candidate && history) {
+			const { units, joiner } = splitContentUnits(candidate);
+			if (units.length > 1) {
+				const retained: string[] = [];
+				const rejected: string[] = [];
+				for (const unit of units) {
+					if (historySupports(unit, history) && grounded(unit)) retained.push(unit);
+					else if (unit.trim()) rejected.push(unit.trim());
+				}
+				const text = retained.join(joiner).trim();
+				if (text && rejected.length && grounded(text)) {
+					out.push({ text, source: 'llm', rejected });
+					continue;
+				}
+			}
 		}
 		const prior = draft[i];
 		if (prior) out.push({ text: prior, source: 'draft' });

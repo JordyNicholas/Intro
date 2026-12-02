@@ -13,6 +13,7 @@ export type DocumentCase = {
 	reply: unknown;
 	evidence: TextCheck[];
 	forbidden: TextCheck[];
+	completeEvidenceIn?: ('manual' | 'replay')[];
 };
 
 export type ReleaseCase = {
@@ -226,6 +227,7 @@ export const releaseCases: ReleaseCase[] = [
 				templateId: 'harvard-mcs',
 				evidence: [enMetric, enDashboard],
 				forbidden: [absentWarehouse, novelMetric],
+				completeEvidenceIn: ['replay'],
 				reply: {
 					paragraphs: [
 						'I am applying for the Junior Data Analyst role at Elm Transit.',
