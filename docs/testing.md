@@ -27,6 +27,14 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+## Assisted document artifact baseline
+
+The same spec replays hand-written responses through a loopback Ollama-compatible endpoint. The built app performs company briefing and both generation requests through its normal provider adapter. The English and Brazilian Portuguese cases verify that both downloads retain the candidate’s evidence and the selected page size. A posting-only skill is removed from the CV, and a fabricated metric is removed from the letter. The Playwright report attaches the replay model, language, template IDs, prompt versions and hashes, and warning categories.
+
+Run `bun run test:e2e e2e/generate-export.spec.ts --grep 'Provider replay'` for the assisted cases. The replay measures what Intro delivers with fixed responses. Live model quality and editorial sendability remain private release checks.
+
+`src/lib/eval/grounding-fixtures.test.ts` records two expected failures found by this baseline. In both languages a faithful rewrite of a CV accomplishment can be rejected while the rest of the experience section survives. The resulting document can omit the original accomplishment as well.
+
 ## Component tests
 
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.

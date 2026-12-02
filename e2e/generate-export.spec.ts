@@ -1,11 +1,17 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator } from '@playwright/test';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { extractText } from 'unpdf';
 
 // Use the built app so first-click downloads do not depend on Vite dev pre-bundling.
 test.use({ baseURL: 'http://127.0.0.1:4318' });
+
+const replayModel = 'intro-artifact-replay-v1';
+const postingOnlySkill = 'Kubernetes';
+const unsupportedMetric = '73%';
 
 const cases = [
 	{
@@ -20,6 +26,13 @@ const cases = [
 		nextCv: 'Currículo Estratégico (BR)',
 		nextLetter: 'Carta Formal (BR)',
 		posting: 'Acme Cloud is hiring a Platform Engineer to build data platforms with TypeScript.',
+		companyFact: 'Acme Cloud builds data platforms for regional retailers.',
+		assistedLetter: [
+			'I am applying to Acme Cloud for the Platform Engineer role.',
+			'At Example Works, I shipped the billing API.',
+			`I reduced operating costs by ${unsupportedMetric} at Example Works.`,
+			'Thank you for considering my application.'
+		],
 		paper: 'letter',
 		pdfSize: [612, 792],
 		docxSize: [12240, 15840]
@@ -37,11 +50,88 @@ const cases = [
 		nextLetter: 'Harvard MCS',
 		posting:
 			'A Acme Cloud busca Engenheira de Plataforma para desenvolver sistemas com TypeScript.',
+		companyFact: 'A Acme Cloud desenvolve plataformas de dados para varejistas regionais.',
+		assistedLetter: [
+			'Candidato-me à vaga de Engenheira de Plataforma na Acme Cloud.',
+			'Na Example Works, desenvolvi a API de faturamento.',
+			`Reduzi os custos operacionais em ${unsupportedMetric} na Example Works.`,
+			'Agradeço pela consideração da minha candidatura.'
+		],
 		paper: 'a4',
 		pdfSize: [595.28, 841.89],
 		docxSize: [11906, 16838]
 	}
 ] as const;
+
+type Fixture = (typeof cases)[number];
+
+async function startProviderReplay(fixture: Fixture) {
+	const role =
+		fixture.lang === 'en' ? `${fixture.title} · Example Works` : `Example Works\n${fixture.title}`;
+	const bullet = `${fixture.bullet}.`;
+	const replies = [
+		{
+			instruction: 'STEP: Build a company briefing',
+			step: 'brief_company',
+			body: { summary: fixture.companyFact, themes: ['Acme Cloud'] }
+		},
+		{
+			instruction: 'STEP: Tailor a CV',
+			step: 'tailor_cv',
+			body: {
+				headerLines: ['Jane Doe', fixture.title, 'jane@example.com'],
+				sections: [
+					{
+						id: 'experience',
+						content: `${role}\n2020 – 2024\n- ${bullet}`,
+						claims: [{ text: bullet, supported: true, sourceRef: 'experience[0]' }]
+					},
+					{
+						id: 'skills',
+						content: `TypeScript\n${postingOnlySkill}`,
+						claims: [{ text: postingOnlySkill, supported: true, sourceRef: 'skills[0]' }]
+					}
+				]
+			}
+		},
+		{
+			instruction: 'STEP: Tailor a cover letter',
+			step: 'tailor_letter',
+			body: { paragraphs: fixture.assistedLetter }
+		}
+	];
+	const calls: string[] = [];
+	const server = createServer(async (request, response) => {
+		if (request.method !== 'POST' || request.url !== '/api/chat') {
+			response.writeHead(404).end();
+			return;
+		}
+		let body = '';
+		for await (const chunk of request.setEncoding('utf8')) body += chunk;
+		try {
+			const { model, messages } = JSON.parse(body) as {
+				model: string;
+				messages: { role: string; content: string }[];
+			};
+			const system = messages.find((message) => message.role === 'system')?.content ?? '';
+			const reply = replies.find(({ instruction }) => system.includes(instruction));
+			calls.push(reply?.step ?? 'unexpected');
+			if (model === replayModel && reply) {
+				response.writeHead(200, { 'content-type': 'application/json' });
+				response.end(JSON.stringify({ message: { content: JSON.stringify(reply.body) } }));
+				return;
+			}
+		} catch {
+			calls.push('invalid');
+		}
+		response.writeHead(400).end('Unexpected replay request');
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	if (!address || typeof address === 'string') throw new Error('Replay listener needs a TCP port');
+	return { endpoint: `http://127.0.0.1:${address.port}`, calls, close: () => server.close() };
+}
 
 async function downloadBytes(button: Locator): Promise<Buffer> {
 	const [download] = await Promise.all([button.page().waitForEvent('download'), button.click()]);
@@ -50,8 +140,9 @@ async function downloadBytes(button: Locator): Promise<Buffer> {
 
 async function inspectDraft(
 	draft: Locator,
-	fixture: (typeof cases)[number],
-	expectedText: string[]
+	fixture: Fixture,
+	expectedText: string[],
+	excludedText: string[] = []
 ): Promise<void> {
 	await expect(draft.locator('.letter-editor-surface')).toHaveAttribute(
 		'data-paper',
@@ -78,74 +169,110 @@ async function inspectDraft(
 		expect(pdfText).toContain(phrase);
 		expect(xml).toContain(phrase);
 	}
+	for (const phrase of excludedText) {
+		expect(pdfText).not.toContain(phrase);
+		expect(xml).not.toContain(phrase);
+	}
+}
+
+async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
+	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: /Manual only/i }).click();
+	await page.getByRole('button', { name: 'Enter studio' }).click();
+	await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
+
+	const appId = 'e2e-generate-app';
+	await page.evaluate(
+		({ appId, fixture, endpoint, postingOnlySkill, replayModel }) => {
+			const at = '2026-11-01T00:00:00.000Z';
+			if (endpoint) {
+				localStorage.setItem(
+					'intro-ai-connection-v1',
+					JSON.stringify({
+						kind: 'local',
+						provider: 'ollama',
+						model: replayModel,
+						endpoint,
+						status: 'ready'
+					})
+				);
+			}
+			localStorage.setItem(
+				'intro-profile-v1',
+				JSON.stringify({
+					id: 'e2e-profile',
+					updatedAt: at,
+					identity: { fullName: 'Jane Doe', headline: fixture.title, email: 'jane@example.com' },
+					summary: fixture.summary,
+					experience: [
+						{
+							id: 'e1',
+							title: fixture.title,
+							company: 'Example Works',
+							start: '2020',
+							end: '2024',
+							bullets: [fixture.bullet]
+						}
+					],
+					education: [],
+					skills: ['TypeScript'],
+					languages: [],
+					links: [],
+					rawSources: [],
+					needsUserInput: []
+				})
+			);
+			localStorage.setItem(
+				'intro-applications-v1',
+				JSON.stringify([
+					{
+						id: appId,
+						createdAt: at,
+						updatedAt: at,
+						profileId: 'e2e-profile',
+						label: `${fixture.title} · Acme Cloud`,
+						job: {
+							source: 'paste',
+							rawText: endpoint ? `${fixture.posting}\n- ${postingOnlySkill}` : fixture.posting,
+							companyName: 'Acme Cloud',
+							jobTitle: fixture.title,
+							keywords: endpoint ? ['TypeScript', postingOnlySkill] : ['TypeScript']
+						},
+						companyFacts: endpoint
+							? [
+									{
+										id: 'f1',
+										claim: fixture.companyFact,
+										sourceType: 'user_notes',
+										status: 'approved'
+									}
+								]
+							: [],
+						outputs: ['cv', 'letter'],
+						status: 'ready_to_generate',
+						lang: fixture.lang,
+						templateId: fixture.cvTemplateId,
+						letterTemplateId: fixture.letterTemplateId
+					}
+				])
+			);
+		},
+		{ appId, fixture, endpoint, postingOnlySkill, replayModel }
+	);
+
+	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
+}
+
+function draftPanels(page: Page) {
+	return {
+		cv: page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..'),
+		letter: page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..')
+	};
 }
 
 for (const fixture of cases) {
 	test(`Manual drafts retain ${fixture.name} through edits and reopening`, async ({ page }) => {
-		await page.goto('/setup/ai', { waitUntil: 'networkidle' });
-		await page.getByRole('button', { name: /Manual only/i }).click();
-		await page.getByRole('button', { name: 'Enter studio' }).click();
-		await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
-
-		const appId = 'e2e-generate-app';
-		await page.evaluate(
-			({ appId, fixture }) => {
-				const at = '2026-11-01T00:00:00.000Z';
-				localStorage.setItem(
-					'intro-profile-v1',
-					JSON.stringify({
-						id: 'e2e-profile',
-						updatedAt: at,
-						identity: { fullName: 'Jane Doe', headline: fixture.title, email: 'jane@example.com' },
-						summary: fixture.summary,
-						experience: [
-							{
-								id: 'e1',
-								title: fixture.title,
-								company: 'Example Works',
-								start: '2020',
-								end: '2024',
-								bullets: [fixture.bullet]
-							}
-						],
-						education: [],
-						skills: ['TypeScript'],
-						languages: [],
-						links: [],
-						rawSources: [],
-						needsUserInput: []
-					})
-				);
-				localStorage.setItem(
-					'intro-applications-v1',
-					JSON.stringify([
-						{
-							id: appId,
-							createdAt: at,
-							updatedAt: at,
-							profileId: 'e2e-profile',
-							label: `${fixture.title} · Acme Cloud`,
-							job: {
-								source: 'paste',
-								rawText: fixture.posting,
-								companyName: 'Acme Cloud',
-								jobTitle: fixture.title,
-								keywords: ['TypeScript']
-							},
-							companyFacts: [],
-							outputs: ['cv', 'letter'],
-							status: 'ready_to_generate',
-							lang: fixture.lang,
-							templateId: fixture.cvTemplateId,
-							letterTemplateId: fixture.letterTemplateId
-						}
-					])
-				);
-			},
-			{ appId, fixture }
-		);
-
-		await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
+		await openDesk(page, fixture);
 		await page.getByRole('button', { name: /^Generate CV$/i }).click();
 		await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(1);
 		await page.getByRole('button', { name: /^Generate letter$/i }).click();
@@ -153,10 +280,7 @@ for (const fixture of cases) {
 		await expect(page.getByRole('heading', { name: /Refine and download/i })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Print', exact: true })).toHaveCount(2);
 
-		const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
-		const letter = page
-			.getByRole('heading', { name: 'Letter draft', exact: true })
-			.locator('../..');
+		const { cv, letter } = draftPanels(page);
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
 		await inspectDraft(cv, fixture, cvText);
@@ -196,5 +320,92 @@ for (const fixture of cases) {
 		}
 		await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
 		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
+	});
+
+	test(`Provider replay preserves grounded ${fixture.name} text in both downloads`, async ({
+		page
+	}, testInfo) => {
+		const replay = await startProviderReplay(fixture);
+		try {
+			await openDesk(page, fixture, replay.endpoint);
+			const traces = [];
+			for (const [kind, button] of [
+				['cv', 'Generate CV'],
+				['letter', 'Generate letter']
+			] as const) {
+				const [response] = await Promise.all([
+					page.waitForResponse((res) => new URL(res.url()).pathname === `/api/generate/${kind}`),
+					page.getByRole('button', { name: button, exact: true }).click()
+				]);
+				expect(response.ok()).toBe(true);
+				const { trace, via, lang, status, companyBriefing, sections } = await response.json();
+				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
+					via: 'llm',
+					lang: fixture.lang,
+					source: 'llm',
+					briefing: 'llm'
+				});
+				expect(trace).toMatchObject({
+					step: `tailor_${kind}`,
+					providerId: 'ollama',
+					promptVersion: expect.stringMatching(/^\d+$/),
+					promptHash: expect.stringMatching(/^[a-f0-9]{8}$/)
+				});
+				const warnings = status.warnings.map(({ kind }: { kind: string }) => kind);
+				expect(warnings).toContain('unsupported_claim');
+				expect(warnings).not.toContain('lang_mismatch');
+				if (kind === 'cv') {
+					expect(sections).toContainEqual(
+						expect.objectContaining({
+							id: 'experience',
+							claims: expect.arrayContaining([
+								expect.objectContaining({
+									text: `${fixture.bullet}.`,
+									supported: true,
+									sourceRef: 'experience[0]'
+								})
+							])
+						})
+					);
+				}
+				traces.push({
+					step: trace.step,
+					providerId: trace.providerId,
+					promptVersion: trace.promptVersion,
+					promptHash: trace.promptHash,
+					warnings
+				});
+			}
+			expect(replay.calls).toEqual(['brief_company', 'tailor_cv', 'tailor_letter']);
+			await testInfo.attach('assisted-document-traces', {
+				body: JSON.stringify(
+					{
+						model: replayModel,
+						lang: fixture.lang,
+						cvTemplateId: fixture.cvTemplateId,
+						letterTemplateId: fixture.letterTemplateId,
+						traces
+					},
+					null,
+					2
+				),
+				contentType: 'application/json'
+			});
+			const { cv, letter } = draftPanels(page);
+			await inspectDraft(
+				cv,
+				fixture,
+				['Jane Doe', 'Example Works', `${fixture.bullet}.`, 'TypeScript', '2020 – 2024'],
+				[postingOnlySkill, unsupportedMetric]
+			);
+			await inspectDraft(
+				letter,
+				fixture,
+				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1]],
+				[postingOnlySkill, unsupportedMetric]
+			);
+		} finally {
+			replay.close();
+		}
 	});
 }
