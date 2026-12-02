@@ -31,6 +31,8 @@ Render with `vitest-browser-svelte`. Layout-owned context (studio language) uses
 
 Shared axe helper: `src/lib/testing/axe.ts`. It fails on `serious` / `critical` and prints **rule**, **target**, and **help**.
 
+When a component test scans a wizard step after navigation, wait for the pane animation to settle so axe measures the final contrast. Motion and focus still have their own assertions.
+
 ## Route axe (Q-F0-4)
 
 Versioned list: `src/lib/testing/axe-routes.ts` (`AXE_PAGE_ROUTES`). Playwright walks each route in light and dark (`e2e/axe-routes.spec.ts`). Studio pages seed the existing **Manual only** session plus a Jane Doe fixture — no API key. The new-application wizard is also scanned at **414×896** (`AXE_WIZARD_NARROW_VIEWPORT`).
