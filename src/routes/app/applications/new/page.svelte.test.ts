@@ -112,6 +112,29 @@ describe('new application page restore', () => {
 		}
 	});
 
+	it('restores the source notice independently of AI assistance', async () => {
+		seedStudio();
+		saveWizardDraft({
+			draftVersion: WIZARD_DRAFT_VERSION,
+			step: 'outputs',
+			jobUrl: 'https://example.com/jobs/platform',
+			jobPaste: job.rawText,
+			job,
+			jobImport: { source: 'paste_fallback', assistance: 'llm', fetchFailure: 'fetch_failed' },
+			companyWebsite: '',
+			companyNotes: '',
+			facts: [],
+			outputs: ['cv'],
+			fit: false
+		});
+		const screen = await render(NewApplicationPageHost);
+		const status = screen.getByText('The URL could not be read. Using the pasted job description.');
+		await expect.element(status).toBeVisible();
+		await expect
+			.element(screen.getByText('AI assisted with extracting the job details.'))
+			.toBeVisible();
+	});
+
 	it('restores a v2 draft with fit checked', async () => {
 		seedStudio();
 		saveWizardDraft({

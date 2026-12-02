@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
 	import { getContext, onDestroy, untrack } from 'svelte';
 	import type {
 		ApplicationLang,
@@ -73,6 +74,7 @@
 		stepSlow,
 		error,
 		warning,
+		jobImport,
 		actionButton = $bindable(null),
 		ingestJob,
 		researchCompany,
@@ -108,6 +110,7 @@
 		stepSlow: boolean;
 		error: string | null;
 		warning: string | null;
+		jobImport?: JobIngestOutcome;
 		actionButton?: HTMLButtonElement | null;
 		ingestJob: () => void;
 		researchCompany: () => void;
@@ -389,6 +392,20 @@
 		{liveText}
 		pendingHint={pos.totalKnown ? '' : t.stepsPending}
 	/>
+
+	{#if jobImport && currentId !== 'job'}
+		<div
+			class="status-note"
+			role="status"
+			data-job-import={jobImport.source}
+			data-fetch-failure={jobImport.fetchFailure}
+		>
+			<p>{t.jobImport[jobImport.source]}</p>
+			{#if jobImport.assistance !== 'off'}
+				<p>{t.jobAssistance[jobImport.assistance]}</p>
+			{/if}
+		</div>
+	{/if}
 
 	{#if warning}
 		<div class="status-note" role="status">

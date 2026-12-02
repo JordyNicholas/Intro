@@ -46,6 +46,8 @@ The [Manual artifact baseline](./testing.md#manual-document-artifact-baseline) n
 | R10 | Before release  | **Redesign the document desk, then onboarding and templates.** Prototype paper, evidence, navigation, and recovery states before expanding shared primitives.                              | The primary document and next action are clear at desktop and narrow sizes. Keyboard, touch, theme, and reduced motion support the full journey.                                                                     |
 | R11 | Release gate    | **Verify release candidates.** Exercise clean installers, supported native WebViews, browser and Manual mode, live provider, and data recovery.                                            | The release record lists exact builds, platforms, packaging limits, and results. The owner controls publication, signing, and release tags.                                                                          |
 
+The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. R4 still covers readability and the remaining recovery paths.
+
 ## Inference and retrieval
 
 Use versioned stage inputs and outputs with bounded fields, stable provenance references, and outcomes for deterministic, assisted, rejected, and cancelled work. Provider-native structured outputs can improve schema adherence. Runtime validation in Intro remains authoritative.

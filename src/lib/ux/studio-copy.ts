@@ -392,9 +392,18 @@ const en = {
 		outputsNeedOne: 'Choose at least one output.',
 		createFailed: 'Could not create this application.',
 		unfinished: 'This application draft is not finished.',
-		urlUsedPaste: 'URL failed — used pasted description.',
-		jobRefined: 'Job extract refined with AI assist (grounded claims only).',
-		jobFallback: 'AI assist unavailable or fell back — used deterministic job extract.',
+		jobImport: {
+			url: 'Imported text from the job URL.',
+			paste: 'Using the pasted job description.',
+			paste_fallback: 'The URL could not be read. Using the pasted job description.',
+			url_title:
+				'Recovered the job title. Go back and paste the description for job-specific tailoring.'
+		},
+		jobAssistance: {
+			llm: 'AI assisted with extracting the job details.',
+			fallback: 'Used the built-in extractor after AI assistance was unavailable.',
+			needs_description: 'AI assistance needs a job description.'
+		},
 		factsAssist: (n: number) =>
 			`Company research used AI assist (${n} new proposed fact${n === 1 ? '' : 's'}).`,
 		factsFallback:
@@ -943,10 +952,18 @@ const pt: typeof en = {
 		outputsNeedOne: 'Escolha pelo menos uma entrega.',
 		createFailed: 'Não foi possível criar esta candidatura.',
 		unfinished: 'O rascunho desta candidatura não está concluído.',
-		urlUsedPaste: 'A URL falhou — usamos a descrição colada.',
-		jobRefined: 'Extração da vaga refinada com auxílio de IA (somente afirmações fundamentadas).',
-		jobFallback:
-			'Auxílio de IA indisponível ou em recuo — usamos a extração determinística da vaga.',
+		jobImport: {
+			url: 'Importamos o texto da URL da vaga.',
+			paste: 'Usamos a descrição da vaga que você colou.',
+			paste_fallback: 'Não foi possível ler a URL. Usamos a descrição que você colou.',
+			url_title:
+				'Recuperamos o título da vaga. Volte e cole a descrição para personalizar a candidatura.'
+		},
+		jobAssistance: {
+			llm: 'A IA ajudou a extrair os detalhes da vaga.',
+			fallback: 'Usamos o extrator integrado porque o auxílio de IA estava indisponível.',
+			needs_description: 'O auxílio de IA precisa de uma descrição da vaga.'
+		},
 		factsAssist: (n) =>
 			`A pesquisa da empresa usou auxílio de IA (${n} fato${n === 1 ? '' : 's'} proposto${n === 1 ? '' : 's'} novo${n === 1 ? '' : 's'}).`,
 		factsFallback:
