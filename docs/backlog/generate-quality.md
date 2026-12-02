@@ -3,7 +3,7 @@
 **Status:** Phases 1–4 and the three OOS follow-ups closed in #50. Permanent skips remain listed below.  
 **Companions:** [`ROADMAP.md`](../ROADMAP.md) · [`design/SOLUTION_DESIGN.md`](../design/SOLUTION_DESIGN.md) · [`howto/04-use-the-app.md`](../howto/04-use-the-app.md)
 
-This file tracked generate-quality feedback (formatting, misaligned content, EN–PT mixing, desk UX). Prefer ROADMAP + this file over chat history when picking the next PR.
+This file records the completed generate-quality phases. Use the [current roadmap](../ROADMAP.md) and [MVP acceptance plan](../plan/MVP_PLAN.md) for the remaining work and release gates.
 
 ---
 
@@ -69,16 +69,16 @@ Studio-global language (`intro-studio-lang-v1`) switches the studio interface an
 
 ## Permanent skips (do not implement)
 
-| ID                    | Item                                                  | Why                                                          |
-| --------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
-| **OOS-1**             | Pixel-perfect Harvard / Europass / BR PDF clones      | Copyright + endless polish; models are structural references |
-| **OOS-2**             | Mixed-language packs (EN CV + PT letter)              | Conflicts with whole-process `lang` rule                     |
-| **OOS-3**             | Editable PDF round-trip                               | Stack lock: TipTap HTML → export                             |
-| **OOS-4**             | Replacing TipTap / pdf-lib                            | Needs a new ADR                                              |
-| **OOS-5**             | Career-coach chat / multi-agent / RAG LinkedIn scrape | Product spine is generate→edit                               |
-| **OOS-6**             | Auto-send / apply-on-user’s-behalf                    | Trust + compliance                                           |
-| **OOS-8** (hard half) | One-page hard enforcement / automatic truncation      | Invents omissions; soft warn only                            |
-| **OOS-9**             | Signed installers / release secrets                   | Release track on ROADMAP — needs maintainer secrets          |
+| ID                    | Item                                                                      | Why                                                          |
+| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **OOS-1**             | Pixel-perfect Harvard / Europass / BR PDF clones                          | Copyright + endless polish; models are structural references |
+| **OOS-2**             | Mixed-language packs (EN CV + PT letter)                                  | Conflicts with whole-process `lang` rule                     |
+| **OOS-3**             | Editable PDF round-trip                                                   | Stack lock: TipTap HTML → export                             |
+| **OOS-4**             | Replacing TipTap / pdf-lib                                                | Needs a new ADR                                              |
+| **OOS-5**             | Career-coach chat, multi-agent workflow, or scraping gated LinkedIn pages | Product spine is generate→edit                               |
+| **OOS-6**             | Auto-send / apply-on-user’s-behalf                                        | Trust + compliance                                           |
+| **OOS-8** (hard half) | One-page hard enforcement / automatic truncation                          | Invents omissions; soft warn only                            |
+| **OOS-9**             | Signed installers / release secrets                                       | Release track on ROADMAP — needs maintainer secrets          |
 
 ---
 

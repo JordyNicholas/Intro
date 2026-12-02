@@ -61,7 +61,7 @@ See **[docs/HOWTO.md](docs/HOWTO.md)** for a full walkthrough (users) and **[CON
 | **Architecture** | [Solution design](docs/design/SOLUTION_DESIGN.md) · [Stack](docs/design/STACK.md)                                                                                                                       |
 | **AI**           | [Connection wizard](docs/reference/ai-connection.md) · [Integration](docs/reference/ai-integration.md) · [CLI how-to](docs/howto/cli-providers.md) · [Prompt factory](docs/reference/prompt-factory.md) |
 | **Desktop**      | [Packaging](docs/reference/desktop-packaging.md) · [src-tauri/README](src-tauri/README.md)                                                                                                              |
-| **Status**       | [Roadmap](docs/ROADMAP.md)                                                                                                                                                                              |
+| **Status**       | [Roadmap](docs/ROADMAP.md) · [First-release acceptance](docs/plan/MVP_PLAN.md)                                                                                                                          |
 
 ---
 

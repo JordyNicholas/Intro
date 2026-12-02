@@ -8,6 +8,8 @@
 
 ## Product spine
 
+See the [first-release roadmap](../ROADMAP.md) for the audit, planned changes, and acceptance gates. This document describes the architecture at the baseline.
+
 ```text
 Landing → AI setup (test) → Import profile → Template → Job (+ company facts)
   → Generate (cv | letter | both) → Edit in-app → Export DOCX | PDF
@@ -174,7 +176,7 @@ src/lib/ai/prompts/          # $lib — see docs/reference/prompt-factory.md
 
 **Guardrails (factual steps):** `PRODUCT_PREFACE` + anti-hallucination + formal tone; use only allowlisted Profile + approved CompanyFacts (+ briefing); omit rather than guess; match EN/PT.
 
-**Wired today:** `brief_company` (inside tailor), `tailor_cv`, `tailor_letter`, `connection_test`. Ingest/extract modules exist so path variants stay maintainable as LLM assist lands.
+**Wired today:** optional profile normalization, job and company extraction, JobSpec extraction, company briefing inside both tailor paths, CV and letter tailoring, selected-text revision, and connection testing. See [the prompt factory](../reference/prompt-factory.md) for route wiring.
 
 **Models:** CV templates (`templateId` + Markdown `INSTRUCTION.md` / `guidance[]`); letter models (`letterTemplateId` + slots/guidance) in `src/lib/domain/letter-template.ts`. Contracts: `templates/SCHEMA.md`.
 
@@ -216,7 +218,7 @@ Gate: studio routes require a configured connection (`ready` or `manual`); other
 
 ## Export
 
-- **Source of truth:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`)
+- **Draft content:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`). The [roadmap](../ROADMAP.md#release-work) tracks preserving document layout settings across editor serialization.
 - **DOCX:** render adapter (`docx` + download) — shipped
 - **PDF:** `pdf-lib` text adapter from HTML lines — shipped; browser print remains as preview fallback
 - User chooses DOCX / PDF / print at download time
