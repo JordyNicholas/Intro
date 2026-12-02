@@ -35,6 +35,14 @@ Run `bun run test:e2e e2e/generate-export.spec.ts --grep 'Provider replay'` for 
 
 The bilingual CV recovery cases replay a faithful rewrite that claim checks reject. PDF and DOCX retain the original profile accomplishment and generation still reports the rejection. `src/lib/eval/grounding-fixtures.test.ts` covers the same recovery in the generated HTML.
 
+## Held-out document quality
+
+Run `bun run eval:documents` when comparing generation changes after tuning. The separate Vitest project uses an English early-career applicant and a Brazilian Portuguese applicant with six prior roles. Manual generation and hand-written provider replies use the same profile and posting for each case. The production exporters create PDF and DOCX buffers, and the evaluator scores the text read back from both files.
+
+The JSON lines report retained and omitted evidence, unsupported claims, language, PDF page count, required and preferred terms, and the applicable provider and prompt metadata. The requirements report records presence in the profile and in the document. Separate evidence checks record whether a relevant accomplishment made it into the file. Save the report with the output of `git rev-parse HEAD` when comparing runs.
+
+`INTRO_REQUIRE_CLEAN_DOCUMENTS=1 bun run eval:documents` requires zero unsupported claims in the delivered texts. The default command verifies the named baseline findings and fails when they change. The initial replay assigns a real result to the wrong employer in the Portuguese CV and letter. It also omits useful proof in both languages. The strict check stays open while any of those unsupported claims remain. These synthetic fixtures measure the supplied examples. Use the private release checks for live model quality and editorial review.
+
 ## Component tests
 
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.
