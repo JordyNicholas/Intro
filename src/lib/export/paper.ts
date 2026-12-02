@@ -94,8 +94,11 @@ export function templateIdFromHtml(html: string): string | undefined {
 	return m?.[1];
 }
 
-export function headingStyleFromHtml(html: string): 'ruled' | 'plain' | 'accent' {
+export function headingStyleFromHtml(
+	html: string,
+	fallback: 'ruled' | 'plain' | 'accent' = 'plain'
+): 'ruled' | 'plain' | 'accent' {
 	const m = html.match(/data-cv-heading="(ruled|plain|accent)"/);
 	if (m?.[1] === 'ruled' || m?.[1] === 'plain' || m?.[1] === 'accent') return m[1];
-	return 'plain';
+	return fallback;
 }

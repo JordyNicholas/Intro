@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { Editor } from '@tiptap/core';
+	import { Editor, Mark, Node } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Field from '$lib/components/ui/Field.svelte';
 	import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
+	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
+	import { paperForTemplate } from '$lib/export/paper';
+	import { cvDensityStyle, letterLengthStyle } from '$lib/export/doc-chrome';
 
 	export type ReviseSelectionRequest = {
 		selectedText: string;
@@ -13,6 +16,7 @@
 
 	type Props = {
 		html: string;
+		draftLayout?: CvDraftLayout | LetterDraftLayout;
 		/** Accessible name for the TipTap contenteditable (QA-AXE-004). */
 		ariaLabel: string;
 		lang?: TailorReviseLang;
@@ -25,6 +29,7 @@
 
 	let {
 		html,
+		draftLayout,
 		ariaLabel,
 		lang = 'en',
 		reviseFieldId = 'revise-selection',
@@ -33,7 +38,32 @@
 		reviseEnabled = false
 	}: Props = $props();
 
+	// Keep document structure that the renderers use when TipTap serializes an edit.
+	const cvRole = Node.create({
+		name: 'cvRole',
+		group: 'block',
+		content: '(paragraph | bulletList | orderedList)+',
+		defining: true,
+		parseHTML: () => [{ tag: 'div.doc-role' }],
+		renderHTML: () => ['div', { class: 'doc-role' }, 0]
+	});
+	const cvDates = Mark.create({
+		name: 'cvDates',
+		inclusive: false,
+		parseHTML: () => [{ tag: 'span.doc-dates' }],
+		renderHTML: () => ['span', { class: 'doc-dates' }, 0]
+	});
+
 	const copy = $derived(tailorReviseCopy(lang));
+	const cvLayout = $derived(draftLayout && 'density' in draftLayout ? draftLayout : undefined);
+	const paper = $derived(draftLayout ? paperForTemplate(draftLayout.templateId) : undefined);
+	const editorStyle = $derived(
+		draftLayout
+			? 'density' in draftLayout
+				? cvDensityStyle(draftLayout.density).wrapper
+				: letterLengthStyle(draftLayout.length).wrapper
+			: undefined
+	);
 	let element: HTMLDivElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
 	let editor: Editor | null = null;
@@ -75,7 +105,7 @@
 		if (!element) return;
 		editor = new Editor({
 			element,
-			extensions: [StarterKit],
+			extensions: [StarterKit, cvRole, cvDates],
 			content: html || '<p></p>',
 			editorProps: {
 				attributes: {
@@ -175,7 +205,16 @@
 			{/if}
 		</div>
 	{/if}
-	<div class="letter-editor-surface" bind:this={element}></div>
+	<div
+		class="letter-editor-surface"
+		data-template-id={draftLayout?.templateId}
+		data-paper={paper?.kind}
+		data-heading={cvLayout?.headingStyle}
+		style:max-inline-size={paper ? `${paper.width}pt` : undefined}
+		style:font-size={editorStyle?.match(/font-size:([^;]+)/)?.[1]}
+		style:line-height={editorStyle?.match(/line-height:([^;]+)/)?.[1]}
+		bind:this={element}
+	></div>
 	{#if reviseEnabled}
 		<div class="mt-2">
 			<Field
@@ -264,6 +303,16 @@
 	}
 	:global(.letter-editor .doc-h--plain) {
 		border: 0;
+	}
+	.letter-editor-surface[data-heading='ruled'] :global(.letter-editor h2),
+	.letter-editor-surface[data-heading='accent'] :global(.letter-editor h2) {
+		border-bottom: 1px solid currentColor;
+	}
+	.letter-editor-surface[data-heading='accent'] :global(.letter-editor h2) {
+		font-weight: 700;
+	}
+	:global(.letter-editor .doc-dates) {
+		margin-inline-start: 0.4em;
 	}
 	:global(.letter-editor:focus) {
 		outline: none;

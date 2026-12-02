@@ -1,3 +1,5 @@
+import type { LetterDraftLayout } from '$lib/domain/draft-layout';
+import { letterLengthFromHtml } from '$lib/export/draft-layout';
 import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
 import { letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
 import { htmlToLetterLines } from '$lib/export/html-lines';
@@ -5,19 +7,14 @@ import { docxPage, templateIdFromHtml } from '$lib/export/paper';
 import { downloadLetterPdf as downloadPdf, printLaidOutHtml } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
 
-function detectLetterLength(html: string, explicit?: LetterLength): LetterLength {
-	if (explicit) return explicit;
-	const m = html.match(/data-letter-length="(standard|concise|brief)"/);
-	if (m?.[1] === 'concise' || m?.[1] === 'brief' || m?.[1] === 'standard') return m[1];
-	if (html.includes('doc-letter--concise')) return 'concise';
-	if (html.includes('doc-letter--brief')) return 'brief';
-	return 'standard';
-}
-
-export function createLetterDocument(html: string, length?: LetterLength): Document {
-	const resolved = detectLetterLength(html, length);
+export function createLetterDocument(
+	html: string,
+	length?: LetterLength,
+	layout?: LetterDraftLayout
+): Document {
+	const resolved = layout?.length ?? length ?? letterLengthFromHtml(html) ?? 'standard';
 	const chrome = letterLengthStyle(resolved);
-	const templateId = templateIdFromHtml(html);
+	const templateId = layout?.templateId ?? templateIdFromHtml(html);
 	const lines = htmlToLetterLines(html);
 	const children: FileChild[] = lines.map(({ text, title, heading, bold, right }) => {
 		const isTitle = Boolean(title);
@@ -51,8 +48,9 @@ export async function downloadLetterDocx(options: {
 	html: string;
 	filename: string;
 	length?: LetterLength;
+	layout?: LetterDraftLayout;
 }): Promise<void> {
-	const doc = createLetterDocument(options.html, options.length);
+	const doc = createLetterDocument(options.html, options.length, options.layout);
 	const blob = await Packer.toBlob(doc);
 	await saveBlob(
 		blob,
@@ -64,14 +62,19 @@ export async function downloadLetterPdf(options: {
 	html: string;
 	filename: string;
 	length?: LetterLength;
+	layout?: LetterDraftLayout;
 }): Promise<void> {
 	await downloadPdf({
 		...options,
-		letterLength: detectLetterLength(options.html, options.length)
+		letterLength: options.length ?? letterLengthFromHtml(options.html) ?? 'standard'
 	});
 }
 
 /** Browser print dialog for the same sheet the preview draws. */
-export async function printLetterHtml(html: string, title: string): Promise<void> {
-	await printLaidOutHtml({ html, title, kind: 'letter' });
+export async function printLetterHtml(
+	html: string,
+	title: string,
+	layout?: LetterDraftLayout
+): Promise<void> {
+	await printLaidOutHtml({ html, title, kind: 'letter', layout });
 }

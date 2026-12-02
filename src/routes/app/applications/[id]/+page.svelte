@@ -57,12 +57,19 @@
 	} from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvOnePageWarn } from '$lib/cv/page-warn';
+	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
+	import {
+		captureCvDraftLayout,
+		captureLetterDraftLayout,
+		recoverDraftLayouts
+	} from '$lib/export/draft-layout';
 	import type { Component } from 'svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
 
 	type EditorProps = {
 		html: string;
+		draftLayout?: CvDraftLayout | LetterDraftLayout;
 		ariaLabel: string;
 		lang?: 'en' | 'pt';
 		reviseFieldId?: string;
@@ -125,8 +132,8 @@
 	const narrativeGroups = $derived(groupNarrativeBySource(factPartitions.narrative));
 	const reviewDone = $derived(narrativeProposed === 0);
 	const cvPageWarn = $derived(
-		app?.cvHtml
-			? cvOnePageWarn(app.cvHtml, getTemplate(app.templateId).density ?? 'balanced', app.templateId)
+		app?.cvHtml && app.cvDraftLayout
+			? cvOnePageWarn(app.cvHtml, app.cvDraftLayout.density, app.cvDraftLayout.templateId)
 			: null
 	);
 
@@ -150,9 +157,10 @@
 		}
 		const id = page.params.id;
 		const loaded = id ? getApplication(id) : null;
-		const hinted = loaded ? applicationWithJobHints(loaded) : null;
-		if (hinted && loaded && hinted !== loaded) saveApplication(hinted);
-		const nextApp = hinted;
+		const nextApp = loaded
+			? recoverDraftLayouts(applicationWithJobHints(loaded), getTemplate)
+			: null;
+		if (nextApp && nextApp !== loaded) saveApplication(nextApp);
 		const nextTemplates = listTemplates();
 		const nextLetterTemplates = listLetterTemplates();
 		const nextProfile = loadProfile();
@@ -371,6 +379,7 @@
 		letterView = runningView('tailor_letter');
 		letterWait?.finish();
 		letterWait = openWait();
+		const selectedTemplateId = app.letterTemplateId;
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/letter', {
@@ -402,11 +411,18 @@
 			persist({
 				...app,
 				letterHtml: data.html,
+				letterDraftLayout: captureLetterDraftLayout(
+					data.html,
+					getLetterTemplate(data.letterTemplateId ?? selectedTemplateId)
+				),
 				lang: data.lang,
 				letterLang: data.lang,
 				cvLang: data.lang,
 				letterVia: data.via,
-				letterTemplateId: data.letterTemplateId ?? app.letterTemplateId,
+				letterTemplateId:
+					app.letterTemplateId === selectedTemplateId
+						? (data.letterTemplateId ?? selectedTemplateId)
+						: app.letterTemplateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
@@ -457,6 +473,8 @@
 		cvView = runningView();
 		cvWait?.finish();
 		cvWait = openWait();
+		const selectedTemplateId = app.templateId;
+		const requestedTemplate = getTemplate(selectedTemplateId);
 		try {
 			const connection = loadConnection();
 			const res = await fetch('/api/generate/cv', {
@@ -466,8 +484,8 @@
 					application: app,
 					profile,
 					connection,
-					templateId: app.templateId,
-					template: getTemplate(app.templateId),
+					templateId: selectedTemplateId,
+					template: requestedTemplate,
 					lang
 				}),
 				signal: cvWait.signal
@@ -491,10 +509,11 @@
 			persist({
 				...app,
 				cvHtml: data.html,
+				cvDraftLayout: captureCvDraftLayout(data.html, requestedTemplate),
 				lang: data.lang,
 				cvLang: data.lang,
 				letterLang: data.lang,
-				templateId: data.templateId,
+				templateId: app.templateId === selectedTemplateId ? data.templateId : app.templateId,
 				companyBriefing: data.companyBriefing ?? app.companyBriefing,
 				status: 'generated'
 			});
@@ -625,34 +644,50 @@
 		if (!app?.letterHtml) return;
 		const { downloadLetterDocx } = await import('$lib/letter/export');
 		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
-		await downloadLetterDocx({ html: app.letterHtml, filename: `${safe}.docx` });
+		await downloadLetterDocx({
+			html: app.letterHtml,
+			filename: `${safe}.docx`,
+			layout: app.letterDraftLayout
+		});
 	}
 
 	async function exportLetterPdf() {
 		if (!app?.letterHtml) return;
 		const { downloadLetterPdf } = await import('$lib/letter/export');
 		const safe = (app.label || 'cover-letter').replace(/[^\w-]+/g, '_');
-		await downloadLetterPdf({ html: app.letterHtml, filename: `${safe}.pdf` });
+		await downloadLetterPdf({
+			html: app.letterHtml,
+			filename: `${safe}.pdf`,
+			layout: app.letterDraftLayout
+		});
 	}
 
 	async function printLetter() {
 		if (!app?.letterHtml) return;
 		const { printLetterHtml } = await import('$lib/letter/export');
-		await printLetterHtml(app.letterHtml, app.label || d.coverLetter);
+		await printLetterHtml(app.letterHtml, app.label || d.coverLetter, app.letterDraftLayout);
 	}
 
 	async function exportCvDocx() {
 		if (!app?.cvHtml) return;
 		const { downloadCvDocxWithHeadings } = await import('$lib/cv/export');
 		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
-		await downloadCvDocxWithHeadings({ html: app.cvHtml, filename: `${safe}_cv.docx` });
+		await downloadCvDocxWithHeadings({
+			html: app.cvHtml,
+			filename: `${safe}_cv.docx`,
+			layout: app.cvDraftLayout
+		});
 	}
 
 	async function exportCvPdf() {
 		if (!app?.cvHtml) return;
 		const { downloadCvPdf } = await import('$lib/cv/export');
 		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
-		await downloadCvPdf({ html: app.cvHtml, filename: `${safe}_cv.pdf` });
+		await downloadCvPdf({
+			html: app.cvHtml,
+			filename: `${safe}_cv.pdf`,
+			layout: app.cvDraftLayout
+		});
 	}
 
 	async function printCv() {
@@ -1052,6 +1087,7 @@
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.cvHtml}
+													draftLayout={app.cvDraftLayout}
 													ariaLabel={d.cvDraft}
 													lang={studioLang.current}
 													reviseFieldId="revise-selection-cv"
@@ -1124,6 +1160,7 @@
 											{#if LetterEditor}
 												<LetterEditor
 													html={app.letterHtml}
+													draftLayout={app.letterDraftLayout}
 													ariaLabel={d.letterDraft}
 													lang={studioLang.current}
 													reviseFieldId="revise-selection-letter"

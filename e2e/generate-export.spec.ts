@@ -16,7 +16,11 @@ const cases = [
 		title: 'Platform Engineer',
 		summary: 'Builds reliable platforms.',
 		bullet: 'Shipped the billing API',
+		edit: 'Reviewed the application.',
+		nextCv: 'Currículo Estratégico (BR)',
+		nextLetter: 'Carta Formal (BR)',
 		posting: 'Acme Cloud is hiring a Platform Engineer to build data platforms with TypeScript.',
+		paper: 'letter',
 		pdfSize: [612, 792],
 		docxSize: [12240, 15840]
 	},
@@ -28,8 +32,12 @@ const cases = [
 		title: 'Engenheira de Plataforma',
 		summary: 'Desenvolve plataformas confiáveis.',
 		bullet: 'Desenvolveu a API de faturamento',
+		edit: 'Revisei a candidatura.',
+		nextCv: 'Harvard College',
+		nextLetter: 'Harvard MCS',
 		posting:
 			'A Acme Cloud busca Engenheira de Plataforma para desenvolver sistemas com TypeScript.',
+		paper: 'a4',
 		pdfSize: [595.28, 841.89],
 		docxSize: [11906, 16838]
 	}
@@ -45,6 +53,10 @@ async function inspectDraft(
 	fixture: (typeof cases)[number],
 	expectedText: string[]
 ): Promise<void> {
+	await expect(draft.locator('.letter-editor-surface')).toHaveAttribute(
+		'data-paper',
+		fixture.paper
+	);
 	const pdf = await downloadBytes(draft.getByRole('button', { name: 'PDF', exact: true }));
 	const document = await PDFDocument.load(pdf);
 	expect(document.getPageCount()).toBe(1);
@@ -69,7 +81,7 @@ async function inspectDraft(
 }
 
 for (const fixture of cases) {
-	test(`Manual CV and cover letter download valid ${fixture.name} documents`, async ({ page }) => {
+	test(`Manual drafts retain ${fixture.name} through edits and reopening`, async ({ page }) => {
 		await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 		await page.getByRole('button', { name: /Manual only/i }).click();
 		await page.getByRole('button', { name: 'Enter studio' }).click();
@@ -91,6 +103,8 @@ for (const fixture of cases) {
 								id: 'e1',
 								title: fixture.title,
 								company: 'Example Works',
+								start: '2020',
+								end: '2024',
 								bullets: [fixture.bullet]
 							}
 						],
@@ -143,7 +157,44 @@ for (const fixture of cases) {
 		const letter = page
 			.getByRole('heading', { name: 'Letter draft', exact: true })
 			.locator('../..');
-		await inspectDraft(cv, fixture, ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript']);
-		await inspectDraft(letter, fixture, ['Jane Doe', fixture.title, 'Acme Cloud']);
+		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
+		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
+		await inspectDraft(cv, fixture, cvText);
+		await inspectDraft(letter, fixture, letterText);
+
+		for (const draft of [cv, letter]) {
+			const lastParagraph = draft.locator('.tiptap p').last();
+			await lastParagraph.click();
+			await lastParagraph.press('End');
+			await page.keyboard.press('Enter');
+			await page.keyboard.insertText(fixture.edit);
+		}
+		await expect
+			.poll(() =>
+				page.evaluate((edit) => {
+					const [saved] = JSON.parse(localStorage.getItem('intro-applications-v1') ?? '[]');
+					return [saved?.cvHtml?.includes(edit), saved?.letterHtml?.includes(edit)];
+				}, fixture.edit)
+			)
+			.toEqual([true, true]);
+
+		// A picker change applies to the next generation. It cannot reformat either saved draft.
+		for (const name of [fixture.nextCv, fixture.nextLetter]) {
+			await page.getByRole('option', { name, exact: true }).click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Select model' }).click();
+		}
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(page.getByRole('option', { name: fixture.nextCv, exact: true })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		await expect(
+			page.getByRole('option', { name: fixture.nextLetter, exact: true })
+		).toHaveAttribute('aria-selected', 'true');
+		if (fixture.lang === 'en') {
+			await expect(cv.locator('.doc-role .doc-dates')).toHaveText('2020 – 2024');
+		}
+		await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
+		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
 	});
 }

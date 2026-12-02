@@ -136,7 +136,7 @@ describe('TailorReviseView', () => {
 				.getByRole('option', { name: next.name })
 		);
 		await expect.element(page.getByRole('dialog', { name: en.changeTitleCv })).toBeVisible();
-		await userEvent.click(page.getByRole('button', { name: en.replaceDraft, exact: true }));
+		await userEvent.click(page.getByRole('button', { name: en.selectModel, exact: true }));
 		expect(onSelectTemplate).toHaveBeenCalledWith(next.id);
 	});
 
