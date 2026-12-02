@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount, tick } from 'svelte';
+	import { safeParse } from 'valibot';
 	import ApplicationWizard from '$lib/components/ApplicationWizard.svelte';
 	import {
 		createApplication,
@@ -21,6 +22,7 @@
 		type WizardDraft
 	} from '$lib/job/wizard-draft';
 	import { toStepId } from '$lib/job/wizard-state';
+	import { JobIngestOutcomeSchema, type JobIngestOutcome } from '$lib/job/ingest-outcome';
 	import { loadProfile } from '$lib/profile/store';
 	import { profileLooksReady } from '$lib/profile/merge';
 	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
@@ -58,6 +60,7 @@
 	let companyWebsite = $state('');
 	let companyNotes = $state('');
 	let job = $state<JobTarget | null>(null);
+	let jobImport = $state<JobIngestOutcome>();
 	let facts = $state<CompanyFact[]>([]);
 	let outputs = $state<ApplicationOutput[]>([]);
 	let fit = $state(false);
@@ -103,6 +106,7 @@
 			companyWebsite,
 			companyNotes,
 			job,
+			jobImport,
 			facts,
 			outputs,
 			fit,
@@ -125,6 +129,7 @@
 		companyWebsite = draft.companyWebsite;
 		companyNotes = draft.companyNotes;
 		job = draft.job;
+		jobImport = draft.jobImport;
 		facts = draft.facts;
 		outputs = [...draft.outputs];
 		fit = normalizeWizardDraftFit(draft.fit);
@@ -186,6 +191,7 @@
 		void companyWebsite;
 		void companyNotes;
 		void job;
+		void jobImport;
 		void facts;
 		void outputs;
 		void fit;
@@ -266,6 +272,7 @@
 		busy = true;
 		dismissError();
 		warning = null;
+		jobImport = undefined;
 		const signal = beginStep();
 		try {
 			const res = await fetch('/api/job/ingest', {
@@ -288,16 +295,8 @@
 			job = data.job as JobTarget;
 			if (job.jobTitle) manualTitle = job.jobTitle;
 			facts = data.facts as CompanyFact[];
-			if (data.warning) warning = String(data.warning);
-			if (String(data.via ?? '').includes('paste_fallback')) {
-				warning = data.warning ?? t.urlUsedPaste;
-			} else if (String(data.via ?? '').includes('llm')) {
-				warning = t.jobRefined;
-			} else if (assist) {
-				warning = t.jobFallback;
-			} else {
-				warning = data.warning ? String(data.warning) : null;
-			}
+			const outcome = safeParse(JobIngestOutcomeSchema, data.outcome);
+			jobImport = outcome.success ? outcome.output : undefined;
 			step = 'outputs';
 		} catch (err) {
 			if (!isAbortError(err)) fail('Could not reach job ingest.');
@@ -408,6 +407,7 @@
 	{stepSlow}
 	{error}
 	{warning}
+	{jobImport}
 	bind:actionButton
 	{ingestJob}
 	{researchCompany}

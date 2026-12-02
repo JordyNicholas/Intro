@@ -5,6 +5,7 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
 import { fetchPageText } from '$lib/job/fetch-page';
 import { titleFromJobUrl } from '$lib/job/job-url';
+import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -27,7 +28,6 @@ export const POST: RequestHandler = async ({ request }) => {
 	const url = body.url?.trim();
 	const pasted = body.text?.trim();
 	const manualTitle = body.jobTitle?.trim();
-	const provider = body.assist ? providerFromConnection(body.connection) : null;
 
 	function withManualTitle(job: JobTarget, facts: CompanyFact[]) {
 		const next = applyManualJobTitle(job, { jobTitle: manualTitle, paste: pasted });
@@ -42,10 +42,40 @@ export const POST: RequestHandler = async ({ request }) => {
 		source: 'url' | 'paste',
 		jobUrl?: string
 	) {
+		const provider =
+			body.assist && job.rawText.trim() ? providerFromConnection(body.connection) : null;
 		if (!provider) {
 			return { job, facts: factsFromJob(job), via: 'deterministic' as const };
 		}
 		return extractJobWithLlm(job, { provider, source, url: jobUrl });
+	}
+
+	function imported(
+		source: JobIngestOutcome['source'],
+		extracted: Awaited<ReturnType<typeof maybeAssist>>,
+		failure?: { code: string; message: string }
+	) {
+		const { job, facts } = withManualTitle(extracted.job, extracted.facts);
+		const outcome: JobIngestOutcome = {
+			source,
+			assistance: !body.assist
+				? 'off'
+				: !job.rawText.trim()
+					? 'needs_description'
+					: extracted.via === 'llm'
+						? 'llm'
+						: 'fallback',
+			fetchFailure: failure?.code
+		};
+		const legacySource = source === 'url_title' ? 'url_slug' : source;
+		return Response.json({
+			ok: true,
+			job,
+			facts,
+			outcome,
+			via: extracted.via === 'llm' ? `${legacySource}+llm` : legacySource,
+			warning: failure?.message
+		});
 	}
 
 	// Priority: URL first; paste is fallback (may also accompany a failed URL)
@@ -57,40 +87,20 @@ export const POST: RequestHandler = async ({ request }) => {
 				url: fetched.finalUrl
 			});
 			const assisted = await maybeAssist(heuristic, 'url', fetched.finalUrl);
-			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
-			return Response.json({
-				ok: true,
-				job,
-				facts,
-				via: assisted.via === 'llm' ? 'url+llm' : 'url'
-			});
+			return imported('url', assisted);
 		}
 
 		if (pasted && pasted.length >= 40) {
 			const heuristic = extractJobFromText(pasted, { source: 'paste', url });
 			const assisted = await maybeAssist(heuristic, 'paste', url);
-			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
-			return Response.json({
-				ok: true,
-				job,
-				facts,
-				via: assisted.via === 'llm' ? 'paste_fallback+llm' : 'paste_fallback',
-				warning: fetched.message
-			});
+			return imported('paste_fallback', assisted, fetched);
 		}
 
 		// JavaScript shells (InHire and similar) still name the role in the URL slug.
 		if (titleFromJobUrl(url)) {
 			const heuristic = extractJobFromText('', { source: 'url', url });
 			const assisted = await maybeAssist(heuristic, 'url', url);
-			const { job, facts } = withManualTitle(assisted.job, assisted.facts);
-			return Response.json({
-				ok: true,
-				job,
-				facts,
-				via: assisted.via === 'llm' ? 'url_slug+llm' : 'url_slug',
-				warning: fetched.message
-			});
+			return imported('url_title', assisted, fetched);
 		}
 
 		return Response.json(
@@ -117,11 +127,5 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const heuristic = extractJobFromText(pasted, { source: 'paste' });
 	const assisted = await maybeAssist(heuristic, 'paste');
-	const { job, facts } = withManualTitle(assisted.job, assisted.facts);
-	return Response.json({
-		ok: true,
-		job,
-		facts,
-		via: assisted.via === 'llm' ? 'paste+llm' : 'paste'
-	});
+	return imported('paste', assisted);
 };

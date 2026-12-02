@@ -8,6 +8,7 @@ import {
 	type JobTarget
 } from '$lib/domain/application';
 import { toStepId } from './wizard-state';
+import { JobIngestOutcomeSchema } from './ingest-outcome';
 
 export const WIZARD_DRAFT_STORAGE_KEY = 'intro-application-wizard-v1';
 
@@ -44,6 +45,7 @@ export const WizardDraftSchema = v.object({
 	companyWebsite: v.string(),
 	companyNotes: v.string(),
 	job: v.nullable(JobTargetSchema),
+	jobImport: v.fallback(v.optional(JobIngestOutcomeSchema), undefined),
 	facts: v.array(CompanyFactSchema),
 	/** CV / letter only. Empty means nothing chosen. Fit lives in `fit`. */
 	outputs: v.array(ApplicationOutputSchema),
