@@ -23,7 +23,7 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 ## Manual document artifact baseline
 
-`e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. The fixture has no live provider or personal data.
+`e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. It checks the same geometry and edited text after changing the selected models and reopening the application. The fixture has no live provider or personal data.
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 

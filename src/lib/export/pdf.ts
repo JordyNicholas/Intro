@@ -1,3 +1,5 @@
+import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
+import { cvDensityFromHtml, letterLengthFromHtml } from './draft-layout';
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import { cvDensityStyle, letterLengthStyle, type CvDensity, type LetterLength } from './doc-chrome';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
@@ -336,72 +338,52 @@ function bytesToBlob(bytes: Uint8Array, type: string): Blob {
 	return new Blob([copy], { type });
 }
 
-function detectLetterLength(html: string, explicit?: LetterLength): LetterLength | undefined {
-	if (explicit) return explicit;
-	const m = html.match(/data-letter-length="(standard|concise|brief)"/);
-	if (m?.[1] === 'concise' || m?.[1] === 'brief' || m?.[1] === 'standard') return m[1];
-	return undefined;
-}
-
-function detectCvDensity(html: string, explicit?: CvDensity): CvDensity | undefined {
-	if (explicit) return explicit;
-	const m = html.match(/data-cv-density="(compact|balanced|air)"/);
-	if (m?.[1] === 'compact' || m?.[1] === 'balanced' || m?.[1] === 'air') return m[1];
-	return undefined;
-}
-
 export async function downloadLetterPdf(options: {
 	html: string;
 	filename: string;
 	letterLength?: LetterLength;
+	layout?: LetterDraftLayout;
 }): Promise<void> {
-	const lines = htmlToLetterLines(options.html);
-	const bytes = await buildPdfBytes({
-		lines,
-		preset: 'letter',
-		letterLength: detectLetterLength(options.html, options.letterLength),
-		templateId: templateIdFromHtml(options.html)
-	});
+	const paint = await layoutLetterHtml(options.html, options.letterLength, options.layout);
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
-	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
+	await saveBlob(bytesToBlob(await drawPaint(paint), 'application/pdf'), filename);
 }
 
 export async function downloadCvPdf(options: {
 	html: string;
 	filename: string;
 	cvDensity?: CvDensity;
+	layout?: CvDraftLayout;
 }): Promise<void> {
-	const lines = htmlToCvLines(options.html);
-	const bytes = await buildPdfBytes({
-		lines,
-		preset: 'cv',
-		cvDensity: detectCvDensity(options.html, options.cvDensity),
-		templateId: templateIdFromHtml(options.html),
-		headingStyle: headingStyleFromHtml(options.html)
-	});
+	const paint = await layoutCvHtml(options.html, options.cvDensity, options.layout);
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
-	await saveBlob(bytesToBlob(bytes, 'application/pdf'), filename);
+	await saveBlob(bytesToBlob(await drawPaint(paint), 'application/pdf'), filename);
 }
 
-export async function layoutCvHtml(html: string, cvDensity?: CvDensity): Promise<PaperPaint> {
+export async function layoutCvHtml(
+	html: string,
+	cvDensity?: CvDensity,
+	layout?: CvDraftLayout
+): Promise<PaperPaint> {
 	return layoutPdfLines({
 		lines: htmlToCvLines(html),
 		preset: 'cv',
-		cvDensity: detectCvDensity(html, cvDensity),
-		templateId: templateIdFromHtml(html),
-		headingStyle: headingStyleFromHtml(html)
+		cvDensity: layout?.density ?? cvDensity ?? cvDensityFromHtml(html),
+		templateId: layout?.templateId ?? templateIdFromHtml(html),
+		headingStyle: layout?.headingStyle ?? headingStyleFromHtml(html)
 	});
 }
 
 export async function layoutLetterHtml(
 	html: string,
-	letterLength?: LetterLength
+	letterLength?: LetterLength,
+	layout?: LetterDraftLayout
 ): Promise<PaperPaint> {
 	return layoutPdfLines({
 		lines: htmlToLetterLines(html),
 		preset: 'letter',
-		letterLength: detectLetterLength(html, letterLength),
-		templateId: templateIdFromHtml(html)
+		letterLength: layout?.length ?? letterLength ?? letterLengthFromHtml(html),
+		templateId: layout?.templateId ?? templateIdFromHtml(html)
 	});
 }
 
@@ -446,11 +428,11 @@ export function printShellHtml(paint: PaperPaint, title: string): string {
  * Open the browser print dialog on the same sheet the PDF uses.
  * `noopener` returns a window the opener cannot write, so the popup stays about:blank.
  */
-export async function printLaidOutHtml(options: {
-	html: string;
-	title: string;
-	kind: 'cv' | 'letter';
-}): Promise<void> {
+export async function printLaidOutHtml(
+	options: { html: string; title: string } & (
+		{ kind: 'cv'; layout?: CvDraftLayout } | { kind: 'letter'; layout?: LetterDraftLayout }
+	)
+): Promise<void> {
 	if (typeof window === 'undefined') return;
 	const w = window.open('', '_blank', 'width=900,height=1100');
 	if (!w) return;
@@ -464,8 +446,8 @@ export async function printLaidOutHtml(options: {
 	try {
 		const paint =
 			options.kind === 'cv'
-				? await layoutCvHtml(options.html)
-				: await layoutLetterHtml(options.html);
+				? await layoutCvHtml(options.html, undefined, options.layout)
+				: await layoutLetterHtml(options.html, undefined, options.layout);
 		w.document.open();
 		w.document.write(printShellHtml(paint, options.title));
 		w.document.close();

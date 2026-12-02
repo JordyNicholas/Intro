@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { CvDraftLayoutSchema, LetterDraftLayoutSchema } from './draft-layout';
 import { cryptoRandomId } from './profile';
 
 export const JobTargetSchema = v.object({
@@ -177,9 +178,11 @@ export const ApplicationSchema = v.object({
 	 */
 	lang: v.optional(ApplicationLangSchema),
 	cvHtml: v.optional(v.string()),
+	cvDraftLayout: v.fallback(v.optional(CvDraftLayoutSchema), undefined),
 	/** @deprecated Prefer `lang`. Kept for stored apps from before whole-process language. */
 	cvLang: v.optional(ApplicationLangSchema),
 	letterHtml: v.optional(v.string()),
+	letterDraftLayout: v.fallback(v.optional(LetterDraftLayoutSchema), undefined),
 	/** @deprecated Prefer `lang`. Kept for stored apps from before whole-process language. */
 	letterLang: v.optional(ApplicationLangSchema),
 	letterVia: v.optional(v.picklist(['deterministic', 'llm']))

@@ -218,7 +218,7 @@ Gate: studio routes require a configured connection (`ready` or `manual`); other
 
 ## Export
 
-- **Draft content:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`). The [roadmap](../ROADMAP.md#release-work) tracks preserving document layout settings across editor serialization.
+- **Draft content:** TipTap-bound HTML on `Application` (`cvHtml` / `letterHtml`). `cvDraftLayout` and `letterDraftLayout` keep the model used at generation independently of TipTap HTML. Older drafts recover their layout from the generated wrapper or the saved model. The editor and exporters use the saved layout, and regeneration replaces it.
 - **DOCX:** render adapter (`docx` + download) — shipped
 - **PDF:** `pdf-lib` text adapter from HTML lines — shipped; browser print remains as preview fallback
 - User chooses DOCX / PDF / print at download time

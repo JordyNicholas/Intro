@@ -34,6 +34,7 @@ export type TailorReviseCopy = {
 	guideCancel: string;
 	guideRewrite: string;
 	replaceDraft: string;
+	selectModel: string;
 	replaceTitleCv: string;
 	replaceTitleLetter: string;
 	replaceCv: string;
@@ -75,6 +76,7 @@ const EN: TailorReviseCopy = {
 	guideRewrite:
 		'Rewrite asks the model for one grounded edit of the selected sentence. It is not a chat.',
 	replaceDraft: 'Replace draft',
+	selectModel: 'Select model',
 	replaceTitleCv: 'Replace the CV draft?',
 	replaceTitleLetter: 'Replace the letter draft?',
 	replaceCv: studioCopy('en').desk.regenerateCvReason,
@@ -118,6 +120,7 @@ const PT: TailorReviseCopy = {
 	guideRewrite:
 		'Reescrever pede ao modelo uma edição fundamentada da frase selecionada. Não é um chat.',
 	replaceDraft: 'Substituir rascunho',
+	selectModel: 'Selecionar modelo',
 	replaceTitleCv: 'Substituir o rascunho do CV?',
 	replaceTitleLetter: 'Substituir o rascunho da carta?',
 	replaceCv: studioCopy('pt').desk.regenerateCvReason,
@@ -161,13 +164,13 @@ export function tailorConfirmCopy(
 			return {
 				title: copy.changeTitleCv,
 				description: copy.changeCv,
-				confirmLabel: copy.replaceDraft
+				confirmLabel: copy.selectModel
 			};
 		case 'change-letter':
 			return {
 				title: copy.changeTitleLetter,
 				description: copy.changeLetter,
-				confirmLabel: copy.replaceDraft
+				confirmLabel: copy.selectModel
 			};
 	}
 }
