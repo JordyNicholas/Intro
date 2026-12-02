@@ -38,7 +38,7 @@ Studio → **Applications** → new.
    - If you chose the **fit map**, each posting requirement is **Covered** (with a quote from your profile), **Partial**, or a **Gap**. Gaps point you to edit the profile. An empty posting blocks only the map; a profile with no evidence shows what to fill in instead of a zeroed map. Details: [fit map](../reference/fit-map.md).
    - **Generate** CV and/or letter. On a wide window, the draft sits beside the facts. On a narrower window, one of those panes is on screen at a time.
    - **Edit and export** is the draft pane. An empty editor says the draft will appear there and does not offer a second Generate. After a draft exists, edit in place and export **DOCX**, **PDF**, or print. Each draft keeps the paper size and layout of the model used to generate it. To apply a different model, select it and regenerate the corresponding draft. A soft **Length** note appears if the CV may run past one page (never auto-truncated). CV and letter share a row only on a wide window after both drafts exist.
-6. Regenerate (or change model / language when a draft exists) asks once before replacing work — see [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).
+6. Regenerating asks before replacing the current draft. When a draft exists, changing its model or the application language also asks for confirmation. See [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).
 
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
