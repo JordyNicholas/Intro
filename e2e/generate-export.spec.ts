@@ -144,7 +144,7 @@ async function inspectDraft(
 	fixture: Fixture,
 	expectedText: string[],
 	excludedText: string[] = []
-): Promise<void> {
+): Promise<string> {
 	await expect(draft.locator('.letter-editor-surface')).toHaveAttribute(
 		'data-paper',
 		fixture.paper
@@ -161,8 +161,9 @@ async function inspectDraft(
 
 	const docx = await downloadBytes(draft.getByRole('button', { name: 'DOCX', exact: true }));
 	const archive = await JSZip.loadAsync(docx);
-	const xml = await archive.file('word/document.xml')?.async('string');
-	expect(xml).toBeDefined();
+	const entry = archive.file('word/document.xml');
+	expect(entry).not.toBeNull();
+	const xml = await entry!.async('string');
 	expect(xml).toMatch(
 		new RegExp(`<w:pgSz\\b[^>]*w:w="${fixture.docxSize[0]}"[^>]*w:h="${fixture.docxSize[1]}"`)
 	);
@@ -174,6 +175,15 @@ async function inspectDraft(
 		expect(pdfText).not.toContain(phrase);
 		expect(xml).not.toContain(phrase);
 	}
+	return xml;
+}
+
+function expectUsCvDateAlignment(xml: string) {
+	const paragraphs = xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
+	const role = paragraphs.find((paragraph) => paragraph.includes('Example Works'));
+	// US Letter (12240 twips) with 1080-twip margins on both sides.
+	expect(role).toMatch(/<w:tab\b(?=[^>]*w:val="right")(?=[^>]*w:pos="10080")[^>]*\/>/);
+	expect(role).toMatch(/<w:tab\/>[\s\S]*?2020 – 2024/);
 }
 
 async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
@@ -284,7 +294,8 @@ for (const fixture of cases) {
 		const { cv, letter } = draftPanels(page);
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
-		await inspectDraft(cv, fixture, cvText);
+		const initialCv = await inspectDraft(cv, fixture, cvText);
+		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
 		await inspectDraft(letter, fixture, letterText);
 
 		for (const draft of [cv, letter]) {
@@ -319,7 +330,8 @@ for (const fixture of cases) {
 		if (fixture.lang === 'en') {
 			await expect(cv.locator('.doc-role .doc-dates')).toHaveText('2020 – 2024');
 		}
-		await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
+		const reopenedCv = await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
+		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
 		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
 	});
 
