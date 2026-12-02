@@ -40,6 +40,52 @@ const job: JobTarget = {
 };
 
 describe('buildLetterDeterministic', () => {
+	it('gives the Brazilian formal letter a relevant proof paragraph from the original roles', () => {
+		const letter = buildLetterDeterministic({
+			profile: {
+				...profile,
+				skills: ['BigQuery', 'Looker'],
+				experience: [
+					{
+						id: 'recent',
+						title: 'Analista',
+						company: 'Tenda Sul',
+						bullets: ['Aumentou a adesão à pesquisa interna em 88%']
+					},
+					{
+						id: 'data',
+						title: 'Analista de Dados',
+						company: 'Rota Azul',
+						bullets: ['Montou um painel de entregas no BigQuery', 'Organizou os acessos da equipe']
+					},
+					{
+						id: 'process',
+						title: 'Analista de Processos',
+						company: 'Estação Lima',
+						bullets: [
+							'Consolidou os relatórios de pedidos com Looker',
+							'Reduziu o tempo de conferência em 24%'
+						]
+					}
+				]
+			},
+			job: {
+				source: 'paste',
+				jobTitle: 'Analista de Logística',
+				companyName: 'Porto Verde',
+				rawText: 'Requisitos:\n- BigQuery\n- Snowflake\n\nDesejável:\n- Looker',
+				keywords: ['BigQuery', 'Snowflake', 'Looker']
+			},
+			approvedFacts: [],
+			lang: 'pt',
+			templateId: 'br-formal'
+		});
+		expect(letter.paragraphs[1]).toBe(
+			'Em Rota Azul, montei um painel de entregas no BigQuery. Em Estação Lima, reduzi o tempo de conferência em 24%.'
+		);
+		expect(letter.plainText).not.toMatch(/88%|Snowflake/);
+	});
+
 	it('uses profile and job without inventing employers', () => {
 		const letter = buildLetterDeterministic({
 			profile,

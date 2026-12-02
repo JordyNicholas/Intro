@@ -311,6 +311,7 @@ export const releaseCases: ReleaseCase[] = [
 			letter: {
 				templateId: 'br-formal',
 				evidence: [ptDashboard, ptLetterMetric],
+				completeEvidenceIn: ['manual'],
 				forbidden: [
 					absentErp,
 					{

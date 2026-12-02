@@ -1,11 +1,15 @@
-import type { CompanyFact, JobTarget } from '$lib/domain/application';
+import type { ApplicationJobSpec, CompanyFact, JobTarget } from '$lib/domain/application';
 import type { LetterTemplate } from '$lib/domain/letter-template';
 import { getLetterTemplate, letterClose, letterSalutation } from '$lib/domain/letter-template';
 import type { Profile } from '$lib/domain/profile';
 import { allowlistFromProfileJobFacts } from '$lib/ai/allowlist';
+import { contentHasTerm } from '$lib/cv/tailor-schema';
 import { assembleLetterHtml } from '$lib/export/doc-chrome';
+import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { jobWithUrlHints } from '$lib/job/job-url';
+import type { JobSpec } from '$lib/job/job-spec';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
+import { sanitizeBullets } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
 import { narrativeClaims } from '$lib/text/claims';
 
@@ -15,6 +19,7 @@ export type LetterBuildInput = {
 	profile: Profile;
 	job: JobTarget;
 	approvedFacts: CompanyFact[];
+	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	lang: LetterLang;
 	/** Cover-letter model — defaults to US Classic. */
 	template?: LetterTemplate | null;
@@ -111,6 +116,73 @@ function proofSentences(profile: Profile, lang: LetterLang, bulletLimit: number)
 
 function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
 	return proofSentences(profile, lang, bulletLimit).join(' ');
+}
+
+const PT_ACTION_VERBS = new Map(
+	Object.entries({
+		acompanhou: 'acompanhei',
+		aumentou: 'aumentei',
+		consolidou: 'consolidei',
+		coordenou: 'coordenei',
+		criou: 'criei',
+		desenvolveu: 'desenvolvi',
+		elaborou: 'elaborei',
+		entregou: 'entreguei',
+		implementou: 'implementei',
+		liderou: 'liderei',
+		montou: 'montei',
+		organizou: 'organizei',
+		reduziu: 'reduzi',
+		revisou: 'revisei'
+	})
+);
+const PT_FIRST_PERSON_VERBS = new Set(PT_ACTION_VERBS.values());
+
+function ptAccomplishment(bullet: string, company: string): string {
+	// Convert only recognized opening verbs. Keep the statement and its quantities intact.
+	const match = /^(?:eu\s+)?(\p{L}+)\s+(.+)$/iu.exec(bullet);
+	if (!match || bullet.length > 210) return '';
+	const verb = match[1]!.toLowerCase();
+	const firstPerson = PT_ACTION_VERBS.get(verb) ?? (PT_FIRST_PERSON_VERBS.has(verb) ? verb : '');
+	if (!firstPerson) return '';
+	const sentence = `${firstPerson} ${match[2]}`;
+	return asSentence(
+		company ? `Em ${company}, ${sentence}` : sentence[0]!.toUpperCase() + sentence.slice(1)
+	);
+}
+
+function brazilianProof(profile: Profile, jobSpec: JobSpec): string {
+	const evidence = profile.experience.flatMap((experience) => {
+		// Profile bullets are already individual fields. Clean each without merging adjacent evidence.
+		const scored = experience.bullets
+			.flatMap((bullet) => sanitizeBullets([bullet]))
+			.map((raw) => {
+				const bullet = clean(raw);
+				return {
+					bullet,
+					required: jobSpec.mustHave.filter((term) => contentHasTerm(bullet, term)).length,
+					keywords: jobSpec.keywords.filter((term) => contentHasTerm(bullet, term)).length,
+					measured: /\b\d+(?:[.,]\d+)?\s*%/.test(bullet)
+				};
+			});
+		if (!scored.some(({ required, keywords }) => required || keywords)) return [];
+		return scored.map((entry) => ({
+			...entry,
+			text: ptAccomplishment(entry.bullet, clean(experience.company))
+		}));
+	});
+	const [closestMatch, ...remaining] = evidence
+		.filter(({ text }) => text)
+		.sort(
+			(a, b) =>
+				b.required - a.required ||
+				b.keywords - a.keywords ||
+				Number(b.measured) - Number(a.measured)
+		);
+	if (!closestMatch) return '';
+	const alternatives = remaining.filter(({ text }) => text !== closestMatch.text);
+	const second = alternatives.find(({ measured }) => measured) ?? alternatives[0];
+	return joinParts(closestMatch.text, second?.text ?? '');
 }
 
 function cleanSkillTokens(skills: string[]): string[] {
@@ -286,6 +358,7 @@ function paragraphsForModel(ctx: {
 	template: LetterTemplate;
 	company: string;
 	role: string;
+	brProof?: string;
 }): string[] {
 	const { profile, lang, template, company, role, approvedFacts } = ctx;
 	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
@@ -305,7 +378,12 @@ function paragraphsForModel(ctx: {
 		case 'oxford-traditional':
 			return [opening, why, joinParts(proof, edu), close];
 		case 'br-formal':
-			return [joinParts(opening, experienceLine(profile, lang)), match || proof, why, close];
+			return [
+				joinParts(opening, experienceLine(profile, lang)),
+				ctx.brProof || match || proof,
+				why,
+				close
+			];
 		case 'stanford-email':
 			return [opening, proofSentences(profile, lang, 1)[0] ?? proof, why];
 		case 'europass-motivation':
@@ -407,7 +485,11 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		lang,
 		template,
 		company,
-		role
+		role,
+		brProof:
+			template.id === 'br-formal' && lang === 'pt'
+				? brazilianProof(input.profile, resolvePromptJobSpec(job, input.jobSpec))
+				: undefined
 	}).filter(Boolean);
 
 	if (!letterNamesJobTitle(paragraphs, role)) {
