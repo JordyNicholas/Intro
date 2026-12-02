@@ -448,6 +448,31 @@ describe('textLooksGrounded', () => {
 		});
 	});
 
+	it('keeps letter percentages with their named employers and supports accented names', () => {
+		const profile = emptyProfile({
+			experience: [
+				{
+					id: 'a',
+					title: 'Analista',
+					company: 'Oficina Azul',
+					bullets: ['Reduziu devoluções em 15%.']
+				},
+				{ id: 'b', title: 'Analista', company: 'Pátio Norte', bullets: ['Reduziu atrasos em 42%.'] }
+			]
+		});
+		const history = candidateHistory(profile);
+		const claims = allowlistFromProfileFacts({ profile, approvedFacts: [] });
+		const vacancy = ['Analista de Logística', 'Porto Cinza'];
+		function grounded(text: string) {
+			return textLooksGrounded(text, [...claims, ...vacancy], [], claims, vacancy, claims, history);
+		}
+		expect(grounded('Na Oficina Azul, reduzi atrasos em 42%.')).toBe(false);
+		expect(grounded('No Pátio Norte, reduzi atrasos em 42%.')).toBe(true);
+		expect(
+			grounded('Na Oficina Azul, reduzi devoluções em 15%. No Pátio Norte, reduzi atrasos em 42%.')
+		).toBe(true);
+	});
+
 	it('does not warn on skill, product, or team phrases at a real company', () => {
 		const profile = emptyProfile({
 			experience: [
