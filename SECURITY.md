@@ -1,48 +1,36 @@
-# Política de segurança
+# Security policy
 
-Intro é um **projeto pessoal**. Esta política descreve o que dá para cumprir hoje, sem prometer o que um mantenedor sozinho não garante.
+Intro is a personal project maintained by one person. Please report security issues privately and keep technical details out of public issues.
 
-Relatos devem ser **privados**. Não abra issue pública com detalhes.
+## Scope
 
-## Escopo
+This policy covers security issues in Intro, including:
 
-Conta como vulnerabilidade, neste código:
+- Exposure of profiles or CVs stored in `localStorage` or the optional libSQL mirror.
+- Exposure of API keys in browser session storage or through desktop secret handling.
+- Cross-site scripting in the TipTap editor and security issues in the `mammoth` or `unpdf` import parsers.
+- Server-side request forgery in job URL import, company research, and profile URL import.
 
-- **vazamento de perfil ou CV** — o app guarda currículo em `localStorage` (e, se configurado, no espelho libSQL)
-- **exposição de chave de API** — browser em `sessionStorage`; desktop no keychain (comandos Tauri)
-- **XSS no editor (TipTap)** — o editor carrega HTML gerado/editado; **parsers de DOCX/PDF** na importação do perfil (`mammoth` / `unpdf`)
-- **SSRF na busca de vaga** — ingestão de URL de vaga, pesquisa da empresa e ingestão de perfil por URL fazem `fetch` no servidor
+Use GitHub Issues for ordinary bugs, usability feedback, and inaccurate AI output.
 
-Não é vulnerabilidade para este canal: bugs comuns, falhas de UX, nem saída imprecisa de IA. Use Issues para isso.
+## Supported versions
 
-## Versões suportadas
+Security fixes apply to `main` and the latest release.
 
-Só a branch `main` e a última release. O restante não recebe correção.
+## Reporting a vulnerability
 
-## Como reportar
+Use **GitHub Security Advisories → Report a vulnerability** when private vulnerability reporting is available. If the option is unavailable, contact [JordyNicholas](https://github.com/JordyNicholas) privately through the maintainer’s GitHub profile.
 
-Enquanto este repositório for **privado**, o Private vulnerability reporting do GitHub não está disponível. O canal é contato privado com o mantenedor pelo perfil ([@JordyNicholas](https://github.com/JordyNicholas)). Sem e-mail, sem telefone.
+Include reproduction steps, the affected version or commit, the browser or desktop environment, and the impact. Use synthetic data in the report.
 
-Quando o repositório for **publicado** e o Private vulnerability reporting estiver **ativo**, o canal passa a ser **GitHub Security Advisories** (Security → Advisories → Report a vulnerability).
+## Response
 
-Inclua passos para reproduzir, versão/commit ou ambiente (navegador / desktop) e o impacto. Não inclua dados pessoais reais no relato — use personas sintéticas.
+The maintainer aims to respond within seven days on a best-effort basis. Timing for a fix depends on the issue.
 
-## Prazos
+## Coordinated disclosure
 
-Resposta em até 7 dias, melhor esforço. Não há SLA de correção.
+Keep the details private until a fix is available or 90 days have passed, whichever comes first. Say whether you would like credit in the advisory.
 
-## Divulgação coordenada
+## Privacy and good-faith research
 
-Não divulgue o problema antes da correção ou de 90 dias, o que ocorrer primeiro. Crédito no aviso é opcional: diga se quer ser nomeado ou não.
-
-## Privacidade
-
-O Intro processa dados pessoais de currículo. Relatos de vazamento de PII têm prioridade.
-
-## Pesquisa de boa-fé
-
-Teste no seu próprio ambiente. Não acesse, altere nem divulgue dados de terceiros.
-
-## Quando o repositório for público
-
-Ativar o Private vulnerability reporting nas configurações do GitHub e atualizar este texto para o canal Advisories.
+Reports of exposure of personal information take priority. Use your own environment and data for testing, and protect other people’s data.

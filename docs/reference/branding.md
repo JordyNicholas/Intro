@@ -1,6 +1,6 @@
 # Branding & marketing — Intro
 
-**Status:** Identidade visual **B** — Material 3 padrão, Roboto Flex, sem serifa. **Aceito** no [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). A `main` ainda serve o kit v1 em código até U-F2-\*. Biblioteca (caminho A): **Proposto** até o gate Tauri/WebKit.
+**Status:** Visual identity **B**, with standard Material 3 and Roboto Flex, was accepted in [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). The app uses generated Material 3 tokens and Roboto Flex. Path A library acceptance remains conditional on the Tauri/WebKit verification recorded in the ADR.
 
 **Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
 
@@ -36,7 +36,7 @@ Channel default: demos and open-source distribution; EN first with PT support in
 
 > Intro turns one profile into a tailored CV and cover letter for a specific job. You bring your own AI (API, Ollama, or CLI). Facts stay yours — the model doesn’t invent employers or numbers.
 
-### Pitch (PT-BR)
+### Localized pitch example (PT-BR)
 
 > O Intro transforma um perfil em CV e carta sob medida para uma vaga. Você conecta a sua própria IA (API, Ollama ou CLI). Os fatos continuam seus — o modelo não inventa empresas nem números.
 
@@ -51,25 +51,25 @@ Channel default: demos and open-source distribution; EN first with PT support in
 
 ---
 
-## Visual kit (opção B — Material 3)
+## Visual kit (option B, Material 3)
 
-Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flux e do roxo “AI SaaS”. Shape scale (`--md-sys-shape-corner-*`) and pill shortcuts are in `src/app.css` / `uno.config.ts`. Route view-transitions: `onNavigate` + `document.startViewTransition` (shared-axis X; no-op without the API or under reduced motion).
+[ADR 003](../decisions/003-material-3-padrao.md) records the decision. Steel blue gives Intro its own color identity. Shape scale (`--md-sys-shape-corner-*`) and pill shortcuts are in `src/app.css` / `uno.config.ts`. Route view-transitions: `onNavigate` + `document.startViewTransition` (shared-axis X; no-op without the API or under reduced motion).
 
-| Element                | Rule                                                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Metaphor**           | Narrativa de produto (mesa de documentos), não regra visual                                                                                            |
-| **Canvas**             | Superfícies tonais geradas da semente (`surface`, `surface-container*`). Aliases `--canvas` na transição                                               |
-| **Ink (primary text)** | `on-surface` (gerador). Alias `--ink` na transição                                                                                                     |
-| **Accent**             | Semente do esquema M3: `#1e4d6b` no claro (o `primary` gerado **não** é o hex da semente)                                                              |
-| **Dark mode**          | Toggle System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. Values from the generator after U-F2-2 |
-| **Secondary**          | `outline-variant` + tonal containers; cards allowed                                                                                                    |
-| **Type — brand**       | UI and landing: Roboto Flex (M3 scale). **Wordmark / favicon tile: open** (ADR 003)                                                                    |
-| **Type — UI**          | Roboto Flex, M3 type scale, **no serif** (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host, latin + latin-ext)                                   |
-| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. Glifo/lockup: em aberto no ADR            |
-| **Atmosphere**         | Optional paper grain / ink wash on the landing only                                                                                                    |
-| **Motion**             | Keep `prefers-reduced-motion` and short durations; M3 container/state transitions allowed. No Lottie, GSAP, or WebGL                                   |
-| **Controls**           | M3 buttons (filled, tonal, outlined, text, elevated) and M3 shape scale                                                                                |
-| **Errors**             | Error container allowed (`error-container` / `on-error-container`)                                                                                     |
+| Element                | Rule                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Metaphor**           | The document desk is the product framing.                                                                                                                     |
+| **Canvas**             | Tonal surfaces generated from the seed (`surface`, `surface-container*`), with `--canvas` aliases.                                                            |
+| **Ink (primary text)** | Generated `on-surface`, exposed through the `--ink` alias.                                                                                                    |
+| **Accent**             | The Material 3 scheme derives `primary` from the `#1e4d6b` seed.                                                                                              |
+| **Dark mode**          | Toggle System / Light / Dark (`intro-theme-v1`). Document sheets (`.paper-sheet`) stay light paper for WYSIWYG. Values from the generator after U-F2-2        |
+| **Secondary**          | `outline-variant` + tonal containers; cards allowed                                                                                                           |
+| **Type — brand**       | UI and landing: Roboto Flex (M3 scale). **Wordmark / favicon tile: open** (ADR 003)                                                                           |
+| **Type — UI**          | Roboto Flex, M3 type scale, **no serif** (`@fontsource-variable/roboto-flex`, OFL-1.1, self-host, latin + latin-ext)                                          |
+| **Mark**               | Static “opening line / doorway” glyph + wordmark lockup (L1 glyph, L2 horizontal lockup). No Lottie favicon. ADR 003 leaves the glyph and lockup design open. |
+| **Atmosphere**         | Optional paper grain / ink wash on the landing only                                                                                                           |
+| **Motion**             | Keep `prefers-reduced-motion` and short durations; M3 container/state transitions allowed. No Lottie, GSAP, or WebGL                                          |
+| **Controls**           | M3 buttons (filled, tonal, outlined, text, elevated) and M3 shape scale                                                                                       |
+| **Errors**             | Error container allowed (`error-container` / `on-error-container`)                                                                                            |
 
 ### Hard rules
 
@@ -79,7 +79,7 @@ Fonte: [ADR 003](../decisions/003-material-3-padrao.md). Distinto do teal do Flu
 4. **Cards** — allowed (selectable, list) and FAB where they make sense. The old “cards only with an interaction” rule is revoked (ADR 003).
 5. One mark system — do not fork “AI mode” vs “manual mode” logos.
 
-### Token sketch (aliases → M3; mapa em [`m3-tokens.md`](./m3-tokens.md))
+### Token sketch (aliases → M3; see [`m3-tokens.md`](./m3-tokens.md))
 
 ```text
 --canvas        → --md-sys-color-surface
@@ -104,23 +104,23 @@ Dark (`html[data-theme="dark"]`): night scheme from the generator. `.paper-sheet
 
 ---
 
-## Tokens M3 e regras de CSS
+## Material 3 tokens and CSS rules
 
-Detalhe e locks: [`m3-tokens.md`](./m3-tokens.md). O CSS gerado é importado; aliases em `src/app.css`.
+The app imports the generated stylesheet and defines aliases in `src/app.css`. See [Material 3 tokens](./m3-tokens.md).
 
-### Gerador
+### Generator
 
-`bun run gen:m3-tokens` escreve `src/lib/theme/m3-tokens.generated.css` e [`m3-contrast.generated.md`](./m3-contrast.generated.md). **Não editar à mão** — regenerar o par. `--contrast` (−1…1) só com `--stdout` ou `--report-stdout`; o artefato commitado fica em contraste **0**.
+Run `bun run gen:m3-tokens` to regenerate `src/lib/theme/m3-tokens.generated.css` and [the contrast report](./m3-contrast.generated.md) together. Use `--contrast` (−1 to 1) with `--stdout` or `--report-stdout` for experiments. The committed contrast level is **0**.
 
 ### `outline-variant` (WCAG 1.4.11)
 
-Só decorativo (divisores). Borda funcional (input, botão, chip, foco) usa `outline`. Exceção medida no escuro: `outline` / `surface-variant` = **2,956:1** (piso 3:1) — não usar `outline` como borda funcional sobre `surface-variant` no escuro.
+Reserve `outline-variant` for decoration such as dividers. Functional control boundaries and focus rings use `outline`. In the dark theme, `outline` on `surface-variant` measures **2.956:1**, below the 3:1 floor for a functional border.
 
-Lint: `src/lib/theme/outline-variant-lint.test.ts`. Allowlist **por ocorrência** (arquivo + elemento + linha + propriedade + token). Exceção órfã (alvo sumiu, arquivo fora do scan) **falha**.
+`src/lib/theme/outline-variant-lint.test.ts` checks each use against a file, element, line, property, and token. The test rejects exceptions whose target is gone or whose file is outside its scan.
 
-### `color-mix` (Safari ≥ 16.2)
+### `color-mix` (Safari 16.2 and later)
 
-Custom property: só hex (a cascata não vale). Propriedade direta: fallback sólido **imediatamente antes**, ou `@supports` que testa `color-mix` (não `@supports not`). Teste: `src/lib/theme/color-mix-fallback.test.ts`. WebKitGTK 2.36: não verificado.
+Use hex custom properties. For a direct property assignment, put a solid fallback immediately before the `color-mix` declaration or use a positive `@supports` guard. See `src/lib/theme/color-mix-fallback.test.ts`. The original compatibility check left WebKitGTK 2.36 unverified.
 
 ---
 

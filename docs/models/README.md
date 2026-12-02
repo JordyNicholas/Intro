@@ -33,7 +33,7 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 | `stanford-career`    | Objective (optional) → Education → Experience → Skills                                     |
 | `oxford-traditional` | Education → Experience → Positions of responsibility → Skills / languages (airier spacing) |
 | `europass`           | Work experience → Education and training → Languages → Personal skills                     |
-| `br-estrategico`     | Resumo → Experiência (empresa→local→cargo) → Educação → Habilidades (categorized)          |
+| `br-estrategico`     | Summary → Experience (employer → location → title) → Education → Skills (categorized)      |
 | `yale-ocs`           | Experience → Education → Skills → Leadership & Activities                                  |
 | `blank`              | User-defined order                                                                         |
 

@@ -23,20 +23,20 @@ bun run lint
 
 Component tests, route axe, and how to register an axe exception: [docs/testing.md](docs/testing.md). Dev-only visual grid + Linux baseline: [docs/reference/visual-harness.md](docs/reference/visual-harness.md) (`/dev/harness`).
 
-## Visual baseline (dois workflows)
+## Visual baseline
 
-Chromium Linux, Ubuntu 24.04, Playwright 1.63.0. Ver [docs/reference/visual-harness.md](docs/reference/visual-harness.md#estratégia-de-baseline) e [ADR 004](docs/decisions/004-checkpoint-fase-0.md).
+Run the visual suite on Linux with Chromium, Ubuntu 24.04, and Playwright 1.63.0. See the [baseline strategy](docs/reference/visual-harness.md#baseline-strategy) and [ADR 004](docs/decisions/004-checkpoint-fase-0.md).
 
-1. **e2e** (`.github/workflows/ci.yml`) — em todo PR. Compara as 144 `*-linux.png`. **Não** escreve snapshots.
-2. **baseline-regen** (`.github/workflows/baseline-regen.yml`) — **só mantenedor**, `workflow_dispatch`. Dois jobs: **regen** (`contents: read`) roda o código da branch e sobe só `*-linux.png` como artefato; **commit** (`contents: write`) faz checkout limpo, revalida o input (`check-ref-format`, nunca `main`), baixa o artefato em `$RUNNER_TEMP/regen` (nunca no worktree), copia só arquivos regulares cujo nome bate com `^[a-z0-9-]+-linux\.png$` e com a assinatura PNG para `e2e/harness-visual.spec.ts-snapshots/`, `core.hooksPath=/dev/null`, `commit --no-verify`. Nenhum código da branch roda no job commit. O `git push` é o último passo (`--no-verify`, token por env). **Nunca na `main`**.
+1. **e2e** (`.github/workflows/ci.yml`) compares all 144 `*-linux.png` snapshots on every PR. Snapshot writes belong to the regeneration workflow.
+2. **baseline-regen** (`.github/workflows/baseline-regen.yml`) is a maintainer-only `workflow_dispatch`. The **regen** job (`contents: read`) runs the branch and uploads the Linux snapshots. The **commit** job (`contents: write`) uses a clean checkout, validates the branch with `check-ref-format` and excludes `main`, and downloads the artifact under `$RUNNER_TEMP/regen`. It copies only regular files with the expected PNG name and signature into `e2e/harness-visual.spec.ts-snapshots/`. Branch code stays out of the commit job. Git hooks are disabled for the commit and push, and the push comes last with its token supplied through the environment.
 
-O GitHub só despacha `workflow_dispatch` de um workflow que **já existe na branch padrão** (`main`). `gh workflow run --ref` numa feature branch devolve HTTP 404 até o merge. Depois do merge: Actions → Baseline regen, ou `gh workflow run 'Baseline regen' -f branch=<não-main>` numa branch descartável — sem `on:` extra.
+GitHub dispatches the workflow after its YAML lands on the default branch. Running `gh workflow run --ref` before then returns HTTP 404. After merge, use **Actions → Baseline regen** or `gh workflow run 'Baseline regen' -f branch=<review-branch>` on a disposable branch.
 
-Um push com o `GITHUB_TOKEN` **não** dispara novos workflows (proteção do GitHub contra recursão). Depois do commit das PNGs, rode **CI** via `workflow_dispatch` na mesma branch (Actions → CI → Run workflow) ou um commit vazio com um PAT pessoal. Não use o `GITHUB_TOKEN` para forçar o e2e.
+A push using `GITHUB_TOKEN` leaves CI idle. After the PNG commit, dispatch **CI** manually on the same branch, or push an empty commit with a personal access token.
 
-O PR que leva essas PNGs deve ter o label `baseline-update`. O **mantenedor cria** o label no GitHub (Settings → Labels: nome `baseline-update`, descrição `PR que só atualiza a baseline visual Linux`). Este repositório **não** cria o label por API.
+The maintainer creates the `baseline-update` label in GitHub settings and applies it to snapshot PRs. Use “Updates the Linux visual baseline” as the description.
 
-Local (Ubuntu 24.04, ou `mcr.microsoft.com/playwright:v1.63.0-noble`): `bun run test:e2e:visual:update`. Revisar cada PNG antes de commitar.
+For local regeneration on Ubuntu 24.04 or in `mcr.microsoft.com/playwright:v1.63.0-noble`, run `bun run test:e2e:visual:update` and review every changed PNG before committing.
 
 Desktop (optional): Rust toolchain + WebKitGTK on Linux — see [src-tauri/README.md](src-tauri/README.md).
 
@@ -66,7 +66,7 @@ Release / signing for maintainers: [docs/reference/release-checklist.md](docs/re
 - **Language:** TypeScript · **App:** SvelteKit (Svelte 5 runes) · **Package manager:** Bun
 - **AI:** depend on `LlmProvider`; wire adapters at the edge
 - **UX:** confirm before interrupt; wizard drafts — [docs/reference/ux-conventions.md](docs/reference/ux-conventions.md)
-- **Docs:** if behavior changes, update the matching `docs/` file in the same PR
+- **Docs:** write project documentation in English and update the matching reference in the same PR as a behavior change. Keep product translations, quoted examples, and original source materials in their intended language.
 - **No personal data** in fixtures, commits, or screenshots — use sample names (`John Doe`, `Alex Rivera`, `example.com`)
 
 ## Pull requests
@@ -84,7 +84,7 @@ Use GitHub Issues with:
 - Steps to reproduce
 - OS / browser or desktop, and whether AI assist was enabled
 
-Vulnerabilidades: enquanto o repositório for privado, contato privado com o mantenedor pelo perfil do GitHub ([@JordyNicholas](https://github.com/JordyNicholas)), sem e-mail, sem telefone e sem issue pública com detalhes. Quando o repositório for publicado e o Private vulnerability reporting estiver ativo, o canal passa a ser GitHub Security Advisories. Ver [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately through the channel described in [SECURITY.md](SECURITY.md).
 
 ## Code of conduct
 

@@ -193,14 +193,14 @@ function contrastRatio(a, b) {
 }
 
 function pairResult(fg, bg, lightOk, darkOk, kind) {
-	if (kind === 'decorative') return 'só decorativo';
+	if (kind === 'decorative') return 'decorative only';
 	const exception = OUTLINE_FOCUS_EXCEPTIONS.find((item) => item.fg === fg && item.bg === bg);
-	// Rótulo só quando o claro passa e o escuro não (S7).
+	// Label applies when light passes and dark fails (S7).
 	if (exception && lightOk && !darkOk) {
-		return 'exceção (escuro)';
+		return 'exception (dark)';
 	}
-	if (lightOk && darkOk) return 'passa';
-	return 'FALHA';
+	if (lightOk && darkOk) return 'pass';
+	return 'FAIL';
 }
 
 function reportRows(light, dark, pairs, floor, kind) {
@@ -219,35 +219,35 @@ export function generateContrastReport(contrastLevel = DEFAULT_CONTRAST) {
 	const dark = schemeTokens(true, contrastLevel);
 	const textFloor = textContrastFloor(contrastLevel);
 	const outlineFloor = outlineContrastFloor(contrastLevel);
-	const textHeading = textFloor >= 7 ? '7:1' : '4,5:1';
+	const textHeading = textFloor >= 7 ? '7:1' : '4.5:1';
 	const highNote =
 		contrastLevel >= 1
-			? '\nPisos de alto contraste (nível ≥ 1): texto ≥ 7:1 (WCAG AAA). Outline permanece ≥ 3:1.\n'
+			? '\nHigh contrast (level ≥ 1) requires text ≥ 7:1 (WCAG AAA). The outline floor is ≥ 3:1.\n'
 			: '';
-	return `# Contraste M3 (gerado, não editar)
+	return `# Material 3 contrast (generated)
 
-Fonte: \`scripts/gen-m3-tokens.mjs\` (\`bun run gen:m3-tokens\`).
-Semente: \`${SEED}\`. Biblioteca: ${MCU_PACKAGE}. SchemeTonalSpot, contraste ${contrastLevel}.
-Fórmula: WCAG 2.x, luminância relativa sRGB (limiar 0,04045).
+Source: \`scripts/gen-m3-tokens.mjs\` (\`bun run gen:m3-tokens\`).
+Seed: \`${SEED}\`. Library: ${MCU_PACKAGE}. SchemeTonalSpot, contrast ${contrastLevel}.
+Formula: WCAG 2.x, relative sRGB luminance (threshold 0.04045).
 ${highNote}
-\`outline-variant\` é somente decorativo (WCAG 1.4.11). No escuro, não usar
-\`outline\` como borda funcional sobre \`surface-variant\`.
+\`outline-variant\` is decorative only (WCAG 1.4.11). In the dark theme, avoid
+\`outline\` as a functional border on \`surface-variant\`.
 
-## Texto (≥ ${textHeading})
+## Text (≥ ${textHeading})
 
-| Par | Claro | Escuro | Piso | Resultado |
+| Pair | Light | Dark | Floor | Result |
 | --- | ---: | ---: | --- | --- |
 ${reportRows(light, dark, TEXT_PAIRS, textFloor, 'text')}
 
-## Outline / foco (≥ 3:1)
+## Outline and focus (≥ 3:1)
 
-| Par | Claro | Escuro | Piso | Resultado |
+| Pair | Light | Dark | Floor | Result |
 | --- | ---: | ---: | --- | --- |
 ${reportRows(light, dark, OUTLINE_FOCUS_PAIRS, outlineFloor, 'outline')}
 
-## Decorativo (isento de 3:1)
+## Decorative (exempt from 3:1)
 
-| Par | Claro | Escuro | Piso | Resultado |
+| Pair | Light | Dark | Floor | Result |
 | --- | ---: | ---: | --- | --- |
 ${reportRows(light, dark, DECORATIVE_PAIRS, outlineFloor, 'decorative')}
 `;

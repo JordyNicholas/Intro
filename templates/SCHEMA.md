@@ -23,23 +23,23 @@ YAML frontmatter + Markdown body. Every file uses the **same** keys and the **sa
 
 ### Frontmatter (required keys)
 
-| Key           | Type              | Notes                                                                          |
-| ------------- | ----------------- | ------------------------------------------------------------------------------ |
-| `id`          | string            | Must match the folder name                                                     |
-| `kind`        | `cv` \| `letter`  | Must match the `{cv\|letter}` path segment                                     |
-| `name`        | string            | Display name                                                                   |
-| `version`     | `v1`              | Must match the version folder                                                  |
-| `lang`        | `en` \| `pt`      | Default linguajar of this contract (application `lang` still wins at generate) |
-| `status`      | `ready` \| `stub` | `stub` = grounded only in Intro `guidance[]` + documented URL; no local PDF    |
-| `source`      | object            | `name`, `org`, `url`, `notes`; optional `referenceFile`                        |
-| `companionId` | string?           | Sibling CV or letter id when one exists                                        |
-| `themeHints`  | object?           | Chrome **hints** only — see below                                              |
+| Key           | Type              | Notes                                                                         |
+| ------------- | ----------------- | ----------------------------------------------------------------------------- |
+| `id`          | string            | Must match the folder name                                                    |
+| `kind`        | `cv` \| `letter`  | Must match the `{cv\|letter}` path segment                                    |
+| `name`        | string            | Display name                                                                  |
+| `version`     | `v1`              | Must match the version folder                                                 |
+| `lang`        | `en` \| `pt`      | Default language of this contract (application `lang` still wins at generate) |
+| `status`      | `ready` \| `stub` | `stub` = grounded only in Intro `guidance[]` + documented URL; no local PDF   |
+| `source`      | object            | `name`, `org`, `url`, `notes`; optional `referenceFile`                       |
+| `companionId` | string?           | Sibling CV or letter id when one exists                                       |
+| `themeHints`  | object?           | Chrome **hints** only — see below                                             |
 
 `themeHints` (all optional): `paper` (`a4` \| `letter`), `density` (`air` \| `balanced` \| `compact`), `headingStyle` (`ruled` \| `plain` \| `accent`), `layout` (`us-classic` \| `uk-education` \| `europass` \| `br-strategic`), `letterLength` (`standard` \| `concise` \| `brief`). These hint the interactive/export layer; they are **not** CSS and must not appear in the Markdown body as style rules.
 
 ### Body headings (required, this order)
 
-1. `## Voice / language` — linguajar: formality, person, what to avoid, language lock.
+1. `## Voice / language` — formality, person, what to avoid, language lock.
 2. `## CV layout & formatting` — editorial structure (section order, bullets, density of prose). **Not CSS.** Letter contracts still include this heading as companion notes so every file has the same shape.
 3. `## Cover-letter layout & formatting` — paragraph recipe, length, salutation/close spirit. CV contracts still include this heading as companion notes.
 4. `## Exemplars` — 1–2 short **anonymous** good/bad snippets (placeholders like `[role]`, `[metric from allowlist]`). Never real names, employers, or personal career facts.
@@ -67,7 +67,7 @@ Generate must not invent institutional rules when `status: stub` or when no file
 | Id                    | Kind   | Status    | Grounding                                                                                      |
 | --------------------- | ------ | --------- | ---------------------------------------------------------------------------------------------- |
 | `br-estrategico`      | CV     | **ready** | `docs/models/BR-Curriculo-Estrategico.md` + TS `guidance[]`                                    |
-| `br-formal`           | letter | **ready** | BR 4-part carta + Currículo Estratégico tone                                                   |
+| `br-formal`           | letter | **ready** | Brazilian four-part letter with the strategic CV’s tone                                        |
 | `harvard-college`     | CV     | **ready** | Local MCS PDF (structure only) + TS `guidance[]`                                               |
 | `harvard-mcs`         | letter | **ready** | MCS public letter tips + TS `guidance[]` (no sample letter PDF)                                |
 | `stanford-career`     | CV     | **ready** | Local CDC PDF pp. 27–28 + TS `guidance[]`                                                      |

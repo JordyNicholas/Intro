@@ -202,11 +202,11 @@ describe('gerador M3', () => {
 
 	it('o relatório de contraste commitado bate com a saída do script', () => {
 		const committed = readFileSync(contrastReportPath, 'utf8');
-		expect(committed).toContain('gerado, não editar');
+		expect(committed).toContain('Material 3 contrast (generated)');
 		const generated = generateContrastReport();
 		expect(
 			committed === generated,
-			'Relatório de contraste desatualizado. Rode `bun run gen:m3-tokens` e commite docs/reference/m3-contrast.generated.md.'
+			'The contrast report is stale. Run `bun run gen:m3-tokens` and commit docs/reference/m3-contrast.generated.md.'
 		).toBe(true);
 		for (const [fg, bg] of [...TEXT_PAIRS, ...OUTLINE_FOCUS_PAIRS]) {
 			expect(committed).toContain(`\`${fg}\` / \`${bg}\``);
@@ -408,8 +408,8 @@ describe('contraste M3', () => {
 
 		const report = runGenerator(['--report-stdout', '--contrast', '1']);
 		expect(report.status, report.stderr).toBe(0);
-		expect(report.stdout).toContain('Texto (≥ 7:1)');
-		expect(report.stdout).toContain('Pisos de alto contraste');
-		expect(report.stdout).not.toContain('exceção (escuro)');
+		expect(report.stdout).toContain('Text (≥ 7:1)');
+		expect(report.stdout).toContain('High contrast (level ≥ 1)');
+		expect(report.stdout).not.toContain('exception (dark)');
 	});
 });
