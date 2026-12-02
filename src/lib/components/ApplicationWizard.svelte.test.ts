@@ -77,6 +77,15 @@ async function mount(overrides: Partial<WizardProps> = {}, lang: 'en' | 'pt' = '
 }
 
 async function expectAxeClean(container: HTMLElement, routeId: string) {
+	// Check steady-state contrast once the entering pane has finished fading.
+	await expect
+		.poll(() =>
+			container
+				.querySelector('.wizard-pane')
+				?.getAnimations()
+				.some((animation) => animation.pending || animation.playState === 'running')
+		)
+		.not.toBe(true);
 	const results = await axe.run(container);
 	const { failing } = partitionAxeViolations(results.violations, [], { routeId });
 	expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
