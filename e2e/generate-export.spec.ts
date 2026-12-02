@@ -27,6 +27,7 @@ const cases = [
 		nextLetter: 'Carta Formal (BR)',
 		posting: 'Acme Cloud is hiring a Platform Engineer to build data platforms with TypeScript.',
 		companyFact: 'Acme Cloud builds data platforms for regional retailers.',
+		cvRewrite: 'Shipped the API for billing',
 		assistedLetter: [
 			'I am applying to Acme Cloud for the Platform Engineer role.',
 			'At Example Works, I shipped the billing API.',
@@ -51,6 +52,7 @@ const cases = [
 		posting:
 			'A Acme Cloud busca Engenheira de Plataforma para desenvolver sistemas com TypeScript.',
 		companyFact: 'A Acme Cloud desenvolve plataformas de dados para varejistas regionais.',
+		cvRewrite: 'Desenvolveu a API para faturamento',
 		assistedLetter: [
 			'Candidato-me à vaga de Engenheira de Plataforma na Acme Cloud.',
 			'Na Example Works, desenvolvi a API de faturamento.',
@@ -65,10 +67,9 @@ const cases = [
 
 type Fixture = (typeof cases)[number];
 
-async function startProviderReplay(fixture: Fixture) {
+async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}.`) {
 	const role =
 		fixture.lang === 'en' ? `${fixture.title} · Example Works` : `Example Works\n${fixture.title}`;
-	const bullet = `${fixture.bullet}.`;
 	const replies = [
 		{
 			instruction: 'STEP: Build a company briefing',
@@ -403,6 +404,34 @@ for (const fixture of cases) {
 				fixture,
 				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1]],
 				[postingOnlySkill, unsupportedMetric]
+			);
+		} finally {
+			replay.close();
+		}
+	});
+
+	test(`Provider replay retains the original ${fixture.name} CV proof if claim checks remove its rewrite`, async ({
+		page
+	}) => {
+		const replay = await startProviderReplay(fixture, fixture.cvRewrite);
+		try {
+			await openDesk(page, fixture, replay.endpoint);
+			const [response] = await Promise.all([
+				page.waitForResponse('**/api/generate/cv'),
+				page.getByRole('button', { name: 'Generate CV', exact: true }).click()
+			]);
+			expect(response.ok()).toBe(true);
+			const { status } = await response.json();
+			expect(status.warnings).toContainEqual(
+				expect.objectContaining({ kind: 'unsupported_claim', sectionId: 'experience' })
+			);
+			expect(replay.calls).toEqual(['brief_company', 'tailor_cv']);
+			const { cv } = draftPanels(page);
+			await inspectDraft(
+				cv,
+				fixture,
+				['Example Works', '2020 – 2024', fixture.bullet, 'TypeScript'],
+				[fixture.cvRewrite, postingOnlySkill]
 			);
 		} finally {
 			replay.close();

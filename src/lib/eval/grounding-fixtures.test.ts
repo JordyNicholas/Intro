@@ -85,46 +85,43 @@ describe('F1 grounding fixtures', () => {
 			rewrite: 'Desenvolveu a API para faturamento'
 		}
 	] as const) {
-		it.fails(
-			`retains the candidate's accomplishment when rejecting a faithful CV rewrite (${fixture.lang})`,
-			async () => {
-				const role =
-					fixture.lang === 'en' ? `${fixture.title} · Acme Cloud` : `Acme Cloud\n${fixture.title}`;
-				const profile = baseProfile({
-					experience: [
+		it(`retains the candidate's accomplishment when rejecting a faithful CV rewrite (${fixture.lang})`, async () => {
+			const role =
+				fixture.lang === 'en' ? `${fixture.title} · Acme Cloud` : `Acme Cloud\n${fixture.title}`;
+			const profile = baseProfile({
+				experience: [
+					{
+						id: 'e1',
+						company: 'Acme Cloud',
+						title: fixture.title,
+						start: '2020',
+						end: '2024',
+						bullets: [fixture.original]
+					}
+				]
+			});
+			const result = await tailorCv(
+				{
+					profile,
+					template: getTemplate(fixture.templateId),
+					lang: fixture.lang,
+					companyBriefing: { ...briefing, lang: fixture.lang }
+				},
+				providerReturning({
+					headerLines: [profile.identity.fullName],
+					sections: [
 						{
-							id: 'e1',
-							company: 'Acme Cloud',
-							title: fixture.title,
-							start: '2020',
-							end: '2024',
-							bullets: [fixture.original]
+							id: 'experience',
+							content: `${role}\n2020 – 2024\n- ${fixture.rewrite}`,
+							claims: [{ text: fixture.rewrite, supported: true, sourceRef: 'experience[0]' }]
 						}
 					]
-				});
-				const result = await tailorCv(
-					{
-						profile,
-						template: getTemplate(fixture.templateId),
-						lang: fixture.lang,
-						companyBriefing: { ...briefing, lang: fixture.lang }
-					},
-					providerReturning({
-						headerLines: [profile.identity.fullName],
-						sections: [
-							{
-								id: 'experience',
-								content: `${role}\n2020 – 2024\n- ${fixture.rewrite}`,
-								claims: [{ text: fixture.rewrite, supported: true, sourceRef: 'experience[0]' }]
-							}
-						]
-					})
-				);
-				expect(
-					result.html.includes(fixture.original) || result.html.includes(fixture.rewrite)
-				).toBe(true);
-			}
-		);
+				})
+			);
+			expect(result.html.includes(fixture.original) || result.html.includes(fixture.rewrite)).toBe(
+				true
+			);
+		});
 	}
 
 	it('a) C-level does not ship as C without history; C firmware is a sibling, not C-level', async () => {

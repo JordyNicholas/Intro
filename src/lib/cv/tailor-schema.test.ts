@@ -1028,6 +1028,23 @@ describe('neutralizeDeliveredSections', () => {
 		expect(warnings.some((warning) => warning.kind === 'unsupported_claim')).toBe(true);
 	});
 
+	it('keeps a surviving assisted bullet without reverting to the profile draft', () => {
+		const { sections, revertedIds } = neutralizeDeliveredSections({
+			sections: [
+				{
+					id: 'experience',
+					title: 'Experience',
+					content: '- Implemented partner integrations.\n- Reduced costs by 73%.',
+					claims: []
+				}
+			],
+			profile,
+			draftById: new Map([['experience', '- Implemented partner integrations']])
+		});
+		expect(sections[0]?.content).toBe('- Implemented partner integrations.');
+		expect(revertedIds.size).toBe(0);
+	});
+
 	it('keeps a long fully grounded line intact', () => {
 		const clause = 'At Acme Cloud I implemented partner integrations';
 		const line = `${clause}. ${clause}.`;
