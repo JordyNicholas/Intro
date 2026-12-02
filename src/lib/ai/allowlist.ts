@@ -264,10 +264,10 @@ const ORG_STOP = new Set([
 
 function takeCapitalizedRun(text: string, start: number): string {
 	const slice = text.slice(start);
-	const words = slice.match(/^([A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕ][\w&.’'-]*)*)/);
-	if (!words?.[1]) return '';
+	const words = slice.match(/^\p{Lu}[\p{L}\p{M}\d_&.’'-]*(?:\s+\p{Lu}[\p{L}\p{M}\d_&.’'-]*)*/u);
+	if (!words) return '';
 	const kept: string[] = [];
-	for (const w of words[1].split(/\s+/)) {
+	for (const w of words[0].split(/\s+/)) {
 		if (ORG_STOP.has(foldLower(w))) break;
 		kept.push(w);
 	}
@@ -610,6 +610,28 @@ function letterViolatesSameEntry(
 	return false;
 }
 
+/** A percentage taken from a profile role cannot be assigned to a different named employer. */
+function letterMisattributesPercentage(text: string, history: HistoryEntry[]): boolean {
+	const roles = history.filter(({ sourceRef }) => /^(?:experience|leadership)\[/.test(sourceRef));
+	const profilePercentages = new Set(
+		roles.flatMap(({ text }) => metricKeys(text).filter((metric) => metric.endsWith('%')))
+	);
+	if (!profilePercentages.size) return false;
+	for (const sentence of text.split(/\n+|(?<=[.!?])\s+/)) {
+		const percentages = metricKeys(sentence).filter((metric) => profilePercentages.has(metric));
+		if (!percentages.length) continue;
+		const employers = [...new Set(extractOrgMentions(sentence).map(foldLower))];
+		if (employers.length !== 1) continue;
+		const refs = sourceRefsFor(employers[0]!, roles, orgMatches, 'company');
+		if (!refs.size) continue;
+		const localMetrics = new Set(
+			roles.filter(({ sourceRef }) => refs.has(sourceRef)).flatMap(({ text }) => metricKeys(text))
+		);
+		if (percentages.some((metric) => !localMetrics.has(metric))) return true;
+	}
+	return false;
+}
+
 /**
  * Claim grounding + optional JobSpec vocabulary overlap.
  * JD wording may appear when employers/dates/metrics stay on the claim allowlist.
@@ -631,6 +653,7 @@ export function textLooksGrounded(
 	if (!claims.length && !vocab.length) return true;
 	if (hasInventedClaims(text, claims)) return false;
 	if (letterViolatesSameEntry(text, history, vacancyTerms)) return false;
+	if (history && letterMisattributesPercentage(text, history)) return false;
 
 	const letterRule = vacancyTerms.length > 0 || factClaims !== claims;
 	const factHits = countPhraseHits(text, letterRule ? factClaims : claims);
