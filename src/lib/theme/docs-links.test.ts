@@ -188,9 +188,9 @@ describe('links relativos dos docs', () => {
 		expect([...slugs]).toEqual(['foo', 'foo-1', 'foo-2']);
 	});
 
-	it('ADR 003 tem #resultado-do-spike-u-f0-2', () => {
+	it('ADR 003 has the U-F0-2 spike outcome anchor', () => {
 		const adr = readFileSync(join(root, 'docs/decisions/003-material-3-padrao.md'), 'utf8');
-		expect(headingAnchors(adr).has('resultado-do-spike-u-f0-2')).toBe(true);
+		expect(headingAnchors(adr).has('u-f0-2-spike-outcome')).toBe(true);
 		expect(docLinkIssues(adr, 'docs/decisions/003-material-3-padrao.md')).toEqual([]);
 	});
 
