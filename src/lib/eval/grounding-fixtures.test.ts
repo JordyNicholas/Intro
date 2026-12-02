@@ -69,6 +69,64 @@ const groundedCv = {
 };
 
 describe('F1 grounding fixtures', () => {
+	for (const fixture of [
+		{
+			lang: 'en',
+			templateId: 'harvard-college',
+			title: 'Platform Engineer',
+			original: 'Shipped the billing API',
+			rewrite: 'Shipped the API for billing'
+		},
+		{
+			lang: 'pt',
+			templateId: 'br-estrategico',
+			title: 'Engenheira de Plataforma',
+			original: 'Desenvolveu a API de faturamento',
+			rewrite: 'Desenvolveu a API para faturamento'
+		}
+	] as const) {
+		it.fails(
+			`retains the candidate's accomplishment when rejecting a faithful CV rewrite (${fixture.lang})`,
+			async () => {
+				const role =
+					fixture.lang === 'en' ? `${fixture.title} · Acme Cloud` : `Acme Cloud\n${fixture.title}`;
+				const profile = baseProfile({
+					experience: [
+						{
+							id: 'e1',
+							company: 'Acme Cloud',
+							title: fixture.title,
+							start: '2020',
+							end: '2024',
+							bullets: [fixture.original]
+						}
+					]
+				});
+				const result = await tailorCv(
+					{
+						profile,
+						template: getTemplate(fixture.templateId),
+						lang: fixture.lang,
+						companyBriefing: { ...briefing, lang: fixture.lang }
+					},
+					providerReturning({
+						headerLines: [profile.identity.fullName],
+						sections: [
+							{
+								id: 'experience',
+								content: `${role}\n2020 – 2024\n- ${fixture.rewrite}`,
+								claims: [{ text: fixture.rewrite, supported: true, sourceRef: 'experience[0]' }]
+							}
+						]
+					})
+				);
+				expect(
+					result.html.includes(fixture.original) || result.html.includes(fixture.rewrite)
+				).toBe(true);
+			}
+		);
+	}
+
 	it('a) C-level does not ship as C without history; C firmware is a sibling, not C-level', async () => {
 		const job: JobTarget = {
 			source: 'paste',
