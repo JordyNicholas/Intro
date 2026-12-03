@@ -32,9 +32,7 @@ describe('fetchPageText deadline', () => {
 						return waitForAbort(options?.signal);
 					}
 					if (stage === 'body') {
-						return Object.assign(new Response(), {
-							text: () => waitForAbort(options?.signal)
-						});
+						return new Response(new ReadableStream<Uint8Array>());
 					}
 					return new Response('<script src="/vacancy.js"></script>');
 				})
@@ -62,6 +60,46 @@ describe('job page fetch', () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<p>Build APIs in Go.</p>')));
 		const reply = await fetchPageText('https://example.com/jobs/api-engineer', undefined, 'job');
 		expect(reply).toMatchObject({ ok: true, text: 'Build APIs in Go.' });
+	});
+
+	it('offers paste recovery when the main page exceeds the import limit', async () => {
+		const html = '<p>Example career information.</p>'.repeat(65_537);
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)));
+		const reply = await fetchPageText('https://example.com/jobs/platform', undefined, 'job');
+		expect(reply).toMatchObject({ ok: false, code: 'response_too_large' });
+	});
+
+	it('tries the next optional script if an earlier one exceeds the limit', async () => {
+		const fetchFixture = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				new Response('<script src="/general.js"></script><script src="/posting.js"></script>')
+			)
+			.mockResolvedValueOnce(new Response('/* General careers information. */'.repeat(12_600)))
+			.mockResolvedValueOnce(
+				new Response('const posting = "Maintain billing APIs for regional retailers.";')
+			);
+		vi.stubGlobal('fetch', fetchFixture);
+		const reply = await fetchPageText('https://example.com/jobs/platform', undefined, 'job');
+		expect(reply).toMatchObject({
+			ok: true,
+			text: 'Maintain billing APIs for regional retailers.'
+		});
+		expect(fetchFixture).toHaveBeenCalledTimes(3);
+	});
+
+	it('offers paste recovery when an optional script exceeds the limit and there is no description', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn<typeof fetch>()
+				.mockResolvedValueOnce(
+					new Response('<title>Careers</title><script src="/general.js"></script>')
+				)
+				.mockResolvedValueOnce(new Response('/* General careers information. */'.repeat(12_600)))
+		);
+		const reply = await fetchPageText('https://example.com/jobs/platform', undefined, 'job');
+		expect(reply).toMatchObject({ ok: false, code: 'response_too_large' });
 	});
 
 	it('recovers a single structured vacancy without page chrome or company prose', async () => {
