@@ -27,6 +27,8 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions, and paste recovery. A company bio in embedded organization metadata does not count as a job description. Structured posting fixtures cover a single vacancy in a graph, title-only data, malformed data, and ambiguity between multiple vacancies. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
 
+Assisted-intake route tests reject malformed or oversized provider responses. Deterministic extraction preserves the recovered text, its source, and the original fetch reason.
+
 ## Manual document artifact baseline
 
 `e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. It checks the same geometry and edited text after changing the selected models and reopening the application. The fixture has no live provider or personal data.

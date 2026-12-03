@@ -1,8 +1,10 @@
+import { safeParse } from 'valibot';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { cryptoRandomId } from '$lib/domain/profile';
 import { buildPrompt } from '$lib/ai/prompts';
 import { factsFromJob } from './extract';
+import { JobExtractReplySchema } from './extract-job-contract';
 
 function grounded(text: string | undefined, corpus: string): string | undefined {
 	const t = text?.trim();
@@ -30,30 +32,29 @@ export async function extractJobWithLlm(
 	}
 ): Promise<{ job: JobTarget; facts: CompanyFact[]; via: 'llm' | 'deterministic' }> {
 	const corpus = heuristic.rawText;
+	const fallback = () => ({
+		job: heuristic,
+		facts: factsFromJob(heuristic),
+		via: 'deterministic' as const
+	});
 	try {
 		const built = buildPrompt('extract_job', {
 			source: options.source,
 			url: options.url ?? heuristic.url,
 			rawText: corpus
 		});
-		const raw = await options.provider.completeJson<{
-			companyName?: string;
-			jobTitle?: string;
-			location?: string;
-			keywords?: string[];
-			proposedFacts?: { claim?: string; sourceType?: string }[];
-		}>({
+		const response = await options.provider.completeJson<unknown>({
 			messages: built.messages,
 			schema: built.schema,
 			timeoutMs: 45_000
 		});
+		const parsed = safeParse(JobExtractReplySchema, response, { abortEarly: true });
+		if (!parsed.success) return fallback();
+		const raw = parsed.output;
 
-		const keywords = Array.isArray(raw.keywords)
-			? raw.keywords
-					.filter((k): k is string => typeof k === 'string')
-					.map((k) => grounded(k, corpus))
-					.filter((k): k is string => Boolean(k))
-			: [];
+		const keywords = raw.keywords
+			.map((keyword) => grounded(keyword, corpus))
+			.filter((keyword): keyword is string => Boolean(keyword));
 
 		const job: JobTarget = {
 			...heuristic,
@@ -63,26 +64,24 @@ export async function extractJobWithLlm(
 			keywords: keywords.length ? keywords : heuristic.keywords
 		};
 
-		const llmFacts: CompanyFact[] = Array.isArray(raw.proposedFacts)
-			? (raw.proposedFacts
-					.map((f) => {
-						const claim = grounded(f?.claim, corpus);
-						if (!claim) return null;
-						return {
-							id: cryptoRandomId(),
-							claim,
-							sourceType: 'job_post' as const,
-							sourceUrl: job.url,
-							status: 'proposed' as const,
-							via: 'llm' as const
-						};
-					})
-					.filter(Boolean) as CompanyFact[])
-			: [];
+		const llmFacts: CompanyFact[] = raw.proposedFacts.flatMap(({ claim: proposed }) => {
+			const claim = grounded(proposed, corpus);
+			if (!claim) return [];
+			return [
+				{
+					id: cryptoRandomId(),
+					claim,
+					sourceType: 'job_post',
+					sourceUrl: job.url,
+					status: 'proposed',
+					via: 'llm'
+				}
+			];
+		});
 
 		const facts = llmFacts.length ? llmFacts : factsFromJob(job);
 		return { job, facts, via: 'llm' };
 	} catch {
-		return { job: heuristic, facts: factsFromJob(heuristic), via: 'deterministic' };
+		return fallback();
 	}
 }
