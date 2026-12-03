@@ -2,6 +2,8 @@
 
 import { repairSplitSummary } from '$lib/text/summary';
 
+const LIST_ITEM_MARKER = '@@LIST_ITEM@@';
+
 export type PdfLine = {
 	text: string;
 	heading?: boolean;
@@ -9,6 +11,8 @@ export type PdfLine = {
 	title?: boolean;
 	bold?: boolean;
 	italic?: boolean;
+	/** The bullet came from an HTML list item. */
+	listItem?: true;
 	/** Date (or other meta) drawn on the same line, at the right margin. */
 	right?: string;
 	/** Keep this line with the next so a role does not split across pages. */
@@ -33,7 +37,7 @@ function stripTagsKeepMarkers(html: string): string {
 		.replace(/<\/h[3-6]>/gi, '\n')
 		.replace(/<\/p>/gi, '\n\n')
 		.replace(/<\/li>/gi, '\n')
-		.replace(/<li[^>]*>/gi, '• ')
+		.replace(/<li\b[^>]*>(?:\s*<p\b[^>]*>)?\s*/gi, `\n${LIST_ITEM_MARKER}`)
 		.replace(/<h1[^>]*>/gi, '# ')
 		.replace(/<h2[^>]*>/gi, '## ')
 		.replace(/<(strong|b)(\s[^>]*)?>/gi, '**')
@@ -80,9 +84,11 @@ export function htmlToLetterLines(html: string): PdfLine[] {
 }
 
 function lineFromRaw(raw: string): PdfLine {
-	const tab = raw.indexOf('\t');
-	const leftRaw = tab >= 0 ? raw.slice(0, tab).trim() : raw;
-	const right = tab >= 0 ? raw.slice(tab + 1).trim() : '';
+	const listItem = raw.startsWith(LIST_ITEM_MARKER);
+	const line = listItem ? `• ${raw.slice(LIST_ITEM_MARKER.length)}` : raw;
+	const tab = line.indexOf('\t');
+	const leftRaw = tab >= 0 ? line.slice(0, tab).trim() : line;
+	const right = tab >= 0 ? line.slice(tab + 1).trim() : '';
 	if (leftRaw.startsWith('# ')) {
 		return { text: leftRaw.slice(2).trim(), title: true, heading: true, bold: true };
 	}
@@ -94,7 +100,8 @@ function lineFromRaw(raw: string): PdfLine {
 		text: repairSplitSummary(emp.text.replace(/\*\*([^*]+)\*\*/g, '$1')),
 		bold: emp.bold || (right ? true : undefined),
 		italic: emp.italic || undefined,
-		right: right || undefined
+		right: right || undefined,
+		listItem: listItem ? true : undefined
 	};
 }
 

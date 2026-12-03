@@ -178,9 +178,13 @@ async function inspectDraft(
 	return xml;
 }
 
-function expectUsCvDateAlignment(xml: string) {
+function docxParagraphWith(xml: string, text: string) {
 	const paragraphs = xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
-	const role = paragraphs.find((paragraph) => paragraph.includes('Example Works'));
+	return paragraphs.find((paragraph) => paragraph.includes(text));
+}
+
+function expectUsCvDateAlignment(xml: string) {
+	const role = docxParagraphWith(xml, 'Example Works');
 	// US Letter (12240 twips) with 1080-twip margins on both sides.
 	expect(role).toMatch(/<w:tab\b(?=[^>]*w:val="right")(?=[^>]*w:pos="10080")[^>]*\/>/);
 	expect(role).toMatch(/<w:tab\/>[\s\S]*?2020 – 2024/);
@@ -295,6 +299,7 @@ for (const fixture of cases) {
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
 		const initialCv = await inspectDraft(cv, fixture, cvText);
+		expect(docxParagraphWith(initialCv, fixture.bullet)).toContain('<w:numPr>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
 		await inspectDraft(letter, fixture, letterText);
 
@@ -331,6 +336,7 @@ for (const fixture of cases) {
 			await expect(cv.locator('.doc-role .doc-dates')).toHaveText('2020 – 2024');
 		}
 		const reopenedCv = await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
+		expect(docxParagraphWith(reopenedCv, fixture.bullet)).toContain('<w:numPr>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
 		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
 	});
