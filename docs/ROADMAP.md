@@ -46,7 +46,7 @@ The [Manual artifact baseline](./testing.md#manual-document-artifact-baseline) c
 | R10 | Before release  | **Redesign the document desk, then onboarding and templates.** Prototype paper, evidence, navigation, and recovery states before expanding shared primitives.                              | The primary document and next action are clear at desktop and narrow sizes. Keyboard, touch, theme, and reduced motion support the full journey.                                                                     |
 | R11 | Release gate    | **Verify release candidates.** Exercise clean installers, supported native WebViews, browser and Manual mode, live provider, and data recovery.                                            | The release record lists exact builds, platforms, packaging limits, and results. The owner controls publication, signing, and release tags.                                                                          |
 
-R3 uses the Harvard US Letter and Brazilian A4 [layout reference pairs](./models/README.md#first-release-layout-references). CV DOCX dates placed beside a heading now align at the template's right text margin.
+R3 uses the Harvard US Letter and Brazilian A4 [layout reference pairs](./models/README.md#first-release-layout-references). CV DOCX dates placed beside a heading now align at the template's right text margin. PDF and print wrap unbroken text at the page margins and carry long paragraphs onto following pages.
 
 The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. R4 still covers readability and the remaining recovery paths.
 

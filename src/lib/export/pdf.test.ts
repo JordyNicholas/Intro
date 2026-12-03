@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { extractTextFromPdf } from '$lib/profile/parse-document';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
+import { marginsFor } from './paper';
 import { buildPdfBytes, layoutPdfLines, printShellHtml } from './pdf';
 
 describe('html lines', () => {
@@ -51,6 +53,36 @@ describe('html lines', () => {
 });
 
 describe('buildPdfBytes', () => {
+	it.each([
+		{ preset: 'letter', templateId: 'harvard-mcs', repeats: 7, minPages: 1 },
+		{ preset: 'cv', templateId: 'br-estrategico', repeats: 220, minPages: 2 }
+	] as const)(
+		'keeps a long URL inside the $templateId page margins',
+		async ({ preset, templateId, repeats, minPages }) => {
+			const url = `https://example.com/portfolio/${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(repeats)}`;
+			const text = `Portfolio ${url}`;
+			const margin = marginsFor(preset, templateId);
+			const options = { preset, templateId, lines: [{ text }] };
+			const paint = await layoutPdfLines(options);
+			const measure = await PDFDocument.create();
+			const font = await measure.embedFont(StandardFonts.TimesRoman);
+			expect(paint.pages.length).toBeGreaterThanOrEqual(minPages);
+			for (const page of paint.pages) {
+				expect(page.texts.length).toBeGreaterThan(0);
+				for (const run of page.texts) {
+					expect(run.x + font.widthOfTextAtSize(run.text, run.size)).toBeLessThanOrEqual(
+						paint.pageWidth - margin.right + 0.01
+					);
+					expect(run.baseline).toBeGreaterThanOrEqual(margin.bottom);
+				}
+			}
+			const bytes = await buildPdfBytes(options);
+			const document = await PDFDocument.load(bytes);
+			expect(document.getPageCount()).toBe(paint.pages.length);
+			expect((await extractTextFromPdf(bytes)).replace(/\s+/g, '')).toBe(text.replace(/\s+/g, ''));
+		}
+	);
+
 	it('produces a non-empty PDF with cv preset', async () => {
 		const bytes = await buildPdfBytes({
 			preset: 'cv',
