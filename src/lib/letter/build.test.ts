@@ -180,8 +180,50 @@ describe('buildLetterDeterministic', () => {
 		});
 		expect(letter.plainText).not.toMatch(/Company:\s*/i);
 		expect(letter.plainText).not.toMatch(/Role:\s*/i);
-		expect(letter.plainText).toMatch(/interested in contributing at Northwind/i);
+		expect(letter.plainText.match(/would welcome/gi)).toHaveLength(1);
 	});
+
+	it.each([
+		{ lang: 'en', templateId: 'harvard-mcs', invitation: /would welcome/gi },
+		{ lang: 'pt', templateId: 'br-formal', invitation: /fico à disposição/gi },
+		{ lang: 'en', templateId: 'stanford-email', invitation: /would welcome/gi }
+	] as const)(
+		'uses only available material and one invitation in $templateId',
+		({ lang, templateId, invitation }) => {
+			const onlyEducation = { ...profile, experience: [] };
+			const letter = buildLetterDeterministic({
+				profile: onlyEducation,
+				job,
+				approvedFacts: [],
+				lang,
+				templateId
+			});
+			expect(letter.plainText).not.toMatch(/attached CV|CV em anexo|já faço/iu);
+			expect(letter.plainText).toContain('State University');
+			expect(letter.plainText.match(invitation)).toHaveLength(1);
+		}
+	);
+
+	it.each([
+		{ lang: 'en', templateId: 'harvard-mcs', inventedTitle: /as engineer/i },
+		{ lang: 'pt', templateId: 'br-formal', inventedTitle: /como profissional/i }
+	] as const)(
+		'does not make up a missing title in $templateId',
+		({ lang, templateId, inventedTitle }) => {
+			const letter = buildLetterDeterministic({
+				profile: {
+					...profile,
+					experience: [{ id: 'known-company', company: 'Acme Cloud', bullets: [] }]
+				},
+				job,
+				approvedFacts: [],
+				lang,
+				templateId
+			});
+			expect(letter.plainText).not.toMatch(inventedTitle);
+			expect(letter.plainText).toContain('Acme Cloud');
+		}
+	);
 
 	it('keeps stanford-email model shorter', () => {
 		const classic = buildLetterDeterministic({
