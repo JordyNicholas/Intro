@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
+	import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -123,6 +125,9 @@
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
 	const hasAnyDraft = $derived(Boolean(app?.cvHtml || app?.letterHtml));
+	const draftRequirements = $derived(
+		app && hasAnyDraft ? resolvePromptJobSpec(app.job, app.jobSpec).mustHave : []
+	);
 	const factPartitions = $derived(
 		app ? partitionCompanyFacts(app.companyFacts) : { metadata: [], narrative: [] }
 	);
@@ -1098,6 +1103,15 @@
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
 											{/if}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.cvHtml}
+													documentKind="cv"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if error && errorScope === 'revise-cv'}
 												<p
 													id="action-error-revise-cv"
@@ -1170,6 +1184,15 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
+											{/if}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.letterHtml}
+													documentKind="letter"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
 											{/if}
 											{#if error && errorScope === 'revise-letter'}
 												<p

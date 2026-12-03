@@ -73,6 +73,8 @@ The JSON lines report retained and omitted evidence, unsupported claims, languag
 
 ## Component tests
 
+The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
+
 The shared CV and letter editor test moves the selection while a rewrite is running. The response must leave both passages unchanged. The same component tests compare the original with the proposed text, check that a proposal does not save before acceptance, and cover dismiss, stale selections, formatting, and undo.
 
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.

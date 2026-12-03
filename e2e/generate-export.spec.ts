@@ -221,7 +221,12 @@ function expectContactLinks(
 	}
 }
 
-async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
+async function openDesk(
+	page: Page,
+	fixture: Fixture,
+	endpoint?: string,
+	posting = fixture.posting as string
+) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
 	await page.getByRole('button', { name: 'Enter studio' }).click();
@@ -229,7 +234,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 
 	const appId = 'e2e-generate-app';
 	await page.evaluate(
-		({ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }) => {
+		({ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio }) => {
 			const at = '2026-11-01T00:00:00.000Z';
 			if (endpoint) {
 				localStorage.setItem(
@@ -279,7 +284,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 						label: `${fixture.title} · Acme Cloud`,
 						job: {
 							source: 'paste',
-							rawText: endpoint ? `${fixture.posting}\n- ${postingOnlySkill}` : fixture.posting,
+							rawText: endpoint ? `${posting}\n- ${postingOnlySkill}` : posting,
 							companyName: 'Acme Cloud',
 							jobTitle: fixture.title,
 							keywords: endpoint ? ['TypeScript', postingOnlySkill] : ['TypeScript']
@@ -303,7 +308,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 				])
 			);
 		},
-		{ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }
+		{ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio }
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
@@ -315,6 +320,28 @@ function draftPanels(page: Page) {
 		letter: page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..')
 	};
 }
+
+test('distinguishes the same profile evidence from CV and letter wording', async ({ page }) => {
+	const fixture = cases[0];
+	await openDesk(page, fixture, undefined, `${fixture.posting}\n\nRequirements:\n- TypeScript`);
+	await page.getByRole('button', { name: /^Generate CV$/i }).click();
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(1);
+	await page.getByRole('button', { name: /^Generate letter$/i }).click();
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(2);
+	const { cv, letter } = draftPanels(page);
+	for (const panel of [cv, letter]) {
+		await panel.getByText('Profile and draft evidence').click();
+		await expect(
+			panel.locator('[data-draft-requirement="TypeScript"] [data-profile-evidence]')
+		).toHaveText('Profile: Covered');
+	}
+	await expect(cv.locator('[data-draft-requirement="TypeScript"] [data-draft-mention]')).toHaveText(
+		'Draft: Mentioned'
+	);
+	await expect(
+		letter.locator('[data-draft-requirement="TypeScript"] [data-draft-mention]')
+	).toHaveText('Draft: No mention found');
+});
 
 for (const fixture of cases) {
 	test(`Manual drafts retain ${fixture.name} through edits and reopening`, async ({ page }) => {
