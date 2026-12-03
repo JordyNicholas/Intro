@@ -1,3 +1,4 @@
+import { MAX_REWRITE_LENGTH } from '$lib/domain/rewrite';
 import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
@@ -28,7 +29,7 @@ export type ReviseInPlaceContext = {
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	step: 'revise_in_place',
-	version: '1',
+	version: '2',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
@@ -38,7 +39,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		'Use only the allowlist and other fields in the user JSON. Prefer rephrasing selectedText.',
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
 		'Keep roughly the same length (±30%). Match lang (en or pt).',
-		'Return a single rewritten passage as plain text (no markdown fences, no salutation/sign-off unless already in the selection).',
+		`Return one plain-text passage on one line, at most ${MAX_REWRITE_LENGTH} characters (no Markdown fences, no salutation or sign-off unless already in the selection).`,
 		'Return JSON: { "text": string }.'
 	].join(' '),
 	schema: {

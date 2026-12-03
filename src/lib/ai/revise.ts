@@ -1,3 +1,5 @@
+import * as v from 'valibot';
+import { isSingleRewritePassage } from '$lib/domain/rewrite';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type {
 	ApplicationJobSpec,
@@ -24,6 +26,10 @@ import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { candidateHistory } from '$lib/cv/tailor-schema';
 import type { JobSpec } from '$lib/job/job-spec';
+
+const RewriteProposalSchema = v.strictObject({
+	text: v.pipe(v.string(), v.trim(), v.check(isSingleRewritePassage))
+});
 
 export type ReviseInPlaceInput = {
 	profile: Profile;
@@ -121,7 +127,7 @@ export async function reviseInPlace(
 		promptVersion = built.version;
 		promptHash = built.hash;
 
-		const result = await provider.completeJson<{ text?: string }>({
+		const result = await provider.completeJson<unknown>({
 			messages: built.messages,
 			schema: built.schema,
 			timeoutMs: 45_000,
@@ -129,7 +135,11 @@ export async function reviseInPlace(
 		});
 
 		const latencyMs = Math.max(0, Date.now() - startedAt);
-		const rewritten = (result.text ?? '').trim();
+		const parsed = v.safeParse(RewriteProposalSchema, result, { abortEarly: true });
+		if (!parsed.success) {
+			throw Object.assign(new Error('Invalid rewrite proposal.'), { code: 'schema_invalid' });
+		}
+		const rewritten = parsed.output.text;
 		if (rewritten.length < 12) {
 			return {
 				text: input.selectedText,
