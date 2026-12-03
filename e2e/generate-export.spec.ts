@@ -12,6 +12,7 @@ test.use({ baseURL: 'http://127.0.0.1:4318' });
 const replayModel = 'intro-artifact-replay-v1';
 const postingOnlySkill = 'Kubernetes';
 const unsupportedMetric = '73%';
+const portfolio = 'https://example.com/portfolio';
 
 const cases = [
 	{
@@ -198,6 +199,13 @@ function expectLetterSignoff(xml: string, signoff: string) {
 	expect(paragraph).toMatch(/<w:br\/>[\s\S]*?Jane Doe/);
 }
 
+function expectDocxLinks(xml: string, ...labels: string[]) {
+	const links = xml.match(/<w:hyperlink\b[^>]*>[\s\S]*?<\/w:hyperlink>/g) ?? [];
+	for (const label of labels) {
+		expect(links.some((link) => link.includes(`>${label}</w:t>`))).toBe(true);
+	}
+}
+
 async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
@@ -206,7 +214,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 
 	const appId = 'e2e-generate-app';
 	await page.evaluate(
-		({ appId, fixture, endpoint, postingOnlySkill, replayModel }) => {
+		({ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }) => {
 			const at = '2026-11-01T00:00:00.000Z';
 			if (endpoint) {
 				localStorage.setItem(
@@ -240,7 +248,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 					education: [],
 					skills: ['TypeScript'],
 					languages: [],
-					links: [],
+					links: [portfolio],
 					rawSources: [],
 					needsUserInput: []
 				})
@@ -280,7 +288,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 				])
 			);
 		},
-		{ appId, fixture, endpoint, postingOnlySkill, replayModel }
+		{ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
@@ -307,10 +315,12 @@ for (const fixture of cases) {
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud', fixture.signoff];
 		const initialCv = await inspectDraft(cv, fixture, cvText);
+		expectDocxLinks(initialCv, 'jane@example.com');
 		expect(docxParagraphWith(initialCv, fixture.bullet)).toContain('<w:numPr>');
 		expect(docxParagraphWith(initialCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
 		const initialLetter = await inspectDraft(letter, fixture, letterText);
+		expectDocxLinks(initialLetter, 'jane@example.com', portfolio);
 		expectLetterSignoff(initialLetter, fixture.signoff);
 
 		for (const draft of [cv, letter]) {
@@ -346,10 +356,12 @@ for (const fixture of cases) {
 			await expect(cv.locator('.doc-role .doc-dates')).toHaveText('2020 – 2024');
 		}
 		const reopenedCv = await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
+		expectDocxLinks(reopenedCv, 'jane@example.com');
 		expect(docxParagraphWith(reopenedCv, fixture.bullet)).toContain('<w:numPr>');
 		expect(docxParagraphWith(reopenedCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
 		const reopenedLetter = await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
+		expectDocxLinks(reopenedLetter, 'jane@example.com', portfolio);
 		expectLetterSignoff(reopenedLetter, fixture.signoff);
 	});
 

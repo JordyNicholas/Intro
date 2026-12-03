@@ -1,7 +1,8 @@
 import type { LetterDraftLayout } from '$lib/domain/draft-layout';
 import { letterLengthFromHtml } from '$lib/export/draft-layout';
-import { Document, LineRuleType, Packer, Paragraph, TextRun } from 'docx';
+import { Document, LineRuleType, Packer, Paragraph, TextRun, type ParagraphChild } from 'docx';
 import { letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
+import { docxTextRuns } from '$lib/export/docx-text';
 import { htmlToLetterLines } from '$lib/export/html-lines';
 import { docxPage, ptToTwip, templateIdFromHtml } from '$lib/export/paper';
 import { downloadLetterPdf as downloadPdf, printLaidOutHtml } from '$lib/export/pdf';
@@ -18,17 +19,18 @@ export function createLetterDocument(
 	const bodyLine = ptToTwip(typography.body * typography.lineHeight);
 	const templateId = layout?.templateId ?? templateIdFromHtml(html);
 	const children: Paragraph[] = [];
-	let runs: TextRun[] = [];
+	let runs: ParagraphChild[] = [];
+	let lineCount = 0;
 	let after = bodyAfter;
 	for (const { text, title, heading, bold, right, lineBreakAfter } of htmlToLetterLines(html)) {
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
 		const body = right ? `${text}    ${right}` : text;
-		if (!runs.length) after = isTitle ? 120 : isHeading ? 100 : bodyAfter;
+		if (lineCount === 0) after = isTitle ? 120 : isHeading ? 100 : bodyAfter;
+		else runs.push(new TextRun({ break: 1 }));
+		lineCount++;
 		runs.push(
-			new TextRun({
-				break: runs.length ? 1 : undefined,
-				text: body,
+			...docxTextRuns(body, {
 				font: 'Times New Roman',
 				size: 2 * (isTitle ? typography.title : typography.body),
 				bold: isTitle || isHeading || bold
@@ -37,12 +39,13 @@ export function createLetterDocument(
 		if (lineBreakAfter) continue;
 		children.push(
 			new Paragraph({
-				keepLines: runs.length > 1 ? true : undefined,
+				keepLines: lineCount > 1 ? true : undefined,
 				spacing: { after, line: bodyLine, lineRule: LineRuleType.AT_LEAST },
 				children: runs
 			})
 		);
 		runs = [];
+		lineCount = 0;
 	}
 	return new Document({
 		sections: [
