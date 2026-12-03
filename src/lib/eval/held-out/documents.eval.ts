@@ -99,6 +99,23 @@ function scoreText(fixture: ReleaseCase, document: DocumentKind, extractedText: 
 }
 
 describe('held-out document quality', () => {
+	it.each(releaseCases)(
+		'keeps sparse Manual cover letter exports grounded ($id)',
+		async (fixture) => {
+			const sparse: ReleaseCase = {
+				...fixture,
+				profile: { ...fixture.profile, experience: [], leadership: [], education: [] }
+			};
+			const { artifacts } = await generateArtifacts(sparse, 'letter', null);
+			for (const artifact of artifacts) {
+				const text = artifact.text.normalize('NFC').replace(/\s+/g, ' ');
+				expect(text).toContain(fixture.job.jobTitle!);
+				expect(text).not.toMatch(/attached CV|CV em anexo|já faço/iu);
+				expect(text.match(/would welcome|fico à disposição/giu)).toHaveLength(1);
+			}
+		}
+	);
+
 	for (const fixture of releaseCases) {
 		it(fixture.id, async () => {
 			const history = candidateHistory(fixture.profile);

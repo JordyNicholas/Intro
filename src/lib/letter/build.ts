@@ -58,22 +58,15 @@ function pickBullets(profile: Profile, limit = 4): string[] {
 
 function experienceLine(profile: Profile, lang: LetterLang): string {
 	const top = profile.experience[0];
-	if (!top) {
-		return lang === 'en'
-			? 'My recent work is detailed in the attached CV.'
-			: 'Meu trabalho recente está detalhado no CV em anexo.';
-	}
-	const title = clean(top.title) || (lang === 'en' ? 'engineer' : 'profissional');
+	if (!top) return '';
+	const title = clean(top.title);
 	const company = clean(top.company);
+	if (!title && !company) return '';
 	const when = [clean(top.start), clean(top.end)].filter(Boolean).join(' – ');
-	if (lang === 'en') {
-		return company
-			? `Most recently I have worked as ${title} at ${company}${when ? ` (${when})` : ''}.`
-			: `Most recently I have worked as ${title}${when ? ` (${when})` : ''}.`;
-	}
-	return company
-		? `Atuo mais recentemente como ${title} em ${company}${when ? ` (${when})` : ''}.`
-		: `Atuo mais recentemente como ${title}${when ? ` (${when})` : ''}.`;
+	const place = company ? `${lang === 'en' ? 'at' : 'em'} ${company}` : '';
+	const role = title ? `${lang === 'en' ? 'as' : 'como'} ${title}` : '';
+	const lead = lang === 'en' ? 'I have worked' : 'Trabalhei';
+	return `${joinParts(lead, role, place)}${when ? ` (${when})` : ''}.`;
 }
 
 /** One grounded sentence. Never a mid-word slice and never a skills inventory. */
@@ -87,14 +80,7 @@ function whyCompany(facts: CompanyFact[], company: string, lang: LetterLang): st
 		}
 		return company ? `O que me atrai em ${company}: ${asSentence(short)}` : asSentence(short);
 	}
-	if (lang === 'en') {
-		return company
-			? `I am interested in contributing at ${company} and would welcome a conversation.`
-			: 'I would welcome a conversation about how I can contribute.';
-	}
-	return company
-		? `Tenho interesse em contribuir em ${company} e fico à disposição para conversar.`
-		: 'Fico à disposição para conversar sobre como posso contribuir.';
+	return '';
 }
 
 /** Third-person CV verbs pasted into a letter read as a bullet wall. */
@@ -104,18 +90,13 @@ function isThirdPersonBullet(bullet: string): boolean {
 	);
 }
 
-function proofSentences(profile: Profile, lang: LetterLang, bulletLimit: number): string[] {
-	const lead = experienceLine(profile, lang);
-	if (bulletLimit <= 0) return [lead];
-	const bullets = pickBullets(profile, 6)
+function proofBullets(profile: Profile, bulletLimit: number): string {
+	if (bulletLimit <= 0) return '';
+	return pickBullets(profile, 6)
 		.filter((b) => !isThirdPersonBullet(b))
 		.slice(0, Math.min(bulletLimit, 2))
-		.map(asSentence);
-	return [lead, ...bullets];
-}
-
-function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
-	return proofSentences(profile, lang, bulletLimit).join(' ');
+		.map(asSentence)
+		.join(' ');
 }
 
 const PT_ACTION_VERBS = new Map(
@@ -183,39 +164,6 @@ function brazilianProof(profile: Profile, jobSpec: JobSpec): string {
 	const alternatives = remaining.filter(({ text }) => text !== closestMatch.text);
 	const second = alternatives.find(({ measured }) => measured) ?? alternatives[0];
 	return joinParts(closestMatch.text, second?.text ?? '');
-}
-
-function cleanSkillTokens(skills: string[]): string[] {
-	const tokens: string[] = [];
-	for (const raw of skills) {
-		const labeled = raw.match(/^([^:]{2,40}):\s*(.+)$/);
-		const values = labeled ? labeled[2]! : raw;
-		if (!labeled && /^(tecnologias|habilidades|skills|ferramentas)\b/i.test(raw)) continue;
-		for (const part of values.split(/[,;]/)) {
-			const token = part.trim();
-			if (token.length < 2 || token.length > 32) continue;
-			if (/^(tecnologias|habilidades|skills)$/i.test(token)) continue;
-			tokens.push(token);
-			if (tokens.length >= 3) return tokens;
-		}
-	}
-	return tokens;
-}
-
-/** Match paragraph: a sentence, not “skills I can bring include …”. */
-function matchSentence(profile: Profile, role: string, lang: LetterLang): string {
-	const tokens = cleanSkillTokens(profile.skills);
-	if (!tokens.length) return '';
-	const list =
-		tokens.length === 1
-			? tokens[0]!
-			: lang === 'pt'
-				? `${tokens.slice(0, -1).join(', ')} e ${tokens.at(-1)}`
-				: `${tokens.slice(0, -1).join(', ')} and ${tokens.at(-1)}`;
-	if (lang === 'pt') {
-		return `A vaga de ${role} se conecta ao trabalho que já faço com ${list}.`;
-	}
-	return `The ${role} role lines up with work I already do with ${list}.`;
 }
 
 /**
@@ -364,32 +312,28 @@ function paragraphsForModel(ctx: {
 	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
 	const opening = openingLine(company, role, lang, template);
 	const why = whyCompany(approvedFacts, company, lang);
-	const proof = proofParagraph(profile, lang, bulletLimit);
+	const lead = experienceLine(profile, lang);
+	const bullets = proofBullets(profile, bulletLimit);
+	const proof = joinParts(lead, bullets);
 	const edu = educationProse(profile, lang);
 	const close = closeOffer(company, lang);
-	const match = matchSentence(profile, role, lang);
 	const pitch = summaryForLetter(profile, lang);
 
 	switch (template.id) {
 		case 'harvard-mcs':
-			return [opening, proof, joinParts(why, close)];
+			return [opening, proof || edu, joinParts(why, close)];
 		case 'stanford-career':
-			return [joinParts(opening, pitch), proof, joinParts(why, close)];
+			return [joinParts(opening, pitch), proof || edu, joinParts(why, close)];
 		case 'oxford-traditional':
 			return [opening, why, joinParts(proof, edu), close];
 		case 'br-formal':
-			return [
-				joinParts(opening, experienceLine(profile, lang)),
-				ctx.brProof || match || proof,
-				why,
-				close
-			];
+			return [joinParts(opening, lead), ctx.brProof || bullets || edu, why, close];
 		case 'stanford-email':
-			return [opening, proofSentences(profile, lang, 1)[0] ?? proof, why];
+			return [opening, lead || edu, joinParts(why, close)];
 		case 'europass-motivation':
-			return [opening, proof, joinParts(why, close)];
+			return [opening, proof || edu, joinParts(why, close)];
 		default:
-			return [opening, proof, joinParts(why, close)];
+			return [opening, proof || edu, joinParts(why, close)];
 	}
 }
 
