@@ -18,16 +18,14 @@ export function letterLengthStyle(length: LetterLength): {
 	wrapper: string;
 	bodyMargin: string;
 	nameSize: string;
-	pdf: { body: number; lineHeight: number; afterBody: number; title: number };
-	docxAfter: number;
+	typography: { body: number; lineHeight: number; afterBody: number; title: number };
 } {
 	if (length === 'brief') {
 		return {
 			wrapper: 'font-size:10.5pt;line-height:1.35;color:#1a2330',
 			bodyMargin: '0 0 0.55em',
 			nameSize: '13pt',
-			pdf: { body: 10.5, lineHeight: 1.35, afterBody: 4, title: 14 },
-			docxAfter: 140
+			typography: { body: 10.5, lineHeight: 1.35, afterBody: 4, title: 14 }
 		};
 	}
 	if (length === 'concise') {
@@ -35,16 +33,14 @@ export function letterLengthStyle(length: LetterLength): {
 			wrapper: 'font-size:11pt;line-height:1.4;color:#1a2330',
 			bodyMargin: '0 0 0.7em',
 			nameSize: '14pt',
-			pdf: { body: 11, lineHeight: 1.4, afterBody: 5, title: 15 },
-			docxAfter: 170
+			typography: { body: 11, lineHeight: 1.4, afterBody: 5, title: 15 }
 		};
 	}
 	return {
 		wrapper: 'font-size:11pt;line-height:1.5;color:#1a2330',
 		bodyMargin: '0 0 0.85em',
 		nameSize: '15pt',
-		pdf: { body: 11, lineHeight: 1.5, afterBody: 6, title: 16 },
-		docxAfter: 200
+		typography: { body: 11, lineHeight: 1.5, afterBody: 6, title: 16 }
 	};
 }
 

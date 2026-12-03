@@ -57,7 +57,7 @@ function resolvePreset(
 ): PdfMetrics {
 	const base = PRESETS[preset];
 	if (preset === 'letter' && options?.letterLength) {
-		const m = letterLengthStyle(options.letterLength).pdf;
+		const m = letterLengthStyle(options.letterLength).typography;
 		return {
 			...base,
 			body: Math.max(10, m.body),
