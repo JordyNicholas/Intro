@@ -77,6 +77,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			approvedFacts: approvedFacts(application),
 			companyFacts: application.companyFacts,
 			companyBriefing: application.companyBriefing,
+			briefingConnection: connection,
 			userNotes: application.companyNotes,
 			signal: request.signal
 		},

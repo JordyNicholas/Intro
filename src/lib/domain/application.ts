@@ -31,6 +31,8 @@ export const CompanyBriefingSchema = v.object({
 	themes: v.array(v.string()),
 	/** Approved company fact IDs selected for an assisted briefing; absent on older records. */
 	sourceFactIds: v.optional(v.array(v.string())),
+	/** Opaque identity for the inputs of a verified assisted selection. */
+	sourceFingerprint: v.optional(v.string()),
 	toneNotes: v.optional(v.string()),
 	via: v.optional(v.picklist(['deterministic', 'llm'])),
 	updatedAt: v.optional(v.string()),
