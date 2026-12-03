@@ -4,6 +4,7 @@ import { applyManualJobTitle, extractJobFromText, factsFromJob } from '$lib/job/
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
 import { fetchPageText, type PageFetchFailure } from '$lib/job/fetch-page';
+import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 import { titleFromJobUrl } from '$lib/job/job-url';
 import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
@@ -80,8 +81,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// Priority: URL first; paste is fallback (may also accompany a failed URL)
 	if (url) {
-		const fetched = await fetchPageText(url);
-		if (fetched.ok) {
+		const fetched = await fetchPageText(url, undefined, 'job');
+		if (fetched.ok && hasJobDescriptionEvidence(fetched.text)) {
 			const heuristic = extractJobFromText(fetched.text, {
 				source: 'url',
 				url: fetched.finalUrl
@@ -90,24 +91,32 @@ export const POST: RequestHandler = async ({ request }) => {
 			return imported('url', assisted);
 		}
 
+		const failure: PageFetchFailure = fetched.ok
+			? {
+					ok: false,
+					code: 'empty_text',
+					message: 'The page did not provide a usable job description. Paste it instead.'
+				}
+			: fetched;
+
 		if (pasted && pasted.length >= 40) {
 			const heuristic = extractJobFromText(pasted, { source: 'paste', url });
 			const assisted = await maybeAssist(heuristic, 'paste', url);
-			return imported('paste_fallback', assisted, fetched);
+			return imported('paste_fallback', assisted, failure);
 		}
 
 		// JavaScript shells (InHire and similar) still name the role in the URL slug.
 		if (titleFromJobUrl(url)) {
 			const heuristic = extractJobFromText('', { source: 'url', url });
 			const assisted = await maybeAssist(heuristic, 'url', url);
-			return imported('url_title', assisted, fetched);
+			return imported('url_title', assisted, failure);
 		}
 
 		return Response.json(
 			{
 				ok: false,
-				code: fetched.code,
-				message: fetched.message,
+				code: failure.code,
+				message: failure.message,
 				fallback: 'paste'
 			},
 			{ status: 422 }

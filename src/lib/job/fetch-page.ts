@@ -84,16 +84,27 @@ export function proseFromModule(source: string): string {
 	return found.join('\n');
 }
 
-export function readableFromHtml(html: string): { text: string; embedded?: EmbeddedOrg } {
+export function readableFromHtml(
+	html: string,
+	purpose: 'general' | 'job' = 'general'
+): { text: string; embedded?: EmbeddedOrg } {
 	const embedded = embeddedOrgFromHtml(html);
 	const visible = stripHtml(html);
 	const inline = proseFromModule(
-		[...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
-			.map((match) => match[1] ?? '')
+		[...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)]
+			.filter(
+				(match) =>
+					purpose === 'general' ||
+					!/\btype\s*=\s*['"]?application\/(?:ld\+)?json\b/i.test(match[1] ?? '')
+			)
+			.map((match) => match[2] ?? '')
 			.join('\n')
 	);
-	const parts = [visible, embedded?.description, embedded?.name, embedded?.locality, inline].filter(
-		(part): part is string => Boolean(part?.trim())
+	// Organization metadata can help company research, but does not describe a vacancy.
+	const context =
+		purpose === 'general' ? [embedded?.description, embedded?.name, embedded?.locality] : [];
+	const parts = [visible, ...context, inline].filter((part): part is string =>
+		Boolean(part?.trim())
 	);
 	return { text: parts.join('\n\n').trim(), embedded };
 }
@@ -128,7 +139,8 @@ export type PageFetchFailure = {
 
 export async function fetchPageText(
 	url: string,
-	timeoutMs = 12_000
+	timeoutMs = 12_000,
+	purpose: 'general' | 'job' = 'general'
 ): Promise<
 	{ ok: true; text: string; finalUrl: string; embedded?: EmbeddedOrg } | PageFetchFailure
 > {
@@ -157,7 +169,7 @@ export async function fetchPageText(
 		}
 
 		const html = await response.text();
-		const readable = readableFromHtml(html);
+		const readable = readableFromHtml(html, purpose);
 		let text = readable.text;
 		const finalUrl = response.url || url;
 		if (text.length < 80) {
@@ -179,7 +191,10 @@ export async function fetchPageText(
 		}
 		const embedded = readable.embedded;
 		const useful =
-			text.length >= 80 || Boolean(embedded?.name || embedded?.description || embedded?.locality);
+			purpose === 'job'
+				? text.length > 0
+				: text.length >= 80 ||
+					Boolean(embedded?.name || embedded?.description || embedded?.locality);
 		if (!useful) {
 			controller.signal.throwIfAborted();
 			return {

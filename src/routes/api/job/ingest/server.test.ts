@@ -80,6 +80,49 @@ describe('job import outcome', () => {
 		expect(completeJson).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		'Careers at Example | Sign in to your account | Browse open roles by location | Learn more about our company | Privacy policy | Terms of service',
+		'Carreiras na Example • Entre na sua conta • Busque por vagas abertas na sua cidade • Conheça a nossa empresa • Política de privacidade',
+		'Senior Platform Engineer\nCompany: Example Cloud Services\nLocation: São Paulo, Brazil\nRemote | Full time | Apply now'
+	])('treats page chrome or metadata without a description as title-only: %s', async (page) => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: true, text: page, finalUrl: url });
+		const reply = await ingest({ url, assist: true, connection });
+		expect(reply).toMatchObject({
+			outcome: { source: 'url_title', assistance: 'needs_description', fetchFailure: 'empty_text' },
+			job: { url, jobTitle: 'Senior Platform Engineer', rawText: '' }
+		});
+		expect(resolveProvider).not.toHaveBeenCalled();
+	});
+
+	it('uses the supplied description when a reachable page has no posting text', async () => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: true,
+			text: 'Sign in to view this job. Create your account to explore open opportunities.',
+			finalUrl: url
+		});
+		const reply = await ingest({ url, text });
+		expect(reply).toMatchObject({
+			outcome: { source: 'paste_fallback', fetchFailure: 'empty_text' },
+			job: { source: 'paste', url, rawText: text }
+		});
+	});
+
+	it.each([
+		'Build APIs in Go.',
+		'Desenvolva APIs em Go.',
+		'Platform Engineer\nResponsibilities\nNode.js APIs for billing and TypeScript services for account events.',
+		'Engenheira de Plataforma\nRequisitos: experiência com aplicações Node.js e bancos PostgreSQL.'
+	])('accepts a real role description from a reachable page: %s', async (description) => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: true,
+			text: description,
+			finalUrl: url
+		});
+		const reply = await ingest({ url });
+		expect(reply.outcome).toEqual({ source: 'url', assistance: 'off' });
+		expect(reply.job.rawText).toBe(description);
+	});
+
 	it('describes a direct paste with assistance off', async () => {
 		const reply = await ingest({ text });
 		expect(reply.outcome).toEqual({ source: 'paste', assistance: 'off' });
