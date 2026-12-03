@@ -77,7 +77,7 @@ async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}
 		{
 			instruction: 'STEP: Build a company briefing',
 			step: 'brief_company',
-			body: { summary: fixture.companyFact, themes: ['Acme Cloud'] }
+			body: { factRefs: ['company_fact:1'] }
 		},
 		{
 			instruction: 'STEP: Tailor a CV',
@@ -424,6 +424,8 @@ for (const fixture of cases) {
 				]);
 				expect(response.ok()).toBe(true);
 				const { trace, via, lang, status, companyBriefing, sections } = await response.json();
+				expect(companyBriefing?.sourceFactIds).toEqual(['f1']);
+				expect(companyBriefing?.summary).toContain(fixture.companyFact);
 				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
 					via: 'llm',
 					lang: fixture.lang,

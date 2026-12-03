@@ -25,10 +25,12 @@ export const CompanyFactSchema = v.object({
 export const ApplicationLangSchema = v.picklist(['en', 'pt']);
 export type ApplicationLang = v.InferOutput<typeof ApplicationLangSchema>;
 
-/** Intermediate narrative for tailor steps — synthesized from facts, never invented freely. */
+/** Intermediate company context for tailoring. */
 export const CompanyBriefingSchema = v.object({
 	summary: v.string(),
 	themes: v.array(v.string()),
+	/** Approved company fact IDs selected for an assisted briefing; absent on older records. */
+	sourceFactIds: v.optional(v.array(v.string())),
 	toneNotes: v.optional(v.string()),
 	via: v.optional(v.picklist(['deterministic', 'llm'])),
 	updatedAt: v.optional(v.string()),

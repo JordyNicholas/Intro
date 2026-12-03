@@ -149,16 +149,7 @@ export async function tailorLetter(
 
 	const companyBriefing =
 		reusable ??
-		(await briefCompany(
-			{
-				facts,
-				job,
-				profile: input.profile,
-				userNotes: input.userNotes,
-				lang: input.lang
-			},
-			provider
-		));
+		(await briefCompany({ facts, job, lang: input.lang, signal: input.signal }, provider));
 
 	if (!provider) {
 		return {
