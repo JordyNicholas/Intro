@@ -147,6 +147,11 @@ function lineSize(line: PdfLine, preset: PdfMetrics): number {
 	return line.title ? preset.title : line.heading ? preset.heading : preset.body;
 }
 
+function lineGapAfter(line: PdfLine, preset: PdfMetrics): number {
+	if (line.lineBreakAfter) return 0;
+	return line.title || line.heading ? preset.afterHeading : preset.afterBody;
+}
+
 function blockHeight(
 	line: PdfLine,
 	preset: PdfMetrics,
@@ -160,7 +165,7 @@ function blockHeight(
 	const rightWidth = line.right ? usedFont.widthOfTextAtSize(line.right, size) + 12 : 0;
 	const wrapped = wrapLine(line.text, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));
 	const ruleExtra = line.heading && !line.title && headingStyle !== 'plain' ? 10 : 0;
-	const gapAfter = line.title || line.heading ? preset.afterHeading : preset.afterBody;
+	const gapAfter = lineGapAfter(line, preset);
 	return wrapped.length * size * preset.lineHeight + ruleExtra + gapAfter;
 }
 
@@ -239,7 +244,7 @@ export async function layoutPdfLines(options: {
 	const lines = options.lines;
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]!;
-		if (line.keepWithNext) {
+		if (line.keepWithNext && !lines[index - 1]?.lineBreakAfter) {
 			let group = 0;
 			let end = index;
 			while (end < lines.length) {
@@ -258,7 +263,7 @@ export async function layoutPdfLines(options: {
 		const rightWidth = line.right ? usedFont.widthOfTextAtSize(line.right, size) + 12 : 0;
 		const wrapped = wrapLine(content, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));
 		const ruleExtra = line.heading && !line.title && headingStyle !== 'plain' ? 10 : 0;
-		const gapAfter = line.title || line.heading ? preset.afterHeading : preset.afterBody;
+		const gapAfter = lineGapAfter(line, preset);
 		const lineHeight = size * preset.lineHeight;
 		const block = wrapped.length * lineHeight + ruleExtra + gapAfter;
 		if (block <= usable) ensureSpace(block);
