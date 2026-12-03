@@ -1,4 +1,5 @@
 import type { EmbeddedOrg } from '$lib/job/extract';
+import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 
 function stripHtml(html: string): string {
 	return html
@@ -46,22 +47,71 @@ function collectOrg(node: unknown, into: EmbeddedOrg): void {
 	}
 }
 
-export function embeddedOrgFromHtml(html: string): EmbeddedOrg | undefined {
-	const blocks = [
-		...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
-	];
-	const into: EmbeddedOrg = {};
-	for (const block of blocks) {
-		const raw = block[1]?.trim();
-		if (!raw) continue;
+function* jsonLdFromHtml(html: string): Generator<unknown> {
+	for (const match of html.matchAll(
+		/<script\b[^>]*\stype\s*=\s*(?:"application\/ld\+json"|'application\/ld\+json')[^>]*>([\s\S]*?)<\/script>/gi
+	)) {
 		try {
-			collectOrg(JSON.parse(raw), into);
+			yield JSON.parse(match[1] ?? '');
 		} catch {
-			/* ignore broken JSON-LD */
+			/* An invalid block does not prevent reading other blocks or the visible page. */
 		}
 	}
+}
+
+export function embeddedOrgFromHtml(html: string): EmbeddedOrg | undefined {
+	const into: EmbeddedOrg = {};
+	for (const block of jsonLdFromHtml(html)) collectOrg(block, into);
 	if (!into.name && !into.description && !into.locality) return undefined;
 	return into;
+}
+
+function singleLine(value: unknown): string {
+	return typeof value === 'string' ? stripHtml(value).replace(/\s+/g, ' ').trim() : '';
+}
+
+function structuredJobDescription(html: string): string | undefined {
+	let posting: { title: string; company: string; description: string } | undefined;
+	const pending = Array.from(jsonLdFromHtml(html));
+	while (pending.length) {
+		const node = pending.pop();
+		if (Array.isArray(node)) {
+			for (const item of node) pending.push(item);
+			continue;
+		}
+		const entry = asRecord(node);
+		if (!entry) continue;
+		if (Array.isArray(entry['@graph'])) pending.push(entry['@graph']);
+		const types: unknown[] = Array.isArray(entry['@type']) ? entry['@type'] : [entry['@type']];
+		if (
+			!types.some(
+				(type) =>
+					typeof type === 'string' && /^(?:https?:\/\/schema\.org\/)?JobPosting$/i.test(type)
+			)
+		)
+			continue;
+		const next = {
+			title: singleLine(entry.title),
+			company: singleLine(asRecord(entry.hiringOrganization)?.name),
+			description: typeof entry.description === 'string' ? stripHtml(entry.description) : ''
+		};
+		if (
+			posting &&
+			(posting.title !== next.title ||
+				posting.company !== next.company ||
+				posting.description !== next.description)
+		)
+			return undefined;
+		posting = next;
+	}
+	if (!posting || !hasJobDescriptionEvidence(posting.description)) return undefined;
+	const metadata = [
+		posting.title && `Job title: ${posting.title}`,
+		posting.company && `Company: ${posting.company}`
+	]
+		.filter(Boolean)
+		.join('\n');
+	return [metadata, posting.description].filter(Boolean).join('\n\n');
 }
 
 /** Readable sentences embedded in a client bundle, when the HTML body is only a shell. */
@@ -88,7 +138,11 @@ export function readableFromHtml(
 	html: string,
 	purpose: 'general' | 'job' = 'general'
 ): { text: string; embedded?: EmbeddedOrg } {
-	const embedded = embeddedOrgFromHtml(html);
+	if (purpose === 'job') {
+		const structured = structuredJobDescription(html);
+		if (structured) return { text: structured };
+	}
+	const embedded = purpose === 'general' ? embeddedOrgFromHtml(html) : undefined;
 	const visible = stripHtml(html);
 	const inline = proseFromModule(
 		[...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -172,7 +226,7 @@ export async function fetchPageText(
 		const readable = readableFromHtml(html, purpose);
 		let text = readable.text;
 		const finalUrl = response.url || url;
-		if (text.length < 80) {
+		if (text.length < 80 && !(purpose === 'job' && hasJobDescriptionEvidence(text))) {
 			for (const src of localScriptSrcs(html, finalUrl)) {
 				try {
 					const script = await fetch(src, {
@@ -186,7 +240,7 @@ export async function fetchPageText(
 					// Other bundle failures can still leave useful HTML or JSON-LD.
 					if (controller.signal.aborted) break;
 				}
-				if (text.length >= 80) break;
+				if (text.length >= 80 || (purpose === 'job' && hasJobDescriptionEvidence(text))) break;
 			}
 		}
 		const embedded = readable.embedded;

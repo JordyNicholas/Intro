@@ -1,3 +1,9 @@
+import { JOBSPEC_KEYWORD_CHARS, JOBSPEC_KEYWORD_MAX } from '$lib/domain/application';
+import {
+	JOB_EXTRACT_FACT_CHARS,
+	JOB_EXTRACT_FACT_MAX,
+	JOB_EXTRACT_FIELD_CHARS
+} from '$lib/job/extract-job-contract';
 import type { PromptModule } from './types';
 
 export type ExtractJobContext = {
@@ -8,14 +14,15 @@ export type ExtractJobContext = {
 
 export const extractJobPrompt: PromptModule<ExtractJobContext> = {
 	step: 'extract_job',
-	version: '1',
+	version: '2',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Extract structured job fields from a posting (map the job).',
 		'This output feeds company briefing and CV/letter tailor steps — prefer precise, attributable facts.',
 		'Return companyName, jobTitle, location, and keywords only when explicit in the text.',
 		'proposedFacts must be short formal claims a candidate could honestly cite — not UI chrome.',
-		'Return JSON only matching the schema.'
+		`Titles, companies and locations must be at most ${JOB_EXTRACT_FIELD_CHARS} characters. Return up to ${JOBSPEC_KEYWORD_MAX} keywords (each at most ${JOBSPEC_KEYWORD_CHARS} characters) and up to ${JOB_EXTRACT_FACT_MAX} proposed facts (each claim at most ${JOB_EXTRACT_FACT_CHARS} characters).`,
+		'If there is no explicit job title, return an empty jobTitle. Use empty lists for missing keywords or facts. Return JSON only matching the schema.'
 	].join(' '),
 	schema: {
 		type: 'object',

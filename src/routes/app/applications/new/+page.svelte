@@ -77,6 +77,14 @@
 	let busy = $state(false);
 	let stepSlow = $state(false);
 	let stepWait: ReturnType<typeof openWait> | null = null;
+	const jobInputs = $derived({
+		url: jobUrl.trim() || undefined,
+		text: jobPaste.trim() || undefined,
+		jobTitle: manualTitle.trim() || undefined,
+		assist
+	});
+	const jobInputKey = $derived(JSON.stringify(jobInputs));
+	let pendingJobInputs: string | null = null;
 	let error = $state<string | null>(null);
 	let warning = $state<string | null>(null);
 	let actionButton = $state<HTMLButtonElement | null>(null);
@@ -179,7 +187,10 @@
 			}
 		};
 		window.addEventListener('beforeunload', onBeforeUnload);
-		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+		return () => {
+			cancelStep();
+			window.removeEventListener('beforeunload', onBeforeUnload);
+		};
 	});
 
 	$effect(() => {
@@ -199,6 +210,11 @@
 		void letterTemplateId;
 		void lang;
 		persistDraft();
+	});
+
+	$effect(() => {
+		const current = jobInputKey;
+		if (pendingJobInputs !== null && pendingJobInputs !== current) cancelStep();
 	});
 
 	function toggleOutput(o: ApplicationOutput) {
@@ -274,20 +290,20 @@
 		warning = null;
 		jobImport = undefined;
 		const signal = beginStep();
+		const submitted = jobInputKey;
+		pendingJobInputs = submitted;
 		try {
 			const res = await fetch('/api/job/ingest', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				signal,
 				body: JSON.stringify({
-					url: jobUrl.trim() || undefined,
-					text: jobPaste.trim() || undefined,
-					jobTitle: manualTitle.trim() || undefined,
-					assist,
+					...jobInputs,
 					connection: assist ? loadConnection() : null
 				})
 			});
 			const data = await res.json();
+			if (signal.aborted || submitted !== jobInputKey) return;
 			if (!data.ok) {
 				fail(
 					data.code === 'timeout'
@@ -303,8 +319,11 @@
 			jobImport = outcome.success ? outcome.output : undefined;
 			step = 'outputs';
 		} catch (err) {
-			if (!isAbortError(err)) fail('Could not reach job ingest.');
+			if (!signal.aborted && submitted === jobInputKey && !isAbortError(err)) {
+				fail('Could not reach job ingest.');
+			}
 		} finally {
+			pendingJobInputs = null;
 			endStep();
 			busy = false;
 		}

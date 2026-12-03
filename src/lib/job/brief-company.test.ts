@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { briefingMatchesLang, buildCompanyBriefingDeterministic } from './brief-company';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	briefCompany,
+	briefingMatchesLang,
+	buildCompanyBriefingDeterministic
+} from './brief-company';
+import type { CompleteJsonInput } from '$lib/domain/ai-connection';
 import type { CompanyFact } from '$lib/domain/application';
 import { cryptoRandomId } from '$lib/domain/profile';
 
@@ -80,5 +85,133 @@ describe('briefingMatchesLang', () => {
 		// Legacy briefings without lang only reuse for EN
 		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'en')).toBe(true);
 		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'pt')).toBe(false);
+	});
+});
+
+const approvedFirst = {
+	...fact('Acme builds data platforms for regional retailers.'),
+	id: 'retail',
+	status: 'approved' as const
+};
+const approvedSecond = {
+	...fact('Acme maintains tools for reliable inventory reporting.'),
+	id: 'inventory',
+	status: 'approved' as const
+};
+const proposed = fact('Acme operates a public transport network.');
+
+// Deliberately exercise untyped runtime provider data, not the TypeScript declaration.
+function providerReply(body: unknown) {
+	const request = vi.fn(async (input: CompleteJsonInput): Promise<unknown> => {
+		void input;
+		return body;
+	});
+	return {
+		id: 'company-fixture',
+		request,
+		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+			return (await request(input)) as T;
+		}
+	};
+}
+
+describe('briefCompany', () => {
+	it('renders the provider’s selection verbatim from approved facts, without transmitting unreviewed data', async () => {
+		const provider = providerReply({ factRefs: ['company_fact:2'] });
+		const result = await briefCompany(
+			{
+				facts: [proposed, approvedFirst, { ...proposed, status: 'rejected' }, approvedSecond]
+			},
+			provider
+		);
+		expect(result).toMatchObject({
+			via: 'llm',
+			sourceFactIds: ['inventory']
+		});
+		expect(result.summary).toContain(approvedSecond.claim);
+		expect(result.summary).not.toContain(approvedFirst.claim);
+		expect(JSON.stringify(provider.request.mock.calls)).not.toContain(proposed.claim);
+		expect(provider.request).toHaveBeenCalledWith(
+			expect.objectContaining({
+				timeoutMs: 30_000,
+				skipRepair: true
+			})
+		);
+	});
+
+	it('does not call the provider or display unreviewed claims when none are approved', async () => {
+		const provider = providerReply({ factRefs: ['company_fact:1'] });
+		const result = await briefCompany({ facts: [proposed] }, provider);
+		expect(provider.request).not.toHaveBeenCalled();
+		expect(result).toMatchObject({ summary: 'Target employer.', via: 'deterministic' });
+	});
+
+	it('bounds candidate count and length before requesting a selection', async () => {
+		const provider = providerReply({ factRefs: ['company_fact:20', 'company_fact:1'] });
+		const facts = [
+			{ ...approvedFirst, claim: 'Extremely long claim: ' + 'word '.repeat(200) },
+			...Array.from({ length: 21 }, (_, i) => ({
+				...approvedSecond,
+				id: `fact-${i + 1}`,
+				claim: `Acme publishes a regional inventory bulletin for market ${i + 1}.`
+			}))
+		];
+		const result = await briefCompany({ facts }, provider);
+		expect(result.sourceFactIds).toEqual(['fact-20', 'fact-1']);
+		const [{ messages }] = provider.request.mock.calls[0];
+		const { approvedCompanyFacts } = JSON.parse(messages[1].content);
+		expect(approvedCompanyFacts).toHaveLength(20);
+		expect(approvedCompanyFacts[0].claim).toBe(facts[1].claim);
+	});
+
+	it('keeps the deterministic briefing when the provider rejects the request', async () => {
+		const provider = providerReply(null);
+		provider.request.mockRejectedValueOnce(new Error('fixture timeout'));
+		const result = await briefCompany({ facts: [approvedFirst] }, provider);
+		expect(result.summary).toContain(approvedFirst.claim);
+		expect(result.via).toBe('deterministic');
+		expect(provider.request).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not request or apply a selection for a cancelled generation', async () => {
+		const controller = new AbortController();
+		const input = { facts: [approvedFirst, approvedSecond], signal: controller.signal };
+		const provider = providerReply({ factRefs: ['company_fact:2'] });
+		provider.request.mockImplementationOnce(async () => {
+			controller.abort();
+			return { factRefs: ['company_fact:2'] };
+		});
+		const result = await briefCompany(input, provider);
+		expect(provider.request).toHaveBeenCalledWith(
+			expect.objectContaining({ signal: input.signal })
+		);
+		expect(result).toMatchObject({ via: 'deterministic' });
+		await briefCompany(input, provider);
+		expect(provider.request).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		null,
+		{ factRefs: [] },
+		{ factRefs: 'company_fact:1' },
+		{ factRefs: ['company_fact:1', 'company_fact:1'] },
+		{ factRefs: ['company_fact:3'] },
+		{ factRefs: ['experience:1'] },
+		{ factRefs: Array.from({ length: 5 }, (_, i) => `company_fact:${i + 1}`) },
+		{ factRefs: ['company_fact:1'], summary: 'Unknown external claim.' }
+	])('keeps the deterministic briefing on an invalid result %#', async (body) => {
+		const input = { facts: [proposed, approvedFirst, approvedSecond], lang: 'pt' as const };
+		const provider = providerReply(body);
+		const fallback = await briefCompany(input, null);
+		const result = await briefCompany(input, provider);
+		expect(result).toMatchObject({
+			summary: fallback.summary,
+			themes: fallback.themes,
+			toneNotes: fallback.toneNotes,
+			lang: 'pt',
+			via: 'deterministic'
+		});
+		expect(result.summary).not.toContain(proposed.claim);
+		expect(provider.request).toHaveBeenCalledTimes(1);
 	});
 });

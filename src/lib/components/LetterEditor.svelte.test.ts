@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import LetterEditor from './LetterEditor.svelte';
@@ -30,6 +30,129 @@ describe('LetterEditor', () => {
 			.poll(() => ptScreen.container.querySelector('.letter-editor')?.getAttribute('aria-label'))
 			.toBe(pt);
 		await expect.element(ptScreen.getByRole('textbox', { name: pt })).toBeVisible();
+	});
+
+	it('does not apply a rewrite after the selection moves to another passage', async () => {
+		const original = 'I built tooling for reliable deployments.';
+		const other = 'I documented recovery procedures for the support team.';
+		let fulfill!: (text: string) => void;
+		const onReviseSelection = vi.fn(() => new Promise<string>((resolve) => (fulfill = resolve)));
+		const onChange = vi.fn();
+		const name = studioCopy('en').desk.letterDraft;
+		const screen = await render(LetterEditor, {
+			html: `<p>${original}</p><p>${other}</p>`,
+			ariaLabel: name,
+			reviseEnabled: true,
+			onReviseSelection,
+			onChange
+		});
+		const draft = screen.getByRole('textbox', { name });
+		await draft.click();
+		await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+		await expect
+			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
+			.toHaveValue(original);
+		// Activate without moving focus away from the editor selection.
+		(screen.getByRole('button', { name: 'Rewrite', exact: true }).element() as HTMLElement).click();
+		await expect.poll(() => onReviseSelection.mock.calls.length).toBe(1);
+
+		await userEvent.keyboard('{Control>}{End}{/Control}{Shift>}{Home}{/Shift}');
+		await expect
+			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
+			.toHaveValue(other);
+		fulfill('I built deployment tooling.');
+		await expect.element(draft).not.toHaveTextContent('I built deployment tooling.');
+		await expect.element(draft).toHaveTextContent(original);
+		await expect.element(draft).toHaveTextContent(other);
+		await expect
+			.element(screen.getByText('The draft or selection changed. Rewrite the passage again.'))
+			.toBeVisible();
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it.each(['apply', 'dismiss', 'stale'] as const)(
+		'previews a rewrite without saving and lets the user %s it',
+		async (action) => {
+			const original = 'I built tooling for reliable deployments.';
+			const rewritten = 'I built reliable deployment tooling.';
+			const name = studioCopy('en').desk.letterDraft;
+			const copy = tailorReviseCopy('en');
+			const onChange = vi.fn();
+			const screen = await render(LetterEditor, {
+				html: `<p><strong>${original}</strong></p><p>Adjacent passage remains intact.</p>`,
+				ariaLabel: name,
+				reviseEnabled: true,
+				onReviseSelection: vi.fn().mockResolvedValue(rewritten),
+				onChange
+			});
+			const draft = screen.getByRole('textbox', { name });
+			await draft.click();
+			await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+			await expect
+				.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
+				.toHaveValue(original);
+			(
+				screen.getByRole('button', { name: 'Rewrite', exact: true }).element() as HTMLElement
+			).click();
+			await expect.element(screen.getByRole('heading', { name: 'Review rewrite' })).toBeVisible();
+			await expect.element(draft).toHaveTextContent(original);
+			await expect.element(draft).not.toHaveTextContent(rewritten);
+			expect(onChange).not.toHaveBeenCalled();
+
+			if (action === 'apply') {
+				const results = await axe.run(screen.container);
+				const { failing } = partitionAxeViolations(results.violations, [], {
+					routeId: 'LetterEditor-review'
+				});
+				expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
+				await screen.getByRole('button', { name: 'Apply rewrite' }).click();
+				await expect.element(draft).toHaveTextContent(rewritten);
+				expect(onChange).toHaveBeenCalledExactlyOnceWith(
+					`<p><strong>${rewritten}</strong></p><p>Adjacent passage remains intact.</p>`
+				);
+				await userEvent.keyboard('{Control>}z{/Control}');
+				await expect.element(draft).toHaveTextContent(original);
+			} else if (action === 'dismiss') {
+				await screen.getByRole('button', { name: 'Dismiss rewrite' }).click();
+				await expect.element(draft).toHaveTextContent(original);
+				expect(onChange).not.toHaveBeenCalled();
+			} else {
+				await userEvent.keyboard('{Control>}{End}{/Control}');
+				await expect.element(screen.getByText(copy.rewriteTargetChanged)).toBeVisible();
+				await expect.element(draft).toHaveTextContent(original);
+				expect(onChange).not.toHaveBeenCalled();
+			}
+			await expect
+				.element(screen.getByRole('heading', { name: 'Review rewrite' }))
+				.not.toBeInTheDocument();
+			await expect.element(draft).toHaveTextContent('Adjacent passage remains intact.');
+		}
+	);
+
+	it('leaves the draft unchanged when a provider returns several lines', async () => {
+		const original = 'I built tooling for reliable deployments.';
+		const name = studioCopy('en').desk.letterDraft;
+		const copy = tailorReviseCopy('en');
+		const onChange = vi.fn();
+		const screen = await render(LetterEditor, {
+			html: `<p>${original}</p>`,
+			ariaLabel: name,
+			reviseEnabled: true,
+			onReviseSelection: vi.fn().mockResolvedValue('First paragraph.\nSecond paragraph.'),
+			onChange
+		});
+		const draft = screen.getByRole('textbox', { name });
+		await draft.click();
+		await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+		await expect
+			.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
+			.toHaveValue(original);
+		(
+			screen.getByRole('button', { name: copy.rewrite, exact: true }).element() as HTMLElement
+		).click();
+		await expect.element(screen.getByText(copy.rewriteNoProposal)).toBeVisible();
+		await expect.element(draft).toHaveTextContent(original);
+		expect(onChange).not.toHaveBeenCalled();
 	});
 
 	it('has no aria-input-field-name violation when named', async () => {

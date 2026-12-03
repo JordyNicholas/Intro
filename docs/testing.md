@@ -23,9 +23,11 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 ## Job URL recovery
 
-`src/lib/job/fetch-page.test.ts` simulates deadlines during the response headers, body, and script fallback. The intake API tests check that a timeout reaches the caller and survives assisted extraction from pasted text. `e2e/job-intake.spec.ts` exercises the wizard's retry and paste copy in English and Brazilian Portuguese, then reloads the recovered draft to check the visible timeout reason.
+`src/lib/job/fetch-page.test.ts` simulates deadlines during the response headers, body, and script fallback. The intake API tests check that a timeout reaches the caller and survives assisted extraction from pasted text. `e2e/job-intake.spec.ts` exercises the wizard's retry and paste copy in English and Brazilian Portuguese, then reloads the recovered draft to check the visible timeout reason. It also changes a posting URL while import is pending and verifies the obsolete result cannot replace the new input or reach the restored draft.
 
-The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions, and paste recovery. A company bio in embedded organization metadata does not count as a job description. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
+The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions, and paste recovery. A company bio in embedded organization metadata does not count as a job description. Structured posting fixtures cover a single vacancy in a graph, title-only data, malformed data, and ambiguity between multiple vacancies. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
+
+Assisted-intake route tests reject malformed or oversized provider responses. Deterministic extraction preserves the recovered text, its source, and the original fetch reason.
 
 ## Profile import attribution
 
@@ -53,11 +55,17 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+The Oxford regression (`e2e/oxford-exports.spec.ts`) exports both edited and reopened Oxford Traditional drafts from the built app. It checks A4 and model margins, the CV's education-first reading order and right-aligned dates, and the letter's unnamed-recipient close with the signature on the next line. It also verifies that rich-text heading formatting never adds literal asterisks to the applicant's name. The layout checks are inspired by [Oxford's CV guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cvs) and [cover letter guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cover-letters), not copies of their samples.
+
 ## Assisted document artifact baseline
 
 The same spec replays hand-written responses through a loopback Ollama-compatible endpoint. The built app performs company briefing and both generation requests through its normal provider adapter. The English and Brazilian Portuguese cases verify that both downloads retain the candidate’s evidence and the selected page size. A posting-only skill is removed from the CV, and a fabricated metric is removed from the letter. The Playwright report attaches the replay model, language, template IDs, prompt versions and hashes, and warning categories.
 
 Run `bun run test:e2e e2e/generate-export.spec.ts --grep 'Provider replay'` for the assisted cases. The replay measures what Intro delivers with fixed responses. Live model quality and editorial sendability remain private release checks.
+
+Sparse-profile Manual letter checks read the exported PDF and DOCX in both languages. The letter names the vacancy, makes one invitation to talk, and does not imply a CV is attached or claim unsupported work history.
+
+The multi-role Manual letter check verifies that each employer and date range appears with its own accomplishment in both exports.
 
 The bilingual CV recovery cases replay a faithful rewrite that claim checks reject. PDF and DOCX retain the original profile accomplishment and generation still reports the rejection. `src/lib/eval/grounding-fixtures.test.ts` covers the same recovery in the generated HTML.
 
@@ -69,7 +77,27 @@ The JSON lines report retained and omitted evidence, unsupported claims, languag
 
 `INTRO_REQUIRE_CLEAN_DOCUMENTS=1 bun run eval:documents` requires zero unsupported claims in the delivered texts. The default command verifies the named baseline findings and fails when they change. The English replay letter keeps both supported examples and excludes the invented metric. The Portuguese Manual letter now keeps both relevant accomplishments with their employers. The evaluator requires these examples in both file formats. Use the private release checks for live model quality and editorial review.
 
+### Synthetic generation and export timings
+
+Run `bun run eval:performance` on a quiet machine. It emits one JSON row per language, Manual or replay mode, and document type. Each row reports the first measured invocation and p50/p95 (nearest rank) from 20 immediate repeats of the actual generation, PDF, and DOCX functions. The first row starts in a fresh test worker after imports; later rows share that worker and are not independent cold starts. Run the command again for another process-first sample. Do not use the numbers as wall-clock targets in CI.
+
+The benchmark reopens both generated files and checks that they contain the fixture identity. File inspection is outside the timing windows. Manual is expected to make no provider calls and is not a fallback. Replay expects one in-process tailoring call per run; prompt bytes are the UTF-8 sizes of message contents before transport, not token counts. Output contains only fixture identifiers, environment labels, counts, and timings. It does not print fixture text, prompts, or documents. The test does not measure application startup, browser downloads, live providers, or native performance.
+
+### Offline evidence selection
+
+Run `bun run eval:retrieval` for the fixed English and Brazilian Portuguese document fixtures. Compare the full set of profile evidence spans, the first three spans in profile order, and up to three spans selected using existing fit-map matches. Lexical selection considers required terms first, prefers an accomplishment over a standalone label, and ignores partial matches. A selected accomplishment keeps its original employer, role, dates, and evidence path.
+
+The JSON reports recall and precision against a small set of labeled accomplishments, match counts for known absent requirements, and UTF-8 bytes of the serialized selection. An unlabelled result is not necessarily irrelevant, and these sizes are not production prompts or token counts. The full set is an evidence reference, not a replay of the current generation pipeline.
+
+On these two fixtures, the first three spans recovered neither labeled accomplishment in either language. The lexical method recovered both English accomplishments (516 bytes vs. 1,168 for the full set) but only one of the two Brazilian Portuguese accomplishments (614 bytes vs. 9,648). It missed a process-improvement example because its wording had no exact posting match. No absent requirement was accepted in these fixtures. Keep the current production context until a larger evaluation also shows that delivered drafts retain useful examples. This experiment uses no provider or embeddings and changes no runtime behavior.
+
 ## Component tests
+
+The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
+
+The shared CV and letter editor test moves the selection while a rewrite is running. The response must leave both passages unchanged. The same component tests compare the original with the proposed text, check that a proposal does not save before acceptance, and cover dismiss, stale selections, formatting, and undo.
+
+The revision API tests send malformed, multiline, fenced, and oversized provider responses. The API returns the original passage and a redacted validation outcome without creating a proposal.
 
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.
 

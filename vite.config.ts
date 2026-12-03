@@ -5,6 +5,7 @@ import { playwright } from '@vitest/browser-playwright';
 
 export default defineConfig({
 	plugins: [UnoCSS(), sveltekit()],
+	optimizeDeps: { include: ['@tiptap/pm/history'] },
 	server: {
 		host: '0.0.0.0',
 		port: 4317
@@ -38,6 +39,14 @@ export default defineConfig({
 					globals: true,
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+				}
+			},
+			{
+				extends: './vite.config.ts',
+				test: {
+					name: 'document-perf',
+					environment: 'node',
+					include: ['src/lib/eval/held-out/**/*.perf.ts']
 				}
 			},
 			{

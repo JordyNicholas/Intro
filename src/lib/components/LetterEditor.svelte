@@ -2,9 +2,11 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { Editor, Mark, Node } from '@tiptap/core';
 	import StarterKit from '@tiptap/starter-kit';
+	import { closeHistory } from '@tiptap/pm/history';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Field from '$lib/components/ui/Field.svelte';
 	import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
+	import { isSingleRewritePassage, MAX_REWRITE_LENGTH } from '$lib/domain/rewrite';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 	import { paperForTemplate } from '$lib/export/paper';
 	import { cvDensityStyle, letterLengthStyle } from '$lib/export/doc-chrome';
@@ -71,6 +73,66 @@
 	let hasSelection = $state(false);
 	let selectionPreview = $state('');
 	let revising = $state(false);
+	let revisionNotice = $state('');
+	type RewriteTarget = {
+		editor: Editor;
+		epoch: number;
+		language: TailorReviseLang;
+		templateId: string | undefined;
+		from: number;
+		to: number;
+		original: string;
+	};
+	let revisionEpoch = 0;
+	let proposal = $state.raw<{ target: RewriteTarget; rewritten: string } | null>(null);
+
+	function invalidateRewrite() {
+		revisionEpoch += 1;
+		if (proposal) {
+			proposal = null;
+			revisionNotice = copy.rewriteTargetChanged;
+		}
+	}
+
+	function selectedPassage(): RewriteTarget | null {
+		if (!editor || !reviseEnabled || !onReviseSelection) return null;
+		const { from, to, empty, $from: start, $to: end } = editor.state.selection;
+		if (empty || !start.sameParent(end) || !start.parent.isTextblock) return null;
+		if (to - from > MAX_REWRITE_LENGTH) return null;
+		// An exact text run lets replacement preserve uniform marks and leave nearby
+		// links and inline atoms untouched. Mixed formatting stays a manual edit.
+		let runs = 0;
+		let containsInlineAtom = false;
+		editor.state.doc.nodesBetween(from, to, (node) => {
+			if (node.isText) runs += 1;
+			else if (node.isInline) containsInlineAtom = true;
+		});
+		if (runs !== 1 || containsInlineAtom) return null;
+		const original = editor.state.doc.textBetween(from, to);
+		if (original.trim().length < 12) return null;
+		return {
+			editor,
+			epoch: revisionEpoch,
+			language: lang,
+			templateId: draftLayout?.templateId,
+			from,
+			to,
+			original
+		};
+	}
+
+	function targetIsCurrent(target: RewriteTarget) {
+		if (!editor || target.editor !== editor || editor.isDestroyed || !reviseEnabled) return false;
+		const selection = editor.state.selection;
+		return (
+			target.epoch === revisionEpoch &&
+			target.language === lang &&
+			target.templateId === draftLayout?.templateId &&
+			target.from === selection.from &&
+			target.to === selection.to &&
+			target.original === editor.state.doc.textBetween(target.from, target.to)
+		);
+	}
 	let toolbarStyle = $state('display:none');
 
 	function updateSelectionUi() {
@@ -79,18 +141,15 @@
 			toolbarStyle = 'display:none';
 			return;
 		}
-		const { from, to, empty } = editor.state.selection;
-		if (empty || !reviseEnabled || !onReviseSelection) {
+		const target = selectedPassage();
+		if (!target) {
 			hasSelection = false;
+			selectionPreview = '';
 			toolbarStyle = 'display:none';
 			return;
 		}
-		const text = editor.state.doc.textBetween(from, to, '\n').trim();
-		if (text.length < 12) {
-			hasSelection = false;
-			toolbarStyle = 'display:none';
-			return;
-		}
+		const { from, original } = target;
+		const text = original.trim();
 		hasSelection = true;
 		selectionPreview = text.length > 80 ? `${text.slice(0, 77)}…` : text;
 
@@ -116,14 +175,18 @@
 			onUpdate: ({ editor: ed }) => {
 				onChange?.(ed.getHTML());
 			},
+			onTransaction: ({ transaction }) => {
+				if (transaction.docChanged) invalidateRewrite();
+			},
 			onSelectionUpdate: () => {
+				invalidateRewrite();
 				updateSelectionUi();
 			},
 			onBlur: () => {
 				// Keep toolbar briefly if rewrite is in flight; otherwise hide on blur.
 				if (!revising) {
 					queueMicrotask(() => {
-						if (!editor?.view.hasFocus()) {
+						if (!editor?.view.hasFocus() && !wrap?.contains(document.activeElement)) {
 							hasSelection = false;
 							toolbarStyle = 'display:none';
 						}
@@ -147,43 +210,70 @@
 
 	onDestroy(() => {
 		editor?.destroy();
+		editor = null;
 	});
 
 	async function rewriteSelection() {
-		if (!editor || !onReviseSelection || revising) return;
-		const { from, to, empty } = editor.state.selection;
-		if (empty) return;
-		const selectedText = editor.state.doc.textBetween(from, to, '\n').trim();
-		if (selectedText.length < 12) return;
-
-		const surroundingText = editor.state.doc.textBetween(
+		const target = selectedPassage();
+		if (!target || !onReviseSelection || revising || proposal) return;
+		const { from, to, original, editor: targetEditor } = target;
+		const surroundingText = targetEditor.state.doc.textBetween(
 			Math.max(0, from - 280),
-			Math.min(editor.state.doc.content.size, to + 280),
+			Math.min(targetEditor.state.doc.content.size, to + 280),
 			'\n'
 		);
 
+		revisionNotice = '';
 		revising = true;
 		try {
-			const rewritten = await onReviseSelection({ selectedText, surroundingText });
-			if (!rewritten || !editor) return;
-			const { from: a, to: b } = editor.state.selection;
-			editor
-				.chain()
-				.focus()
-				.command(({ tr, dispatch }) => {
-					if (dispatch) {
-						tr.insertText(rewritten, a, b);
-						dispatch(tr);
-					}
-					return true;
-				})
-				.run();
-			onChange?.(editor.getHTML());
+			const result = await onReviseSelection({ selectedText: original.trim(), surroundingText });
+			if (!result || !editor) return;
+			if (!targetIsCurrent(target)) {
+				revisionNotice = copy.rewriteTargetChanged;
+				return;
+			}
+			const rewritten = result.trim();
+			if (!rewritten || rewritten === original.trim() || !isSingleRewritePassage(rewritten)) {
+				revisionNotice = copy.rewriteNoProposal;
+				return;
+			}
+			proposal = { target, rewritten };
+			revisionNotice = copy.rewriteProposalReady;
 		} finally {
 			revising = false;
 			hasSelection = false;
 			toolbarStyle = 'display:none';
 		}
+	}
+
+	function dismissRewrite() {
+		const active = proposal;
+		if (!active) return;
+		proposal = null;
+		revisionNotice = copy.rewriteDismissed;
+		if (targetIsCurrent(active.target)) active.target.editor.commands.focus();
+	}
+
+	function applyRewrite() {
+		const active = proposal;
+		if (!active) return;
+		proposal = null;
+		if (!targetIsCurrent(active.target)) {
+			revisionNotice = copy.rewriteTargetChanged;
+			return;
+		}
+
+		const { editor: targetEditor, from, to, original } = active.target;
+		const leading = original.match(/^\s*/)?.[0] ?? '';
+		const trailing = original.match(/\s*$/)?.[0] ?? '';
+		const transaction = targetEditor.state.tr.insertText(
+			`${leading}${active.rewritten}${trailing}`,
+			from,
+			to
+		);
+		targetEditor.view.dispatch(closeHistory(transaction));
+		targetEditor.commands.focus();
+		revisionNotice = copy.rewriteApplied;
 	}
 </script>
 
@@ -195,7 +285,7 @@
 			role="toolbar"
 			aria-label={copy.rewriteToolbar}
 		>
-			<Button variant="filled" disabled={revising} onclick={rewriteSelection}>
+			<Button variant="filled" disabled={revising || !!proposal} onclick={rewriteSelection}>
 				{revising ? copy.rewriting : copy.rewrite}
 			</Button>
 			{#if hasSelection && selectionPreview}
@@ -226,6 +316,31 @@
 				multiline
 				readonly
 			/>
+			{#if proposal}
+				<section
+					class="mt-3 rounded-md border border-rule bg-surface p-3"
+					aria-label={copy.rewriteReview}
+				>
+					<h3 class="m3-title-small">{copy.rewriteReview}</h3>
+					<dl class="mt-2 grid gap-2 break-words">
+						<div>
+							<dt>{copy.rewriteBefore}</dt>
+							<dd>{proposal.target.original}</dd>
+						</div>
+						<div>
+							<dt>{copy.rewriteAfter}</dt>
+							<dd>{proposal.rewritten}</dd>
+						</div>
+					</dl>
+					<div class="mt-3 flex flex-wrap gap-2">
+						<Button variant="filled" onclick={applyRewrite}>{copy.rewriteApply}</Button>
+						<Button variant="text" onclick={dismissRewrite}>{copy.rewriteDismiss}</Button>
+					</div>
+				</section>
+			{/if}
+			{#if revisionNotice}
+				<p role="status" class="mt-2 text-sm">{revisionNotice}</p>
+			{/if}
 		</div>
 	{/if}
 </div>

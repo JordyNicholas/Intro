@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
+	import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -104,6 +106,7 @@
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
 	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
 	let pane = $state<'draft' | 'facts'>('facts');
+	let activeDraft = $state<'cv' | 'letter'>('cv');
 	let paneSwap = $state(false);
 	/** Generate and the editors stay closed until the person leaves the review task. */
 	let advanced = $state(false);
@@ -123,6 +126,9 @@
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
 	const hasAnyDraft = $derived(Boolean(app?.cvHtml || app?.letterHtml));
+	const draftRequirements = $derived(
+		app && hasAnyDraft ? resolvePromptJobSpec(app.job, app.jobSpec).mustHave : []
+	);
 	const factPartitions = $derived(
 		app ? partitionCompanyFacts(app.companyFacts) : { metadata: [], narrative: [] }
 	);
@@ -262,6 +268,7 @@
 		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
 		advanced = hasDraft || pastReview;
 		pane = advanced ? 'draft' : 'facts';
+		activeDraft = app.letterHtml && !app.cvHtml ? 'letter' : 'cv';
 		paneSwap = false;
 	});
 
@@ -373,6 +380,7 @@
 			reportGenerateError('letter', copy.finishReview, letterGenerateButton);
 			return;
 		}
+		activeDraft = 'letter';
 		busy = true;
 		clearError();
 		notice = null;
@@ -467,6 +475,7 @@
 			reportGenerateError('cv', copy.finishReview, cvGenerateButton);
 			return;
 		}
+		activeDraft = 'cv';
 		busyCv = true;
 		clearError();
 		notice = null;
@@ -1053,11 +1062,32 @@
 								</p>
 							</div>
 
+							{#if dualOutputs}
+								<div class="draft-switch" role="group" aria-label={copy.chooseDraft}>
+									<button
+										type="button"
+										class={activeDraft === 'cv' ? 'chip-btn-active' : 'chip-btn'}
+										aria-controls="cv-draft-pane"
+										aria-pressed={activeDraft === 'cv'}
+										onclick={() => (activeDraft = 'cv')}>{d.cv}</button
+									>
+									<button
+										type="button"
+										class={activeDraft === 'letter' ? 'chip-btn-active' : 'chip-btn'}
+										aria-controls="letter-draft-pane"
+										aria-pressed={activeDraft === 'letter'}
+										onclick={() => (activeDraft = 'letter')}>{d.coverLetter}</button
+									>
+								</div>
+							{/if}
+
 							<div
-								class={dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns' : 'space-y-6'}
+								class:draft-columns={dualOutputs}
+								class:draft-columns--ready={dualOutputs && Boolean(app.cvHtml && app.letterHtml)}
+								data-active-draft={dualOutputs ? activeDraft : undefined}
 							>
 								{#if showCv}
-									<div class="min-w-0 space-y-3" aria-busy={busyCv}>
+									<div id="cv-draft-pane" class="min-w-0 space-y-3" aria-busy={busyCv}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
 											<h3 class="font-display text-lg font-semibold">{d.cvDraft}</h3>
 											{#if app.cvHtml}
@@ -1098,6 +1128,15 @@
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
 											{/if}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.cvHtml}
+													documentKind="cv"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if error && errorScope === 'revise-cv'}
 												<p
 													id="action-error-revise-cv"
@@ -1132,7 +1171,7 @@
 								{/if}
 
 								{#if showLetter}
-									<div class="min-w-0 space-y-3" aria-busy={busy}>
+									<div id="letter-draft-pane" class="min-w-0 space-y-3" aria-busy={busy}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
 											<h3 class="font-display text-lg font-semibold">{d.letterDraft}</h3>
 											{#if app.letterHtml}
@@ -1170,6 +1209,15 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
+											{/if}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.letterHtml}
+													documentKind="letter"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
 											{/if}
 											{#if error && errorScope === 'revise-letter'}
 												<p

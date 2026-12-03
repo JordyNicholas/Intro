@@ -143,6 +143,39 @@ describe('POST /api/revise', () => {
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 	});
 
+	const selectedText = 'I enjoy building reliable systems at Acme Cloud.';
+
+	it.each([
+		['null result', null],
+		['non-text result', { text: 123 }],
+		['unexpected fields', { text: selectedText, extra: 'not part of the response' }],
+		['multiple paragraphs', { text: selectedText + '\n\n' + selectedText }],
+		['Unicode line separator', { text: selectedText + '\u2028' + selectedText }],
+		['overlong result', { text: (selectedText + ' ').repeat(30) }],
+		['fenced result', { text: '``` ' + selectedText + ' ```' }]
+	])('keeps the original when the provider returns %s', async (_label, output) => {
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'fixture',
+			completeJson: async <T>() => output as T
+		});
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			documentKind: 'letter',
+			selectedText
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			text: selectedText,
+			via: 'unchanged',
+			errorCode: 'schema_invalid',
+			trace: { via: 'unchanged', errorCode: 'schema_invalid' }
+		});
+		expect(JSON.stringify(json)).not.toContain('not part of the response');
+	});
+
 	it('returns errorCode invalid_json when the body is not JSON', async () => {
 		const { status, json } = await postRevise('not-json{');
 		expect(status).toBe(400);

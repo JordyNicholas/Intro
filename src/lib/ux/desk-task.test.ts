@@ -61,7 +61,6 @@ describe('application desk tasks', () => {
 		const letterEmpty = between(desk, 'd.letterEmptyTitle', 'ui.backToStudio');
 		expect(cvEmpty).not.toContain('<button');
 		expect(letterEmpty).not.toContain('<button');
-		expect(desk).toContain("dualOutputs && app.cvHtml && app.letterHtml ? 'draft-columns'");
 		expect(desk).not.toContain('pane-columns');
 	});
 
@@ -76,8 +75,18 @@ describe('application desk tasks', () => {
 		const actions = between(css, '.claim-actions {', '}');
 		expect(actions).toContain('gap: 8px');
 		expect(css).not.toContain('pane-columns');
-		const wide = between(css, '@media (min-width: 840px)', '@media (max-width: 839px)');
-		expect(wide).toContain('.draft-columns');
-		expect(wide).toContain('grid-template-columns: 1fr 1fr');
+	});
+
+	it('uses one focused document before the ready drafts can share a row', () => {
+		expect(desk).toContain('data-active-draft={dualOutputs ? activeDraft : undefined}');
+		expect(desk).toContain(
+			'class:draft-columns--ready={dualOutputs && Boolean(app.cvHtml && app.letterHtml)}'
+		);
+		const compact = between(css, '@media (width < 1100px)', '@media (min-width: 1100px)');
+		expect(compact).toContain("[data-active-draft='cv'] #letter-draft-pane");
+		expect(compact).toContain("[data-active-draft='letter'] #cv-draft-pane");
+		const wide = between(css, '@media (min-width: 1100px)', '@media (min-width: 840px)');
+		expect(wide).toContain('.draft-columns--ready');
+		expect(wide).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
 	});
 });

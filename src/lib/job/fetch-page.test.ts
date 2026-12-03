@@ -64,6 +64,39 @@ describe('job page fetch', () => {
 		expect(reply).toMatchObject({ ok: true, text: 'Build APIs in Go.' });
 	});
 
+	it('recovers a single structured vacancy without page chrome or company prose', async () => {
+		const html = `<title>Example Careers</title><nav>Browse all jobs</nav><script type="application/ld+json">
+		{"@graph":[
+			{"@type":"Organization","name":"Example","description":"Build reliable tools for cloud operators."},
+			{"@type":["Thing","JobPosting"],"title":"Platform Engineer","description":"<p>Build APIs in Go.</p>","hiringOrganization":{"name":"Example"}}
+		]}
+		</script>`;
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)));
+		const reply = await fetchPageText('https://example.com/jobs/platform', undefined, 'job');
+		expect(reply).toMatchObject({
+			ok: true,
+			text: 'Job title: Platform Engineer\nCompany: Example\n\nBuild APIs in Go.'
+		});
+	});
+
+	it('does not choose between several structured vacancies', () => {
+		const html = `<title>Example Careers</title><script type="application/ld+json">
+		[
+			{"@type":"JobPosting","title":"Engineer","description":"Build APIs in Go."},
+			{"@type":"JobPosting","title":"Designer","description":"Design accessible document templates."}
+		]
+		</script>`;
+		expect(readableFromHtml(html, 'job').text).toBe('Example Careers');
+	});
+
+	it('uses visible posting text when structured data has no description', () => {
+		const html = `<p>Desenvolva APIs em Go.</p><script type="application/ld+json">
+		{"@type":"JobPosting","title":"Pessoa Desenvolvedora","description":"São Paulo | Remoto | Inscreva-se"}
+		</script>
+		<script type="application/ld+json">{bad-json}</script>`;
+		expect(readableFromHtml(html, 'job').text).toBe('Desenvolva APIs em Go.');
+	});
+
 	it('does not turn organization metadata into a vacancy description', () => {
 		const html = `<title>Careers</title><script type="application/ld+json">
 			{"@type":"Organization","name":"Example Cloud","description":"Build reliable tools for cloud operators."}

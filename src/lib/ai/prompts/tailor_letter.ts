@@ -1,3 +1,7 @@
+import {
+	LETTER_RESPONSE_MAX_PARAGRAPHS,
+	LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH
+} from '$lib/letter/tailor-output';
 import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
@@ -30,7 +34,7 @@ export type TailorLetterContext = {
 
 export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	step: 'tailor_letter',
-	version: '1',
+	version: '2',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',
@@ -44,7 +48,8 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		'Write the entire letter body in lang (en or pt) only — do not mix languages in one draft.',
 		'Use formal professional wording. Prefer concrete overlap (skills, domain, themes) over generic enthusiasm.',
 		'Keep salutation and sign-off out of the paragraphs array — body only.',
-		'Return JSON: { "paragraphs": string[] }.'
+		'Return JSON: { "paragraphs": string[] }. No extra fields.',
+		`Use no more than ${LETTER_RESPONSE_MAX_PARAGRAPHS} non-empty paragraphs, each up to ${LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH} characters.`
 	].join(' '),
 	schema: {
 		type: 'object',

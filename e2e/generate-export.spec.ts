@@ -77,7 +77,7 @@ async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}
 		{
 			instruction: 'STEP: Build a company briefing',
 			step: 'brief_company',
-			body: { summary: fixture.companyFact, themes: ['Acme Cloud'] }
+			body: { factRefs: ['company_fact:1'] }
 		},
 		{
 			instruction: 'STEP: Tailor a CV',
@@ -221,7 +221,13 @@ function expectContactLinks(
 	}
 }
 
-async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
+async function openDesk(
+	page: Page,
+	fixture: Fixture,
+	endpoint?: string,
+	posting = fixture.posting as string,
+	outputs: ('cv' | 'letter')[] = ['cv', 'letter']
+) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
 	await page.getByRole('button', { name: 'Enter studio' }).click();
@@ -229,7 +235,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 
 	const appId = 'e2e-generate-app';
 	await page.evaluate(
-		({ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }) => {
+		({ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }) => {
 			const at = '2026-11-01T00:00:00.000Z';
 			if (endpoint) {
 				localStorage.setItem(
@@ -279,7 +285,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 						label: `${fixture.title} · Acme Cloud`,
 						job: {
 							source: 'paste',
-							rawText: endpoint ? `${fixture.posting}\n- ${postingOnlySkill}` : fixture.posting,
+							rawText: endpoint ? `${posting}\n- ${postingOnlySkill}` : posting,
 							companyName: 'Acme Cloud',
 							jobTitle: fixture.title,
 							keywords: endpoint ? ['TypeScript', postingOnlySkill] : ['TypeScript']
@@ -294,7 +300,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 									}
 								]
 							: [],
-						outputs: ['cv', 'letter'],
+						outputs,
 						status: 'ready_to_generate',
 						lang: fixture.lang,
 						templateId: fixture.cvTemplateId,
@@ -303,7 +309,7 @@ async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 				])
 			);
 		},
-		{ appId, fixture, endpoint, postingOnlySkill, replayModel, portfolio }
+		{ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
@@ -315,6 +321,84 @@ function draftPanels(page: Page) {
 		letter: page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..')
 	};
 }
+
+test('compact desk switches papers without losing an edit or its export', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openDesk(page, cases[0]);
+
+	const chooser = page.getByRole('group', { name: 'Choose a draft' });
+	const showCv = chooser.getByRole('button', { name: 'CV', exact: true });
+	const showLetter = chooser.getByRole('button', { name: 'Cover letter', exact: true });
+	const cv = page.locator('#cv-draft-pane');
+	const letter = page.locator('#letter-draft-pane');
+	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
+	await expect(letter).toBeHidden();
+
+	await page.getByRole('button', { name: /^Generate CV$/i }).click();
+	await expect(cv.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+	const lastParagraph = cv.locator('.tiptap p').last();
+	await lastParagraph.click();
+	await lastParagraph.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.insertText(cases[0].edit);
+
+	await page.getByRole('button', { name: /^Generate letter$/i }).click();
+	await expect(showLetter).toHaveAttribute('aria-pressed', 'true');
+	await expect(cv).toBeHidden();
+	await expect(letter.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+
+	// The inactive panel is outside both the visible and accessible layouts.
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(1);
+	await showCv.press('Enter');
+	await expect(showCv).toBeFocused();
+	await expect(letter).toBeHidden();
+	await expect(cv.locator('.tiptap')).toContainText(cases[0].edit);
+	await inspectDraft(cv, cases[0], [cases[0].edit]);
+
+	await page.getByRole('button', { name: 'Show facts' }).click();
+	await expect(chooser).toBeHidden();
+	await page.getByRole('button', { name: 'Show the draft' }).click();
+	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
+
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await expect(letter).toBeHidden();
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(chooser).toBeHidden();
+	await expect(cv).toBeVisible();
+	await expect(letter).toBeVisible();
+});
+
+for (const document of ['cv', 'letter'] as const) {
+	test(`compact desk opens a ${document}-only application without a chooser`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 780 });
+		await openDesk(page, cases[0], undefined, cases[0].posting, [document]);
+		await expect(page.getByRole('group', { name: 'Choose a draft' })).toHaveCount(0);
+		await expect(page.locator(`#${document}-draft-pane`)).toBeVisible();
+		await expect(page.locator(`#${document === 'cv' ? 'letter' : 'cv'}-draft-pane`)).toHaveCount(0);
+	});
+}
+
+test('distinguishes the same profile evidence from CV and letter wording', async ({ page }) => {
+	const fixture = cases[0];
+	await openDesk(page, fixture, undefined, `${fixture.posting}\n\nRequirements:\n- TypeScript`);
+	await page.getByRole('button', { name: /^Generate CV$/i }).click();
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(1);
+	await page.getByRole('button', { name: /^Generate letter$/i }).click();
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(2);
+	const { cv, letter } = draftPanels(page);
+	for (const panel of [cv, letter]) {
+		await panel.getByText('Profile and draft evidence').click();
+		await expect(
+			panel.locator('[data-draft-requirement="TypeScript"] [data-profile-evidence]')
+		).toHaveText('Profile: Covered');
+	}
+	await expect(cv.locator('[data-draft-requirement="TypeScript"] [data-draft-mention]')).toHaveText(
+		'Draft: Mentioned'
+	);
+	await expect(
+		letter.locator('[data-draft-requirement="TypeScript"] [data-draft-mention]')
+	).toHaveText('Draft: No mention found');
+});
 
 for (const fixture of cases) {
 	test(`Manual drafts retain ${fixture.name} through edits and reopening`, async ({ page }) => {
@@ -397,6 +481,8 @@ for (const fixture of cases) {
 				]);
 				expect(response.ok()).toBe(true);
 				const { trace, via, lang, status, companyBriefing, sections } = await response.json();
+				expect(companyBriefing?.sourceFactIds).toEqual(['f1']);
+				expect(companyBriefing?.summary).toContain(fixture.companyFact);
 				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
 					via: 'llm',
 					lang: fixture.lang,
