@@ -263,6 +263,64 @@ describe('POST /api/generate/letter', () => {
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 	});
 
+	it('repairs malformed paragraphs once before the normal grounding pass', async () => {
+		const valid = buildLetterDeterministic({ profile, job, approvedFacts: [], lang: 'en' });
+		const calls: CompleteJsonInput[] = [];
+		const provider: LlmProvider = {
+			id: 'test',
+			async completeJson<T>(request: CompleteJsonInput) {
+				calls.push(request);
+				return (calls.length === 1 ? { paragraphs: [42] } : { paragraphs: valid.paragraphs }) as T;
+			}
+		};
+		vi.mocked(resolveProvider).mockReturnValue(provider);
+		const { status, json } = await postLetter({
+			application: applicationWith({}),
+			profile,
+			connection: readyConnection()
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'llm',
+			status: { warnings: [expect.objectContaining({ kind: 'schema_repaired' })] }
+		});
+		expect(calls).toHaveLength(2);
+		expect(calls.every((request) => request.skipRepair)).toBe(true);
+		expect(json.trace.promptHash).toBe(promptHashFromMessages(calls[0]?.messages));
+	});
+
+	it.each([
+		null,
+		{ paragraphs: 'not a list' },
+		{ paragraphs: [42] },
+		{ paragraphs: ['x'.repeat(1201)] },
+		{ paragraphs: Array(9).fill('too many') },
+		{ paragraphs: [], extra: 'not allowed' }
+	])('returns the unchanged Manual letter after an unusable reply (%j)', async (payload) => {
+		let calls = 0;
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'test',
+			async completeJson<T>() {
+				calls++;
+				return payload as T;
+			}
+		});
+		const body = { application: applicationWith({}), profile };
+		const manual = await postLetter(body);
+		const { status, json } = await postLetter({ ...body, connection: readyConnection() });
+		expect(status).toBe(200);
+		expect(calls).toBe(2);
+		expect(json).toMatchObject({
+			ok: true,
+			via: 'deterministic',
+			fallbackReason: 'error',
+			errorCode: 'schema_invalid',
+			html: manual.json.html,
+			plainText: manual.json.plainText
+		});
+	});
+
 	it('returns errorCode timeout and a trace whose promptHash matches buildPrompt', async () => {
 		const sink: { messages?: CompleteJsonInput['messages'] } = {};
 		vi.mocked(resolveProvider).mockReturnValue(

@@ -26,6 +26,7 @@ import {
 	stripUnsupportedJobSpecSentences
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
+import { completeTailorLetterOutput } from './tailor-output';
 import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
@@ -221,15 +222,21 @@ export async function tailorLetter(
 		promptVersion = built.version;
 		promptHash = built.hash;
 
-		const result = await provider.completeJson<{ paragraphs?: string[] }>({
+		const { value, repaired } = await completeTailorLetterOutput(provider, {
 			messages: built.messages,
 			schema: built.schema,
-			timeoutMs: 45_000,
 			signal: input.signal
 		});
 
-		const paragraphs = (result.paragraphs ?? [])
-			.map((p) => p.trim())
+		const schemaWarnings: GenerationWarning[] = repaired
+			? [
+					{
+						kind: 'schema_repaired',
+						message: 'LLM output was repaired once to match the tailor_letter schema.'
+					}
+				]
+			: [];
+		const paragraphs = value.paragraphs
 			.filter((p) => p.length > 20)
 			.filter((p) => !isSkillsInventoryParagraph(p) && !isBulletWallParagraph(p))
 			.slice(0, max);
@@ -251,7 +258,7 @@ export async function tailorLetter(
 					via: 'deterministic',
 					fallbackReason: 'incomplete'
 				},
-				...grounding(base.paragraphs, 'fallback', 'fallback')
+				...grounding(base.paragraphs, 'fallback', 'fallback', { warnings: schemaWarnings })
 			};
 		}
 
@@ -276,11 +283,14 @@ export async function tailorLetter(
 			candidateHistory(input.profile)
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
-		const revertWarnings: GenerationWarning[] = stripped.dropped.map((unit, index) => ({
-			kind: 'unsupported_claim' as const,
-			sectionId: `p${index}`,
-			message: `Claim is not in the candidate history: ${unit}`
-		}));
+		const revertWarnings: GenerationWarning[] = [
+			...schemaWarnings,
+			...stripped.dropped.map((unit, index) => ({
+				kind: 'unsupported_claim' as const,
+				sectionId: `p${index}`,
+				message: `Claim is not in the candidate history: ${unit}`
+			}))
+		];
 		for (let index = 0; index < mixed.length; index++) {
 			const llmText = stripped.paragraphs[index];
 			const kept = mixed[index];
