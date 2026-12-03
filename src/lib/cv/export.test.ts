@@ -4,6 +4,23 @@ import { describe, expect, it } from 'vitest';
 import { createCvDocument } from './export';
 
 describe('CV DOCX export', () => {
+	it('keeps role metadata with the first achievement and lets later bullets flow', async () => {
+		const document = createCvDocument(
+			'<div class="doc-role"><p><strong>Rota Azul</strong><span class="doc-dates">2021 – 2026</span><br>Data Analyst</p><ul><li>Reconciled inventory reports.</li><li>Reviewed regional delivery totals.</li></ul></div>'
+		);
+		const archive = await JSZip.loadAsync(await Packer.toBuffer(document));
+		const xml = await archive.file('word/document.xml')!.async('string');
+		const paragraphs = xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
+		const employer = paragraphs.find((paragraph) => paragraph.includes('Rota Azul'));
+		const role = paragraphs.find((paragraph) => paragraph.includes('Data Analyst'));
+		const achievement = paragraphs.find((paragraph) => paragraph.includes('Reconciled inventory'));
+
+		expect(employer).toContain('<w:keepNext/>');
+		expect(role).toContain('<w:keepNext/>');
+		expect(achievement).toContain('<w:numPr>');
+		expect(achievement).not.toContain('<w:keepNext/>');
+	});
+
 	it('writes achievement bullets as list paragraphs with a hanging indent', async () => {
 		const document = createCvDocument(
 			'<p>• Available for remote work</p><ul><li>Reconciled inventory reports.</li><li><p>Reviewed regional delivery totals.</p></li></ul>'
