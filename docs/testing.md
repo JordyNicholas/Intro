@@ -59,6 +59,8 @@ The Oxford regression (`e2e/reference-layouts.spec.ts`) exports both edited and 
 
 The same test runs the Stanford Career models against the [Stanford reference](./models/Stanford-Resume-and-Cover-Letter-Examples.pdf). It checks the pair’s US Letter page size, wider margins, education before experience, and a letter with an opening, work evidence, a request to discuss the role, and the typed signature. No sample text is reused.
 
+The Europass-inspired CV and its motivation letter are also downloaded after editing and reopening. The regression checks A4 dimensions and margins, work experience before education, language skills before personal skills, no invented proficiency level, and the letter’s closing blocks. These are Intro's templates, not official Europass documents.
+
 ## Assisted document artifact baseline
 
 The same spec replays hand-written responses through a loopback Ollama-compatible endpoint. The built app performs company briefing and both generation requests through its normal provider adapter. The English and Brazilian Portuguese cases verify that both downloads retain the candidate’s evidence and the selected page size. A posting-only skill is removed from the CV, and a fabricated metric is removed from the letter. The Playwright report attaches the replay model, language, template IDs, prompt versions and hashes, and warning categories.

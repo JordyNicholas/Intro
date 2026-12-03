@@ -46,6 +46,21 @@ const pairs = [
 		afterExperience: ['Skills'],
 		salutation: 'Dear Hiring Team,',
 		signoff: 'Sincerely,'
+	},
+	{
+		label: 'Europass-inspired',
+		id: 'europass',
+		letterId: 'europass-motivation',
+		paper: 'a4',
+		pdfSize: [595.28, 841.89],
+		docxSize: [11906, 16838],
+		cvMargin: 1080,
+		letterSideMargin: 1440,
+		cvDateEdge: 541.28,
+		cvDateTab: 9746,
+		afterExperience: [],
+		salutation: 'Dear Hiring Team,',
+		signoff: 'Sincerely,'
 	}
 ] as const;
 
@@ -105,6 +120,7 @@ for (const pair of pairs) {
 		const state = axeManualStudioState('light');
 		const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
 		profile.identity.fullName = name;
+		if (pair.id === 'europass') profile.languages = ['Spanish'];
 		profile.education = [
 			{ id: 'degree', school, degree: 'BSc Computing', start: '2018', end: '2021', details: [] }
 		];
@@ -129,7 +145,7 @@ for (const pair of pairs) {
 		state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
 		const applications = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
 		applications[0].templateId = pair.id;
-		applications[0].letterTemplateId = pair.id;
+		applications[0].letterTemplateId = 'letterId' in pair ? pair.letterId : pair.id;
 		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
 		await page.addInitScript((entries) => {
 			for (const [key, value] of Object.entries(entries)) {
@@ -176,18 +192,36 @@ for (const pair of pairs) {
 			expect(files.xml).not.toContain(`**${name}**`);
 		}
 		for (const text of [cvFiles.text, cvFiles.xml]) {
-			expectOrder(
-				text,
-				name,
-				'Education',
-				school,
-				educationDates,
-				'Experience',
-				employer,
-				roleDates,
-				proof,
-				...pair.afterExperience
-			);
+			if (pair.id === 'europass') {
+				expectOrder(
+					text,
+					name,
+					'Work Experience',
+					employer,
+					roleDates,
+					proof,
+					'Education and Training',
+					school,
+					educationDates,
+					'Language Skills',
+					'Spanish',
+					'Personal Skills'
+				);
+				expect(text).not.toMatch(/\b(?:A[12]|B[12]|C[12])\b/);
+			} else {
+				expectOrder(
+					text,
+					name,
+					'Education',
+					school,
+					educationDates,
+					'Experience',
+					employer,
+					roleDates,
+					proof,
+					...pair.afterExperience
+				);
+			}
 			expect(text).toContain(edit);
 		}
 		for (const text of [letterFiles.text, letterFiles.xml]) {
