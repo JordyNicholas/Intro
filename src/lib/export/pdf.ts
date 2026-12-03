@@ -1,7 +1,13 @@
 import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 import { cvDensityFromHtml, letterLengthFromHtml } from './draft-layout';
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import { cvDensityStyle, letterLengthStyle, type CvDensity, type LetterLength } from './doc-chrome';
+import {
+	BULLET_HANGING_INDENT_PT,
+	cvDensityStyle,
+	letterLengthStyle,
+	type CvDensity,
+	type LetterLength
+} from './doc-chrome';
 import { htmlToCvLines, htmlToLetterLines, type PdfLine } from './html-lines';
 import {
 	headingStyleFromHtml,
@@ -150,7 +156,7 @@ function blockHeight(
 ): number {
 	const size = lineSize(line, preset);
 	const usedFont = pickFont(line, fonts);
-	const hang = /^[•\-*]\s/.test(line.text) ? 12 : 0;
+	const hang = /^[•\-*]\s/.test(line.text) ? BULLET_HANGING_INDENT_PT : 0;
 	const rightWidth = line.right ? usedFont.widthOfTextAtSize(line.right, size) + 12 : 0;
 	const wrapped = wrapLine(line.text, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));
 	const ruleExtra = line.heading && !line.title && headingStyle !== 'plain' ? 10 : 0;
@@ -247,7 +253,7 @@ export async function layoutPdfLines(options: {
 		const size = lineSize(line, preset);
 		const usedFont = pickFont(line, fonts);
 		const bulletMatch = line.text.match(/^([•\-*])\s+(.*)$/);
-		const hang = bulletMatch ? 12 : 0;
+		const hang = bulletMatch ? BULLET_HANGING_INDENT_PT : 0;
 		const content = bulletMatch ? `${bulletMatch[1]} ${bulletMatch[2]}` : line.text;
 		const rightWidth = line.right ? usedFont.widthOfTextAtSize(line.right, size) + 12 : 0;
 		const wrapped = wrapLine(content, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));

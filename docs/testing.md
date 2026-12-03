@@ -27,6 +27,8 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 The English CV's DOCX test checks that its role date uses a right-aligned tab at the text margin, including after edits and reopening. For a native renderer check, open the exported file in Word or LibreOffice with two employer names of different lengths. Their dates should meet the same right margin.
 
+The English and Brazilian Portuguese CV downloads also check native DOCX list items before and after editing. `src/lib/cv/export.test.ts` verifies that those items reference a bullet definition with a hanging indent and that a glyph typed in a plain paragraph stays part of the text.
+
 `src/lib/export/pdf.test.ts` checks long unbroken URLs on a US Letter cover letter and an A4 CV, including a URL long enough to span pages. It checks the text bounds used by PDF and print, then opens the PDF and verifies that the full text can be extracted across those line breaks.
 
 The same suite checks a CV with room for a heading at the bottom of a page and too little room for the first entry. It verifies that both appear on the next PDF page and checks the DOCX paragraph's keep-with-next setting. For native verification, use a long CV in Word or LibreOffice and confirm a section heading stays on the same page as its first entry.

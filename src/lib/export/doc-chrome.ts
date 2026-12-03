@@ -11,6 +11,8 @@ export type CvDensity = CvTemplate['density'];
 export type CvHeadingStyle = CvTemplate['headingStyle'];
 export type CvLayout = NonNullable<CvTemplate['layout']>;
 
+export const BULLET_HANGING_INDENT_PT = 12;
+
 /** Typographic rhythm from letter model `length`. */
 export function letterLengthStyle(length: LetterLength): {
 	wrapper: string;

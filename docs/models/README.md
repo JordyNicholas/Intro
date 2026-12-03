@@ -41,6 +41,8 @@ Harvard CDN sample URLs checked during research returned 404; the user-supplied 
 
 Compare Harvard College with Harvard MCS on US Letter, and Currículo Estratégico with Carta Formal on A4. Use original synthetic content for both pairs. The Harvard CV reference places role and education dates along a right edge shared across entries. Intro's CV DOCX uses a right-aligned tab at the paper's text margin for date fields that the template places beside a heading. The Brazilian strategic CV puts dates on their own line after the role title.
 
+CV achievement bullets export as editable DOCX list items with a hanging indent. Wrapped lines in an achievement align with its text.
+
 ## Cover letter models
 
 See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta, Europass motivation) with slots + guidance — same copyright honesty as CV models.
