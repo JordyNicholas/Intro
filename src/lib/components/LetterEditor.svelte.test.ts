@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import axe from 'axe-core';
 import LetterEditor from './LetterEditor.svelte';
@@ -30,6 +30,44 @@ describe('LetterEditor', () => {
 			.poll(() => ptScreen.container.querySelector('.letter-editor')?.getAttribute('aria-label'))
 			.toBe(pt);
 		await expect.element(ptScreen.getByRole('textbox', { name: pt })).toBeVisible();
+	});
+
+	it('does not apply a rewrite after the selection moves to another passage', async () => {
+		const original = 'I built tooling for reliable deployments.';
+		const other = 'I documented recovery procedures for the support team.';
+		let fulfill!: (text: string) => void;
+		const onReviseSelection = vi.fn(() => new Promise<string>((resolve) => (fulfill = resolve)));
+		const onChange = vi.fn();
+		const name = studioCopy('en').desk.letterDraft;
+		const screen = await render(LetterEditor, {
+			html: `<p>${original}</p><p>${other}</p>`,
+			ariaLabel: name,
+			reviseEnabled: true,
+			onReviseSelection,
+			onChange
+		});
+		const draft = screen.getByRole('textbox', { name });
+		await draft.click();
+		await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+		await expect
+			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
+			.toHaveValue(original);
+		// Activate without moving focus away from the editor selection.
+		(screen.getByRole('button', { name: 'Rewrite', exact: true }).element() as HTMLElement).click();
+		await expect.poll(() => onReviseSelection.mock.calls.length).toBe(1);
+
+		await userEvent.keyboard('{Control>}{End}{/Control}{Shift>}{Home}{/Shift}');
+		await expect
+			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
+			.toHaveValue(other);
+		fulfill('I built deployment tooling.');
+		await expect.element(draft).not.toHaveTextContent('I built deployment tooling.');
+		await expect.element(draft).toHaveTextContent(original);
+		await expect.element(draft).toHaveTextContent(other);
+		await expect
+			.element(screen.getByText('The draft or selection changed. Rewrite the passage again.'))
+			.toBeVisible();
+		expect(onChange).not.toHaveBeenCalled();
 	});
 
 	it('has no aria-input-field-name violation when named', async () => {

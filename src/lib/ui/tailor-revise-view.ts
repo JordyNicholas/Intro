@@ -46,6 +46,7 @@ export type TailorReviseCopy = {
 	rewrite: string;
 	rewriting: string;
 	rewriteToolbar: string;
+	rewriteTargetChanged: string;
 	selectionLabel: string;
 	selectionHint: string;
 	selectionPlaceholder: string;
@@ -88,6 +89,7 @@ const EN: TailorReviseCopy = {
 	rewrite: 'Rewrite',
 	rewriting: 'Rewriting…',
 	rewriteToolbar: studioCopy('en').pickers.rewrite,
+	rewriteTargetChanged: 'The draft or selection changed. Rewrite the passage again.',
 	selectionLabel: 'Selected passage',
 	selectionHint:
 		'Select a sentence or paragraph, then Rewrite for one grounded edit. The original stays if the model cannot ground the change.',
@@ -132,6 +134,7 @@ const PT: TailorReviseCopy = {
 	rewrite: 'Reescrever',
 	rewriting: 'Reescrevendo…',
 	rewriteToolbar: studioCopy('pt').pickers.rewrite,
+	rewriteTargetChanged: 'O rascunho ou a seleção mudou. Reescreva o trecho novamente.',
 	selectionLabel: 'Trecho selecionado',
 	selectionHint:
 		'Selecione uma frase ou parágrafo e use Reescrever para uma edição fundamentada. O original permanece se o modelo não puder fundamentar a mudança.',

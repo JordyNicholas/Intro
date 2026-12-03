@@ -71,6 +71,8 @@
 	let hasSelection = $state(false);
 	let selectionPreview = $state('');
 	let revising = $state(false);
+	let revisionNotice = $state('');
+	let revisionEpoch = 0;
 	let toolbarStyle = $state('display:none');
 
 	function updateSelectionUi() {
@@ -116,7 +118,11 @@
 			onUpdate: ({ editor: ed }) => {
 				onChange?.(ed.getHTML());
 			},
+			onTransaction: ({ transaction }) => {
+				if (transaction.docChanged) revisionEpoch += 1;
+			},
 			onSelectionUpdate: () => {
+				revisionEpoch += 1;
 				updateSelectionUi();
 			},
 			onBlur: () => {
@@ -147,6 +153,7 @@
 
 	onDestroy(() => {
 		editor?.destroy();
+		editor = null;
 	});
 
 	async function rewriteSelection() {
@@ -162,17 +169,32 @@
 			'\n'
 		);
 
+		const targetEditor = editor;
+		const targetEpoch = revisionEpoch;
+		const targetLanguage = lang;
+		const targetTemplateId = draftLayout?.templateId;
+		revisionNotice = '';
 		revising = true;
 		try {
 			const rewritten = await onReviseSelection({ selectedText, surroundingText });
-			if (!rewritten || !editor) return;
-			const { from: a, to: b } = editor.state.selection;
+			if (!rewritten || !editor || editor !== targetEditor || editor.isDestroyed) return;
+			const selection = editor.state.selection;
+			if (
+				targetEpoch !== revisionEpoch ||
+				targetLanguage !== lang ||
+				targetTemplateId !== draftLayout?.templateId ||
+				selection.from !== from ||
+				selection.to !== to
+			) {
+				revisionNotice = copy.rewriteTargetChanged;
+				return;
+			}
 			editor
 				.chain()
 				.focus()
 				.command(({ tr, dispatch }) => {
 					if (dispatch) {
-						tr.insertText(rewritten, a, b);
+						tr.insertText(rewritten, from, to);
 						dispatch(tr);
 					}
 					return true;
@@ -226,6 +248,9 @@
 				multiline
 				readonly
 			/>
+			{#if revisionNotice}
+				<p role="status" class="mt-2 text-sm">{revisionNotice}</p>
+			{/if}
 		</div>
 	{/if}
 </div>
