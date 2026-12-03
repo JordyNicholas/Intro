@@ -34,7 +34,12 @@ function decodeEntities(s: string): string {
 }
 
 function stripTagsKeepMarkers(html: string): string {
-	return html
+	// The heading itself supplies emphasis. Remove formatting tags here
+	// rather than stripping asterisks from the user's actual heading text.
+	const withoutHeadingEmphasis = html.replace(/<h([12])\b[^>]*>[\s\S]*?<\/h\1>/gi, (heading) =>
+		heading.replace(/<\/?(?:strong|b|em|i)\b[^>]*>/gi, '')
+	);
+	return withoutHeadingEmphasis
 		.replace(/<br\s*\/?>/gi, '\n')
 		.replace(/<\/h1>/gi, '\n')
 		.replace(/<\/h2>/gi, '\n')
