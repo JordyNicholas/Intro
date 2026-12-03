@@ -1124,7 +1124,9 @@ main[tabindex='-1']:focus-visible {
 	.desk-panes[data-pane='facts'] .desk-panes__primary {
 		display: none;
 	}
+}
 
+@media (max-width: 839px) and (prefers-reduced-motion: no-preference) {
 	/* Pane swap only. Fade, no slide. Wide desks do not use this. */
 	.desk-panes--swap[data-pane='draft'] .desk-panes__primary,
 	.desk-panes--swap[data-pane='facts'] .desk-panes__support {

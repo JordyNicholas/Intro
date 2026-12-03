@@ -235,7 +235,8 @@ async function openDesk(
 	fixture: Fixture,
 	endpoint?: string,
 	posting = fixture.posting as string,
-	outputs: ('cv' | 'letter')[] = ['cv', 'letter']
+	outputs: ('cv' | 'letter')[] = ['cv', 'letter'],
+	studioLang: 'en' | 'pt' = 'en'
 ) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
@@ -244,8 +245,19 @@ async function openDesk(
 
 	const appId = 'e2e-generate-app';
 	await page.evaluate(
-		({ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }) => {
+		({
+			appId,
+			fixture,
+			endpoint,
+			posting,
+			postingOnlySkill,
+			replayModel,
+			portfolio,
+			outputs,
+			studioLang
+		}) => {
 			const at = '2026-11-01T00:00:00.000Z';
+			localStorage.setItem('intro-studio-lang-v1', studioLang);
 			if (endpoint) {
 				localStorage.setItem(
 					'intro-ai-connection-v1',
@@ -318,7 +330,17 @@ async function openDesk(
 				])
 			);
 		},
-		{ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }
+		{
+			appId,
+			fixture,
+			endpoint,
+			posting,
+			postingOnlySkill,
+			replayModel,
+			portfolio,
+			outputs,
+			studioLang
+		}
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
@@ -386,6 +408,53 @@ for (const document of ['cv', 'letter'] as const) {
 		await expect(page.locator(`#${document === 'cv' ? 'letter' : 'cv'}-draft-pane`)).toHaveCount(0);
 	});
 }
+
+test('narrow Portuguese desk reaches the active paper and its evidence by keyboard', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 320, height: 780 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const fixture = cases[1];
+	await openDesk(
+		page,
+		fixture,
+		undefined,
+		fixture.posting + '\n\nRequisitos:\n- TypeScript',
+		['cv', 'letter'],
+		'pt'
+	);
+	await page.getByRole('button', { name: 'Gerar carta', exact: true }).click();
+	const letter = page.locator('#letter-draft-pane');
+	const letterHeading = letter.getByRole('heading', { name: 'Rascunho da carta' });
+	const evidence = letter.locator('[data-draft-evidence]');
+	const disclosure = evidence.locator('summary');
+	await expect(disclosure).toHaveText('Evidências no perfil e no rascunho');
+	await expect(evidence).not.toHaveAttribute('open');
+	await expect(page.locator('#cv-draft-pane')).toBeHidden();
+	await expect(letter.locator('.tiptap')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Mostrar os fatos' }).press('Enter');
+	await expect(page.getByRole('heading', { name: 'Fatos da empresa' })).toBeFocused();
+	await expect(evidence).toBeHidden();
+	await page.getByRole('button', { name: 'Mostrar o rascunho' }).press('Enter');
+	await expect(letterHeading).toBeFocused();
+	expect(
+		await page.locator('.desk-panes__primary').evaluate((el) => getComputedStyle(el).animationName)
+	).toBe('none');
+
+	await page.keyboard.press('Tab'); // DOCX
+	await page.keyboard.press('Tab'); // PDF
+	await page.keyboard.press('Tab'); // Print
+	await page.keyboard.press('Tab'); // Evidence, before entering the editor
+	await expect(disclosure).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(evidence.locator('[data-draft-requirement="TypeScript"]')).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(disclosure).toBeFocused();
+	await expect(evidence).not.toHaveAttribute('open');
+	await page.keyboard.press('Tab');
+	await expect(letter.locator('.tiptap')).toBeFocused();
+});
 
 test('distinguishes the same profile evidence from CV and letter wording', async ({ page }) => {
 	const fixture = cases[0];
