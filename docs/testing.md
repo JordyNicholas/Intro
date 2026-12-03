@@ -71,6 +71,12 @@ The JSON lines report retained and omitted evidence, unsupported claims, languag
 
 `INTRO_REQUIRE_CLEAN_DOCUMENTS=1 bun run eval:documents` requires zero unsupported claims in the delivered texts. The default command verifies the named baseline findings and fails when they change. The English replay letter keeps both supported examples and excludes the invented metric. The Portuguese Manual letter now keeps both relevant accomplishments with their employers. The evaluator requires these examples in both file formats. Use the private release checks for live model quality and editorial review.
 
+### Synthetic generation and export timings
+
+Run `bun run eval:performance` on a quiet machine. It emits one JSON row per language, Manual or replay mode, and document type. Each row reports the first measured invocation and p50/p95 (nearest rank) from 20 immediate repeats of the actual generation, PDF, and DOCX functions. The first row starts in a fresh test worker after imports; later rows share that worker and are not independent cold starts. Run the command again for another process-first sample. Do not use the numbers as wall-clock targets in CI.
+
+The benchmark reopens both generated files and checks that they contain the fixture identity. File inspection is outside the timing windows. Manual is expected to make no provider calls and is not a fallback. Replay expects one in-process tailoring call per run; prompt bytes are the UTF-8 sizes of message contents before transport, not token counts. Output contains only fixture identifiers, environment labels, counts, and timings. It does not print fixture text, prompts, or documents. The test does not measure application startup, browser downloads, live providers, or native performance.
+
 ## Component tests
 
 The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
