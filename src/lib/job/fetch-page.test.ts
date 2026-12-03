@@ -79,6 +79,15 @@ describe('job page fetch', () => {
 		});
 	});
 
+	it('recovers an explicit three-word qualification in structured vacancy data', () => {
+		const html = `<main>Entre na sua conta</main><script type="application/ld+json">
+			{"@type":"JobPosting","title":"Engenheira","description":"<p>Experiência com PostgreSQL.</p>"}
+		</script>`;
+		expect(readableFromHtml(html, 'job').text).toBe(
+			'Job title: Engenheira\n\nExperiência com PostgreSQL.'
+		);
+	});
+
 	it('does not choose between several structured vacancies', () => {
 		const html = `<title>Example Careers</title><script type="application/ld+json">
 		[
