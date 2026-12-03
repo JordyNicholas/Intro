@@ -540,7 +540,7 @@ const en = {
 		letterModelUpdated:
 			'Letter model updated. Regenerate the letter column to apply the new structure.',
 		cvModelUpdated: 'CV model updated. Regenerate the CV column to apply the new structure.',
-		rewriteLlm: (latency: string) => `Selection rewritten with grounded AI assist${latency}.`,
+		rewriteLlm: (latency: string) => `Rewrite suggestion generated with AI assist${latency}.`,
 		rewriteNoProvider: (latency: string) =>
 			`Rewrite needs a ready AI connection (Manual keeps the original).${latency}`,
 		rewriteUngrounded: (latency: string) =>
@@ -1104,7 +1104,7 @@ const pt: typeof en = {
 			'Modelo de carta atualizado. Gere de novo a coluna da carta para aplicar a nova estrutura.',
 		cvModelUpdated:
 			'Modelo de CV atualizado. Gere de novo a coluna do CV para aplicar a nova estrutura.',
-		rewriteLlm: (latency) => `Trecho reescrito com auxílio de IA fundamentado${latency}.`,
+		rewriteLlm: (latency) => `Sugestão de reescrita gerada com auxílio de IA${latency}.`,
 		rewriteNoProvider: (latency) =>
 			`A reescrita precisa de uma conexão de IA pronta (o modo Manual mantém o original).${latency}`,
 		rewriteUngrounded: (latency) =>

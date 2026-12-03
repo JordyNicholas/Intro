@@ -47,6 +47,15 @@ export type TailorReviseCopy = {
 	rewriting: string;
 	rewriteToolbar: string;
 	rewriteTargetChanged: string;
+	rewriteReview: string;
+	rewriteBefore: string;
+	rewriteAfter: string;
+	rewriteApply: string;
+	rewriteDismiss: string;
+	rewriteApplied: string;
+	rewriteDismissed: string;
+	rewriteNoProposal: string;
+	rewriteProposalReady: string;
 	selectionLabel: string;
 	selectionHint: string;
 	selectionPlaceholder: string;
@@ -90,9 +99,18 @@ const EN: TailorReviseCopy = {
 	rewriting: 'Rewriting…',
 	rewriteToolbar: studioCopy('en').pickers.rewrite,
 	rewriteTargetChanged: 'The draft or selection changed. Rewrite the passage again.',
+	rewriteReview: 'Review rewrite',
+	rewriteBefore: 'Original passage',
+	rewriteAfter: 'Suggested rewrite',
+	rewriteApply: 'Apply rewrite',
+	rewriteDismiss: 'Dismiss rewrite',
+	rewriteApplied: 'Rewrite applied.',
+	rewriteDismissed: 'Rewrite dismissed.',
+	rewriteNoProposal: 'The draft is unchanged. No usable rewrite was returned.',
+	rewriteProposalReady: 'Rewrite ready to review. The draft is unchanged.',
 	selectionLabel: 'Selected passage',
 	selectionHint:
-		'Select a sentence or paragraph, then Rewrite for one grounded edit. The original stays if the model cannot ground the change.',
+		'Select a passage with consistent formatting and choose Rewrite. Review the suggestion before applying it.',
 	selectionPlaceholder: 'Select a sentence in the draft to rewrite it.'
 };
 
@@ -135,9 +153,18 @@ const PT: TailorReviseCopy = {
 	rewriting: 'Reescrevendo…',
 	rewriteToolbar: studioCopy('pt').pickers.rewrite,
 	rewriteTargetChanged: 'O rascunho ou a seleção mudou. Reescreva o trecho novamente.',
+	rewriteReview: 'Revisar reescrita',
+	rewriteBefore: 'Trecho original',
+	rewriteAfter: 'Reescrita sugerida',
+	rewriteApply: 'Aplicar reescrita',
+	rewriteDismiss: 'Descartar reescrita',
+	rewriteApplied: 'Reescrita aplicada.',
+	rewriteDismissed: 'Reescrita descartada.',
+	rewriteNoProposal: 'O rascunho não mudou. Nenhuma reescrita pôde ser usada.',
+	rewriteProposalReady: 'Reescrita pronta para revisão. O rascunho não mudou.',
 	selectionLabel: 'Trecho selecionado',
 	selectionHint:
-		'Selecione uma frase ou parágrafo e use Reescrever para uma edição fundamentada. O original permanece se o modelo não puder fundamentar a mudança.',
+		'Selecione um trecho com formatação uniforme e escolha Reescrever. Revise a sugestão antes de aplicá-la.',
 	selectionPlaceholder: 'Selecione uma frase no rascunho para reescrevê-la.'
 };
 
