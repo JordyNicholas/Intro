@@ -50,7 +50,7 @@ R3 uses the Harvard US Letter and Brazilian A4 [layout reference pairs](./models
 
 Cover letter sign-offs and typed names stay together on adjacent lines in PDF, print, and DOCX. The three exports use the saved letter model's title and body type sizes, body line spacing, and paragraph gaps.
 
-Visible email addresses and explicit HTTP or HTTPS links are clickable in CV and cover letter DOCX exports.
+Visible email addresses and explicit HTTP or HTTPS links are clickable in CV and cover letter DOCX and PDF exports. In PDF, a link that wraps keeps its original destination on each line.
 
 The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. R4 still covers readability and the remaining recovery paths.
 

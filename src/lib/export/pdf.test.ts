@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Packer } from 'docx';
 import JSZip from 'jszip';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import {
+	PDFArray,
+	PDFDict,
+	PDFDocument,
+	PDFName,
+	PDFNumber,
+	PDFString,
+	StandardFonts
+} from 'pdf-lib';
 import { extractText } from 'unpdf';
 import { createCvDocument } from '$lib/cv/export';
 import { createLetterDocument } from '$lib/letter/export';
@@ -58,6 +66,37 @@ describe('html lines', () => {
 });
 
 describe('buildPdfBytes', () => {
+	it('writes PDF links only over visible email and web addresses', async () => {
+		const email = 'alex+intro@example.com';
+		const url = 'https://example.com/(cv)?a=1&b=2';
+		const options = {
+			lines: [{ text: `Contact ${email} (${url}).` }, { text: 'file:///example/cv.pdf' }],
+			templateId: 'harvard-mcs'
+		};
+		const bytes = await buildPdfBytes(options);
+		const pdf = await PDFDocument.load(bytes);
+		const page = pdf.getPage(0);
+		const links = page.node.Annots();
+		expect(links?.size()).toBe(2);
+		let previousRight = marginsFor('letter', options.templateId).left;
+		for (const [index, href] of [`mailto:alex%2Bintro@example.com`, url].entries()) {
+			const item = links!.lookup(index, PDFDict);
+			expect(item.lookup(PDFName.of('Subtype'), PDFName).decodeText()).toBe('Link');
+			const action = item.lookup(PDFName.of('A'), PDFDict);
+			expect(action.lookup(PDFName.of('S'), PDFName).decodeText()).toBe('URI');
+			expect(action.lookup(PDFName.of('URI'), PDFString).decodeText()).toBe(href);
+			const rect = item.lookup(PDFName.of('Rect'), PDFArray);
+			const [left, bottom, right, top] = rect
+				.asArray()
+				.map((value) => pdf.context.lookup(value, PDFNumber).asNumber());
+			expect(left).toBeGreaterThan(previousRight);
+			expect(right).toBeGreaterThan(left!);
+			expect(top).toBeGreaterThan(bottom!);
+			expect(right).toBeLessThan(page.getWidth() - 72);
+			previousRight = right!;
+		}
+	});
+
 	it('keeps a letter sign-off together on adjacent lines in PDF and DOCX', async () => {
 		const html =
 			'<p>Dear Hiring Team,</p><p>Thank you for your time.</p><p>Sincerely,<br>\nAlex Rivera</p>';
@@ -142,6 +181,16 @@ describe('buildPdfBytes', () => {
 			const bytes = await buildPdfBytes(options);
 			const document = await PDFDocument.load(bytes);
 			expect(document.getPageCount()).toBe(paint.pages.length);
+			for (const [index, page] of document.getPages().entries()) {
+				const annotations = page.node.Annots()!;
+				// The first run is the preceding "Portfolio" label on its own line.
+				expect(annotations.size()).toBe(paint.pages[index]!.texts.length - (index === 0 ? 1 : 0));
+				for (const ref of annotations.asArray()) {
+					const link = document.context.lookup(ref, PDFDict);
+					const action = link.lookup(PDFName.of('A'), PDFDict);
+					expect(action.lookup(PDFName.of('URI'), PDFString).decodeText()).toBe(url);
+				}
+			}
 			expect((await extractTextFromPdf(bytes)).replace(/\s+/g, '')).toBe(text.replace(/\s+/g, ''));
 		}
 	);

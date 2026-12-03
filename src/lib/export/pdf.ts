@@ -1,6 +1,6 @@
 import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 import { cvDensityFromHtml, letterLengthFromHtml } from './draft-layout';
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFRef } from 'pdf-lib';
 import {
 	BULLET_HANGING_INDENT_PT,
 	cvDensityStyle,
@@ -17,6 +17,7 @@ import {
 	type PaperMargins
 } from './paper';
 import { saveBlob } from './save-blob';
+import { visibleDocumentLinks } from './visible-links';
 
 const INK = rgb(0.1, 0.14, 0.19);
 
@@ -187,11 +188,16 @@ export type PaperRule = {
 	thickness: number;
 };
 
+type PaperLink = {
+	href: string;
+	rect: [left: number, bottom: number, right: number, top: number];
+};
+
 /** One painted sheet. The preview and the PDF both draw this. */
 export type PaperPaint = {
 	pageWidth: number;
 	pageHeight: number;
-	pages: { texts: PaperText[]; rules: PaperRule[] }[];
+	pages: { texts: PaperText[]; rules: PaperRule[]; links: PaperLink[] }[];
 };
 
 export async function layoutPdfLines(options: {
@@ -216,11 +222,11 @@ export async function layoutPdfLines(options: {
 	const fonts = await embedTextFonts(measureDoc);
 	const maxWidth = paper.width - margin.left - margin.right;
 	const usable = paper.height - margin.top - margin.bottom;
-	const sheets: PaperPaint['pages'] = [{ texts: [], rules: [] }];
+	const sheets: PaperPaint['pages'] = [{ texts: [], rules: [], links: [] }];
 	let y = paper.height - margin.top;
 
 	const newPage = () => {
-		sheets.push({ texts: [], rules: [] });
+		sheets.push({ texts: [], rules: [], links: [] });
 		y = paper.height - margin.top;
 	};
 
@@ -259,7 +265,7 @@ export async function layoutPdfLines(options: {
 		const usedFont = pickFont(line, fonts);
 		const bulletMatch = line.text.match(/^([•\-*])\s+(.*)$/);
 		const hang = bulletMatch ? BULLET_HANGING_INDENT_PT : 0;
-		const content = bulletMatch ? `${bulletMatch[1]} ${bulletMatch[2]}` : line.text;
+		const content = line.text.trim().replace(/\s+/g, ' ');
 		const rightWidth = line.right ? usedFont.widthOfTextAtSize(line.right, size) + 12 : 0;
 		const wrapped = wrapLine(content, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));
 		const ruleExtra = line.heading && !line.title && headingStyle !== 'plain' ? 10 : 0;
@@ -268,6 +274,9 @@ export async function layoutPdfLines(options: {
 		const block = wrapped.length * lineHeight + ruleExtra + gapAfter;
 		if (block <= usable) ensureSpace(block);
 
+		const links = visibleDocumentLinks(content);
+		let offset = 0;
+		let linkIndex = 0;
 		for (let i = 0; i < wrapped.length; i++) {
 			if (block > usable) {
 				const endGap = i === wrapped.length - 1 ? ruleExtra + gapAfter : 0;
@@ -275,7 +284,25 @@ export async function layoutPdfLines(options: {
 			}
 			const segment = wrapped[i]!;
 			const x = margin.left + (i === 0 ? 0 : hang);
-			placeText(segment, x, y - size, size, line);
+			const baseline = y - size;
+			placeText(segment, x, baseline, size, line);
+			const end = offset + segment.length;
+			while (linkIndex < links.length && links[linkIndex]!.start < end) {
+				const link = links[linkIndex]!;
+				const from = Math.max(0, link.start - offset);
+				const to = Math.min(segment.length, link.end - offset);
+				const left = x + usedFont.widthOfTextAtSize(segment.slice(0, from), size);
+				const right = x + usedFont.widthOfTextAtSize(segment.slice(0, to), size);
+				const top = baseline + usedFont.heightAtSize(size, { descender: false });
+				sheets.at(-1)!.links.push({
+					href: link.href,
+					rect: [left, top - usedFont.heightAtSize(size), right, top]
+				});
+				if (link.end > end) break;
+				linkIndex++;
+			}
+			// A wrapping space is omitted between text runs. Long URLs split without a space.
+			offset = content[end] === ' ' ? end + 1 : end;
 			if (i === 0 && line.right) {
 				const rw = usedFont.widthOfTextAtSize(line.right, size);
 				placeText(line.right, margin.left + maxWidth - rw, y - size, size, line);
@@ -306,6 +333,7 @@ async function drawPaint(paint: PaperPaint): Promise<Uint8Array> {
 	const doc = await PDFDocument.create();
 	const fonts = await embedTextFonts(doc);
 	const pages = paint.pages.map(() => doc.addPage([paint.pageWidth, paint.pageHeight]));
+	const actions = new Map<string, PDFRef>();
 	for (let i = 0; i < paint.pages.length; i++) {
 		const page = pages[i]!;
 		const sheet = paint.pages[i]!;
@@ -333,6 +361,23 @@ async function drawPaint(paint: PaperPaint): Promise<Uint8Array> {
 				thickness: rule.thickness,
 				color: INK
 			});
+		}
+		for (const { href, rect } of sheet.links) {
+			let action = actions.get(href);
+			if (!action) {
+				// PDF literal strings escape parentheses and backslashes in URI values.
+				const uri = PDFString.of(href.replace(/[()\\]/g, '\\$&'));
+				action = doc.context.register(doc.context.obj({ S: 'URI', URI: uri }));
+				actions.set(href, action);
+			}
+			const annotation = doc.context.obj({
+				Type: 'Annot',
+				Subtype: 'Link',
+				Rect: rect,
+				Border: [0, 0, 0],
+				A: action
+			});
+			page.node.addAnnot(doc.context.register(annotation));
 		}
 	}
 	return doc.save();
