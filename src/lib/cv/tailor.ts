@@ -128,17 +128,7 @@ export async function tailorCv(
 	const reusable = briefingMatchesLang(input.companyBriefing, lang) ? input.companyBriefing! : null;
 
 	const companyBriefing =
-		reusable ??
-		(await briefCompany(
-			{
-				facts,
-				job,
-				profile: sanitized.profile,
-				userNotes: input.userNotes,
-				lang
-			},
-			provider
-		));
+		reusable ?? (await briefCompany({ facts, job, lang, signal: input.signal }, provider));
 
 	const fallbackBase = {
 		html: deterministic,

@@ -51,6 +51,8 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+The Oxford regression (`e2e/oxford-exports.spec.ts`) exports both edited and reopened Oxford Traditional drafts from the built app. It checks A4 and model margins, the CV's education-first reading order and right-aligned dates, and the letter's unnamed-recipient close with the signature on the next line. It also verifies that rich-text heading formatting never adds literal asterisks to the applicant's name. The layout checks are inspired by [Oxford's CV guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cvs) and [cover letter guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cover-letters), not copies of their samples.
+
 ## Assisted document artifact baseline
 
 The same spec replays hand-written responses through a loopback Ollama-compatible endpoint. The built app performs company briefing and both generation requests through its normal provider adapter. The English and Brazilian Portuguese cases verify that both downloads retain the candidate’s evidence and the selected page size. A posting-only skill is removed from the CV, and a fabricated metric is removed from the letter. The Playwright report attaches the replay model, language, template IDs, prompt versions and hashes, and warning categories.
@@ -76,6 +78,14 @@ The JSON lines report retained and omitted evidence, unsupported claims, languag
 Run `bun run eval:performance` on a quiet machine. It emits one JSON row per language, Manual or replay mode, and document type. Each row reports the first measured invocation and p50/p95 (nearest rank) from 20 immediate repeats of the actual generation, PDF, and DOCX functions. The first row starts in a fresh test worker after imports; later rows share that worker and are not independent cold starts. Run the command again for another process-first sample. Do not use the numbers as wall-clock targets in CI.
 
 The benchmark reopens both generated files and checks that they contain the fixture identity. File inspection is outside the timing windows. Manual is expected to make no provider calls and is not a fallback. Replay expects one in-process tailoring call per run; prompt bytes are the UTF-8 sizes of message contents before transport, not token counts. Output contains only fixture identifiers, environment labels, counts, and timings. It does not print fixture text, prompts, or documents. The test does not measure application startup, browser downloads, live providers, or native performance.
+
+### Offline evidence selection
+
+Run `bun run eval:retrieval` for the fixed English and Brazilian Portuguese document fixtures. Compare the full set of profile evidence spans, the first three spans in profile order, and up to three spans selected using existing fit-map matches. Lexical selection considers required terms first, prefers an accomplishment over a standalone label, and ignores partial matches. A selected accomplishment keeps its original employer, role, dates, and evidence path.
+
+The JSON reports recall and precision against a small set of labeled accomplishments, match counts for known absent requirements, and UTF-8 bytes of the serialized selection. An unlabelled result is not necessarily irrelevant, and these sizes are not production prompts or token counts. The full set is an evidence reference, not a replay of the current generation pipeline.
+
+On these two fixtures, the first three spans recovered neither labeled accomplishment in either language. The lexical method recovered both English accomplishments (516 bytes vs. 1,168 for the full set) but only one of the two Brazilian Portuguese accomplishments (614 bytes vs. 9,648). It missed a process-improvement example because its wording had no exact posting match. No absent requirement was accepted in these fixtures. Keep the current production context until a larger evaluation also shows that delivered drafts retain useful examples. This experiment uses no provider or embeddings and changes no runtime behavior.
 
 ## Component tests
 
