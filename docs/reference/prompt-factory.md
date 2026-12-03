@@ -85,6 +85,8 @@ CV claim checks compare recognized role headings with the profile draft. If a dr
 
 Letter drafting and rewriting check percentages against named profile employers. When a sentence names one known employer and cites a percentage from the profile, the percentage must appear under that employer in the work or leadership history. Company names with accented letters are matched as complete words.
 
+The letter response accepts only a `paragraphs` array with one to eight non-empty strings, each at most 1,200 characters. Intro validates the response before applying the model's target paragraph count and checking claims. Wrong shapes can be repaired once within the same 45-second tailoring budget. If the response is still unusable, the deterministic draft is returned with the existing AI fallback status.
+
 When a generated letter paragraph fails grounding, Intro keeps sentences that it can verify independently against candidate history. It reports rejected sentences and uses the deterministic paragraph when none of the sentences can be kept.
 
 The Brazilian formal model uses job requirements and keywords to select a proof paragraph from the profile. It gives priority to the closest matching accomplishment and can include a second example with a measured result from relevant experience. Each example keeps its original employer. The renderer converts recognized action verbs to first person and preserves the rest of each statement.
