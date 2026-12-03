@@ -225,7 +225,8 @@ async function openDesk(
 	page: Page,
 	fixture: Fixture,
 	endpoint?: string,
-	posting = fixture.posting as string
+	posting = fixture.posting as string,
+	outputs: ('cv' | 'letter')[] = ['cv', 'letter']
 ) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
@@ -234,7 +235,7 @@ async function openDesk(
 
 	const appId = 'e2e-generate-app';
 	await page.evaluate(
-		({ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio }) => {
+		({ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }) => {
 			const at = '2026-11-01T00:00:00.000Z';
 			if (endpoint) {
 				localStorage.setItem(
@@ -299,7 +300,7 @@ async function openDesk(
 									}
 								]
 							: [],
-						outputs: ['cv', 'letter'],
+						outputs,
 						status: 'ready_to_generate',
 						lang: fixture.lang,
 						templateId: fixture.cvTemplateId,
@@ -308,7 +309,7 @@ async function openDesk(
 				])
 			);
 		},
-		{ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio }
+		{ appId, fixture, endpoint, posting, postingOnlySkill, replayModel, portfolio, outputs }
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
@@ -319,6 +320,62 @@ function draftPanels(page: Page) {
 		cv: page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..'),
 		letter: page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..')
 	};
+}
+
+test('compact desk switches papers without losing an edit or its export', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openDesk(page, cases[0]);
+
+	const chooser = page.getByRole('group', { name: 'Choose a draft' });
+	const showCv = chooser.getByRole('button', { name: 'CV', exact: true });
+	const showLetter = chooser.getByRole('button', { name: 'Cover letter', exact: true });
+	const cv = page.locator('#cv-draft-pane');
+	const letter = page.locator('#letter-draft-pane');
+	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
+	await expect(letter).toBeHidden();
+
+	await page.getByRole('button', { name: /^Generate CV$/i }).click();
+	await expect(cv.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+	const lastParagraph = cv.locator('.tiptap p').last();
+	await lastParagraph.click();
+	await lastParagraph.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.insertText(cases[0].edit);
+
+	await page.getByRole('button', { name: /^Generate letter$/i }).click();
+	await expect(showLetter).toHaveAttribute('aria-pressed', 'true');
+	await expect(cv).toBeHidden();
+	await expect(letter.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+
+	// The inactive panel is outside both the visible and accessible layouts.
+	await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(1);
+	await showCv.press('Enter');
+	await expect(showCv).toBeFocused();
+	await expect(letter).toBeHidden();
+	await expect(cv.locator('.tiptap')).toContainText(cases[0].edit);
+	await inspectDraft(cv, cases[0], [cases[0].edit]);
+
+	await page.getByRole('button', { name: 'Show facts' }).click();
+	await expect(chooser).toBeHidden();
+	await page.getByRole('button', { name: 'Show the draft' }).click();
+	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
+
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await expect(letter).toBeHidden();
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(chooser).toBeHidden();
+	await expect(cv).toBeVisible();
+	await expect(letter).toBeVisible();
+});
+
+for (const document of ['cv', 'letter'] as const) {
+	test(`compact desk opens a ${document}-only application without a chooser`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 780 });
+		await openDesk(page, cases[0], undefined, cases[0].posting, [document]);
+		await expect(page.getByRole('group', { name: 'Choose a draft' })).toHaveCount(0);
+		await expect(page.locator(`#${document}-draft-pane`)).toBeVisible();
+		await expect(page.locator(`#${document === 'cv' ? 'letter' : 'cv'}-draft-pane`)).toHaveCount(0);
+	});
 }
 
 test('distinguishes the same profile evidence from CV and letter wording', async ({ page }) => {
