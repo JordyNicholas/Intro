@@ -1,10 +1,59 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	discoverAboutLinks,
+	fetchPageText,
 	isSocialProfileUrl,
 	proseFromModule,
 	readableFromHtml
 } from './fetch-page';
+
+describe('fetchPageText deadline', () => {
+	const url = 'https://example.com/jobs';
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	function waitForAbort(signal: AbortSignal | null | undefined) {
+		return new Promise<never>((_, reject) =>
+			signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+		);
+	}
+
+	it.each(['headers', 'body', 'fallback script'] as const)(
+		'reports a timeout while waiting for %s',
+		async (stage) => {
+			vi.useFakeTimers();
+			vi.stubGlobal(
+				'fetch',
+				vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+					if (stage === 'headers' || String(input).endsWith('/vacancy.js')) {
+						return waitForAbort(options?.signal);
+					}
+					if (stage === 'body') {
+						return Object.assign(new Response(), {
+							text: () => waitForAbort(options?.signal)
+						});
+					}
+					return new Response('<script src="/vacancy.js"></script>');
+				})
+			);
+
+			const pending = fetchPageText(url, 25);
+			await vi.advanceTimersByTimeAsync(25);
+			expect(await pending).toMatchObject({ ok: false, code: 'timeout' });
+		}
+	);
+
+	it('keeps an early network failure distinct and clears its deadline', async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')));
+
+		expect(await fetchPageText(url, 25)).toMatchObject({ ok: false, code: 'unreachable' });
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});
 
 describe('discoverAboutLinks', () => {
 	it('resolves about/careers hrefs against the base URL', () => {

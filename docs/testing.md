@@ -21,6 +21,10 @@ bunx eslint . --max-warnings 0
 
 CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **typecheck**, **test**, **build**, **e2e**. Component tests run in **test**; route axe runs in **e2e**.
 
+## Job URL recovery
+
+`src/lib/job/fetch-page.test.ts` simulates deadlines during the response headers, body, and script fallback. The intake API tests check that a timeout reaches the caller and survives assisted extraction from pasted text. `e2e/job-intake.spec.ts` exercises the wizard's retry and paste copy in English and Brazilian Portuguese, then reloads the recovered draft to check the visible timeout reason.
+
 ## Manual document artifact baseline
 
 `e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. It checks the same geometry and edited text after changing the selected models and reopening the application. The fixture has no live provider or personal data.

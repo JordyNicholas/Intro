@@ -289,7 +289,11 @@
 			});
 			const data = await res.json();
 			if (!data.ok) {
-				fail(data.message ?? 'Job ingest failed.');
+				fail(
+					data.code === 'timeout'
+						? `${t.jobFetchTimeout} ${t.jobRetryOrPaste}`
+						: (data.message ?? 'Job ingest failed.')
+				);
 				return;
 			}
 			job = data.job as JobTarget;

@@ -52,7 +52,7 @@ Cover letter sign-offs and typed names stay together on adjacent lines in PDF, p
 
 Visible email addresses and explicit HTTP or HTTPS links are clickable in CV and cover letter DOCX and PDF exports. In PDF, a link that wraps keeps its original destination on each line.
 
-The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. R4 still covers readability and the remaining recovery paths.
+The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. A fetch timeout gives the user a retry or paste path and remains visible after recovery. R4 still covers readability and the remaining recovery paths.
 
 ## Inference and retrieval
 

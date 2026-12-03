@@ -36,15 +36,34 @@ describe('job import outcome', () => {
 		});
 	});
 
-	it('keeps the URL failure and posted text when AI refines the paste fallback', async () => {
-		completeJson.mockResolvedValue({ jobTitle: 'Platform Engineer', keywords: ['TypeScript'] });
-		const reply = await ingest({ url, text, assist: true, connection });
-		expect(reply).toMatchObject({
-			outcome: { source: 'paste_fallback', assistance: 'llm', fetchFailure: 'fetch_failed' },
-			job: { source: 'paste', url, rawText: text },
-			via: 'paste_fallback+llm'
+	it.each(['fetch_failed', 'timeout'] as const)(
+		'keeps %s and the posted text when AI refines the paste fallback',
+		async (code) => {
+			vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: false, code, message: 'Fetch failed.' });
+			completeJson.mockResolvedValue({ jobTitle: 'Platform Engineer', keywords: ['TypeScript'] });
+			const reply = await ingest({ url, text, assist: true, connection });
+			expect(reply).toMatchObject({
+				outcome: { source: 'paste_fallback', assistance: 'llm', fetchFailure: code },
+				job: { source: 'paste', url, rawText: text },
+				via: 'paste_fallback+llm'
+			});
+			expect(completeJson).toHaveBeenCalledOnce();
+		}
+	);
+
+	it('returns the timeout and paste recovery when there is no title or description', async () => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: false,
+			code: 'timeout',
+			message: 'The page took too long to load.'
 		});
-		expect(completeJson).toHaveBeenCalledOnce();
+		const request = new Request('http://localhost/api/job/ingest', {
+			method: 'POST',
+			body: JSON.stringify({ url: 'https://example.com/' })
+		});
+		const response = await POST({ request } as Parameters<typeof POST>[0]);
+		expect(response.status).toBe(422);
+		expect(await response.json()).toMatchObject({ ok: false, code: 'timeout', fallback: 'paste' });
 	});
 
 	it('reports title-only recovery and skips the provider with no description', async () => {
