@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const jobUrl = 'https://example.com/jobs';
 const posting = 'Rota Azul seeks a Data Analyst to reconcile sales and inventory reports.';
@@ -24,32 +24,36 @@ const locales = [
 	}
 ] as const;
 
+async function seedIntake(page: Page, lang: 'en' | 'pt') {
+	await page.addInitScript((lang) => {
+		localStorage.setItem('intro-studio-lang-v1', lang);
+		localStorage.setItem(
+			'intro-ai-connection-v1',
+			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+		);
+		localStorage.setItem(
+			'intro-profile-v1',
+			JSON.stringify({
+				id: 'fixture',
+				updatedAt: '2026-12-03T12:00:00.000Z',
+				identity: { fullName: 'Alex Rivera' },
+				experience: [{ id: 'role', company: 'Example Works', title: 'Analyst', bullets: [] }],
+				education: [],
+				skills: [],
+				languages: [],
+				links: [],
+				rawSources: [],
+				needsUserInput: []
+			})
+		);
+	}, lang);
+}
+
 for (const copy of locales) {
 	test(`explains a job URL timeout and restores paste recovery in ${copy.lang}`, async ({
 		page
 	}) => {
-		await page.addInitScript((lang) => {
-			localStorage.setItem('intro-studio-lang-v1', lang);
-			localStorage.setItem(
-				'intro-ai-connection-v1',
-				JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
-			);
-			localStorage.setItem(
-				'intro-profile-v1',
-				JSON.stringify({
-					id: 'fixture',
-					updatedAt: '2026-12-03T12:00:00.000Z',
-					identity: { fullName: 'Alex Rivera' },
-					experience: [{ id: 'role', company: 'Example Works', title: 'Analyst', bullets: [] }],
-					education: [],
-					skills: [],
-					languages: [],
-					links: [],
-					rawSources: [],
-					needsUserInput: []
-				})
-			);
-		}, copy.lang);
+		await seedIntake(page, copy.lang);
 
 		const requests: { url?: string; text?: string }[] = [];
 		await page.route('**/api/job/ingest', async (route) => {
@@ -97,3 +101,63 @@ for (const copy of locales) {
 		await expect(recovered).toContainText(copy.recovered);
 	});
 }
+
+test('drops an obsolete job import when the posting URL is edited while loading', async ({
+	page
+}) => {
+	await seedIntake(page, 'en');
+	const nextUrl = 'https://example.com/jobs/data-analyst';
+	let firstRequestStarted!: () => void;
+	let releaseFirst!: () => void;
+	const firstRequest = new Promise<void>((resolve) => (firstRequestStarted = resolve));
+	const waitForEdit = new Promise<void>((resolve) => (releaseFirst = resolve));
+	await page.route('**/api/job/ingest', async (route) => {
+		const { url } = route.request().postDataJSON();
+		const obsolete = url === jobUrl;
+		if (obsolete) {
+			firstRequestStarted();
+			await waitForEdit;
+		}
+		await route
+			.fulfill({
+				json: {
+					ok: true,
+					job: {
+						source: 'url',
+						url,
+						rawText: posting,
+						jobTitle: obsolete ? 'Old Posting' : 'Data Analyst',
+						keywords: []
+					},
+					facts: [],
+					outcome: { source: 'url', assistance: 'off' }
+				}
+			})
+			.catch((error) => {
+				// A cancelled fetch need not have a live response channel.
+				if (!obsolete) throw error;
+			});
+	});
+
+	await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
+	const url = page.getByRole('textbox', { name: 'Job post URL', exact: true });
+	const next = page.getByRole('button', { name: 'Next', exact: true });
+	await url.fill(jobUrl);
+	await next.click();
+	await firstRequest;
+	try {
+		await url.fill(nextUrl);
+		await expect(next).toBeEnabled({ timeout: 4_000 });
+		await expect(url).toHaveValue(nextUrl);
+	} finally {
+		releaseFirst();
+	}
+
+	await next.click();
+	await expect(page.locator('[data-job-import="url"]')).toBeVisible();
+	await page.reload({ waitUntil: 'networkidle' });
+	const draft = await page.evaluate(() =>
+		JSON.parse(sessionStorage.getItem('intro-application-wizard-v1') ?? '{}')
+	);
+	expect(draft).toMatchObject({ jobUrl: nextUrl, job: { url: nextUrl, jobTitle: 'Data Analyst' } });
+});
