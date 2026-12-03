@@ -9,7 +9,7 @@ Day-to-day studio flow after [running](./02-run-the-app.md) and [configuring AI]
 Studio → **Profile**.
 
 1. Upload a CV PDF/DOCX, or on the LinkedIn side upload the LinkedIn “Save to PDF” export (its own parser). A profile URL often fails; paste remains the fallback.
-2. Optionally enable **AI assist** to normalize structure (still grounded in your source text).
+2. Optionally enable **AI assist** to clean up fields such as your headline and skills. It does not rewrite or reorganize your parsed work or education history. Review those records and add any missing entries before using them in an application.
 3. Review identity, experience, skills; fill gaps the parser marked.
 
 Your profile is the source of truth for generation.

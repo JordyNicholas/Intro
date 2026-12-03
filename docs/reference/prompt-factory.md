@@ -53,7 +53,7 @@ function buildPrompt(step: PromptStep, input: unknown): BuiltPrompt;
 ## Pipeline (complementary steps)
 
 ```text
-normalize_profile (optional assist after heuristics)
+normalize_profile (optional cleanup of flat fields after parsing; history stays unchanged)
         ↓
 extract_job + extract_company  →  proposed facts (user approves)
         ↓
