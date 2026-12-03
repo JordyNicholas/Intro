@@ -33,6 +33,8 @@ The English and Brazilian Portuguese CV downloads also check native DOCX list it
 
 The same suite checks a CV with room for a heading at the bottom of a page and too little room for the first entry. It verifies that both appear on the next PDF page and checks the DOCX paragraph's keep-with-next setting. For native verification, use a long CV in Word or LibreOffice and confirm a section heading stays on the same page as its first entry.
 
+The DOCX regression checks that CV role details stay with the first achievement and leave later bullets free to flow across pages. The Manual browser tests check that the exported role retains this pagination setting after editing and reopening.
+
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
 ## Assisted document artifact baseline

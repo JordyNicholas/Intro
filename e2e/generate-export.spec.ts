@@ -300,6 +300,7 @@ for (const fixture of cases) {
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
 		const initialCv = await inspectDraft(cv, fixture, cvText);
 		expect(docxParagraphWith(initialCv, fixture.bullet)).toContain('<w:numPr>');
+		expect(docxParagraphWith(initialCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
 		await inspectDraft(letter, fixture, letterText);
 
@@ -337,6 +338,7 @@ for (const fixture of cases) {
 		}
 		const reopenedCv = await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
 		expect(docxParagraphWith(reopenedCv, fixture.bullet)).toContain('<w:numPr>');
+		expect(docxParagraphWith(reopenedCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
 		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
 	});

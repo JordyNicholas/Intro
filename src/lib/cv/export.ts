@@ -67,7 +67,7 @@ export function createCvDocument(
 		const isHeading = Boolean(heading) && !isTitle;
 		const body = listItem ? text.slice('• '.length) : text;
 		return new Paragraph({
-			keepNext: isHeading && keepWithNext ? true : undefined,
+			keepNext: keepWithNext && !listItem ? true : undefined,
 			numbering: listItem ? { reference: CV_BULLET_LIST, level: 0 } : undefined,
 			tabStops: right ? [{ type: TabStopType.RIGHT, position: contentWidth }] : undefined,
 			spacing: {
