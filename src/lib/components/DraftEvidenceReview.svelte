@@ -51,10 +51,11 @@
 </script>
 
 {#if mustHave.length}
-	<details class="rounded-md border border-rule p-3" bind:open data-draft-evidence>
-		<summary class="cursor-pointer font-medium text-ink">{copy.title}</summary>
+	<details class="rounded-md border border-rule px-3" bind:open data-draft-evidence>
+		<summary class="min-h-11 cursor-pointer py-3 text-sm font-medium text-ink">{copy.title}</summary
+		>
 		{#if open}
-			<p class="mt-2 text-sm text-ink-muted">{copy.note}</p>
+			<p class="text-sm text-ink-muted">{copy.note}</p>
 			<ul class="mt-3 list-none divide-y divide-rule p-0">
 				{#each rows as row (row.requirement)}
 					<li class="space-y-1 py-2 text-sm" data-draft-requirement={row.requirement}>

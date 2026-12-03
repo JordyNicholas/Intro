@@ -10,6 +10,8 @@ const locales = [
 		paste: 'Job description (paste fallback)',
 		next: 'Next',
 		timeout: 'The job page took too long to load.',
+		tooLarge: 'The job page is too large to import.',
+		pasteInstead: 'Paste the job description instead.',
 		recovery: 'Try again or paste the job description.',
 		recovered: 'Using the pasted job description.'
 	},
@@ -19,6 +21,8 @@ const locales = [
 		paste: 'Descrição da vaga (cole se a URL falhar)',
 		next: 'Próximo',
 		timeout: 'A página da vaga demorou demais para carregar.',
+		tooLarge: 'A página da vaga é grande demais para importar.',
+		pasteInstead: 'Cole a descrição da vaga.',
 		recovery: 'Tente novamente ou cole a descrição da vaga.',
 		recovered: 'Usamos a descrição da vaga que você colou.'
 	}
@@ -50,56 +54,61 @@ async function seedIntake(page: Page, lang: 'en' | 'pt') {
 }
 
 for (const copy of locales) {
-	test(`explains a job URL timeout and restores paste recovery in ${copy.lang}`, async ({
-		page
-	}) => {
-		await seedIntake(page, copy.lang);
+	for (const reason of [
+		{ code: 'timeout', label: copy.timeout, next: copy.recovery },
+		{ code: 'response_too_large', label: copy.tooLarge, next: copy.pasteInstead }
+	] as const) {
+		test(`explains job import failure ${reason.code} and restores paste recovery in ${copy.lang}`, async ({
+			page
+		}) => {
+			await seedIntake(page, copy.lang);
 
-		const requests: { url?: string; text?: string }[] = [];
-		await page.route('**/api/job/ingest', async (route) => {
-			const inputs = route.request().postDataJSON();
-			requests.push(inputs);
-			if (!inputs.text) {
-				await route.fulfill({ status: 422, json: { ok: false, code: 'timeout' } });
-				return;
-			}
-			await route.fulfill({
-				json: {
-					ok: true,
-					job: {
-						source: 'paste',
-						url: jobUrl,
-						rawText: posting,
-						jobTitle: 'Data Analyst',
-						keywords: []
-					},
-					facts: [],
-					outcome: { source: 'paste_fallback', fetchFailure: 'timeout', assistance: 'off' }
+			const requests: { url?: string; text?: string }[] = [];
+			await page.route('**/api/job/ingest', async (route) => {
+				const inputs = route.request().postDataJSON();
+				requests.push(inputs);
+				if (!inputs.text) {
+					await route.fulfill({ status: 422, json: { ok: false, code: reason.code } });
+					return;
 				}
+				await route.fulfill({
+					json: {
+						ok: true,
+						job: {
+							source: 'paste',
+							url: jobUrl,
+							rawText: posting,
+							jobTitle: 'Data Analyst',
+							keywords: []
+						},
+						facts: [],
+						outcome: { source: 'paste_fallback', fetchFailure: reason.code, assistance: 'off' }
+					}
+				});
 			});
+			await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
+			const url = page.getByRole('textbox', { name: copy.url, exact: true });
+			await url.fill(jobUrl);
+			await page.getByRole('button', { name: copy.next, exact: true }).click();
+			const error = page.locator('#wizard-action-error');
+			await expect(error).toContainText(reason.label);
+			await expect(error).toContainText(reason.next);
+
+			await expect(url).toHaveValue(jobUrl);
+			await page.getByRole('textbox', { name: copy.paste, exact: true }).fill(posting);
+			await page.getByRole('button', { name: copy.next, exact: true }).click();
+			const recovered = page.locator('[data-job-import="paste_fallback"]');
+			await expect(recovered).toContainText(reason.label);
+			expect(requests.map(({ url, text }) => [url, text])).toEqual([
+				[jobUrl, undefined],
+				[jobUrl, posting]
+			]);
+
+			await page.reload({ waitUntil: 'networkidle' });
+			await expect(recovered).toContainText(reason.label);
+			await expect(recovered).toContainText(copy.recovered);
 		});
-		await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
-		const url = page.getByRole('textbox', { name: copy.url, exact: true });
-		await url.fill(jobUrl);
-		await page.getByRole('button', { name: copy.next, exact: true }).click();
-		const error = page.locator('#wizard-action-error');
-		await expect(error).toContainText(copy.timeout);
-		await expect(error).toContainText(copy.recovery);
-
-		await expect(url).toHaveValue(jobUrl);
-		await page.getByRole('textbox', { name: copy.paste, exact: true }).fill(posting);
-		await page.getByRole('button', { name: copy.next, exact: true }).click();
-		const recovered = page.locator('[data-job-import="paste_fallback"]');
-		await expect(recovered).toContainText(copy.timeout);
-		expect(requests.map(({ url, text }) => [url, text])).toEqual([
-			[jobUrl, undefined],
-			[jobUrl, posting]
-		]);
-
-		await page.reload({ waitUntil: 'networkidle' });
-		await expect(recovered).toContainText(copy.timeout);
-		await expect(recovered).toContainText(copy.recovered);
-	});
+	}
 }
 
 test('drops an obsolete job import when the posting URL is edited while loading', async ({

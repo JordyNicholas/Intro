@@ -290,7 +290,14 @@
 		const next = pane === 'draft' ? 'facts' : 'draft';
 		pane = next;
 		paneSwap = true;
-		void focusHeading(next === 'draft' ? 'generate-heading' : 'facts-heading');
+		const currentDraft = activeDraft === 'cv' ? app?.cvHtml : app?.letterHtml;
+		void focusHeading(
+			next === 'facts'
+				? 'facts-heading'
+				: currentDraft
+					? `${activeDraft}-draft-heading`
+					: 'generate-heading'
+		);
 	}
 
 	function commitJobTitle(value: string) {
@@ -834,7 +841,12 @@
 				data-pane={advanced ? pane : 'facts'}
 			>
 				{#if advanced}
-					<button type="button" class="btn-outline desk-switch" onclick={toggleDeskPane}>
+					<button
+						type="button"
+						class="btn-outline desk-switch"
+						aria-controls={pane === 'draft' ? 'facts' : 'desk-documents'}
+						onclick={toggleDeskPane}
+					>
 						{pane === 'draft' ? copy.showFacts : copy.showDraft}
 					</button>
 				{/if}
@@ -1034,7 +1046,7 @@
 				</section>
 
 				{#if advanced}
-					<div class="desk-panes__primary space-y-8">
+					<div class="desk-panes__primary space-y-8" id="desk-documents">
 						<TailorReviseView
 							lang={studioLang.current}
 							documentLang={lang}
@@ -1108,7 +1120,13 @@
 								{#if showCv}
 									<div id="cv-draft-pane" class="min-w-0 space-y-3" aria-busy={busyCv}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">{d.cvDraft}</h3>
+											<h3
+												id="cv-draft-heading"
+												tabindex="-1"
+												class="scroll-mt-24 font-display text-lg font-semibold"
+											>
+												{d.cvDraft}
+											</h3>
 											{#if app.cvHtml}
 												<div class="flex flex-wrap gap-2">
 													<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
@@ -1124,6 +1142,15 @@
 											{/if}
 										</div>
 										{#if app.cvHtml}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.cvHtml}
+													documentKind="cv"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if busyCv}
 												<BusyBar label={d.generatingCv} />
 											{/if}
@@ -1146,15 +1173,6 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
-											{/if}
-											{#if profile}
-												<DraftEvidenceReview
-													html={app.cvHtml}
-													documentKind="cv"
-													{profile}
-													mustHave={draftRequirements}
-													lang={studioLang.current}
-												/>
 											{/if}
 											{#if error && errorScope === 'revise-cv'}
 												<p
@@ -1192,7 +1210,13 @@
 								{#if showLetter}
 									<div id="letter-draft-pane" class="min-w-0 space-y-3" aria-busy={busy}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">{d.letterDraft}</h3>
+											<h3
+												id="letter-draft-heading"
+												tabindex="-1"
+												class="scroll-mt-24 font-display text-lg font-semibold"
+											>
+												{d.letterDraft}
+											</h3>
 											{#if app.letterHtml}
 												<div class="flex flex-wrap gap-2">
 													<button
@@ -1212,6 +1236,15 @@
 											{/if}
 										</div>
 										{#if app.letterHtml}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.letterHtml}
+													documentKind="letter"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if busy}
 												<BusyBar label={d.generatingLetter} />
 											{/if}
@@ -1228,15 +1261,6 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
-											{/if}
-											{#if profile}
-												<DraftEvidenceReview
-													html={app.letterHtml}
-													documentKind="letter"
-													{profile}
-													mustHave={draftRequirements}
-													lang={studioLang.current}
-												/>
 											{/if}
 											{#if error && errorScope === 'revise-letter'}
 												<p
