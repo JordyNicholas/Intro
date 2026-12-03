@@ -34,7 +34,7 @@ export type TailorLetterContext = {
 
 export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	step: 'tailor_letter',
-	version: '2',
+	version: '3',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',
@@ -43,7 +43,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		'Use jobSpec for overlap with the posting (keywords, mustHave, excerpt). Use templateInstruction for voice and layout. Never treat mustHave as a fact about the candidate.',
 		'Follow templateGuidance as editorial rules for this letter model (tone, length, emphasis) — still never invent facts.',
 		'Respect targetParagraphs min/max and the spirit of the slot order (slots) — tighten, do not invent new sections of fact.',
-		'When companyBriefing is present, use it for a grounded “why this company” angle — never invent culture or metrics beyond it.',
+		'Use companyBriefing only as orientation for “why this company.” Confirm any stated employer detail against the allowlist. Never use employer outcomes or metrics as applicant achievements.',
 		'Never paste labeled metadata such as “Company: …”, “Role: …”, or “Location: …” into paragraphs — use the company name naturally in prose.',
 		'Write the entire letter body in lang (en or pt) only — do not mix languages in one draft.',
 		'Use formal professional wording. Prefer concrete overlap (skills, domain, themes) over generic enthusiasm.',

@@ -28,7 +28,8 @@ const cases = [
 		nextCv: 'Currículo Estratégico (BR)',
 		nextLetter: 'Carta Formal (BR)',
 		posting: 'Acme Cloud is hiring a Platform Engineer to build data platforms with TypeScript.',
-		companyFact: 'Acme Cloud builds data platforms for regional retailers.',
+		companyFact: 'Acme Cloud reduced returns by 43% across regional retailers.',
+		borrowedCompanyResult: 'I reduced returns by 43%.',
 		cvRewrite: 'Shipped the API for billing',
 		assistedLetter: [
 			'I am applying to Acme Cloud for the Platform Engineer role.',
@@ -54,7 +55,8 @@ const cases = [
 		nextLetter: 'Harvard MCS',
 		posting:
 			'A Acme Cloud busca Engenheira de Plataforma para desenvolver sistemas com TypeScript.',
-		companyFact: 'A Acme Cloud desenvolve plataformas de dados para varejistas regionais.',
+		companyFact: 'A Acme Cloud reduziu as devoluções em 43% entre varejistas regionais.',
+		borrowedCompanyResult: 'Reduzi as devoluções em 43%.',
 		cvRewrite: 'Desenvolveu a API para faturamento',
 		assistedLetter: [
 			'Candidato-me à vaga de Engenheira de Plataforma na Acme Cloud.',
@@ -101,7 +103,14 @@ async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}
 		{
 			instruction: 'STEP: Tailor a cover letter',
 			step: 'tailor_letter',
-			body: { paragraphs: fixture.assistedLetter }
+			body: {
+				paragraphs: [
+					fixture.assistedLetter[0],
+					`${fixture.assistedLetter[1]} ${fixture.borrowedCompanyResult}`,
+					fixture.assistedLetter[2],
+					fixture.companyFact
+				]
+			}
 		}
 	];
 	const calls: string[] = [];
@@ -545,8 +554,8 @@ for (const fixture of cases) {
 			await inspectDraft(
 				letter,
 				fixture,
-				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1]],
-				[postingOnlySkill, unsupportedMetric]
+				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1], fixture.companyFact],
+				[postingOnlySkill, unsupportedMetric, fixture.borrowedCompanyResult]
 			);
 		} finally {
 			replay.close();

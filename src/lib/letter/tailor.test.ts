@@ -112,6 +112,73 @@ const inventedEmployer =
 	'At Globex Industries I invented cold fusion reactors across seventeen galaxies in classified 2014 work.';
 
 describe('tailorLetter', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			title: 'Backend Engineer',
+			opening: 'I am applying for the Backend Engineer role at Northwind Labs.',
+			proof: 'I reduced deployment wait time by 12%.',
+			invented: 'I reduced billing latency by 43%.',
+			why: 'Northwind Labs reduced billing latency by 43%.'
+		},
+		{
+			lang: 'pt' as const,
+			title: 'Engenheira de Backend',
+			opening: 'Quero me candidatar à vaga de Engenheira de Backend na Northwind Labs.',
+			proof: 'Reduzi o tempo de implantação em 12%.',
+			invented: 'Reduzi a latência de cobrança em 43%.',
+			why: 'Northwind Labs reduziu a latência de cobrança em 43%.'
+		}
+	])(
+		'keeps approved employer results separate from candidate results in $lang',
+		async (fixture) => {
+			const { lang, title, opening, proof, invented, why } = fixture;
+			const input = letterInput({
+				lang,
+				job: { ...job, jobTitle: title },
+				profile: {
+					...profile,
+					experience: [{ ...profile.experience[0], bullets: [proof] }]
+				},
+				approvedFacts: [
+					{ id: 'company-result', sourceType: 'company_site', status: 'approved', claim: why }
+				],
+				companyBriefing: { ...briefing, lang, summary: why }
+			});
+			const result = await tailorLetter(
+				input,
+				providerReturning({
+					paragraphs: [opening, `${proof} ${invented}`, why]
+				})
+			);
+			expect(result.via).toBe('llm');
+			expect(result.paragraphs.join(' ')).toContain(proof);
+			expect(result.paragraphs).toContain(why);
+			expect(result.paragraphs.join(' ')).not.toContain(invented);
+			expect(result.status.warnings.some(({ kind }) => kind === 'unsupported_claim')).toBe(true);
+		}
+	);
+
+	it('does not treat a cached company summary as a source for a new employer claim', async () => {
+		const unsupported = 'Northwind Labs reduced billing latency by 43%.';
+		const input = letterInput({
+			approvedFacts: [],
+			companyBriefing: { ...briefing, summary: unsupported }
+		});
+		const result = await tailorLetter(
+			input,
+			providerReturning({
+				paragraphs: [
+					'I am applying for the Backend Engineer role at Northwind Labs.',
+					'I implemented partner integrations at Acme Cloud.',
+					unsupported
+				]
+			})
+		);
+		expect(result.via).toBe('llm');
+		expect(result.paragraphs.join(' ')).not.toContain('43%');
+	});
+
 	it('falls back to deterministic when the provider is null', async () => {
 		const result = await tailorLetter(letterInput(), null);
 		expect(result.via).toBe('deterministic');
