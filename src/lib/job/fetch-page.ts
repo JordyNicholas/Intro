@@ -120,20 +120,25 @@ function localScriptSrcs(html: string, base: string): string[] {
 	return out;
 }
 
+export type PageFetchFailure = {
+	ok: false;
+	code: 'invalid_url' | 'fetch_failed' | 'empty_text' | 'unreachable' | 'timeout';
+	message: string;
+};
+
 export async function fetchPageText(
 	url: string,
 	timeoutMs = 12_000
 ): Promise<
-	| { ok: true; text: string; finalUrl: string; embedded?: EmbeddedOrg }
-	| { ok: false; code: string; message: string }
+	{ ok: true; text: string; finalUrl: string; embedded?: EmbeddedOrg } | PageFetchFailure
 > {
 	if (!/^https?:\/\//i.test(url)) {
 		return { ok: false, code: 'invalid_url', message: 'Provide an http(s) URL.' };
 	}
 
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
 		const response = await fetch(url, {
 			signal: controller.signal,
 			redirect: 'follow',
@@ -144,7 +149,6 @@ export async function fetchPageText(
 		});
 
 		if (!response.ok) {
-			clearTimeout(timer);
 			return {
 				ok: false,
 				code: 'fetch_failed',
@@ -167,16 +171,17 @@ export async function fetchPageText(
 					const prose = proseFromModule((await script.text()).slice(0, 400_000));
 					if (prose) text = `${text}\n${prose}`.trim();
 				} catch {
-					/* a shell without a readable bundle stays on JSON-LD */
+					// Other bundle failures can still leave useful HTML or JSON-LD.
+					if (controller.signal.aborted) break;
 				}
 				if (text.length >= 80) break;
 			}
 		}
-		clearTimeout(timer);
 		const embedded = readable.embedded;
 		const useful =
 			text.length >= 80 || Boolean(embedded?.name || embedded?.description || embedded?.locality);
 		if (!useful) {
+			controller.signal.throwIfAborted();
 			return {
 				ok: false,
 				code: 'empty_text',
@@ -186,11 +191,16 @@ export async function fetchPageText(
 
 		return { ok: true, text, finalUrl, embedded };
 	} catch {
+		if (controller.signal.aborted) {
+			return { ok: false, code: 'timeout', message: 'The page took too long to load.' };
+		}
 		return {
 			ok: false,
 			code: 'unreachable',
 			message: 'Could not reach that URL. Paste the job description instead.'
 		};
+	} finally {
+		clearTimeout(timer);
 	}
 }
 

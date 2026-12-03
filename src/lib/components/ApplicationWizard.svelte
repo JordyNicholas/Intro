@@ -400,7 +400,16 @@
 			data-job-import={jobImport.source}
 			data-fetch-failure={jobImport.fetchFailure}
 		>
-			<p>{t.jobImport[jobImport.source]}</p>
+			{#if jobImport.fetchFailure === 'timeout'}
+				<p>{t.jobFetchTimeout}</p>
+			{/if}
+			<p>
+				{t.jobImport[
+					jobImport.fetchFailure === 'timeout' && jobImport.source === 'paste_fallback'
+						? 'paste'
+						: jobImport.source
+				]}
+			</p>
 			{#if jobImport.assistance !== 'off'}
 				<p>{t.jobAssistance[jobImport.assistance]}</p>
 			{/if}

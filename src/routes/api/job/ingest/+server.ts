@@ -3,7 +3,7 @@ import type { AiConnection } from '$lib/domain/ai-connection';
 import { applyManualJobTitle, extractJobFromText, factsFromJob } from '$lib/job/extract';
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
-import { fetchPageText } from '$lib/job/fetch-page';
+import { fetchPageText, type PageFetchFailure } from '$lib/job/fetch-page';
 import { titleFromJobUrl } from '$lib/job/job-url';
 import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
@@ -53,7 +53,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	function imported(
 		source: JobIngestOutcome['source'],
 		extracted: Awaited<ReturnType<typeof maybeAssist>>,
-		failure?: { code: string; message: string }
+		failure?: PageFetchFailure
 	) {
 		const { job, facts } = withManualTitle(extracted.job, extracted.facts);
 		const outcome: JobIngestOutcome = {
