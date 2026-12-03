@@ -5,6 +5,7 @@ import type { Profile } from '$lib/domain/profile';
 import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
 import { resolveProvider } from '$lib/ai/registry';
 import { reviseInPlace } from '$lib/ai/revise';
+import { isRewriteAction } from '$lib/domain/rewrite';
 
 export const POST: RequestHandler = async ({ request }) => {
 	let body: {
@@ -13,6 +14,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		connection?: AiConnection | null;
 		lang?: 'en' | 'pt';
 		documentKind?: 'letter' | 'cv';
+		action?: unknown;
 		selectedText?: string;
 		surroundingText?: string;
 	};
@@ -57,6 +59,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const action = body.action === undefined ? 'rewrite' : body.action;
+	if (!isRewriteAction(action)) {
+		return Response.json(
+			{ ok: false, code: 'invalid_rewrite_action', message: 'Choose a supported rewrite action.' },
+			{ status: 422 }
+		);
+	}
+
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 	const started = Date.now();
@@ -70,6 +80,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			companyBriefing: application.companyBriefing,
 			lang,
 			documentKind,
+			action,
 			selectedText,
 			surroundingText: body.surroundingText,
 			templateId: application.templateId,
