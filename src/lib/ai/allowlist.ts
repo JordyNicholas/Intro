@@ -226,6 +226,25 @@ function metricKeys(text: string): string[] {
 	return keys;
 }
 
+// Narrowly recognize common first-person achievement statements, not employer
+// facts or statements of interest. This is not a general factual equivalence test.
+const CANDIDATE_ACHIEVEMENT =
+	/\b(?:(?:i|we|my team) (?:have |had )?(?:built|created|led|reduced|cut|increased|improved|saved|delivered|developed|launched|implemented|achieved|managed|supported|grew)|construi|criei|liderei|reduzi|aumentei|melhorei|economizei|entreguei|desenvolvi|lancei|implementei|alcancei|gerenciei|apoiei)\b/;
+
+export function candidateQuantityCheck(
+	profilePhrases: readonly string[]
+): (text: string) => boolean {
+	const quantities = new Set(
+		profilePhrases.flatMap((phrase) => [...metricKeys(phrase), ...yearsIn(phrase)])
+	);
+	return (text) =>
+		splitContentUnits(text).units.every(
+			(unit) =>
+				!CANDIDATE_ACHIEVEMENT.test(foldLower(unit)) ||
+				[...metricKeys(unit), ...yearsIn(unit)].every((quantity) => quantities.has(quantity))
+		);
+}
+
 const ORG_STOP = new Set([
 	'i',
 	'we',
@@ -761,9 +780,11 @@ export function keepDraftParagraphsWhenUngrounded(
 	factClaims: string[] = claims,
 	vacancyTerms: string[] = [],
 	historyPhrases: string[] = factClaims,
-	history?: HistoryEntry[]
+	history?: HistoryEntry[],
+	sourceCheck?: (text: string) => boolean
 ): GroundedParagraph[] {
 	const grounded = (text: string) =>
+		(!sourceCheck || sourceCheck(text)) &&
 		textLooksGrounded(text, claims, vocab, factClaims, vacancyTerms, historyPhrases, history);
 	const out: GroundedParagraph[] = [];
 	for (let i = 0; i < llm.length; i++) {
@@ -771,6 +792,22 @@ export function keepDraftParagraphsWhenUngrounded(
 		if (candidate && grounded(candidate)) {
 			out.push({ text: candidate, source: 'llm' });
 			continue;
+		}
+		if (candidate && sourceCheck) {
+			const { units, joiner } = splitContentUnits(candidate);
+			const retained: string[] = [];
+			const rejected: string[] = [];
+			for (const unit of units) {
+				if (sourceCheck(unit)) retained.push(unit);
+				else rejected.push(unit.trim());
+			}
+			const text = retained.join(joiner).trim();
+			// A source rejection belongs to its own sentence. The remaining prose
+			// must still pass the same grounding check used for a whole paragraph.
+			if (text && rejected.length && grounded(text)) {
+				out.push({ text, source: 'llm', rejected });
+				continue;
+			}
 		}
 		if (candidate && history) {
 			const { units, joiner } = splitContentUnits(candidate);

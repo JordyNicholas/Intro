@@ -21,6 +21,7 @@ import { jobWithUrlHints } from '$lib/job/job-url';
 import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
+	candidateQuantityCheck,
 	keepDraftParagraphsWhenUngrounded,
 	skillVocabFromJobSpec,
 	stripUnsupportedJobSpecSentences
@@ -166,14 +167,10 @@ export async function tailorLetter(
 		job,
 		approvedFacts: input.approvedFacts
 	});
-	if (companyBriefing.summary) claims.push(companyBriefing.summary);
-	claims.push(...companyBriefing.themes);
-	const candidateFacts = allowlistFromProfileFacts({
+	const supportPhrases = allowlistFromProfileFacts({
 		profile: input.profile,
 		approvedFacts: input.approvedFacts
 	});
-	if (companyBriefing.summary) candidateFacts.push(companyBriefing.summary);
-	candidateFacts.push(...companyBriefing.themes);
 
 	const { min, max } = template.targetParagraphs;
 
@@ -268,10 +265,11 @@ export async function tailorLetter(
 			base.paragraphs,
 			claims,
 			vocab,
-			candidateFacts,
+			supportPhrases,
 			vacancyTerms,
 			historyPhrases,
-			candidateHistory(input.profile)
+			candidateHistory(input.profile),
+			candidateQuantityCheck(historyPhrases)
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
 		const revertWarnings: GenerationWarning[] = [
