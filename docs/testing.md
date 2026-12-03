@@ -57,6 +57,8 @@ Run `bun run test:e2e e2e/generate-export.spec.ts --grep 'Provider replay'` for 
 
 Sparse-profile Manual letter checks read the exported PDF and DOCX in both languages. The letter names the vacancy, makes one invitation to talk, and does not imply a CV is attached or claim unsupported work history.
 
+The multi-role Manual letter check verifies that each employer and date range appears with its own accomplishment in both exports.
+
 The bilingual CV recovery cases replay a faithful rewrite that claim checks reject. PDF and DOCX retain the original profile accomplishment and generation still reports the rejection. `src/lib/eval/grounding-fixtures.test.ts` covers the same recovery in the generated HTML.
 
 ## Held-out document quality
