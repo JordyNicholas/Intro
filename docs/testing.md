@@ -27,6 +27,8 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 The English CV's DOCX test checks that its role date uses a right-aligned tab at the text margin, including after edits and reopening. For a native renderer check, open the exported file in Word or LibreOffice with two employer names of different lengths. Their dates should meet the same right margin.
 
+`src/lib/export/pdf.test.ts` checks long unbroken URLs on a US Letter cover letter and an A4 CV, including a URL long enough to span pages. It checks the text bounds used by PDF and print, then opens the PDF and verifies that the full text can be extracted across those line breaks.
+
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
 ## Assisted document artifact baseline

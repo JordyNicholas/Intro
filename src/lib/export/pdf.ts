@@ -97,15 +97,30 @@ function wrapLine(
 	const words = text.split(/\s+/).filter(Boolean);
 	if (words.length === 0) return [''];
 	const lines: string[] = [];
-	let current = words[0]!;
-	for (let i = 1; i < words.length; i++) {
-		const word = words[i]!;
-		const trial = `${current} ${word}`;
+	let current = '';
+	for (const word of words) {
+		const trial = current ? `${current} ${word}` : word;
 		if (font.widthOfTextAtSize(trial, size) <= maxWidth) {
 			current = trial;
-		} else {
-			lines.push(current);
+			continue;
+		}
+		if (current) lines.push(current);
+		if (font.widthOfTextAtSize(word, size) <= maxWidth) {
 			current = word;
+			continue;
+		}
+
+		// A URL or other unbroken token can exceed the entire text width.
+		// Break it at character boundaries without adding hyphens or other text.
+		current = '';
+		for (const character of word) {
+			const chunk = current + character;
+			if (current && font.widthOfTextAtSize(chunk, size) > maxWidth) {
+				lines.push(current);
+				current = character;
+			} else {
+				current = chunk;
+			}
 		}
 	}
 	lines.push(current);
@@ -238,10 +253,15 @@ export async function layoutPdfLines(options: {
 		const wrapped = wrapLine(content, usedFont, size, Math.max(40, maxWidth - hang - rightWidth));
 		const ruleExtra = line.heading && !line.title && headingStyle !== 'plain' ? 10 : 0;
 		const gapAfter = line.title || line.heading ? preset.afterHeading : preset.afterBody;
-		const block = wrapped.length * size * preset.lineHeight + ruleExtra + gapAfter;
-		ensureSpace(block);
+		const lineHeight = size * preset.lineHeight;
+		const block = wrapped.length * lineHeight + ruleExtra + gapAfter;
+		if (block <= usable) ensureSpace(block);
 
 		for (let i = 0; i < wrapped.length; i++) {
+			if (block > usable) {
+				const endGap = i === wrapped.length - 1 ? ruleExtra + gapAfter : 0;
+				ensureSpace(lineHeight + endGap);
+			}
 			const segment = wrapped[i]!;
 			const x = margin.left + (i === 0 ? 0 : hang);
 			placeText(segment, x, y - size, size, line);
@@ -249,7 +269,7 @@ export async function layoutPdfLines(options: {
 				const rw = usedFont.widthOfTextAtSize(line.right, size);
 				placeText(line.right, margin.left + maxWidth - rw, y - size, size, line);
 			}
-			y -= size * preset.lineHeight;
+			y -= lineHeight;
 		}
 
 		if (line.heading && !line.title && headingStyle !== 'plain') {
