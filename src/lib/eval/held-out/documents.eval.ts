@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { saveBlob } from '$lib/export/save-blob';
 import { coverRequirement } from '$lib/job/requirement-coverage';
 import { candidateHistory } from '$lib/cv/tailor-schema';
 import { detectLang } from '$lib/text/language';
