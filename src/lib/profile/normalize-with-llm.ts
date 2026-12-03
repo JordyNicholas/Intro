@@ -1,6 +1,6 @@
 import type { AiConnection, LlmProvider } from '$lib/domain/ai-connection';
 import type { Profile } from '$lib/domain/profile';
-import { cryptoRandomId, emptyProfile } from '$lib/domain/profile';
+import { emptyProfile } from '$lib/domain/profile';
 import { buildPrompt } from '$lib/ai/prompts';
 import { resolveProvider } from '$lib/ai/registry';
 
@@ -32,7 +32,8 @@ function asStringArray(value: unknown, corpus: string): string[] {
 
 /**
  * Optional LLM normalize after heuristic structure.
- * Only keeps claims grounded in the source text; falls back to heuristic on failure.
+ * Keeps parsed career and education records unchanged. The model can clean
+ * individual profile fields, but whole-source matches do not establish attribution.
  */
 export async function normalizeProfileWithLlm(
 	heuristic: Profile,
@@ -45,14 +46,19 @@ export async function normalizeProfileWithLlm(
 	const corpus = options.sourceText;
 	try {
 		const built = buildPrompt('normalize_profile', {
-			partialProfile: heuristic,
+			partialProfile: {
+				identity: heuristic.identity,
+				summary: heuristic.summary,
+				skills: heuristic.skills,
+				languages: heuristic.languages,
+				links: heuristic.links,
+				needsUserInput: heuristic.needsUserInput
+			},
 			lang: options.lang ?? 'en'
 		});
 		const raw = await options.provider.completeJson<{
 			identity?: Record<string, unknown>;
 			summary?: string;
-			experience?: unknown[];
-			education?: unknown[];
 			skills?: unknown[];
 			languages?: unknown[];
 			links?: unknown[];
@@ -91,60 +97,6 @@ export async function normalizeProfileWithLlm(
 				) ?? heuristic.identity.headline
 		};
 
-		const experience = Array.isArray(raw.experience)
-			? raw.experience
-					.map((item) => {
-						if (!item || typeof item !== 'object') return null;
-						const row = item as Record<string, unknown>;
-						const company = grounded(
-							typeof row.company === 'string' ? row.company : undefined,
-							corpus
-						);
-						const title = grounded(typeof row.title === 'string' ? row.title : undefined, corpus);
-						if (!company && !title) return null;
-						const bullets = asStringArray(row.bullets, corpus);
-						return {
-							id: typeof row.id === 'string' ? row.id : cryptoRandomId(),
-							company,
-							title,
-							start: grounded(typeof row.start === 'string' ? row.start : undefined, corpus),
-							end: grounded(typeof row.end === 'string' ? row.end : undefined, corpus),
-							location: grounded(
-								typeof row.location === 'string' ? row.location : undefined,
-								corpus
-							),
-							bullets
-						};
-					})
-					.filter(Boolean)
-			: [];
-
-		const education = Array.isArray(raw.education)
-			? raw.education
-					.map((item) => {
-						if (!item || typeof item !== 'object') return null;
-						const row = item as Record<string, unknown>;
-						const school = grounded(
-							typeof row.school === 'string' ? row.school : undefined,
-							corpus
-						);
-						const degree = grounded(
-							typeof row.degree === 'string' ? row.degree : undefined,
-							corpus
-						);
-						if (!school && !degree) return null;
-						return {
-							id: typeof row.id === 'string' ? row.id : cryptoRandomId(),
-							school,
-							degree,
-							start: grounded(typeof row.start === 'string' ? row.start : undefined, corpus),
-							end: grounded(typeof row.end === 'string' ? row.end : undefined, corpus),
-							details: asStringArray(row.details, corpus)
-						};
-					})
-					.filter(Boolean)
-			: [];
-
 		const skills = asStringArray(raw.skills, corpus);
 		const languages = asStringArray(raw.languages, corpus);
 		const links = asStringArray(raw.links, corpus);
@@ -154,9 +106,9 @@ export async function normalizeProfileWithLlm(
 			id: heuristic.id,
 			identity,
 			summary: grounded(raw.summary, corpus) ?? heuristic.summary,
-			experience: experience.length ? (experience as Profile['experience']) : heuristic.experience,
+			experience: heuristic.experience,
 			leadership: heuristic.leadership,
-			education: education.length ? (education as Profile['education']) : heuristic.education,
+			education: heuristic.education,
 			skills: skills.length ? skills : heuristic.skills,
 			languages: languages.length ? languages : heuristic.languages,
 			links: links.length ? links : heuristic.links,

@@ -161,8 +161,9 @@ const en = {
 		panelsAria: 'Profile panels',
 		importTab: 'Import',
 		reviewTab: 'Review',
-		assist: 'Use AI to refine structure after import',
-		assistOn: 'Heuristic parse first; LLM normalize only keeps facts grounded in the source text.',
+		assist: 'Use AI to clean up profile fields after import',
+		assistOn:
+			'AI can tidy fields like your headline and skills. Your work and education entries stay unchanged.',
 		assistOff: 'Connect a ready AI provider under Connection to enable assist.',
 		sourceA: 'Source A',
 		cvHeading: 'Curriculum (CV)',
@@ -720,9 +721,9 @@ const pt: typeof en = {
 		panelsAria: 'Painéis do perfil',
 		importTab: 'Importar',
 		reviewTab: 'Revisar',
-		assist: 'Usar IA para refinar a estrutura depois da importação',
+		assist: 'Usar IA para ajustar dados do perfil depois da importação',
 		assistOn:
-			'O parser heurístico vem primeiro; a normalização do modelo só mantém fatos presentes no texto.',
+			'A IA pode ajustar campos como seu título e suas habilidades. Seu histórico profissional e acadêmico não muda.',
 		assistOff: 'Conecte um provedor de IA pronto em Conexão para habilitar o auxílio.',
 		sourceA: 'Fonte A',
 		cvHeading: 'Currículo (CV)',

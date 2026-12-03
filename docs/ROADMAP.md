@@ -71,6 +71,8 @@ Use versioned stage inputs and outputs with bounded fields, stable provenance re
 
 Treat postings, company pages, profile files, uploaded templates, retrieved text, drafts, and model output as data. Keep instructions app-owned and providers completion-only for these steps. Keep operational capabilities out of model control. Job vocabulary guides wording. Profile evidence supports candidate claims. Approved facts support claims about the employer. Model citations are suggestions to verify. Repair shares the original deadline and gets its own outcome.
 
+Profile AI cleanup does not replace or create work and education entries. The deterministic parser remains authoritative for those records until Intro can show source-backed proposals and accept them individually.
+
 Start retrieval with the existing profile evidence spans, including role or section metadata. Build a lexical baseline using whole terms, aliases, bilingual normalization, requirement weighting, and stable IDs. Keep an experience record coherent when role, dates, and bullets support the same claim.
 
 Compare three variants on the same tasks and provider: existing pipeline, lexical retrieval, and lexical plus embeddings. Begin with CV and letter tailoring. Try retrieval elsewhere when an evaluation shows an evidence recall gap. Benchmark in-process similarity for a personal profile before choosing a vector store. Prefer a local embedding path. Any remote embedding experiment needs explicit consent, provider disclosure, retention, deletion, and an opt-in scope. Treat embeddings as derived personal data. Keep the fit map deterministic.
