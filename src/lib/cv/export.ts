@@ -1,6 +1,6 @@
 import type { CvDraftLayout } from '$lib/domain/draft-layout';
 import { cvDensityFromHtml } from '$lib/export/draft-layout';
-import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
+import { Document, Packer, Paragraph, Tab, TabStopType, TextRun, type FileChild } from 'docx';
 import { cvDensityStyle, type CvDensity } from '$lib/export/doc-chrome';
 import { htmlToCvLines } from '$lib/export/html-lines';
 import { docxPage, templateIdFromHtml } from '$lib/export/paper';
@@ -46,18 +46,20 @@ export function createCvDocument(
 	const resolved = layout?.density ?? density ?? cvDensityFromHtml(html) ?? 'balanced';
 	const chrome = cvDensityStyle(resolved);
 	const templateId = layout?.templateId ?? templateIdFromHtml(html);
+	const page = docxPage('cv', templateId);
+	const contentWidth = page.size.width - page.margin.left - page.margin.right;
 	const lines = htmlToCvLines(html);
 	const children: FileChild[] = lines.map(({ text, heading, title, bold, right }) => {
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
-		const body = right ? `${text}    ${right}` : text;
 		return new Paragraph({
+			tabStops: right ? [{ type: TabStopType.RIGHT, position: contentWidth }] : undefined,
 			spacing: {
 				after: isTitle ? 120 : isHeading ? chrome.docxHeadingAfter : chrome.docxBodyAfter
 			},
 			children: [
 				new TextRun({
-					text: body,
+					children: right ? [text, new Tab(), right] : [text],
 					font: 'Times New Roman',
 					size: isTitle ? 28 : isHeading ? 22 : 21,
 					bold: isTitle || isHeading || bold,
@@ -69,7 +71,7 @@ export function createCvDocument(
 	return new Document({
 		sections: [
 			{
-				properties: { page: docxPage('cv', templateId) },
+				properties: { page },
 				children
 			}
 		]
