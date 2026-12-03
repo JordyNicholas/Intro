@@ -50,11 +50,11 @@ const job: JobTarget = {
 
 describe('doc chrome from models', () => {
 	it('varies letter rhythm by length', () => {
-		expect(letterLengthStyle('brief').pdf.body).toBeLessThan(
-			letterLengthStyle('standard').pdf.body
+		expect(letterLengthStyle('brief').typography.body).toBeLessThan(
+			letterLengthStyle('standard').typography.body
 		);
-		expect(letterLengthStyle('concise').docxAfter).toBeLessThan(
-			letterLengthStyle('standard').docxAfter
+		expect(letterLengthStyle('concise').typography.afterBody).toBeLessThan(
+			letterLengthStyle('standard').typography.afterBody
 		);
 	});
 

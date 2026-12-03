@@ -1,9 +1,9 @@
 import type { LetterDraftLayout } from '$lib/domain/draft-layout';
 import { letterLengthFromHtml } from '$lib/export/draft-layout';
-import { Document, Packer, Paragraph, TextRun } from 'docx';
+import { Document, LineRuleType, Packer, Paragraph, TextRun } from 'docx';
 import { letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
 import { htmlToLetterLines } from '$lib/export/html-lines';
-import { docxPage, templateIdFromHtml } from '$lib/export/paper';
+import { docxPage, ptToTwip, templateIdFromHtml } from '$lib/export/paper';
 import { downloadLetterPdf as downloadPdf, printLaidOutHtml } from '$lib/export/pdf';
 import { saveBlob } from '$lib/export/save-blob';
 
@@ -13,22 +13,24 @@ export function createLetterDocument(
 	layout?: LetterDraftLayout
 ): Document {
 	const resolved = layout?.length ?? length ?? letterLengthFromHtml(html) ?? 'standard';
-	const chrome = letterLengthStyle(resolved);
+	const { typography } = letterLengthStyle(resolved);
+	const bodyAfter = ptToTwip(typography.afterBody);
+	const bodyLine = ptToTwip(typography.body * typography.lineHeight);
 	const templateId = layout?.templateId ?? templateIdFromHtml(html);
 	const children: Paragraph[] = [];
 	let runs: TextRun[] = [];
-	let after = chrome.docxAfter;
+	let after = bodyAfter;
 	for (const { text, title, heading, bold, right, lineBreakAfter } of htmlToLetterLines(html)) {
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
 		const body = right ? `${text}    ${right}` : text;
-		if (!runs.length) after = isTitle ? 120 : isHeading ? 100 : chrome.docxAfter;
+		if (!runs.length) after = isTitle ? 120 : isHeading ? 100 : bodyAfter;
 		runs.push(
 			new TextRun({
 				break: runs.length ? 1 : undefined,
 				text: body,
 				font: 'Times New Roman',
-				size: isTitle ? 28 : 22,
+				size: 2 * (isTitle ? typography.title : typography.body),
 				bold: isTitle || isHeading || bold
 			})
 		);
@@ -36,7 +38,7 @@ export function createLetterDocument(
 		children.push(
 			new Paragraph({
 				keepLines: runs.length > 1 ? true : undefined,
-				spacing: { after },
+				spacing: { after, line: bodyLine, lineRule: LineRuleType.AT_LEAST },
 				children: runs
 			})
 		);

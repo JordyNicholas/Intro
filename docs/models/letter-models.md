@@ -17,6 +17,8 @@ Intro’s letter models mirror CV templates but stay lighter: **slot order + len
 
 The sign-off and typed name are separate lines of the same paragraph. PDF, print, and DOCX keep them together at page breaks.
 
+PDF, print, and DOCX use the saved model's length to set name and body type size, body line spacing, and the gap after body paragraphs. DOCX treats the line spacing as a minimum so taller text can fit.
+
 ## Copyright honesty
 
 Same rule as CV models: references are for **structure and editorial guidance only**. Do not ship sample candidate narrative, employers, or metrics from Harvard/Stanford/Oxford materials as product defaults. Generated letters use **only** the user’s Profile + approved company facts (+ job keywords).
