@@ -11,6 +11,7 @@ import {
 	type FileChild
 } from 'docx';
 import { BULLET_HANGING_INDENT_PT, cvDensityStyle, type CvDensity } from '$lib/export/doc-chrome';
+import { docxTextRuns } from '$lib/export/docx-text';
 import { htmlToCvLines } from '$lib/export/html-lines';
 import { docxPage, ptToTwip, templateIdFromHtml } from '$lib/export/paper';
 import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
@@ -66,6 +67,14 @@ export function createCvDocument(
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
 		const body = listItem ? text.slice('• '.length) : text;
+		const format = {
+			font: 'Times New Roman',
+			size: isTitle ? 28 : isHeading ? 22 : 21,
+			bold: isTitle || isHeading || bold,
+			allCaps: isHeading
+		};
+		const runs = docxTextRuns(body, format);
+		if (right) runs.push(new TextRun({ ...format, children: [new Tab(), right] }));
 		return new Paragraph({
 			keepNext: keepWithNext && !listItem ? true : undefined,
 			numbering: listItem ? { reference: CV_BULLET_LIST, level: 0 } : undefined,
@@ -73,15 +82,7 @@ export function createCvDocument(
 			spacing: {
 				after: isTitle ? 120 : isHeading ? chrome.docxHeadingAfter : chrome.docxBodyAfter
 			},
-			children: [
-				new TextRun({
-					children: right ? [body, new Tab(), right] : [body],
-					font: 'Times New Roman',
-					size: isTitle ? 28 : isHeading ? 22 : 21,
-					bold: isTitle || isHeading || bold,
-					allCaps: isHeading
-				})
-			]
+			children: runs
 		});
 	});
 	return new Document({

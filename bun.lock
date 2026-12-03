@@ -14,6 +14,7 @@
         "docx": "^9.7.1",
         "drizzle-orm": "^0.45.3",
         "file-saver": "^2.0.5",
+        "linkifyjs": "4.3.3",
         "mammoth": "^1.12.3",
         "pdf-lib": "^1.17.1",
         "unpdf": "^1.8.1",

@@ -39,6 +39,8 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 `src/lib/letter/export.test.ts` opens the DOCX package and checks the name and body type sizes, line spacing, and paragraph gap for brief, concise, and standard letters. The brief and concise cases use stored draft settings that differ from the HTML to check which setting wins.
 
+`src/lib/export/docx-links.test.ts` checks the hyperlink targets, displayed addresses, and surrounding punctuation in CV and letter DOCX packages. The Manual browser tests check the contact links after editing and reopening. For native verification, open a synthetic export in Word or LibreOffice and inspect a contact link's destination.
+
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
 ## Assisted document artifact baseline
