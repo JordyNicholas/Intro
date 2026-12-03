@@ -1,0 +1,230 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Locator } from '@playwright/test';
+import JSZip from 'jszip';
+import { getDocumentProxy } from 'unpdf';
+import {
+	AXE_SAMPLE_APP_ID,
+	AXE_STORAGE_KEYS,
+	axeManualStudioState
+} from '../src/lib/testing/axe-routes';
+
+test.use({ baseURL: 'http://127.0.0.1:4318' });
+
+const name = 'Zoë Rivera';
+const school = 'Example Technical College';
+const educationDates = '2018 – 2021';
+const employer = 'Example Data Cooperative';
+const roleDates = '2022 – 2025';
+const proof = 'Built a TypeScript billing tool';
+const edit = 'Reviewed for this application.';
+
+const pairs = [
+	{
+		label: 'Oxford Traditional',
+		id: 'oxford-traditional',
+		paper: 'a4',
+		pdfSize: [595.28, 841.89],
+		docxSize: [11906, 16838],
+		cvMargin: 1080,
+		letterSideMargin: 1440,
+		cvDateEdge: 541.28,
+		cvDateTab: 9746,
+		afterExperience: ['Positions of Responsibility', 'Skills and Interests'],
+		salutation: 'Dear Sir or Madam,',
+		signoff: 'Yours faithfully,'
+	},
+	{
+		label: 'Stanford Career',
+		id: 'stanford-career',
+		paper: 'letter',
+		pdfSize: [612, 792],
+		docxSize: [12240, 15840],
+		cvMargin: 1440,
+		letterSideMargin: 1800,
+		cvDateEdge: 540,
+		cvDateTab: 9360,
+		afterExperience: ['Skills'],
+		salutation: 'Dear Hiring Team,',
+		signoff: 'Sincerely,'
+	}
+] as const;
+
+type Pair = (typeof pairs)[number];
+
+async function bytesFrom(button: Locator) {
+	const [download] = await Promise.all([button.page().waitForEvent('download'), button.click()]);
+	return new Uint8Array(await readFile(await download.path()));
+}
+
+async function inspect(panel: Locator, pair: Pair, kind: 'cv' | 'letter') {
+	const pdfBytes = await bytesFrom(panel.getByRole('button', { name: 'PDF', exact: true }));
+	const pdf = await getDocumentProxy(pdfBytes);
+	expect(pdf.numPages).toBe(1);
+	const first = await pdf.getPage(1);
+	const { width, height } = first.getViewport({ scale: 1 });
+	expect(width).toBeCloseTo(pair.pdfSize[0], 1);
+	expect(height).toBeCloseTo(pair.pdfSize[1], 1);
+	const items = (await first.getTextContent()).items.filter((item) => 'str' in item);
+	const text = items
+		.map(({ str }) => str)
+		.join(' ')
+		.replace(/\s+/g, ' ');
+
+	const docxBytes = await bytesFrom(panel.getByRole('button', { name: 'DOCX', exact: true }));
+	const archive = await JSZip.loadAsync(docxBytes);
+	const xml = await archive.file('word/document.xml')!.async('string');
+	const size = xml.match(/<w:pgSz\b[^>]*>/)?.[0];
+	expect(size).toContain(`w:w="${pair.docxSize[0]}"`);
+	expect(size).toContain(`w:h="${pair.docxSize[1]}"`);
+	const margin = xml.match(/<w:pgMar\b[^>]*>/)?.[0];
+	for (const edge of ['top', 'right', 'bottom', 'left']) {
+		const expected =
+			kind === 'cv'
+				? pair.cvMargin
+				: edge === 'left' || edge === 'right'
+					? pair.letterSideMargin
+					: 1440;
+		expect(margin).toContain(`w:${edge}="${expected}"`);
+	}
+	return { items, text, xml };
+}
+
+function expectOrder(text: string, ...phrases: string[]) {
+	let offset = -1;
+	for (const phrase of phrases) {
+		const next = text.indexOf(phrase, offset + 1);
+		expect(next, `expected ${phrase} after offset ${offset}`).toBeGreaterThan(offset);
+		offset = next;
+	}
+}
+
+for (const pair of pairs) {
+	test(`${pair.label} retains its page layout, date alignment, and sign-off after editing and reopening`, async ({
+		page
+	}) => {
+		const state = axeManualStudioState('light');
+		const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+		profile.identity.fullName = name;
+		profile.education = [
+			{ id: 'degree', school, degree: 'BSc Computing', start: '2018', end: '2021', details: [] }
+		];
+		profile.experience = [
+			{
+				id: 'role',
+				title: 'Platform Engineer',
+				company: employer,
+				start: '2022',
+				end: '2025',
+				bullets: [proof]
+			}
+		];
+		profile.leadership = [
+			{
+				id: 'volunteer',
+				title: 'Volunteer Coordinator',
+				company: 'Example Community Lab',
+				bullets: ['Coordinated volunteer onboarding']
+			}
+		];
+		state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+		const applications = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+		applications[0].templateId = pair.id;
+		applications[0].letterTemplateId = pair.id;
+		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
+		await page.addInitScript((entries) => {
+			for (const [key, value] of Object.entries(entries)) {
+				if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+			}
+		}, state);
+
+		await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+		await page.getByRole('button', { name: /^Generate CV$/i }).click();
+		await page.getByRole('button', { name: /^Generate letter$/i }).click();
+		const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+		const letter = page
+			.getByRole('heading', { name: 'Letter draft', exact: true })
+			.locator('../..');
+		for (const draft of [cv, letter]) {
+			const surface = draft.locator('.letter-editor-surface');
+			await expect(surface).toHaveAttribute('data-paper', pair.paper);
+			const paragraph = draft.locator('.tiptap p').first();
+			await paragraph.click();
+			await paragraph.press('End');
+			await page.keyboard.insertText(` ${edit}`);
+			await expect(draft.locator('.tiptap')).toContainText(edit);
+		}
+		await expect
+			.poll(() =>
+				page.evaluate((key) => {
+					const saved = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+						cvHtml?: string;
+						letterHtml?: string;
+					}[];
+					return [saved[0]?.cvHtml, saved[0]?.letterHtml].map((html) =>
+						html?.includes('Reviewed for this application.')
+					);
+				}, AXE_STORAGE_KEYS.applications)
+			)
+			.toEqual([true, true]);
+
+		await page.reload({ waitUntil: 'networkidle' });
+		const cvFiles = await inspect(cv, pair, 'cv');
+		const letterFiles = await inspect(letter, pair, 'letter');
+		for (const files of [cvFiles, letterFiles]) {
+			expect(files.items[0]?.str).toBe(name);
+			expect(files.xml).toContain(`>${name}</w:t>`);
+			expect(files.xml).not.toContain(`**${name}**`);
+		}
+		for (const text of [cvFiles.text, cvFiles.xml]) {
+			expectOrder(
+				text,
+				name,
+				'Education',
+				school,
+				educationDates,
+				'Experience',
+				employer,
+				roleDates,
+				proof,
+				...pair.afterExperience
+			);
+			expect(text).toContain(edit);
+		}
+		for (const text of [letterFiles.text, letterFiles.xml]) {
+			expectOrder(
+				text,
+				name,
+				pair.salutation,
+				'Platform Engineer',
+				proof,
+				'I would welcome the opportunity to discuss',
+				pair.signoff,
+				name
+			);
+			expect(text).toContain(edit);
+		}
+		for (const date of [educationDates, roleDates]) {
+			const pdfDate = cvFiles.items.find(({ str }) => str.trim() === date);
+			expect(pdfDate, `PDF date ${date}`).toBeDefined();
+			expect(pdfDate!.transform[4] + pdfDate!.width).toBeCloseTo(pair.cvDateEdge, 0);
+			const line = cvFiles.xml
+				.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+				?.find((value) => value.includes(date));
+			const tab = line?.match(/<w:tab\b[^>]*w:val="right"[^>]*\/>/)?.[0];
+			expect(tab).toContain(`w:pos="${pair.cvDateTab}"`);
+		}
+		const closing = letterFiles.xml
+			.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+			?.find((line) => line.includes(pair.signoff));
+		expect(closing).toContain('<w:keepLines/>');
+		expect(closing).toMatch(/<w:br\/>[\s\S]*?Zoë Rivera/);
+
+		if (pair.id === 'stanford-career') {
+			const salutation = letterFiles.items.find(({ str }) => str === pair.salutation);
+			const signoff = letterFiles.items.find(({ str }) => str === pair.signoff);
+			// Same left margin for both blocks in the printed letter.
+			expect(salutation?.transform[4]).toBeCloseTo(90, 0);
+			expect(signoff?.transform[4]).toBeCloseTo(90, 0);
+		}
+	});
+}
