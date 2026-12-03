@@ -28,7 +28,7 @@ import {
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { completeTailorLetterOutput } from './tailor-output';
-import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
+import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { coverMustHave } from '$lib/job/requirement-coverage';
@@ -48,6 +48,7 @@ import type { JobSpec } from '$lib/job/job-spec';
 
 export type TailorLetterInput = LetterBuildInput & {
 	companyBriefing?: CompanyBriefing | null;
+	briefingConnection?: BriefingConnection | null;
 	companyFacts?: CompanyFact[];
 	userNotes?: string;
 	signal?: AbortSignal;
@@ -144,13 +145,17 @@ export async function tailorLetter(
 		? input.companyFacts
 		: input.approvedFacts.map((f) => ({ ...f, status: 'approved' as const }));
 
-	const reusable = briefingMatchesLang(input.companyBriefing, input.lang)
-		? input.companyBriefing!
-		: null;
-
-	const companyBriefing =
-		reusable ??
-		(await briefCompany({ facts, job, lang: input.lang, signal: input.signal }, provider));
+	const companyBriefing = await briefCompany(
+		{
+			facts,
+			job,
+			lang: input.lang,
+			signal: input.signal,
+			cachedBriefing: input.companyBriefing,
+			briefingConnection: input.briefingConnection
+		},
+		provider
+	);
 
 	if (!provider) {
 		return {

@@ -549,6 +549,7 @@ for (const fixture of cases) {
 		try {
 			await openDesk(page, fixture, replay.endpoint);
 			const traces = [];
+			let briefingFingerprint: string | undefined;
 			for (const [kind, button] of [
 				['cv', 'Generate CV'],
 				['letter', 'Generate letter']
@@ -560,6 +561,9 @@ for (const fixture of cases) {
 				expect(response.ok()).toBe(true);
 				const { trace, via, lang, status, companyBriefing, sections } = await response.json();
 				expect(companyBriefing?.sourceFactIds).toEqual(['f1']);
+				expect(companyBriefing?.sourceFingerprint).toMatch(/^[a-f0-9]{64}$/);
+				if (kind === 'cv') briefingFingerprint = companyBriefing.sourceFingerprint;
+				else expect(companyBriefing.sourceFingerprint).toBe(briefingFingerprint);
 				expect(companyBriefing?.summary).toContain(fixture.companyFact);
 				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
 					via: 'llm',

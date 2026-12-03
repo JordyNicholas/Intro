@@ -191,6 +191,44 @@ describe('POST /api/generate/letter', () => {
 		});
 	});
 
+	it('reselects the current facts when a saved employer claim has been revoked', async () => {
+		const firstClaim = 'Northwind Labs builds operators’ tools for regional partners.';
+		const secondClaim = 'Northwind Labs maintains data platforms for regional partners.';
+		const application = applicationWith({});
+		application.companyFacts = [
+			{ id: 'first', sourceType: 'company_site', status: 'approved', claim: firstClaim },
+			{ id: 'second', sourceType: 'company_site', status: 'approved', claim: secondClaim }
+		];
+		const draft = buildLetterDeterministic({
+			profile,
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		const select = vi.fn();
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'fixture',
+			async completeJson<T>(req: CompleteJsonInput): Promise<T> {
+				if (req.messages[0]?.content.includes('STEP: Build a company briefing')) {
+					select();
+					return { factRefs: ['company_fact:1'] } as T;
+				}
+				return { paragraphs: draft.paragraphs } as T;
+			}
+		});
+
+		const first = await postLetter({ application, profile, connection: readyConnection() });
+		expect(first.json.companyBriefing).toMatchObject({ sourceFactIds: ['first'], via: 'llm' });
+		application.companyBriefing = first.json.companyBriefing;
+		application.companyFacts[0].status = 'rejected';
+		const next = await postLetter({ application, profile, connection: readyConnection() });
+		expect(select).toHaveBeenCalledTimes(2);
+		expect(next.json.companyBriefing).toMatchObject({ sourceFactIds: ['second'], via: 'llm' });
+		expect(next.json.companyBriefing.summary).toContain(secondClaim);
+		expect(next.json.companyBriefing.summary).not.toContain(firstClaim);
+	});
+
 	it('returns via llm when connection is ready and the provider is grounded', async () => {
 		const draft = buildLetterDeterministic({
 			profile,
@@ -209,7 +247,7 @@ describe('POST /api/generate/letter', () => {
 		expect(json).toMatchObject({
 			ok: true,
 			via: 'llm',
-			companyBriefing: briefing
+			companyBriefing: { summary: 'Northwind Labs — role: Backend Engineer.', via: 'deterministic' }
 		});
 		expect(json.fallbackReason).toBeUndefined();
 		expect(json.html).toEqual(expect.any(String));

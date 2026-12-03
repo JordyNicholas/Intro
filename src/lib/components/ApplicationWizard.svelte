@@ -402,10 +402,14 @@
 		>
 			{#if jobImport.fetchFailure === 'timeout'}
 				<p>{t.jobFetchTimeout}</p>
+			{:else if jobImport.fetchFailure === 'response_too_large'}
+				<p>{t.jobFetchTooLarge}</p>
 			{/if}
 			<p>
 				{t.jobImport[
-					jobImport.fetchFailure === 'timeout' && jobImport.source === 'paste_fallback'
+					(jobImport.fetchFailure === 'timeout' ||
+						jobImport.fetchFailure === 'response_too_large') &&
+					jobImport.source === 'paste_fallback'
 						? 'paste'
 						: jobImport.source
 				]}
