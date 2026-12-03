@@ -53,8 +53,9 @@ describe('LetterEditor', () => {
 			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
 			.toHaveValue(original);
 		// Activate without moving focus away from the editor selection.
-		(screen.getByRole('button', { name: 'Rewrite', exact: true }).element() as HTMLElement).click();
+		(screen.getByRole('button', { name: 'Clarify', exact: true }).element() as HTMLElement).click();
 		await expect.poll(() => onReviseSelection.mock.calls.length).toBe(1);
+		expect(onReviseSelection).toHaveBeenCalledWith(expect.objectContaining({ action: 'clarify' }));
 
 		await userEvent.keyboard('{Control>}{End}{/Control}{Shift>}{Home}{/Shift}');
 		await expect
@@ -92,7 +93,7 @@ describe('LetterEditor', () => {
 				.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
 				.toHaveValue(original);
 			(
-				screen.getByRole('button', { name: 'Rewrite', exact: true }).element() as HTMLElement
+				screen.getByRole('button', { name: 'Clarify', exact: true }).element() as HTMLElement
 			).click();
 			await expect.element(screen.getByRole('heading', { name: 'Review rewrite' })).toBeVisible();
 			await expect.element(draft).toHaveTextContent(original);
@@ -148,11 +149,42 @@ describe('LetterEditor', () => {
 			.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
 			.toHaveValue(original);
 		(
-			screen.getByRole('button', { name: copy.rewrite, exact: true }).element() as HTMLElement
+			screen.getByRole('button', { name: copy.clarify, exact: true }).element() as HTMLElement
 		).click();
 		await expect.element(screen.getByText(copy.rewriteNoProposal)).toBeVisible();
 		await expect.element(draft).toHaveTextContent(original);
 		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it('sends the Shorten action and leaves a non-shorter reply out of the draft', async () => {
+		const original = 'I built tooling for reliable deployments.';
+		const name = studioCopy('pt').desk.letterDraft;
+		const copy = tailorReviseCopy('pt');
+		const onChange = vi.fn();
+		const onReviseSelection = vi.fn().mockResolvedValue(original + ' It worked.');
+		const screen = await render(LetterEditor, {
+			html: `<p>${original}</p>`,
+			ariaLabel: name,
+			lang: 'pt',
+			reviseEnabled: true,
+			onReviseSelection,
+			onChange
+		});
+		const draft = screen.getByRole('textbox', { name });
+		const editor = draft.element() as HTMLElement;
+		editor.focus();
+		const range = document.createRange();
+		range.selectNodeContents(editor.querySelector('p')!);
+		const selection = document.getSelection()!;
+		selection.removeAllRanges();
+		selection.addRange(range);
+		const shorten = screen.getByRole('button', { name: 'Encurtar', exact: true });
+		await expect.element(shorten).toBeVisible();
+		(shorten.element() as HTMLElement).click();
+		await expect.element(screen.getByText(copy.rewriteNoProposal)).toBeVisible();
+		expect(onReviseSelection).toHaveBeenCalledWith(expect.objectContaining({ action: 'shorten' }));
+		expect(onChange).not.toHaveBeenCalled();
+		await expect.element(draft).toHaveTextContent(original);
 	});
 
 	it('has no aria-input-field-name violation when named', async () => {

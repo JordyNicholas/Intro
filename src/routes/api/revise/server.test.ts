@@ -145,6 +145,62 @@ describe('POST /api/revise', () => {
 
 	const selectedText = 'I enjoy building reliable systems at Acme Cloud.';
 
+	it('does not offer a Shorten proposal that is not shorter than the selection', async () => {
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'fixture',
+			completeJson: async <T>() =>
+				({
+					text: 'I am enthusiastic about building reliable systems at Acme Cloud.'
+				}) as T
+		});
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			documentKind: 'letter',
+			action: 'shorten',
+			selectedText
+		});
+		expect(status).toBe(200);
+		expect(json).toMatchObject({ ok: true, via: 'unchanged', text: selectedText });
+	});
+
+	it('passes Shorten intent into the prompt and accepts a valid shorter suggestion', async () => {
+		const text = 'I build reliable systems at Acme Cloud.';
+		let action: unknown;
+		vi.mocked(resolveProvider).mockReturnValue({
+			id: 'fixture',
+			async completeJson<T>(req: CompleteJsonInput): Promise<T> {
+				action = JSON.parse(req.messages[1].content).action;
+				return { text } as T;
+			}
+		});
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			documentKind: 'letter',
+			action: 'shorten',
+			selectedText
+		});
+		expect(status).toBe(200);
+		expect(action).toBe('shorten');
+		expect(json).toMatchObject({ ok: true, via: 'llm', text });
+	});
+
+	it('rejects unsupported actions before contacting the provider', async () => {
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			action: 'arbitrary',
+			selectedText
+		});
+		expect(status).toBe(422);
+		expect(json).toMatchObject({ ok: false, code: 'invalid_rewrite_action' });
+		expect(resolveProvider).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		['null result', null],
 		['non-text result', { text: 123 }],

@@ -27,11 +27,14 @@ describe('tailor-revise view copy', () => {
 		const pt = tailorReviseCopy('pt');
 		expect(en.guideGenerate).toContain('Generate');
 		expect(en.guideCancel).toContain('Cancel');
-		expect(en.guideRewrite).toContain('not a chat');
+		expect(en.guideRewrite).toContain('Clarify and Shorten');
 		expect(pt.guideGenerate).toContain('Gerar');
 		expect(pt.guideCancel).toContain('Cancelar');
-		expect(pt.guideRewrite).toContain('Não é um chat');
-		expect(en.rewrite).not.toBe(pt.rewrite);
+		expect(pt.guideRewrite).toContain('Esclarecer e Encurtar');
+		expect(en.clarify).not.toBe(pt.clarify);
+		expect(en.shorten).not.toBe(pt.shorten);
+		expect(en.clarify).not.toBe(en.shorten);
+		expect(pt.clarify).not.toBe(pt.shorten);
 		expect(tailorConfirmCopy('regenerate-cv', 'en').title).toContain('CV');
 		expect(tailorConfirmCopy('regenerate-letter', 'pt').description).toContain('carta');
 		expect(TAILOR_REVISE_FIXTURES.cvTemplates.length).toBeGreaterThan(1);
