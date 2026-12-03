@@ -55,6 +55,24 @@ describe('fetchPageText deadline', () => {
 	});
 });
 
+describe('job page fetch', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('passes a short visible description to job intake', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<p>Build APIs in Go.</p>')));
+		const reply = await fetchPageText('https://example.com/jobs/api-engineer', undefined, 'job');
+		expect(reply).toMatchObject({ ok: true, text: 'Build APIs in Go.' });
+	});
+
+	it('does not turn organization metadata into a vacancy description', () => {
+		const html = `<title>Careers</title><script type="application/ld+json">
+			{"@type":"Organization","name":"Example Cloud","description":"Build reliable tools for cloud operators."}
+		</script>`;
+		expect(readableFromHtml(html).text).toContain('Build reliable tools for cloud operators.');
+		expect(readableFromHtml(html, 'job').text).toBe('Careers');
+	});
+});
+
 describe('discoverAboutLinks', () => {
 	it('resolves about/careers hrefs against the base URL', () => {
 		const html = `

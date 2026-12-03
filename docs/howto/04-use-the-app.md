@@ -29,7 +29,7 @@ Studio → **Templates**.
 
 Studio → **Applications** → new.
 
-1. Paste or fetch a **job** description. The wizard shows where the imported text came from and whether AI assisted. If the page takes too long to load, try again or paste the description with the original URL still filled in. If Intro recovers only a title, go back and paste the description for job-specific tailoring.
+1. Paste or fetch a **job** description. The wizard shows where the imported text came from and whether AI assisted. If the page takes too long to load, try again or paste the description with the original URL still filled in. A sign-in page or title-only listing is not a usable description. If Intro cannot read the description, paste it for job-specific tailoring.
 2. Optionally research the **company** (site / notes); approve proposed facts.
 3. Choose **application language** (EN or PT) — one language for briefing, CV, and letter. Suggested from BR models, else from the studio Lang preference in the header.
 4. Choose outputs: CV, letter, **fit map**, or a combination; pick models for CV/letter. A map-only application skips the details step and does not generate a CV or letter.
