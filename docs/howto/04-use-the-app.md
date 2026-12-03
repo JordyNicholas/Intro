@@ -40,6 +40,8 @@ Studio → **Applications** → new.
    - **Edit and export** is the draft pane. An empty editor says the draft will appear there and does not offer a second Generate. After a draft exists, edit in place and export **DOCX**, **PDF**, or print. To use **Rewrite**, select one consistently formatted passage in the draft. Compare the original with the suggestion, then apply or dismiss it. If you move the selection or edit the draft, the suggestion is discarded. An applied rewrite can be undone. Each draft keeps the paper size and layout of the model used to generate it. To apply a different model, select it and regenerate the corresponding draft. A soft **Length** note appears if the CV may run past one page (never auto-truncated). CV and letter share a row only on a wide window after both drafts exist.
 6. Regenerating asks before replacing the current draft. When a draft exists, changing its model or the application language also asks for confirmation. See [UX conventions](../reference/ux-conventions.md#confirm-before-interrupt).
 
+In a generated CV or cover letter, expand **Profile and draft evidence** to compare the posting’s requirements with your profile and the current text. A mention does not prove that you meet a requirement, and a paraphrase may not show as a mention. This check is local and updates when you edit.
+
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
 Company facts start as **proposed**; generation uses **approved** facts. There is no approve-all on the mixed list.
