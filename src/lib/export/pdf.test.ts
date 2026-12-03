@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { extractText } from 'unpdf';
 import { createCvDocument } from '$lib/cv/export';
+import { createLetterDocument } from '$lib/letter/export';
 import { extractTextFromPdf } from '$lib/profile/parse-document';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
 import { marginsFor } from './paper';
@@ -57,6 +58,40 @@ describe('html lines', () => {
 });
 
 describe('buildPdfBytes', () => {
+	it('keeps a letter sign-off together on adjacent lines in PDF and DOCX', async () => {
+		const html =
+			'<p>Dear Hiring Team,</p><p>Thank you for your time.</p><p>Sincerely,<br>\nAlex Rivera</p>';
+		const options = {
+			lines: htmlToLetterLines(html),
+			letterLength: 'standard',
+			margin: { top: 360, right: 72, bottom: 360, left: 72 }
+		} as const;
+		const paint = await layoutPdfLines(options);
+		expect(paint.pages.map((page) => page.texts.map((run) => run.text))).toEqual([
+			['Dear Hiring Team,', 'Thank you for your time.'],
+			['Sincerely,', 'Alex Rivera']
+		]);
+		const [salutation, body] = paint.pages[0]!.texts;
+		const [signoff, name] = paint.pages[1]!.texts;
+		expect(signoff!.baseline - name!.baseline).toBeCloseTo(16.5);
+		expect(salutation!.baseline - body!.baseline).toBeCloseTo(22.5);
+
+		const { bytes } = await buildPdfDocument(options);
+		const { text: pages } = await extractText(bytes, { mergePages: false });
+		expect(pages.map((page) => page.replace(/\s+/g, ' ').trim())).toEqual([
+			'Dear Hiring Team, Thank you for your time.',
+			'Sincerely, Alex Rivera'
+		]);
+
+		const archive = await JSZip.loadAsync(await Packer.toBuffer(createLetterDocument(html)));
+		const xml = await archive.file('word/document.xml')!.async('string');
+		const signoffParagraph = xml
+			.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+			?.find((paragraph) => paragraph.includes('Sincerely,'));
+		expect(signoffParagraph).toMatch(/Sincerely,[\s\S]*?<w:br\/>[\s\S]*?Alex Rivera/);
+		expect(signoffParagraph).toContain('<w:keepLines/>');
+	});
+
 	it('keeps a CV section heading with its first entry in PDF and DOCX', async () => {
 		const html = '<p>Earlier entry.</p><h2>Experience</h2><p>Reconciled inventory reports.</p>';
 		const { bytes } = await buildPdfDocument({

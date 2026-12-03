@@ -15,6 +15,8 @@ Intro’s letter models mirror CV templates but stay lighter: **slot order + len
 
 **Legacy ids** (still resolve): `us-classic` → `harvard-mcs`, `concise` → `stanford-email`.
 
+The sign-off and typed name are separate lines of the same paragraph. PDF, print, and DOCX keep them together at page breaks.
+
 ## Copyright honesty
 
 Same rule as CV models: references are for **structure and editorial guidance only**. Do not ship sample candidate narrative, employers, or metrics from Harvard/Stanford/Oxford materials as product defaults. Generated letters use **only** the user’s Profile + approved company facts (+ job keywords).

@@ -1,6 +1,6 @@
 import type { LetterDraftLayout } from '$lib/domain/draft-layout';
 import { letterLengthFromHtml } from '$lib/export/draft-layout';
-import { Document, Packer, Paragraph, TextRun, type FileChild } from 'docx';
+import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { letterLengthStyle, type LetterLength } from '$lib/export/doc-chrome';
 import { htmlToLetterLines } from '$lib/export/html-lines';
 import { docxPage, templateIdFromHtml } from '$lib/export/paper';
@@ -15,25 +15,33 @@ export function createLetterDocument(
 	const resolved = layout?.length ?? length ?? letterLengthFromHtml(html) ?? 'standard';
 	const chrome = letterLengthStyle(resolved);
 	const templateId = layout?.templateId ?? templateIdFromHtml(html);
-	const lines = htmlToLetterLines(html);
-	const children: FileChild[] = lines.map(({ text, title, heading, bold, right }) => {
+	const children: Paragraph[] = [];
+	let runs: TextRun[] = [];
+	let after = chrome.docxAfter;
+	for (const { text, title, heading, bold, right, lineBreakAfter } of htmlToLetterLines(html)) {
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
 		const body = right ? `${text}    ${right}` : text;
-		return new Paragraph({
-			spacing: {
-				after: isTitle ? 120 : isHeading ? 100 : chrome.docxAfter
-			},
-			children: [
-				new TextRun({
-					text: body,
-					font: 'Times New Roman',
-					size: isTitle ? 28 : isHeading ? 22 : 22,
-					bold: isTitle || isHeading || bold
-				})
-			]
-		});
-	});
+		if (!runs.length) after = isTitle ? 120 : isHeading ? 100 : chrome.docxAfter;
+		runs.push(
+			new TextRun({
+				break: runs.length ? 1 : undefined,
+				text: body,
+				font: 'Times New Roman',
+				size: isTitle ? 28 : 22,
+				bold: isTitle || isHeading || bold
+			})
+		);
+		if (lineBreakAfter) continue;
+		children.push(
+			new Paragraph({
+				keepLines: runs.length > 1 ? true : undefined,
+				spacing: { after },
+				children: runs
+			})
+		);
+		runs = [];
+	}
 	return new Document({
 		sections: [
 			{

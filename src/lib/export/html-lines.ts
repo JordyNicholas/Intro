@@ -3,6 +3,8 @@
 import { repairSplitSummary } from '$lib/text/summary';
 
 const LIST_ITEM_MARKER = '@@LIST_ITEM@@';
+// Keep explicit breaks inside a letter paragraph distinct from paragraph boundaries.
+const LETTER_LINE_BREAK = '\u000b';
 
 export type PdfLine = {
 	text: string;
@@ -15,8 +17,10 @@ export type PdfLine = {
 	listItem?: true;
 	/** Date (or other meta) drawn on the same line, at the right margin. */
 	right?: string;
-	/** Keep this line with the next so a role does not split across pages. */
+	/** Keep this line with the next at a page break. */
 	keepWithNext?: boolean;
+	/** The next line is part of the same letter paragraph. */
+	lineBreakAfter?: true;
 };
 
 function decodeEntities(s: string): string {
@@ -106,7 +110,12 @@ function lineFromRaw(raw: string): PdfLine {
 }
 
 export function htmlToPdfLines(html: string, options: { letterTitle?: boolean } = {}): PdfLine[] {
-	const marked = html
+	const withLetterBreaks = options.letterTitle
+		? html.replace(/<p\b[^>]*>[\s\S]*?<\/p>/gi, (paragraph) =>
+				paragraph.replace(/[\r\n]+/g, ' ').replace(/<br\s*\/?>/gi, LETTER_LINE_BREAK)
+			)
+		: html;
+	const marked = withLetterBreaks
 		.replace(/<div[^>]*class="[^"]*doc-role[^"]*"[^>]*>/gi, '\n@@ROLE@@\n')
 		.replace(/<span[^>]*class="[^"]*doc-dates[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '\t$1')
 		.replace(/<\/div>/gi, '\n@@/ROLE@@\n');
@@ -139,10 +148,17 @@ export function htmlToPdfLines(html: string, options: { letterTitle?: boolean } 
 			inRole = false;
 			continue;
 		}
-		const line = lineFromRaw(raw);
-		if (!line.text && !line.right) continue;
-		if (inRole) roleBuf.push(line);
-		else lines.push(line);
+		const segments = options.letterTitle ? raw.split(LETTER_LINE_BREAK) : [raw];
+		for (const [index, segment] of segments.entries()) {
+			const line = lineFromRaw(segment);
+			if (index < segments.length - 1) {
+				line.lineBreakAfter = true;
+				line.keepWithNext = true;
+			}
+			if (!line.text && !line.right && !line.lineBreakAfter) continue;
+			if (inRole) roleBuf.push(line);
+			else lines.push(line);
+		}
 	}
 	flushRole();
 

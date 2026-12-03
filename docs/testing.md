@@ -35,6 +35,8 @@ The same suite checks a CV with room for a heading at the bottom of a page and t
 
 The DOCX regression checks that CV role details stay with the first achievement and leave later bullets free to flow across pages. The Manual browser tests check that the exported role retains this pagination setting after editing and reopening.
 
+The PDF regression checks a letter with room for the sign-off at the bottom of one page and too little room for the name. Both lines move to the next page at normal line spacing. The Manual browser tests verify that the DOCX sign-off uses a line break in a single paragraph before and after editing. In Word or LibreOffice, add body text until the sign-off reaches a page break and confirm it stays with the name.
+
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
 ## Assisted document artifact baseline

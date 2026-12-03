@@ -22,6 +22,7 @@ const cases = [
 		title: 'Platform Engineer',
 		summary: 'Builds reliable platforms.',
 		bullet: 'Shipped the billing API',
+		signoff: 'Sincerely,',
 		edit: 'Reviewed the application.',
 		nextCv: 'Currículo Estratégico (BR)',
 		nextLetter: 'Carta Formal (BR)',
@@ -46,6 +47,7 @@ const cases = [
 		title: 'Engenheira de Plataforma',
 		summary: 'Desenvolve plataformas confiáveis.',
 		bullet: 'Desenvolveu a API de faturamento',
+		signoff: 'Atenciosamente,',
 		edit: 'Revisei a candidatura.',
 		nextCv: 'Harvard College',
 		nextLetter: 'Harvard MCS',
@@ -190,6 +192,12 @@ function expectUsCvDateAlignment(xml: string) {
 	expect(role).toMatch(/<w:tab\/>[\s\S]*?2020 – 2024/);
 }
 
+function expectLetterSignoff(xml: string, signoff: string) {
+	const paragraph = docxParagraphWith(xml, signoff);
+	expect(paragraph).toContain('<w:keepLines/>');
+	expect(paragraph).toMatch(/<w:br\/>[\s\S]*?Jane Doe/);
+}
+
 async function openDesk(page: Page, fixture: Fixture, endpoint?: string) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
@@ -297,12 +305,13 @@ for (const fixture of cases) {
 
 		const { cv, letter } = draftPanels(page);
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
-		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud'];
+		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud', fixture.signoff];
 		const initialCv = await inspectDraft(cv, fixture, cvText);
 		expect(docxParagraphWith(initialCv, fixture.bullet)).toContain('<w:numPr>');
 		expect(docxParagraphWith(initialCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
-		await inspectDraft(letter, fixture, letterText);
+		const initialLetter = await inspectDraft(letter, fixture, letterText);
+		expectLetterSignoff(initialLetter, fixture.signoff);
 
 		for (const draft of [cv, letter]) {
 			const lastParagraph = draft.locator('.tiptap p').last();
@@ -340,7 +349,8 @@ for (const fixture of cases) {
 		expect(docxParagraphWith(reopenedCv, fixture.bullet)).toContain('<w:numPr>');
 		expect(docxParagraphWith(reopenedCv, 'Example Works')).toContain('<w:keepNext/>');
 		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
-		await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
+		const reopenedLetter = await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
+		expectLetterSignoff(reopenedLetter, fixture.signoff);
 	});
 
 	test(`Provider replay preserves grounded ${fixture.name} text in both downloads`, async ({

@@ -48,6 +48,8 @@ The [Manual artifact baseline](./testing.md#manual-document-artifact-baseline) c
 
 R3 uses the Harvard US Letter and Brazilian A4 [layout reference pairs](./models/README.md#first-release-layout-references). CV DOCX dates align at the right text margin where the template places them beside a heading. DOCX achievement bullets use editable lists with a hanging indent. PDF and print wrap unbroken text and carry long paragraphs onto following pages. CV section headings stay with their first entry at page breaks in PDF, print, and DOCX. In DOCX the role details stay with the first achievement, and later bullets can flow onto the next page.
 
+Cover letter sign-offs and typed names stay together on adjacent lines in PDF, print, and DOCX.
+
 The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. R4 still covers readability and the remaining recovery paths.
 
 ## Inference and retrieval
