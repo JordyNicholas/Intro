@@ -79,19 +79,25 @@ async function seedMapPath(page: Page) {
 	);
 }
 
+async function createFitApplication(page: Page, withCv = false) {
+	await seedMapPath(page);
+	await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
+
+	const fit = page.getByRole('checkbox', { name: 'Fit map' });
+	await expect(fit).toBeVisible();
+	await expect(fit).toBeEnabled();
+	await expect(page.getByText('Coming soon')).toHaveCount(0);
+	await fit.check();
+	if (withCv) await page.getByRole('checkbox', { name: 'CV', exact: true }).check();
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	if (withCv) await page.getByRole('button', { name: 'Create application', exact: true }).click();
+
+	await expect(page).toHaveURL(/\/app\/applications\/(?!new)[^/]+/, { timeout: 15_000 });
+}
+
 test.describe('Fit map path', () => {
 	test('creates a map-only application and shows covered and gap items', async ({ page }) => {
-		await seedMapPath(page);
-		await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
-
-		const fit = page.getByRole('checkbox', { name: 'Fit map' });
-		await expect(fit).toBeVisible();
-		await expect(fit).toBeEnabled();
-		await expect(page.getByText('Coming soon')).toHaveCount(0);
-		await fit.check();
-		await page.getByRole('button', { name: 'Continue' }).click();
-
-		await expect(page).toHaveURL(/\/app\/applications\/(?!new)[^/]+/, { timeout: 15_000 });
+		await createFitApplication(page);
 		const copy = fitMapCopy('en');
 		await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
 
@@ -125,5 +131,54 @@ test.describe('Fit map path', () => {
 		expect(formatOrphanSelectors(orphanSelectors)).toBe('');
 		expect(formatAxeViolations(failing), formatAxeViolations(failing)).toBe('');
 		expect(failing).toEqual([]);
+	});
+
+	test('keeps the fit map first and omits document tasks after mobile reopen', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await createFitApplication(page);
+		const map = page.getByRole('region', { name: fitMapCopy('en').title });
+		for (const phase of ['created', 'reopened']) {
+			if (phase === 'reopened') await page.reload({ waitUntil: 'networkidle' });
+			await expect(map).toBeVisible();
+			await expect(page).not.toHaveURL(/#facts$/);
+			await expect(page.getByRole('group', { name: 'Application language' })).toHaveCount(0);
+			await expect(page.getByRole('navigation', { name: 'Application steps' })).toHaveCount(0);
+			await expect(
+				page.getByRole('button', { name: /Continue to generate|Show the draft/ })
+			).toHaveCount(0);
+			await expect(page.locator('[data-tailor-revise]')).toHaveCount(0);
+			await expect(page.getByRole('heading', { name: 'Job details' })).toBeVisible();
+			await expect(map.locator('[data-requirement-term="Kubernetes"]')).toHaveAttribute(
+				'data-requirement-status',
+				'gap'
+			);
+			await expect(
+				map.getByRole('link', { name: fitMapCopy('en').editProfile }).first()
+			).toBeVisible();
+			expect(
+				await map.evaluate((el) =>
+					Boolean(
+						el.compareDocumentPosition(document.getElementById('facts')!) &
+						Node.DOCUMENT_POSITION_FOLLOWING
+					)
+				)
+			).toBe(true);
+		}
+	});
+
+	test('keeps the facts review and CV generation for a combined application', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await createFitApplication(page, true);
+		await expect(page).toHaveURL(/#facts$/);
+		const map = page.getByRole('region', { name: fitMapCopy('en').title });
+		await expect(
+			page.locator('#facts').getByRole('region', { name: fitMapCopy('en').title })
+		).toBeVisible();
+		await expect(page.getByRole('navigation', { name: 'Application steps' })).toBeVisible();
+		await expect(page.getByRole('group', { name: 'Application language' })).toBeVisible();
+
+		await page.getByRole('button', { name: 'Continue to generate', exact: true }).click();
+		await expect(map).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toBeVisible();
 	});
 });

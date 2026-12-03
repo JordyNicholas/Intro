@@ -394,7 +394,8 @@
 		}
 		saveApplication(app);
 		clearWizardDraft();
-		goto(resolve(`/app/applications/${app.id}#facts`));
+		const factsAnchor = app.outputs.length ? '#facts' : '';
+		goto(resolve(`/app/applications/${app.id}${factsAnchor}`));
 	}
 
 	function leave() {

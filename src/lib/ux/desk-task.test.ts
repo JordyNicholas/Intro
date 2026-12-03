@@ -41,7 +41,7 @@ describe('application desk tasks', () => {
 		const primaryAt = desk.indexOf('desk-panes__primary');
 		expect(desk.slice(primaryAt - 40, primaryAt)).toContain('{#if advanced}');
 		const primary = between(desk, 'desk-panes__primary', 'ui.backToStudio');
-		expect(facts).toContain('{#if !advanced}');
+		expect(facts).toContain('{#if !advanced && !fitOnly}');
 		expect(primary).toContain('TailorReviseView');
 		expect(primary).toContain('id="edit-heading"');
 		expect(primary).toContain('aria-labelledby="edit-heading"');
