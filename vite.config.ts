@@ -5,6 +5,7 @@ import { playwright } from '@vitest/browser-playwright';
 
 export default defineConfig({
 	plugins: [UnoCSS(), sveltekit()],
+	optimizeDeps: { include: ['@tiptap/pm/history'] },
 	server: {
 		host: '0.0.0.0',
 		port: 4317
