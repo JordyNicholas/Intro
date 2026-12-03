@@ -17,6 +17,8 @@
 		"test:unit": "vitest --project server",
 		"test:component": "vitest --project client",
 		"test": "vitest --project server --run",
+		"eval:retrieval": "vitest --project release-eval --run src/lib/eval/held-out/retrieval.eval.ts",
+		"eval:performance": "vitest --project document-perf --run",
 		"eval:documents": "vitest --project release-eval --run",
 		"test:e2e": "playwright test",
 		"test:e2e:visual": "playwright test e2e/harness-visual.spec.ts",

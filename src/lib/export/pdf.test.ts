@@ -23,6 +23,21 @@ describe('html lines', () => {
 		expect(htmlToLines('<p>Hello</p><p>World<br/>again</p>')).toEqual(['Hello', 'World', 'again']);
 	});
 
+	it('does not print editor emphasis markers inside a title or heading', () => {
+		const html =
+			'<h1><strong>Zoë Rivera</strong></h1><h2>Work <em>and</em> Study **Notes**</h2><p>Evidence</p>';
+		expect(htmlToCvLines(html)).toEqual([
+			{ text: 'Zoë Rivera', title: true, heading: true, bold: true },
+			{ text: 'Work and Study **Notes**', heading: true, bold: true, keepWithNext: true },
+			{ text: 'Evidence' }
+		]);
+		expect(htmlToLetterLines('<h1><em><strong>Zoë Rivera</strong></em></h1>')[0]).toMatchObject({
+			text: 'Zoë Rivera',
+			title: true,
+			bold: true
+		});
+	});
+
 	it('marks CV headings', () => {
 		expect(htmlToCvLines('<h2>Experience</h2><p>Did things</p>')).toEqual([
 			{ text: 'Experience', heading: true, bold: true, keepWithNext: true },

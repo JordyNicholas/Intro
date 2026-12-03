@@ -40,7 +40,11 @@ describe('job import outcome', () => {
 		'keeps %s and the posted text when AI refines the paste fallback',
 		async (code) => {
 			vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: false, code, message: 'Fetch failed.' });
-			completeJson.mockResolvedValue({ jobTitle: 'Platform Engineer', keywords: ['TypeScript'] });
+			completeJson.mockResolvedValue({
+				jobTitle: 'Platform Engineer',
+				keywords: ['TypeScript'],
+				proposedFacts: []
+			});
 			const reply = await ingest({ url, text, assist: true, connection });
 			expect(reply).toMatchObject({
 				outcome: { source: 'paste_fallback', assistance: 'llm', fetchFailure: code },
@@ -50,6 +54,38 @@ describe('job import outcome', () => {
 			expect(completeJson).toHaveBeenCalledOnce();
 		}
 	);
+
+	it.each([
+		['missing required fields', { jobTitle: 'Platform Engineer', keywords: ['TypeScript'] }],
+		[
+			'a malformed keyword',
+			{ jobTitle: 'Platform Engineer', keywords: ['TypeScript', 11], proposedFacts: [] }
+		],
+		[
+			'a malformed fact',
+			{ jobTitle: 'Platform Engineer', keywords: ['TypeScript'], proposedFacts: [null] }
+		],
+		[
+			'oversized keyword list',
+			{ jobTitle: 'Platform Engineer', keywords: Array(31).fill('TypeScript'), proposedFacts: [] }
+		],
+		['oversized field', { jobTitle: 'a'.repeat(161), keywords: [], proposedFacts: [] }]
+	])('keeps the recovered posting when the provider returns %s', async (_case, reply) => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: false,
+			code: 'timeout',
+			message: 'Fetch timed out.'
+		});
+		completeJson.mockResolvedValue(reply);
+		const kept = await ingest({ url, text, assist: true, connection });
+		expect(kept).toMatchObject({
+			outcome: { source: 'paste_fallback', fetchFailure: 'timeout', assistance: 'fallback' },
+			job: { source: 'paste', url, rawText: text },
+			via: 'paste_fallback'
+		});
+		expect(kept.facts.every((fact: { via?: string }) => fact.via !== 'llm')).toBe(true);
+		expect(completeJson).toHaveBeenCalledOnce();
+	});
 
 	it('returns the timeout and paste recovery when there is no title or description', async () => {
 		vi.mocked(fetchPageText).mockResolvedValueOnce({

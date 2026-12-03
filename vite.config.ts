@@ -44,6 +44,14 @@ export default defineConfig({
 			{
 				extends: './vite.config.ts',
 				test: {
+					name: 'document-perf',
+					environment: 'node',
+					include: ['src/lib/eval/held-out/**/*.perf.ts']
+				}
+			},
+			{
+				extends: './vite.config.ts',
+				test: {
 					name: 'release-eval',
 					environment: 'node',
 					include: ['src/lib/eval/held-out/**/*.eval.ts']

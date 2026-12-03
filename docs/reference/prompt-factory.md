@@ -59,7 +59,7 @@ extract_job + extract_company  →  proposed facts (user approves)
         ↓
 extract_job_spec  →  editable JobSpec (keywords / mustHave / excerpt)
         ↓
-brief_company  →  CompanyBriefing (summary + themes)
+brief_company  →  factRefs → CompanyBriefing (built by Intro)
         ↓
 tailor_cv  /  tailor_letter  (relationship + briefing + allowlist + jobSpec + templateInstruction)
 ```
@@ -85,6 +85,8 @@ CV claim checks compare recognized role headings with the profile draft. If a dr
 
 Letter drafting and rewriting check percentages against named profile employers. When a sentence names one known employer and cites a percentage from the profile, the percentage must appear under that employer in the work or leadership history. Company names with accented letters are matched as complete words.
 
+The letter response accepts only a `paragraphs` array with one to eight non-empty strings, each at most 1,200 characters. Intro validates the response before applying the model's target paragraph count and checking claims. Wrong shapes can be repaired once within the same 45-second tailoring budget. If the response is still unusable, the deterministic draft is returned with the existing AI fallback status.
+
 When a generated letter paragraph fails grounding, Intro keeps sentences that it can verify independently against candidate history. It reports rejected sentences and uses the deterministic paragraph when none of the sentences can be kept.
 
 The Brazilian formal model uses job requirements and keywords to select a proof paragraph from the profile. It gives priority to the closest matching accomplishment and can include a second example with a measured result from relevant experience. Each example keeps its original employer. The renderer converts recognized action verbs to first person and preserves the rest of each statement.
@@ -94,6 +96,12 @@ The Brazilian formal model uses job requirements and keywords to select a proof 
 **JobSpec (posting overlap):** content contract is `{ keywords, mustHave, excerpt }` — derived by `buildJobSpec(job)` (`src/lib/job/job-spec.ts`) from `JobTarget.rawText` (accent-folded keywords, PT/EN stopwords, ~1000-char excerpt). Persist an editable copy on `Application.jobSpec` with `edited` + `sourceHash` (FNV-1a of `job.rawText`). `resolvePromptJobSpec` prefers that stored spec when it is current or user-edited; otherwise it re-derives. `POST /api/job/spec` (`extract_job_spec`) optionally refines with Valibot + one repair and returns `status{source,code,warnings}` like E-F2a. Envelope also reports `role` / `company` / `language` from the posting — those stay on `JobTarget` / `Application.lang`, not on the persisted spec. `tailor_cv`, `tailor_letter`, and `revise_in_place` receive `jobSpec` **beside** `templateInstruction`. Use JobSpec for overlap; never treat `mustHave` as a candidate fact; do not put JobSpec in `INSTRUCTION.md`. Grounding splits **claims** (profile + job title/company/location + approved facts + briefing) from **vocab** (`jobSpec.keywords` / `mustHave` / excerpt tokens): JD wording may appear when employers, dates, and metrics stay on the claim list. CV/letter keep prior section or paragraph content instead of omitting a failed rewrite.
 
 **Letter models:** reference-backed shapes in `src/lib/domain/letter-template.ts` (`harvard-mcs`, `stanford-career`, `oxford-traditional`, `br-formal`, `stanford-email`, `europass-motivation`). Each has `slots`, `length`, salutation/close, `targetParagraphs`, `guidance[]`, and a cited `source`. See `docs/models/letter-models.md`. Deterministic build and `tailorLetter` consume `Application.letterTemplateId`.
+
+**Company briefing v2:** Give the model up to 20 approved company claims (maximum 600 characters each), each with a request-local `company_fact:N` reference. The role and company name guide ranking; the profile, unreviewed facts, and general application notes are not sent in this step. Accept 1–4 distinct references only if all refer to that request’s approved claims. Intro builds the summary and themes itself, and stores selected source fact IDs on the assisted briefing. On an invalid reply, cancellation, or provider error, use the deterministic briefing from approved facts without retrying. Older stored briefings remain readable; this contract applies when a briefing is generated.
+
+| Trusted app configuration                              | Untrusted inputs                                             | Typed result                                       | Permitted state transition                                                                             |
+| ------------------------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Reference namespace, caps, deadline, fallback renderer | Company and role labels, approved claim text, provider reply | Exact object containing only in-request `factRefs` | Build a briefing from selected claims, or keep the deterministic briefing; never change fact approvals |
 
 **Domain:** `CompanyBriefing` on `Application` (`summary`, `themes`, optional `toneNotes`, `via`). Cleared when company facts change; rebuilt on next generate.
 
