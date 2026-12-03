@@ -29,6 +29,8 @@ The English CV's DOCX test checks that its role date uses a right-aligned tab at
 
 `src/lib/export/pdf.test.ts` checks long unbroken URLs on a US Letter cover letter and an A4 CV, including a URL long enough to span pages. It checks the text bounds used by PDF and print, then opens the PDF and verifies that the full text can be extracted across those line breaks.
 
+The same suite checks a CV with room for a heading at the bottom of a page and too little room for the first entry. It verifies that both appear on the next PDF page and checks the DOCX paragraph's keep-with-next setting. For native verification, use a long CV in Word or LibreOffice and confirm a section heading stays on the same page as its first entry.
+
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
 ## Assisted document artifact baseline

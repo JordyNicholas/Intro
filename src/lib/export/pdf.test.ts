@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { Packer } from 'docx';
+import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { extractText } from 'unpdf';
+import { createCvDocument } from '$lib/cv/export';
 import { extractTextFromPdf } from '$lib/profile/parse-document';
 import { htmlToCvLines, htmlToLetterLines, htmlToLines } from './html-lines';
 import { marginsFor } from './paper';
-import { buildPdfBytes, layoutPdfLines, printShellHtml } from './pdf';
+import { buildPdfBytes, buildPdfDocument, layoutPdfLines, printShellHtml } from './pdf';
 
 describe('html lines', () => {
 	it('strips tags into paragraphs', () => {
@@ -12,7 +16,7 @@ describe('html lines', () => {
 
 	it('marks CV headings', () => {
 		expect(htmlToCvLines('<h2>Experience</h2><p>Did things</p>')).toEqual([
-			{ text: 'Experience', heading: true, bold: true },
+			{ text: 'Experience', heading: true, bold: true, keepWithNext: true },
 			{ text: 'Did things' }
 		]);
 	});
@@ -53,6 +57,30 @@ describe('html lines', () => {
 });
 
 describe('buildPdfBytes', () => {
+	it('keeps a CV section heading with its first entry in PDF and DOCX', async () => {
+		const html = '<p>Earlier entry.</p><h2>Experience</h2><p>Reconciled inventory reports.</p>';
+		const { bytes } = await buildPdfDocument({
+			preset: 'cv',
+			templateId: 'harvard-college',
+			headingStyle: 'ruled',
+			margin: { top: 364, right: 54, bottom: 364, left: 54 },
+			lines: htmlToCvLines(html)
+		});
+		const { text: pages } = await extractText(bytes, { mergePages: false });
+		expect(pages.map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([
+			'Earlier entry.',
+			'Experience Reconciled inventory reports.'
+		]);
+
+		const docx = await Packer.toBuffer(createCvDocument(html));
+		const archive = await JSZip.loadAsync(docx);
+		const xml = await archive.file('word/document.xml')!.async('string');
+		const heading = xml
+			.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+			?.find((paragraph) => paragraph.includes('Experience'));
+		expect(heading).toContain('<w:keepNext/>');
+	});
+
 	it.each([
 		{ preset: 'letter', templateId: 'harvard-mcs', repeats: 7, minPages: 1 },
 		{ preset: 'cv', templateId: 'br-estrategico', repeats: 220, minPages: 2 }
