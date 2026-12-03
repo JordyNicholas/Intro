@@ -6,6 +6,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Field from '$lib/components/ui/Field.svelte';
 	import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
+	import { isSingleRewritePassage, MAX_REWRITE_LENGTH } from '$lib/domain/rewrite';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 	import { paperForTemplate } from '$lib/export/paper';
 	import { cvDensityStyle, letterLengthStyle } from '$lib/export/doc-chrome';
@@ -82,7 +83,6 @@
 		to: number;
 		original: string;
 	};
-	const MAX_REWRITE_LENGTH = 1_200;
 	let revisionEpoch = 0;
 	let proposal = $state.raw<{ target: RewriteTarget; rewritten: string } | null>(null);
 
@@ -233,12 +233,7 @@
 				return;
 			}
 			const rewritten = result.trim();
-			if (
-				!rewritten ||
-				rewritten === original.trim() ||
-				rewritten.length > MAX_REWRITE_LENGTH ||
-				/[\r\n]/.test(rewritten)
-			) {
+			if (!rewritten || rewritten === original.trim() || !isSingleRewritePassage(rewritten)) {
 				revisionNotice = copy.rewriteNoProposal;
 				return;
 			}

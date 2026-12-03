@@ -69,6 +69,8 @@ The JSON lines report retained and omitted evidence, unsupported claims, languag
 
 The shared CV and letter editor test moves the selection while a rewrite is running. The response must leave both passages unchanged. The same component tests compare the original with the proposed text, check that a proposal does not save before acceptance, and cover dismiss, stale selections, formatting, and undo.
 
+The revision API tests send malformed, multiline, fenced, and oversized provider responses. The API returns the original passage and a redacted validation outcome without creating a proposal.
+
 Files: `src/**/*.svelte.{test,spec}.ts`. They run in **Vitest browser mode** (Playwright Chromium), not jsdom.
 
 Why browser mode: Svelte 5 runes, real keyboard, and axe-core need a document Chromium already used by e2e. The previous `vite.config.ts` already excluded `*.svelte.test` from the node project — this repo adds the matching **client** project instead of jsdom/`@testing-library/svelte`.
