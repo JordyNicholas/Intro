@@ -1,8 +1,8 @@
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
-import { allowlistFromProfileJobFacts, textLooksGrounded } from '$lib/ai/allowlist';
+import * as v from 'valibot';
 import { buildPrompt } from '$lib/ai/prompts';
-import type { Profile } from '$lib/domain/profile';
+import { MAX_BRIEF_CANDIDATES, MAX_BRIEF_FACTS } from '$lib/ai/prompts/brief_company';
 import { jobWithUrlHints } from '$lib/job/job-url';
 import { isLabeledMetadataClaim } from '$lib/text/claims';
 import { clipAtWord } from '$lib/text/clip';
@@ -82,16 +82,18 @@ const THEME_STOP = new Set([
 	'en'
 ]);
 
-function usableClaims(facts: CompanyFact[]): string[] {
-	return (
-		facts
-			.filter((f) => f.status !== 'rejected')
-			.map((f) => f.claim.trim())
-			.filter((c) => c.length > 12)
-			// Keep labeled metadata out of the prose body — lead already names company/role.
-			.filter((c) => !isLabeledMetadataClaim(c))
-	);
+// The lead already names the company and role; keep metadata labels out of the body.
+function usableClaim(claim: string): boolean {
+	return claim.length > 12 && !isLabeledMetadataClaim(claim);
 }
+
+const BriefSelectionSchema = v.strictObject({
+	factRefs: v.pipe(
+		v.array(v.pipe(v.string(), v.maxLength(15))),
+		v.minLength(1),
+		v.maxLength(MAX_BRIEF_FACTS)
+	)
+});
 
 /** Deterministic briefing — concatenate grounded claims; no invention. */
 export function buildCompanyBriefingDeterministic(input: {
@@ -100,7 +102,10 @@ export function buildCompanyBriefingDeterministic(input: {
 	jobTitle?: string;
 	lang?: 'en' | 'pt';
 }): CompanyBriefing {
-	const claims = usableClaims(input.facts);
+	const claims = input.facts
+		.filter((f) => f.status !== 'rejected')
+		.map((f) => f.claim.trim())
+		.filter(usableClaim);
 	const name = input.companyName?.trim();
 	const lang = input.lang ?? 'en';
 	const lead =
@@ -114,7 +119,7 @@ export function buildCompanyBriefingDeterministic(input: {
 					? 'Empresa-alvo.'
 					: 'Target employer.';
 
-	const body = claims.slice(0, 4).join(' ');
+	const body = claims.slice(0, MAX_BRIEF_FACTS).join(' ');
 	const summary = [lead, body].filter(Boolean).join(' ').trim();
 
 	const freq = new Map<string, number>();
@@ -160,9 +165,8 @@ export async function briefCompany(
 	input: {
 		facts: CompanyFact[];
 		job?: JobTarget | null;
-		profile?: Profile | null;
-		userNotes?: string;
 		lang?: 'en' | 'pt';
+		signal?: AbortSignal;
 	},
 	provider: LlmProvider | null
 ): Promise<CompanyBriefing> {
@@ -170,69 +174,45 @@ export async function briefCompany(
 	const hinted = input.job ? jobWithUrlHints(input.job) : undefined;
 	const companyName = hinted?.companyName;
 	const jobTitle = hinted?.jobTitle;
-	const fallback = buildCompanyBriefingDeterministic({
-		facts: input.facts,
-		companyName,
-		jobTitle,
-		lang
-	});
+	const approved = input.facts.filter((fact) => fact.status === 'approved');
+	const metadata = { companyName, jobTitle, lang };
+	const fallback = buildCompanyBriefingDeterministic({ ...metadata, facts: approved });
 
-	const claims = usableClaims(input.facts);
-	if (!provider || claims.length === 0) {
-		return fallback;
-	}
-
-	const allowlist = input.profile
-		? allowlistFromProfileJobFacts({
-				profile: input.profile,
-				job: hinted ?? { source: 'paste', rawText: '', keywords: [] },
-				approvedFacts: input.facts.filter((f) => f.status !== 'rejected')
-			})
-		: ([...claims, companyName, jobTitle, input.userNotes].filter(Boolean) as string[]);
+	const candidates = approved
+		.map((fact) => ({ ...fact, claim: fact.claim.trim() }))
+		.filter((fact) => usableClaim(fact.claim) && fact.claim.length <= 600)
+		.slice(0, MAX_BRIEF_CANDIDATES);
+	if (!provider || !candidates.length || input.signal?.aborted) return fallback;
+	const sources = new Map(candidates.map((fact, index) => [`company_fact:${index + 1}`, fact]));
 
 	try {
 		const { messages, schema } = buildPrompt('brief_company', {
-			lang,
-			companyName,
-			jobTitle,
-			factClaims: claims,
-			userNotes: input.userNotes,
-			allowlist
+			...metadata,
+			approvedCompanyFacts: Array.from(sources, ([ref, fact]) => ({ ref, claim: fact.claim }))
 		});
-
-		const result = await provider.completeJson<{
-			summary?: string;
-			themes?: string[];
-			toneNotes?: string;
-		}>({
+		const raw = await provider.completeJson<unknown>({
 			messages,
 			schema,
-			timeoutMs: 30_000
+			timeoutMs: 30_000,
+			skipRepair: true,
+			signal: input.signal
 		});
+		if (input.signal?.aborted) return fallback;
+		const parsed = v.safeParse(BriefSelectionSchema, raw);
+		if (!parsed.success) return fallback;
 
-		const summary = (result.summary ?? '').trim();
-		const themes = (result.themes ?? [])
-			.map((t) => t.trim())
-			.filter(Boolean)
-			.slice(0, 8);
-		if (summary.length < 40 || themes.length < 1) {
-			return fallback;
+		const refs = parsed.output.factRefs;
+		if (new Set(refs).size !== refs.length) return fallback;
+		const selected: CompanyFact[] = [];
+		for (const ref of refs) {
+			const fact = sources.get(ref);
+			if (!fact) return fallback;
+			selected.push(fact);
 		}
-		if (!textLooksGrounded(summary, allowlist)) {
-			return fallback;
-		}
-		const groundedThemes = themes.filter((t) => textLooksGrounded(t, allowlist) || t.length < 24);
-		if (!groundedThemes.length) {
-			return fallback;
-		}
-
 		return {
-			summary: clipAtWord(summary, 800),
-			themes: groundedThemes,
-			toneNotes: result.toneNotes?.trim() || fallback.toneNotes,
-			via: 'llm',
-			updatedAt: new Date().toISOString(),
-			lang
+			...buildCompanyBriefingDeterministic({ ...metadata, facts: selected }),
+			sourceFactIds: selected.map(({ id }) => id),
+			via: 'llm'
 		};
 	} catch {
 		return fallback;

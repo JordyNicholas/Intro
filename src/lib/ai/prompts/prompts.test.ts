@@ -47,8 +47,9 @@ const STEP_FIXTURES: Record<PromptStep, unknown> = {
 		lang: 'en' as const,
 		companyName: 'Acme',
 		jobTitle: 'Engineer',
-		factClaims: ['Acme builds reliable data platforms for mid-market SaaS.'],
-		allowlist: ['Acme', 'data platforms']
+		approvedCompanyFacts: [
+			{ ref: 'company_fact:1', claim: 'Acme builds reliable data platforms for mid-market SaaS.' }
+		]
 	},
 	tailor_cv: {
 		lang: 'en' as const,
@@ -161,25 +162,26 @@ describe('prompt factory', () => {
 		expect(built.schema.required).toContain('paragraphs');
 	});
 
-	it('composes brief_company with fact claims and pipeline hint', () => {
+	it('composes brief_company with a separate approved company fact namespace', () => {
 		const built = buildPrompt('brief_company', {
 			lang: 'en' as const,
 			companyName: 'Acme',
 			jobTitle: 'Engineer',
-			factClaims: ['Acme builds reliable data platforms for mid-market SaaS.'],
-			allowlist: ['Acme', 'data platforms']
+			approvedCompanyFacts: [
+				{ ref: 'company_fact:1', claim: 'Acme builds reliable data platforms for mid-market SaaS.' }
+			]
 		});
 		expect(built.step).toBe('brief_company');
 		expect(built.messages[0]?.content).toContain(PRODUCT_PREFACE.slice(0, 40));
 		expect(built.messages[0]?.content).toMatch(/company briefing/i);
 		const user = JSON.parse(built.messages[1]!.content) as {
-			factClaims: string[];
-			pipeline: string;
+			approvedCompanyFacts: { ref: string; claim: string }[];
 		};
-		expect(user.factClaims[0]).toMatch(/Acme/);
-		expect(user.pipeline).toMatch(/company briefing/i);
-		expect(built.schema.required).toContain('summary');
-		expect(built.schema.required).toContain('themes');
+		expect(user.approvedCompanyFacts[0]).toEqual({
+			ref: 'company_fact:1',
+			claim: 'Acme builds reliable data platforms for mid-market SaaS.'
+		});
+		expect(built.schema.required).toEqual(['factRefs']);
 	});
 
 	it('composes tailor_cv with template + draft sections + relationship', () => {
