@@ -25,7 +25,7 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 `src/lib/job/fetch-page.test.ts` simulates deadlines during the response headers, body, and script fallback. The intake API tests check that a timeout reaches the caller and survives assisted extraction from pasted text. `e2e/job-intake.spec.ts` exercises the wizard's retry and paste copy in English and Brazilian Portuguese, then reloads the recovered draft to check the visible timeout reason.
 
-The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions, and paste recovery. A company bio in embedded organization metadata does not count as a job description. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
+The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions, and paste recovery. A company bio in embedded organization metadata does not count as a job description. Structured posting fixtures cover a single vacancy in a graph, title-only data, malformed data, and ambiguity between multiple vacancies. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
 
 ## Manual document artifact baseline
 
