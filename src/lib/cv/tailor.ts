@@ -13,7 +13,7 @@ import {
 } from '$lib/ai/allowlist';
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
 import { buildPrompt } from '$lib/ai/prompts';
-import { briefCompany, briefingMatchesLang } from '$lib/job/brief-company';
+import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
@@ -50,6 +50,7 @@ export type TailorCvInput = BuildCvInput & {
 	approvedFacts?: CompanyFact[];
 	companyFacts?: CompanyFact[];
 	companyBriefing?: CompanyBriefing | null;
+	briefingConnection?: BriefingConnection | null;
 	userNotes?: string;
 	signal?: AbortSignal;
 };
@@ -125,10 +126,17 @@ export async function tailorCv(
 		? input.companyFacts
 		: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
 
-	const reusable = briefingMatchesLang(input.companyBriefing, lang) ? input.companyBriefing! : null;
-
-	const companyBriefing =
-		reusable ?? (await briefCompany({ facts, job, lang, signal: input.signal }, provider));
+	const companyBriefing = await briefCompany(
+		{
+			facts,
+			job,
+			lang,
+			signal: input.signal,
+			cachedBriefing: input.companyBriefing,
+			briefingConnection: input.briefingConnection
+		},
+		provider
+	);
 
 	const fallbackBase = {
 		html: deterministic,

@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-	briefCompany,
-	briefingMatchesLang,
-	buildCompanyBriefingDeterministic
-} from './brief-company';
+import { briefCompany, buildCompanyBriefingDeterministic } from './brief-company';
 import type { CompleteJsonInput } from '$lib/domain/ai-connection';
-import type { CompanyFact } from '$lib/domain/application';
+import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { cryptoRandomId } from '$lib/domain/profile';
 
 function fact(claim: string): CompanyFact {
@@ -71,20 +67,6 @@ describe('buildCompanyBriefingDeterministic', () => {
 			]
 		});
 		expect(briefing.summary).not.toMatch(/Mars/i);
-	});
-});
-
-describe('briefingMatchesLang', () => {
-	it('rejects cross-language reuse', () => {
-		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'], lang: 'en' }, 'pt')).toBe(
-			false
-		);
-		expect(
-			briefingMatchesLang({ summary: 'Acme — vaga.', themes: ['acme'], lang: 'pt' }, 'pt')
-		).toBe(true);
-		// Legacy briefings without lang only reuse for EN
-		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'en')).toBe(true);
-		expect(briefingMatchesLang({ summary: 'Acme role.', themes: ['acme'] }, 'pt')).toBe(false);
 	});
 });
 
@@ -188,6 +170,78 @@ describe('briefCompany', () => {
 		expect(result).toMatchObject({ via: 'deterministic' });
 		await briefCompany(input, provider);
 		expect(provider.request).toHaveBeenCalledTimes(1);
+	});
+
+	const job: JobTarget = {
+		source: 'url',
+		url: 'https://example.com/jobs/platform-engineer',
+		rawText: 'Maintain billing APIs.',
+		companyName: 'Acme',
+		jobTitle: 'Platform Engineer',
+		keywords: []
+	};
+
+	it('reuses unchanged verified references, not the saved prose', async () => {
+		const input = { facts: [approvedFirst, approvedSecond], job };
+		const provider = providerReply({ factRefs: ['company_fact:2'] });
+		const first = await briefCompany(input, provider);
+		const next = await briefCompany(
+			{
+				...input,
+				cachedBriefing: { ...first, summary: 'Outdated summary.', themes: ['outdated'] }
+			},
+			provider
+		);
+		expect(next).toEqual(first);
+		expect(next.summary).toContain(approvedSecond.claim);
+		expect(provider.request).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['a posting change', { job: { ...job, rawText: 'Build scheduling APIs.' } }],
+		[
+			'an approval change',
+			{ facts: [approvedFirst, { ...approvedSecond, status: 'rejected' as const }] }
+		],
+		[
+			'an edited claim',
+			{
+				facts: [
+					approvedFirst,
+					{ ...approvedSecond, claim: 'Acme manages warehouse reconciliation.' }
+				]
+			}
+		],
+		['a language change', { lang: 'pt' as const }],
+		['a model change', { briefingConnection: { model: 'fixture-b' } }]
+	])('does not reuse a briefing after %s', async (_label, change) => {
+		const input = {
+			facts: [approvedFirst, approvedSecond],
+			job,
+			briefingConnection: { model: 'fixture-a' }
+		};
+		const provider = providerReply({ factRefs: ['company_fact:2'] });
+		const first = await briefCompany(input, provider);
+		provider.request.mockResolvedValueOnce({ factRefs: ['company_fact:1'] });
+		const next = await briefCompany({ ...input, ...change, cachedBriefing: first }, provider);
+		expect(provider.request).toHaveBeenCalledTimes(2);
+		expect(next.sourceFactIds).toEqual(['retail']);
+	});
+
+	it('does not reuse a selection with unknown saved references', async () => {
+		const input = { facts: [approvedFirst, approvedSecond], job };
+		const provider = providerReply({ factRefs: ['company_fact:2'] });
+		const first = await briefCompany(input, provider);
+		provider.request.mockResolvedValueOnce({ factRefs: ['company_fact:1'] });
+		const next = await briefCompany(
+			{
+				...input,
+				cachedBriefing: { ...first, sourceFactIds: ['unknown'] }
+			},
+			provider
+		);
+		expect(next.sourceFactIds).toEqual(['retail']);
+		expect(provider.request).toHaveBeenCalledTimes(2);
 	});
 
 	it.each([

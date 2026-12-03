@@ -6,11 +6,11 @@ import { buildCvDraftForPrompt } from '$lib/cv/build';
 import type { TailorCvInput } from '$lib/cv/tailor';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
-import { briefingMatchesLang } from '$lib/job/brief-company';
+import { currentCompanyBriefingFallback } from '$lib/job/brief-company';
 
 /**
  * Rebuild the tailor_cv prompt the same way `tailorCv` does, so cassette keys
- * (`step` + `promptHash`) stay aligned with production. Does not call the LLM.
+ * (`step` + `promptHash`) stay aligned with production’s deterministic briefing in the offline fixtures. Does not call the LLM.
  */
 export function buildEvalTailorPrompt(input: TailorCvInput): BuiltPrompt {
 	const sanitized = { ...input, profile: sanitizeProfileForGenerate(input.profile) };
@@ -20,19 +20,12 @@ export function buildEvalTailorPrompt(input: TailorCvInput): BuiltPrompt {
 	const facts = input.companyFacts?.length
 		? input.companyFacts
 		: (input.approvedFacts ?? []).map((f) => ({ ...f, status: 'approved' as const }));
-	const companyBriefing = briefingMatchesLang(input.companyBriefing, lang)
-		? input.companyBriefing!
-		: {
-				summary: '',
-				themes: [] as string[],
-				via: 'deterministic' as const,
-				lang
-			};
+	const companyBriefing = currentCompanyBriefingFallback({ facts, job, lang });
 
 	const claims = allowlistFromProfileJobFacts({
 		profile: sanitized.profile,
 		job,
-		approvedFacts: facts
+		approvedFacts: input.approvedFacts ?? []
 	});
 	if (companyBriefing.summary) claims.push(companyBriefing.summary);
 	claims.push(...companyBriefing.themes);

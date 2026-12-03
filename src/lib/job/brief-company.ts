@@ -1,4 +1,4 @@
-import type { LlmProvider } from '$lib/domain/ai-connection';
+import type { AiConnection, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, CompanyFact, JobTarget } from '$lib/domain/application';
 import * as v from 'valibot';
 import { buildPrompt } from '$lib/ai/prompts';
@@ -150,15 +150,60 @@ export function buildCompanyBriefingDeterministic(input: {
 	};
 }
 
-/** True when a stored briefing can be reused for this generate language. */
-export function briefingMatchesLang(
-	briefing: CompanyBriefing | null | undefined,
+function prepareBriefing(
+	facts: CompanyFact[],
+	job: JobTarget | null | undefined,
 	lang: 'en' | 'pt'
-): boolean {
-	if (!briefing?.summary) return false;
-	// Legacy briefings without lang: treat as reusable only for EN (historical default).
-	if (!briefing.lang) return lang === 'en';
-	return briefing.lang === lang;
+) {
+	const hinted = job ? jobWithUrlHints(job) : undefined;
+	const approved = facts.filter((fact) => fact.status === 'approved');
+	const metadata = { companyName: hinted?.companyName, jobTitle: hinted?.jobTitle, lang };
+	return { hinted, approved, metadata };
+}
+
+/** Manual inputs used by generation and by the offline CV cassette harness. */
+export function currentCompanyBriefingFallback(input: {
+	facts: CompanyFact[];
+	job?: JobTarget | null;
+	lang?: 'en' | 'pt';
+}): CompanyBriefing {
+	const { approved, metadata } = prepareBriefing(input.facts, input.job, input.lang ?? 'en');
+	return buildCompanyBriefingDeterministic({ ...metadata, facts: approved });
+}
+
+export type BriefingConnection = Pick<AiConnection, 'kind' | 'model' | 'baseUrl' | 'endpoint'>;
+
+async function sourceFingerprint(
+	job: JobTarget | undefined,
+	lang: 'en' | 'pt',
+	promptVersion: string,
+	provider: LlmProvider,
+	connection: Partial<BriefingConnection> | null | undefined,
+	candidates: CompanyFact[]
+): Promise<string | undefined> {
+	// Ambiguous saved IDs cannot identify the selection reliably.
+	if (new Set(candidates.map(({ id }) => id)).size !== candidates.length) return undefined;
+
+	try {
+		const key = [
+			'company-briefing-v1',
+			promptVersion,
+			lang,
+			[provider.id, connection?.kind, connection?.model, connection?.baseUrl, connection?.endpoint],
+			job && [job.source, job.url, job.companyName, job.jobTitle, job.rawText],
+			candidates.map(({ id, claim, sourceType, sourceUrl }) => [id, claim, sourceType, sourceUrl])
+		];
+		const digest = await globalThis.crypto.subtle.digest(
+			'SHA-256',
+			new TextEncoder().encode(JSON.stringify(key))
+		);
+		return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+			''
+		);
+	} catch {
+		// A runtime without hashing still generates a fresh briefing.
+		return undefined;
+	}
 }
 
 export async function briefCompany(
@@ -167,15 +212,13 @@ export async function briefCompany(
 		job?: JobTarget | null;
 		lang?: 'en' | 'pt';
 		signal?: AbortSignal;
+		cachedBriefing?: CompanyBriefing | null;
+		briefingConnection?: Partial<BriefingConnection> | null;
 	},
 	provider: LlmProvider | null
 ): Promise<CompanyBriefing> {
 	const lang = input.lang ?? 'en';
-	const hinted = input.job ? jobWithUrlHints(input.job) : undefined;
-	const companyName = hinted?.companyName;
-	const jobTitle = hinted?.jobTitle;
-	const approved = input.facts.filter((fact) => fact.status === 'approved');
-	const metadata = { companyName, jobTitle, lang };
+	const { hinted, approved, metadata } = prepareBriefing(input.facts, input.job, lang);
 	const fallback = buildCompanyBriefingDeterministic({ ...metadata, facts: approved });
 
 	const candidates = approved
@@ -186,10 +229,45 @@ export async function briefCompany(
 	const sources = new Map(candidates.map((fact, index) => [`company_fact:${index + 1}`, fact]));
 
 	try {
-		const { messages, schema } = buildPrompt('brief_company', {
+		const { messages, schema, version } = buildPrompt('brief_company', {
 			...metadata,
 			approvedCompanyFacts: Array.from(sources, ([ref, fact]) => ({ ref, claim: fact.claim }))
 		});
+		const fingerprint = await sourceFingerprint(
+			hinted,
+			lang,
+			version,
+			provider,
+			input.briefingConnection,
+			candidates
+		);
+		if (input.signal?.aborted) return fallback;
+
+		const reuse = input.cachedBriefing;
+		const ids = reuse?.sourceFactIds;
+		if (
+			fingerprint &&
+			reuse?.sourceFingerprint === fingerprint &&
+			reuse.via === 'llm' &&
+			reuse.lang === lang &&
+			Array.isArray(ids) &&
+			ids.length > 0 &&
+			ids.length <= MAX_BRIEF_FACTS &&
+			new Set(ids).size === ids.length
+		) {
+			const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+			const selected = ids.map((id) => byId.get(id));
+			if (selected.every((fact) => fact !== undefined)) {
+				return {
+					...buildCompanyBriefingDeterministic({ ...metadata, facts: selected }),
+					sourceFactIds: ids,
+					sourceFingerprint: fingerprint,
+					via: 'llm',
+					updatedAt: reuse.updatedAt
+				};
+			}
+		}
+
 		const raw = await provider.completeJson<unknown>({
 			messages,
 			schema,
@@ -212,6 +290,7 @@ export async function briefCompany(
 		return {
 			...buildCompanyBriefingDeterministic({ ...metadata, facts: selected }),
 			sourceFactIds: selected.map(({ id }) => id),
+			sourceFingerprint: fingerprint,
 			via: 'llm'
 		};
 	} catch {
