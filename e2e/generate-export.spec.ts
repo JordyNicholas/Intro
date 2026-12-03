@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { extractText } from 'unpdf';
 
 // Use the built app so first-click downloads do not depend on Vite dev pre-bundling.
@@ -147,7 +147,7 @@ async function inspectDraft(
 	fixture: Fixture,
 	expectedText: string[],
 	excludedText: string[] = []
-): Promise<string> {
+) {
 	await expect(draft.locator('.letter-editor-surface')).toHaveAttribute(
 		'data-paper',
 		fixture.paper
@@ -178,7 +178,7 @@ async function inspectDraft(
 		expect(pdfText).not.toContain(phrase);
 		expect(xml).not.toContain(phrase);
 	}
-	return xml;
+	return { xml, pdf: document };
 }
 
 function docxParagraphWith(xml: string, text: string) {
@@ -199,10 +199,25 @@ function expectLetterSignoff(xml: string, signoff: string) {
 	expect(paragraph).toMatch(/<w:br\/>[\s\S]*?Jane Doe/);
 }
 
-function expectDocxLinks(xml: string, ...labels: string[]) {
+function expectContactLinks(
+	{ xml, pdf }: Awaited<ReturnType<typeof inspectDraft>>,
+	...labels: string[]
+) {
 	const links = xml.match(/<w:hyperlink\b[^>]*>[\s\S]*?<\/w:hyperlink>/g) ?? [];
+	const pdfTargets = pdf
+		.getPages()
+		.flatMap((page) =>
+			(page.node.Annots()?.asArray() ?? []).map((ref) =>
+				pdf.context
+					.lookup(ref, PDFDict)
+					.lookup(PDFName.of('A'), PDFDict)
+					.lookup(PDFName.of('URI'), PDFString)
+					.decodeText()
+			)
+		);
 	for (const label of labels) {
 		expect(links.some((link) => link.includes(`>${label}</w:t>`))).toBe(true);
+		expect(pdfTargets).toContain(label.startsWith('https://') ? label : `mailto:${label}`);
 	}
 }
 
@@ -315,13 +330,13 @@ for (const fixture of cases) {
 		const cvText = ['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'];
 		const letterText = ['Jane Doe', fixture.title, 'Acme Cloud', fixture.signoff];
 		const initialCv = await inspectDraft(cv, fixture, cvText);
-		expectDocxLinks(initialCv, 'jane@example.com');
-		expect(docxParagraphWith(initialCv, fixture.bullet)).toContain('<w:numPr>');
-		expect(docxParagraphWith(initialCv, 'Example Works')).toContain('<w:keepNext/>');
-		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv);
+		expectContactLinks(initialCv, 'jane@example.com');
+		expect(docxParagraphWith(initialCv.xml, fixture.bullet)).toContain('<w:numPr>');
+		expect(docxParagraphWith(initialCv.xml, 'Example Works')).toContain('<w:keepNext/>');
+		if (fixture.lang === 'en') expectUsCvDateAlignment(initialCv.xml);
 		const initialLetter = await inspectDraft(letter, fixture, letterText);
-		expectDocxLinks(initialLetter, 'jane@example.com', portfolio);
-		expectLetterSignoff(initialLetter, fixture.signoff);
+		expectContactLinks(initialLetter, 'jane@example.com', portfolio);
+		expectLetterSignoff(initialLetter.xml, fixture.signoff);
 
 		for (const draft of [cv, letter]) {
 			const lastParagraph = draft.locator('.tiptap p').last();
@@ -356,13 +371,13 @@ for (const fixture of cases) {
 			await expect(cv.locator('.doc-role .doc-dates')).toHaveText('2020 – 2024');
 		}
 		const reopenedCv = await inspectDraft(cv, fixture, [...cvText, fixture.edit]);
-		expectDocxLinks(reopenedCv, 'jane@example.com');
-		expect(docxParagraphWith(reopenedCv, fixture.bullet)).toContain('<w:numPr>');
-		expect(docxParagraphWith(reopenedCv, 'Example Works')).toContain('<w:keepNext/>');
-		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv);
+		expectContactLinks(reopenedCv, 'jane@example.com');
+		expect(docxParagraphWith(reopenedCv.xml, fixture.bullet)).toContain('<w:numPr>');
+		expect(docxParagraphWith(reopenedCv.xml, 'Example Works')).toContain('<w:keepNext/>');
+		if (fixture.lang === 'en') expectUsCvDateAlignment(reopenedCv.xml);
 		const reopenedLetter = await inspectDraft(letter, fixture, [...letterText, fixture.edit]);
-		expectDocxLinks(reopenedLetter, 'jane@example.com', portfolio);
-		expectLetterSignoff(reopenedLetter, fixture.signoff);
+		expectContactLinks(reopenedLetter, 'jane@example.com', portfolio);
+		expectLetterSignoff(reopenedLetter.xml, fixture.signoff);
 	});
 
 	test(`Provider replay preserves grounded ${fixture.name} text in both downloads`, async ({
