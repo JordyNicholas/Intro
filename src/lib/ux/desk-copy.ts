@@ -7,6 +7,7 @@ export type DeskChromeCopy = {
 	rejectClaim: string;
 	showFacts: string;
 	showDraft: string;
+	chooseDraft: string;
 	reviewHint: string;
 	importProfile: string;
 	noLetter: string;
@@ -26,6 +27,7 @@ const EN: DeskChromeCopy = {
 	rejectClaim: 'Reject this claim',
 	showFacts: 'Show facts',
 	showDraft: 'Show the draft',
+	chooseDraft: 'Choose a draft',
 	reviewHint: 'Approve or reject each claim. Generate stays closed until this review is done.',
 	importProfile: 'Import a profile before generating.',
 	noLetter: 'This application does not include a cover letter.',
@@ -45,6 +47,7 @@ const PT: DeskChromeCopy = {
 	rejectClaim: 'Rejeitar esta afirmação',
 	showFacts: 'Mostrar os fatos',
 	showDraft: 'Mostrar o rascunho',
+	chooseDraft: 'Escolher um rascunho',
 	reviewHint: 'Aprove ou rejeite cada afirmação. Gerar fica fechado até o fim desta revisão.',
 	importProfile: 'Importe um perfil antes de gerar.',
 	noLetter: 'Este pedido não inclui uma carta.',
