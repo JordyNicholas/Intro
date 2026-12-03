@@ -65,7 +65,13 @@ export function htmlToLines(html: string): string[] {
 
 /** CV HTML with heading / emphasis markers preserved for richer export. */
 export function htmlToCvLines(html: string): PdfLine[] {
-	return htmlToPdfLines(html, { letterTitle: false });
+	const lines = htmlToPdfLines(html, { letterTitle: false });
+	return lines.map((line, index) => {
+		const next = lines[index + 1];
+		return line.heading && !line.title && next && !next.heading
+			? { ...line, keepWithNext: true }
+			: line;
+	});
 }
 
 /** Letter HTML — first prominent line becomes a title when it looks like a name/header. */

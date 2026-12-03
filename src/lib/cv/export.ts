@@ -49,10 +49,11 @@ export function createCvDocument(
 	const page = docxPage('cv', templateId);
 	const contentWidth = page.size.width - page.margin.left - page.margin.right;
 	const lines = htmlToCvLines(html);
-	const children: FileChild[] = lines.map(({ text, heading, title, bold, right }) => {
+	const children: FileChild[] = lines.map(({ text, heading, title, bold, right, keepWithNext }) => {
 		const isTitle = Boolean(title);
 		const isHeading = Boolean(heading) && !isTitle;
 		return new Paragraph({
+			keepNext: isHeading && keepWithNext ? true : undefined,
 			tabStops: right ? [{ type: TabStopType.RIGHT, position: contentWidth }] : undefined,
 			spacing: {
 				after: isTitle ? 120 : isHeading ? chrome.docxHeadingAfter : chrome.docxBodyAfter
