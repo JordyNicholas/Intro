@@ -77,6 +77,14 @@ Run `bun run eval:performance` on a quiet machine. It emits one JSON row per lan
 
 The benchmark reopens both generated files and checks that they contain the fixture identity. File inspection is outside the timing windows. Manual is expected to make no provider calls and is not a fallback. Replay expects one in-process tailoring call per run; prompt bytes are the UTF-8 sizes of message contents before transport, not token counts. Output contains only fixture identifiers, environment labels, counts, and timings. It does not print fixture text, prompts, or documents. The test does not measure application startup, browser downloads, live providers, or native performance.
 
+### Offline evidence selection
+
+Run `bun run eval:retrieval` for the fixed English and Brazilian Portuguese document fixtures. Compare the full set of profile evidence spans, the first three spans in profile order, and up to three spans selected using existing fit-map matches. Lexical selection considers required terms first, prefers an accomplishment over a standalone label, and ignores partial matches. A selected accomplishment keeps its original employer, role, dates, and evidence path.
+
+The JSON reports recall and precision against a small set of labeled accomplishments, match counts for known absent requirements, and UTF-8 bytes of the serialized selection. An unlabelled result is not necessarily irrelevant, and these sizes are not production prompts or token counts. The full set is an evidence reference, not a replay of the current generation pipeline.
+
+On these two fixtures, the first three spans recovered neither labeled accomplishment in either language. The lexical method recovered both English accomplishments (516 bytes vs. 1,168 for the full set) but only one of the two Brazilian Portuguese accomplishments (614 bytes vs. 9,648). It missed a process-improvement example because its wording had no exact posting match. No absent requirement was accepted in these fixtures. Keep the current production context until a larger evaluation also shows that delivered drafts retain useful examples. This experiment uses no provider or embeddings and changes no runtime behavior.
+
 ## Component tests
 
 The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
