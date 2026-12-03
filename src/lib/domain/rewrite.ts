@@ -1,3 +1,21 @@
+/** Explicit actions available for the selected passage. Missing action means legacy Rewrite. */
+export const REWRITE_ACTIONS = ['rewrite', 'clarify', 'shorten'] as const;
+export type RewriteAction = (typeof REWRITE_ACTIONS)[number];
+
+export function isRewriteAction(value: unknown): value is RewriteAction {
+	return REWRITE_ACTIONS.some((action) => value === action);
+}
+
+export function fitsRewriteAction(
+	action: RewriteAction,
+	original: string,
+	proposal: string
+): boolean {
+	return (
+		action !== 'shorten' || Array.from(proposal.trim()).length < Array.from(original.trim()).length
+	);
+}
+
 /** Maximum UTF-16 length for one selected passage or rewrite suggestion. */
 export const MAX_REWRITE_LENGTH = 1_200;
 

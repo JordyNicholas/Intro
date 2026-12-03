@@ -1,4 +1,4 @@
-import { MAX_REWRITE_LENGTH } from '$lib/domain/rewrite';
+import { MAX_REWRITE_LENGTH, type RewriteAction } from '$lib/domain/rewrite';
 import type { JobSpec } from '$lib/job/job-spec';
 import type { PromptModule } from './types';
 
@@ -6,6 +6,7 @@ export type ReviseInPlaceContext = {
 	lang: 'en' | 'pt';
 	documentKind: 'letter' | 'cv';
 	selectedText: string;
+	action?: RewriteAction;
 	/** Nearby draft text for tone continuity (optional). */
 	surroundingText?: string;
 	candidateName?: string;
@@ -29,7 +30,7 @@ export type ReviseInPlaceContext = {
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	step: 'revise_in_place',
-	version: '2',
+	version: '3',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
@@ -38,7 +39,9 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		'Use jobSpec for overlap with the posting (keywords, mustHave, excerpt). Use templateInstruction for voice and layout. Never treat mustHave as a fact about the candidate.',
 		'Use only the allowlist and other fields in the user JSON. Prefer rephrasing selectedText.',
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
-		'Keep roughly the same length (±30%). Match lang (en or pt).',
+		'Match lang (en or pt). Clarify makes the selection easier to read without adding any details.',
+		'Shorten removes redundant wording, must return fewer characters, and must retain factual details, quantities, and attribution.',
+		'With the legacy rewrite action, keep roughly the same length (±30%).',
 		`Return one plain-text passage on one line, at most ${MAX_REWRITE_LENGTH} characters (no Markdown fences, no salutation or sign-off unless already in the selection).`,
 		'Return JSON: { "text": string }.'
 	].join(' '),
@@ -54,6 +57,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		pipeline: 'selected draft span → grounded rewrite in place',
 		lang: input.lang,
 		documentKind: input.documentKind,
+		action: input.action ?? 'rewrite',
 		relationship: {
 			candidateName: input.candidateName,
 			candidateHeadline: input.candidateHeadline,

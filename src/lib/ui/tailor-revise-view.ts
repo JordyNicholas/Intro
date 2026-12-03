@@ -44,6 +44,8 @@ export type TailorReviseCopy = {
 	changeCv: string;
 	changeLetter: string;
 	rewrite: string;
+	clarify: string;
+	shorten: string;
 	rewriting: string;
 	rewriteToolbar: string;
 	rewriteTargetChanged: string;
@@ -84,7 +86,7 @@ const EN: TailorReviseCopy = {
 		'Regenerate replaces the current draft. You will be asked before it is overwritten.',
 	guideCancel: 'Cancel stops a run that is still going. The previous draft stays as it was.',
 	guideRewrite:
-		'Rewrite asks the model for one grounded edit of the selected sentence. It is not a chat.',
+		'Clarify and Shorten suggest one edit to the selected passage. You review it before applying.',
 	replaceDraft: 'Replace draft',
 	selectModel: 'Select model',
 	replaceTitleCv: 'Replace the CV draft?',
@@ -96,6 +98,8 @@ const EN: TailorReviseCopy = {
 	changeCv: studioCopy('en').desk.changeCv,
 	changeLetter: studioCopy('en').desk.changeLetter,
 	rewrite: 'Rewrite',
+	clarify: 'Clarify',
+	shorten: 'Shorten',
 	rewriting: 'Rewriting…',
 	rewriteToolbar: studioCopy('en').pickers.rewrite,
 	rewriteTargetChanged: 'The draft or selection changed. Rewrite the passage again.',
@@ -110,7 +114,7 @@ const EN: TailorReviseCopy = {
 	rewriteProposalReady: 'Rewrite ready to review. The draft is unchanged.',
 	selectionLabel: 'Selected passage',
 	selectionHint:
-		'Select a passage with consistent formatting and choose Rewrite. Review the suggestion before applying it.',
+		'Select a passage with consistent formatting and choose Clarify or Shorten. Review the suggestion before applying it.',
 	selectionPlaceholder: 'Select a sentence in the draft to rewrite it.'
 };
 
@@ -138,7 +142,7 @@ const PT: TailorReviseCopy = {
 		'Gerar de novo substitui o rascunho atual. Pedimos confirmação antes de sobrescrever.',
 	guideCancel: 'Cancelar interrompe uma geração em curso. O rascunho anterior permanece.',
 	guideRewrite:
-		'Reescrever pede ao modelo uma edição fundamentada da frase selecionada. Não é um chat.',
+		'Esclarecer e Encurtar sugerem uma edição no trecho selecionado. Revise antes de aplicar.',
 	replaceDraft: 'Substituir rascunho',
 	selectModel: 'Selecionar modelo',
 	replaceTitleCv: 'Substituir o rascunho do CV?',
@@ -150,6 +154,8 @@ const PT: TailorReviseCopy = {
 	changeCv: studioCopy('pt').desk.changeCv,
 	changeLetter: studioCopy('pt').desk.changeLetter,
 	rewrite: 'Reescrever',
+	clarify: 'Esclarecer',
+	shorten: 'Encurtar',
 	rewriting: 'Reescrevendo…',
 	rewriteToolbar: studioCopy('pt').pickers.rewrite,
 	rewriteTargetChanged: 'O rascunho ou a seleção mudou. Reescreva o trecho novamente.',
@@ -164,7 +170,7 @@ const PT: TailorReviseCopy = {
 	rewriteProposalReady: 'Reescrita pronta para revisão. O rascunho não mudou.',
 	selectionLabel: 'Trecho selecionado',
 	selectionHint:
-		'Selecione um trecho com formatação uniforme e escolha Reescrever. Revise a sugestão antes de aplicá-la.',
+		'Selecione um trecho com formatação uniforme e escolha Esclarecer ou Encurtar. Revise a sugestão antes de aplicá-la.',
 	selectionPlaceholder: 'Selecione uma frase no rascunho para reescrevê-la.'
 };
 

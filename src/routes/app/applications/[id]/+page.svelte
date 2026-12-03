@@ -617,6 +617,7 @@
 					lang,
 					documentKind: kind,
 					selectedText: req.selectedText,
+					action: req.action,
 					surroundingText: req.surroundingText
 				})
 			});

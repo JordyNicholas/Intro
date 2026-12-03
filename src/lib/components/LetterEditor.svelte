@@ -6,13 +6,19 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Field from '$lib/components/ui/Field.svelte';
 	import { tailorReviseCopy, type TailorReviseLang } from '$lib/ui/tailor-revise-view';
-	import { isSingleRewritePassage, MAX_REWRITE_LENGTH } from '$lib/domain/rewrite';
+	import {
+		fitsRewriteAction,
+		isSingleRewritePassage,
+		MAX_REWRITE_LENGTH,
+		type RewriteAction
+	} from '$lib/domain/rewrite';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 	import { paperForTemplate } from '$lib/export/paper';
 	import { cvDensityStyle, letterLengthStyle } from '$lib/export/doc-chrome';
 
 	export type ReviseSelectionRequest = {
 		selectedText: string;
+		action: RewriteAction;
 		surroundingText: string;
 	};
 
@@ -24,7 +30,7 @@
 		lang?: TailorReviseLang;
 		reviseFieldId?: string;
 		onChange?: (html: string) => void;
-		/** When set, show a Rewrite control for selections (Phase 4 A1). */
+		/** When set, show scoped revision controls for selections (Phase 4 A1). */
 		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
 		reviseEnabled?: boolean;
 	};
@@ -70,9 +76,8 @@
 	let wrap: HTMLDivElement | undefined = $state();
 	let editor: Editor | null = null;
 	let editorReady = $state(false);
-	let hasSelection = $state(false);
 	let selectionPreview = $state('');
-	let revising = $state(false);
+	let revising = $state<RewriteAction | null>(null);
 	let revisionNotice = $state('');
 	type RewriteTarget = {
 		editor: Editor;
@@ -137,26 +142,23 @@
 
 	function updateSelectionUi() {
 		if (!editor || !wrap) {
-			hasSelection = false;
 			toolbarStyle = 'display:none';
 			return;
 		}
 		const target = selectedPassage();
 		if (!target) {
-			hasSelection = false;
 			selectionPreview = '';
 			toolbarStyle = 'display:none';
 			return;
 		}
 		const { from, original } = target;
 		const text = original.trim();
-		hasSelection = true;
 		selectionPreview = text.length > 80 ? `${text.slice(0, 77)}…` : text;
 
 		const coords = editor.view.coordsAtPos(from);
 		const rect = wrap.getBoundingClientRect();
 		const top = Math.max(8, coords.top - rect.top - 44);
-		const left = Math.min(Math.max(8, coords.left - rect.left), Math.max(8, rect.width - 140));
+		const left = Math.min(Math.max(8, coords.left - rect.left), Math.max(8, rect.width - 200));
 		toolbarStyle = `display:flex; top:${top}px; left:${left}px;`;
 	}
 
@@ -187,7 +189,6 @@
 				if (!revising) {
 					queueMicrotask(() => {
 						if (!editor?.view.hasFocus() && !wrap?.contains(document.activeElement)) {
-							hasSelection = false;
 							toolbarStyle = 'display:none';
 						}
 					});
@@ -213,7 +214,7 @@
 		editor = null;
 	});
 
-	async function rewriteSelection() {
+	async function rewriteSelection(action: RewriteAction) {
 		const target = selectedPassage();
 		if (!target || !onReviseSelection || revising || proposal) return;
 		const { from, to, original, editor: targetEditor } = target;
@@ -224,24 +225,32 @@
 		);
 
 		revisionNotice = '';
-		revising = true;
+		revising = action;
 		try {
-			const result = await onReviseSelection({ selectedText: original.trim(), surroundingText });
+			const result = await onReviseSelection({
+				selectedText: original.trim(),
+				surroundingText,
+				action
+			});
 			if (!result || !editor) return;
 			if (!targetIsCurrent(target)) {
 				revisionNotice = copy.rewriteTargetChanged;
 				return;
 			}
 			const rewritten = result.trim();
-			if (!rewritten || rewritten === original.trim() || !isSingleRewritePassage(rewritten)) {
+			if (
+				!rewritten ||
+				rewritten === original.trim() ||
+				!isSingleRewritePassage(rewritten) ||
+				!fitsRewriteAction(action, original, rewritten)
+			) {
 				revisionNotice = copy.rewriteNoProposal;
 				return;
 			}
 			proposal = { target, rewritten };
 			revisionNotice = copy.rewriteProposalReady;
 		} finally {
-			revising = false;
-			hasSelection = false;
+			revising = null;
 			toolbarStyle = 'display:none';
 		}
 	}
@@ -283,16 +292,27 @@
 			class="revise-toolbar absolute z-10 items-center gap-2 rounded-md border border-rule bg-surface px-2 py-1 shadow-sm"
 			style={toolbarStyle}
 			role="toolbar"
+			tabindex="-1"
 			aria-label={copy.rewriteToolbar}
+			onpointerdown={(event) => {
+				// Keep the editor’s selected range through pointer activation.
+				if (event.isPrimary && event.button === 0) event.preventDefault();
+			}}
 		>
-			<Button variant="filled" disabled={revising || !!proposal} onclick={rewriteSelection}>
-				{revising ? copy.rewriting : copy.rewrite}
+			<Button
+				variant="filled"
+				disabled={!!revising || !!proposal}
+				onclick={() => rewriteSelection('clarify')}
+			>
+				{revising === 'clarify' ? copy.rewriting : copy.clarify}
 			</Button>
-			{#if hasSelection && selectionPreview}
-				<span class="max-w-40 truncate text-[10px] text-ink-muted" title={selectionPreview}
-					>{selectionPreview}</span
-				>
-			{/if}
+			<Button
+				variant="outlined"
+				disabled={!!revising || !!proposal}
+				onclick={() => rewriteSelection('shorten')}
+			>
+				{revising === 'shorten' ? copy.rewriting : copy.shorten}
+			</Button>
 		</div>
 	{/if}
 	<div

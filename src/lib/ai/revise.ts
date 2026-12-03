@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { isSingleRewritePassage } from '$lib/domain/rewrite';
+import { fitsRewriteAction, isSingleRewritePassage, type RewriteAction } from '$lib/domain/rewrite';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type {
 	ApplicationJobSpec,
@@ -38,6 +38,7 @@ export type ReviseInPlaceInput = {
 	companyBriefing?: CompanyBriefing | null;
 	lang: 'en' | 'pt';
 	documentKind: 'letter' | 'cv';
+	action?: RewriteAction;
 	selectedText: string;
 	surroundingText?: string;
 	templateId?: string;
@@ -62,6 +63,7 @@ export async function reviseInPlace(
 	provider: LlmProvider | null
 ): Promise<ReviseInPlaceResult> {
 	const selected = input.selectedText.trim();
+	const action = input.action ?? 'rewrite';
 	if (selected.length < 12) {
 		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
 	}
@@ -105,6 +107,7 @@ export async function reviseInPlace(
 		const built = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
+			action,
 			selectedText: selected,
 			surroundingText: input.surroundingText?.trim() || undefined,
 			templateGuidance: guidanceFromInstruction(instructionKind, instructionId),
@@ -140,7 +143,7 @@ export async function reviseInPlace(
 			throw Object.assign(new Error('Invalid rewrite proposal.'), { code: 'schema_invalid' });
 		}
 		const rewritten = parsed.output.text;
-		if (rewritten.length < 12) {
+		if (rewritten.length < 12 || !fitsRewriteAction(action, selected, rewritten)) {
 			return {
 				text: input.selectedText,
 				via: 'unchanged',
