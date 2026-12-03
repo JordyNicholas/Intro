@@ -119,7 +119,12 @@ describe('job import outcome', () => {
 	it.each([
 		'Careers at Example | Sign in to your account | Browse open roles by location | Learn more about our company | Privacy policy | Terms of service',
 		'Carreiras na Example • Entre na sua conta • Busque por vagas abertas na sua cidade • Conheça a nossa empresa • Política de privacidade',
-		'Senior Platform Engineer\nCompany: Example Cloud Services\nLocation: São Paulo, Brazil\nRemote | Full time | Apply now'
+		'Senior Platform Engineer\nCompany: Example Cloud Services\nLocation: São Paulo, Brazil\nRemote | Full time | Apply now',
+		'Responsibilities: View open jobs',
+		'Requisitos: Experiência com',
+		'Requirements\nExample Cloud Careers',
+		'Build your career.',
+		'Desenvolva sua carreira.'
 	])('treats page chrome or metadata without a description as title-only: %s', async (page) => {
 		vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: true, text: page, finalUrl: url });
 		const reply = await ingest({ url, assist: true, connection });
@@ -145,6 +150,10 @@ describe('job import outcome', () => {
 
 	it.each([
 		'Build APIs in Go.',
+		'Maintain billing APIs.',
+		'Responsibilities: Maintain billing APIs.',
+		'Manter APIs internas.',
+		'Requisitos: Experiência com PostgreSQL.',
 		'Desenvolva APIs em Go.',
 		'Platform Engineer\nResponsibilities\nNode.js APIs for billing and TypeScript services for account events.',
 		'Engenheira de Plataforma\nRequisitos: experiência com aplicações Node.js e bancos PostgreSQL.'
