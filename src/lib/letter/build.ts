@@ -49,15 +49,7 @@ function candidateFallback(lang: LetterLang): string {
 	return lang === 'pt' ? 'Candidato' : 'Candidate';
 }
 
-function pickBullets(profile: Profile, limit = 4): string[] {
-	const fromJobs = profile.experience
-		.flatMap((e) => e.bullets.map((b) => clean(b)))
-		.filter(Boolean);
-	return fromJobs.slice(0, limit);
-}
-
-function experienceLine(profile: Profile, lang: LetterLang): string {
-	const top = profile.experience[0];
+function experienceLine(top: Profile['experience'][number] | undefined, lang: LetterLang): string {
 	if (!top) return '';
 	const title = clean(top.title);
 	const company = clean(top.company);
@@ -90,13 +82,24 @@ function isThirdPersonBullet(bullet: string): boolean {
 	);
 }
 
-function proofBullets(profile: Profile, bulletLimit: number): string {
-	if (bulletLimit <= 0) return '';
-	return pickBullets(profile, 6)
-		.filter((b) => !isThirdPersonBullet(b))
-		.slice(0, Math.min(bulletLimit, 2))
-		.map(asSentence)
-		.join(' ');
+function proofParagraph(profile: Profile, lang: LetterLang, bulletLimit: number): string {
+	const attributed: string[] = [];
+	let remaining = Math.min(bulletLimit, 2);
+	for (const experience of profile.experience) {
+		if (remaining <= 0) break;
+		const lead = experienceLine(experience, lang);
+		// A role with no title or employer cannot be safely distinguished in a multi-role letter.
+		if (!lead && profile.experience.length > 1) continue;
+		const bullets = experience.bullets
+			.map(clean)
+			.filter((bullet) => bullet && !isThirdPersonBullet(bullet))
+			.slice(0, remaining)
+			.map(asSentence);
+		if (!bullets.length) continue;
+		attributed.push(joinParts(lead, ...bullets));
+		remaining -= bullets.length;
+	}
+	return attributed.length ? attributed.join(' ') : experienceLine(profile.experience[0], lang);
 }
 
 const PT_ACTION_VERBS = new Map(
@@ -312,28 +315,30 @@ function paragraphsForModel(ctx: {
 	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
 	const opening = openingLine(company, role, lang, template);
 	const why = whyCompany(approvedFacts, company, lang);
-	const lead = experienceLine(profile, lang);
-	const bullets = proofBullets(profile, bulletLimit);
-	const proof = joinParts(lead, bullets);
+	const lead = experienceLine(profile.experience[0], lang);
+	const proof = proofParagraph(profile, lang, bulletLimit);
 	const edu = educationProse(profile, lang);
+	const evidence = proof || edu;
 	const close = closeOffer(company, lang);
 	const pitch = summaryForLetter(profile, lang);
 
 	switch (template.id) {
 		case 'harvard-mcs':
-			return [opening, proof || edu, joinParts(why, close)];
+			return [opening, evidence, joinParts(why, close)];
 		case 'stanford-career':
-			return [joinParts(opening, pitch), proof || edu, joinParts(why, close)];
+			return [joinParts(opening, pitch), evidence, joinParts(why, close)];
 		case 'oxford-traditional':
 			return [opening, why, joinParts(proof, edu), close];
 		case 'br-formal':
-			return [joinParts(opening, lead), ctx.brProof || bullets || edu, why, close];
+			return ctx.brProof
+				? [joinParts(opening, lead), ctx.brProof, why, close]
+				: [opening, evidence, why, close];
 		case 'stanford-email':
 			return [opening, lead || edu, joinParts(why, close)];
 		case 'europass-motivation':
-			return [opening, proof || edu, joinParts(why, close)];
+			return [opening, evidence, joinParts(why, close)];
 		default:
-			return [opening, proof || edu, joinParts(why, close)];
+			return [opening, evidence, joinParts(why, close)];
 	}
 }
 

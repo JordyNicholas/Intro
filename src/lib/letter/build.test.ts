@@ -280,6 +280,58 @@ describe('buildLetterDeterministic', () => {
 		expect(letter.plainText).not.toMatch(/Delta win/);
 	});
 
+	it('introduces the actual role before each accomplishment', () => {
+		const letter = buildLetterDeterministic({
+			profile: {
+				...profile,
+				experience: [
+					{
+						id: 'delivery',
+						title: 'Delivery Analyst',
+						company: 'Olive Dispatch',
+						start: '2024',
+						end: '2025',
+						bullets: ['Reconciled 18 shipment records each week']
+					},
+					{
+						id: 'reporting',
+						title: 'Reporting Apprentice',
+						company: 'Willow Metrics',
+						start: '2022',
+						end: '2023',
+						bullets: ['Built Metabase dashboards for the order desk']
+					}
+				]
+			},
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		expect(letter.paragraphs).toHaveLength(3);
+		expect(letter.paragraphs[1]).toBe(
+			'I have worked as Delivery Analyst at Olive Dispatch (2024 – 2025). Reconciled 18 shipment records each week. I have worked as Reporting Apprentice at Willow Metrics (2022 – 2023). Built Metabase dashboards for the order desk.'
+		);
+	});
+
+	it('does not imply a known employer owns evidence from an unidentified entry', () => {
+		const letter = buildLetterDeterministic({
+			profile: {
+				...profile,
+				experience: [
+					{ id: 'named', company: 'Named Employer', bullets: [] },
+					{ id: 'unidentified', bullets: ['Reduced inventory discrepancies by 37%'] }
+				]
+			},
+			job,
+			approvedFacts: [],
+			lang: 'en',
+			templateId: 'harvard-mcs'
+		});
+		expect(letter.plainText).toContain('Named Employer');
+		expect(letter.plainText).not.toContain('37%');
+	});
+
 	it('uses PT candidate fallback when name is missing', () => {
 		const letter = buildLetterDeterministic({
 			profile: {

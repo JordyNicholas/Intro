@@ -116,6 +116,36 @@ describe('held-out document quality', () => {
 		}
 	);
 
+	it('keeps both employers attached to their own accomplishments in Manual letter exports', async () => {
+		const fixture = releaseCases.find((entry) => entry.id === 'en-early-career-transit')!;
+		const first = fixture.profile.experience[0]!;
+		const [reconciliation, dashboards] = first.bullets;
+		const multiRole: ReleaseCase = {
+			...fixture,
+			profile: {
+				...fixture.profile,
+				experience: [
+					{ ...first, bullets: [reconciliation!] },
+					{
+						id: 'reporting',
+						title: 'Reporting Apprentice',
+						company: 'Willow Metrics',
+						start: '2022',
+						end: '2023',
+						bullets: [dashboards!]
+					}
+				]
+			}
+		};
+		const { artifacts } = await generateArtifacts(multiRole, 'letter', null);
+		for (const artifact of artifacts) {
+			const text = artifact.text.normalize('NFC').replace(/\s+/g, ' ');
+			expect(text).toMatch(
+				/Larch Depot.*2024.*2025.*18 shipment records.*Willow Metrics.*2022.*2023.*Metabase dashboards/
+			);
+		}
+	});
+
 	for (const fixture of releaseCases) {
 		it(fixture.id, async () => {
 			const history = candidateHistory(fixture.profile);
