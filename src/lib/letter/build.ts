@@ -169,6 +169,33 @@ function brazilianProof(profile: Profile, jobSpec: JobSpec): string {
 	return joinParts(closestMatch.text, second?.text ?? '');
 }
 
+const EN_PROOF_VERBS =
+	/^(?:I\s+)?(built|created|designed|developed|implemented|improved|increased|led|managed|organized|reduced|wrote)\s+(?!by\b)(.+)$/iu;
+
+function conciseProof(profile: Profile, jobSpec: JobSpec, lang: LetterLang): string {
+	const matches = profile.experience.flatMap((experience) => {
+		const company = clean(experience.company);
+		if (!company) return [];
+		// Keep stored bullets separate so a wrapped fragment cannot join a second claim.
+		return experience.bullets.flatMap((raw) => {
+			const bullet = clean(raw).replace(/^[-•*·–—]\s+/u, '');
+			const required = jobSpec.mustHave.filter((term) => contentHasTerm(bullet, term)).length;
+			const keywords = jobSpec.keywords.filter((term) => contentHasTerm(bullet, term)).length;
+			if (!required && !keywords) return [];
+			const verb = lang === 'en' ? EN_PROOF_VERBS.exec(bullet) : null;
+			const text =
+				lang === 'pt'
+					? ptAccomplishment(bullet, company)
+					: verb
+						? asSentence(`At ${company}, I ${verb[1]!.toLowerCase()} ${verb[2]}`)
+						: '';
+			return text && text.length <= 210 ? [{ text, required, keywords }] : [];
+		});
+	});
+	matches.sort((a, b) => b.required - a.required || b.keywords - a.keywords);
+	return matches[0]?.text ?? '';
+}
+
 /**
  * Letter summary must not dump a third-person résumé blurb.
  * Keep only short, first-person-friendly lines; otherwise omit (CV holds the pitch).
@@ -310,6 +337,7 @@ function paragraphsForModel(ctx: {
 	company: string;
 	role: string;
 	brProof?: string;
+	emailProof?: string;
 }): string[] {
 	const { profile, lang, template, company, role, approvedFacts } = ctx;
 	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
@@ -334,7 +362,7 @@ function paragraphsForModel(ctx: {
 				? [joinParts(opening, lead), ctx.brProof, why, close]
 				: [opening, evidence, why, close];
 		case 'stanford-email':
-			return [opening, lead || edu, joinParts(why, close)];
+			return [opening, ctx.emailProof || lead || edu, joinParts(why, close)];
 		case 'europass-motivation':
 			return [opening, evidence, joinParts(why, close)];
 		default:
@@ -342,12 +370,42 @@ function paragraphsForModel(ctx: {
 	}
 }
 
+function firstLetterSentence(paragraphs: string[]): string {
+	const first = paragraphs[0] ?? '';
+	return (first.split(/(?<=[.!?])\s/)[0] ?? first).trim().toLowerCase();
+}
+
+/** Return the shorter spelling only for a verified opening of the same vacancy. */
+export function openingRoleWithoutBadge(paragraphs: string[], jobTitle: string): string | null {
+	const title = jobTitle.trim().toLowerCase();
+	// Validation only: preserve every qualifier other than an isolated work-arrangement badge.
+	const role = title
+		.replace(
+			/\s+(?:[-–—|·]\s*(?:remote|hybrid|remoto|híbrido)|\((?:remote|hybrid|remoto|híbrido)\))$/u,
+			''
+		)
+		.trim();
+	if (!role || role === title) return null;
+
+	// Require an application phrase, not a substring of another level/role or a stray mention.
+	const opening = firstLetterSentence(paragraphs).match(
+		/(?:^|\s)(?:for\s+(?:the\s+)?|(?:vaga de|cargo de|posição de|candidato-me a)\s+)(.+)$/u
+	)?.[1];
+	if (!opening?.startsWith(role)) return null;
+	const afterRole = opening.slice(role.length);
+	return /^(?:[.!?]?$|\s+(?:(?:role|position)(?:[.!?]?$|\s+(?:at|with)\s+)|(?:at|with|em|na|no|da|do)\s+))/u.test(
+		afterRole
+	)
+		? role
+		: null;
+}
+
 export function letterNamesJobTitle(paragraphs: string[], jobTitle: string): boolean {
 	const title = jobTitle.trim().toLowerCase();
-	if (!title) return false;
-	const first = paragraphs[0] ?? '';
-	const sentence = first.split(/(?<=[.!?])\s/)[0] ?? first;
-	return sentence.toLowerCase().includes(title);
+	return Boolean(
+		title &&
+		(firstLetterSentence(paragraphs).includes(title) || openingRoleWithoutBadge(paragraphs, title))
+	);
 }
 
 export function isSkillsInventoryParagraph(paragraph: string): boolean {
@@ -435,6 +493,10 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		template,
 		company,
 		role,
+		emailProof:
+			template.id === 'stanford-email'
+				? conciseProof(input.profile, resolvePromptJobSpec(job, input.jobSpec), lang)
+				: undefined,
 		brProof:
 			template.id === 'br-formal' && lang === 'pt'
 				? brazilianProof(input.profile, resolvePromptJobSpec(job, input.jobSpec))

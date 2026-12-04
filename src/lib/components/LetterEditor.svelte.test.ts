@@ -8,6 +8,19 @@ import { AXE_TAILOR_NARROW_VIEWPORT } from '$lib/testing/axe-routes';
 import { studioCopy } from '$lib/ux/studio-copy';
 import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 
+// These tests exercise how TipTap proposals follow a real DOM selection, not
+// OS-dependent Home/End line movement or click-to-caret geometry.
+function selectPassage(editor: HTMLElement, paragraph = 0) {
+	const target = editor.querySelectorAll('p')[paragraph];
+	if (!target) throw new Error('Expected an editable paragraph');
+	editor.focus();
+	const range = document.createRange();
+	range.selectNodeContents(target);
+	const selection = document.getSelection()!;
+	selection.removeAllRanges();
+	selection.addRange(range);
+}
+
 describe('LetterEditor', () => {
 	it('puts the bilingual draft name on the TipTap contenteditable', async () => {
 		const en = studioCopy('en').desk.cvDraft;
@@ -47,8 +60,7 @@ describe('LetterEditor', () => {
 			onChange
 		});
 		const draft = screen.getByRole('textbox', { name });
-		await draft.click();
-		await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+		selectPassage(draft.element() as HTMLElement);
 		await expect
 			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
 			.toHaveValue(original);
@@ -57,7 +69,7 @@ describe('LetterEditor', () => {
 		await expect.poll(() => onReviseSelection.mock.calls.length).toBe(1);
 		expect(onReviseSelection).toHaveBeenCalledWith(expect.objectContaining({ action: 'clarify' }));
 
-		await userEvent.keyboard('{Control>}{End}{/Control}{Shift>}{Home}{/Shift}');
+		selectPassage(draft.element() as HTMLElement, 1);
 		await expect
 			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
 			.toHaveValue(other);
@@ -87,8 +99,7 @@ describe('LetterEditor', () => {
 				onChange
 			});
 			const draft = screen.getByRole('textbox', { name });
-			await draft.click();
-			await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+			selectPassage(draft.element() as HTMLElement);
 			await expect
 				.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
 				.toHaveValue(original);
@@ -143,8 +154,7 @@ describe('LetterEditor', () => {
 			onChange
 		});
 		const draft = screen.getByRole('textbox', { name });
-		await draft.click();
-		await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+		selectPassage(draft.element() as HTMLElement);
 		await expect
 			.element(screen.getByRole('textbox', { name: copy.selectionLabel }))
 			.toHaveValue(original);
@@ -171,13 +181,7 @@ describe('LetterEditor', () => {
 			onChange
 		});
 		const draft = screen.getByRole('textbox', { name });
-		const editor = draft.element() as HTMLElement;
-		editor.focus();
-		const range = document.createRange();
-		range.selectNodeContents(editor.querySelector('p')!);
-		const selection = document.getSelection()!;
-		selection.removeAllRanges();
-		selection.addRange(range);
+		selectPassage(draft.element() as HTMLElement);
 		const shorten = screen.getByRole('button', { name: 'Encurtar', exact: true });
 		await expect.element(shorten).toBeVisible();
 		(shorten.element() as HTMLElement).click();

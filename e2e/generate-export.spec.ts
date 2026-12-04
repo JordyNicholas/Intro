@@ -686,6 +686,29 @@ for (const fixture of cases) {
 		}
 	});
 
+	test(`Provider replay keeps the exact ${fixture.name} role without a posting badge`, async ({
+		page
+	}) => {
+		const replay = await startProviderReplay(fixture);
+		try {
+			await openDesk(page, fixture, replay.endpoint);
+			const badge = fixture.lang === 'en' ? ' — Remote' : ' (Híbrido)';
+			await page.locator('input[name="jobTitle"]').fill(fixture.title + badge);
+			const [response] = await Promise.all([
+				page.waitForResponse('**/api/generate/letter'),
+				page.getByRole('button', { name: 'Generate letter', exact: true }).click()
+			]);
+			expect(response.ok()).toBe(true);
+			expect(await response.json()).toMatchObject({ via: 'llm', lang: fixture.lang });
+			expect(replay.calls).toEqual(['brief_company', 'tailor_letter']);
+			await expect(page.locator('input[name="jobTitle"]')).toHaveValue(fixture.title + badge);
+			const { letter } = draftPanels(page);
+			await inspectDraft(letter, fixture, ['Jane Doe', fixture.assistedLetter[0]], [badge.trim()]);
+		} finally {
+			replay.close();
+		}
+	});
+
 	test(`Provider replay retains the original ${fixture.name} CV proof if claim checks remove its rewrite`, async ({
 		page
 	}) => {
