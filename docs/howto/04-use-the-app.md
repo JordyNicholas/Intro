@@ -44,7 +44,7 @@ Above the editor for a generated CV or cover letter, expand **Profile and draft 
 
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
-Company facts start as **proposed**; generation uses **approved** facts. There is no approve-all on the mixed list.
+Company facts start as **proposed**; generation uses **approved** facts. When AI suggests employer facts from a posting, it keeps the source wording for review. There is no approve-all on the mixed list.
 
 Studio header **Lang** sets the default for profile AI assist and new-application suggestions; it does not override an open application’s language.
 
