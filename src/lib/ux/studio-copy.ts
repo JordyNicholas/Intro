@@ -440,6 +440,8 @@ const en = {
 		couldNotConnect: 'Couldn’t connect',
 		code: 'Code',
 		providerResponse: 'Provider response',
+		manualTitle: 'Start without AI',
+		manualConfirm: 'Use templates to create drafts without AI. You can add a connection later.',
 		manualSaved:
 			'Manual mode saved. You can import and edit; generate uses a deterministic template (no LLM) until you add a connection. Revisit Connection anytime.',
 		saveProvider: 'Save',
@@ -1004,6 +1006,9 @@ const pt: typeof en = {
 		couldNotConnect: 'Não foi possível conectar',
 		code: 'Código',
 		providerResponse: 'Resposta do provedor',
+		manualTitle: 'Começar sem IA',
+		manualConfirm:
+			'Use modelos para criar rascunhos sem IA. Você pode adicionar uma conexão depois.',
 		manualSaved:
 			'Modo manual salvo. Você pode importar e editar; a geração usa um modelo determinístico (sem LLM) até você adicionar uma conexão. Volte em Conexão quando quiser.',
 		saveProvider: 'Salvar',
