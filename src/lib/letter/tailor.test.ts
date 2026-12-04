@@ -731,42 +731,45 @@ describe('tailorLetter', () => {
 		}
 	});
 
-	it('merges swapped LLM paragraphs by index, so a reverted slot follows the array position', async () => {
-		const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
-		const draft = draftLetter({ job: platformJob });
-		expect(draft.paragraphs.length).toBe(3);
-		const swapped = [draft.paragraphs[1]!, inventedEmployer, draft.paragraphs[0]!];
-		const result = await tailorLetter(
-			letterInput({ job: platformJob }),
-			providerReturning({ paragraphs: swapped })
-		);
-		expect(result.via).toBe('llm');
-		expect(result.html).not.toContain('Globex');
-		expect(result.plainText).not.toContain('Globex');
-		// Merge por índice: proof no slot 0; Globex reverte para o proof; opening no slot 2 permanece.
-		expect(result.paragraphs[0]).toBe(draft.paragraphs[1]);
-		expect(result.paragraphs[1]).toBe(draft.paragraphs[1]);
-		expect(result.paragraphs[2]).toBe(draft.paragraphs[0]);
-		expect(result.paragraphs[2]).toMatch(/I am writing to apply/i);
-	});
+	it.each(['en', 'pt'] as const)(
+		'uses the original opening, proof, and close when an assisted opener arrives late (%s)',
+		async (lang) => {
+			const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
+			const input = letterInput({ job: platformJob, lang });
+			const draft = draftLetter({ job: platformJob, lang });
+			expect(draft.paragraphs).toHaveLength(3);
+			const [opening, proof] = draft.paragraphs;
+			// The proof also names Platform Engineer, but it is not a letter opening.
+			expect(letterNamesJobTitle([proof!], 'Platform Engineer')).toBe(true);
+			const result = await tailorLetter(
+				input,
+				providerReturning({ paragraphs: [proof, inventedEmployer, opening] })
+			);
+			expect(result).toMatchObject({ via: 'deterministic', fallbackReason: 'incomplete' });
+			expect(result.paragraphs).toEqual(draft.paragraphs);
+			expect(result.html).not.toContain('Globex');
+			expect(result.plainText).not.toContain('Globex');
+			for (const paragraph of draft.paragraphs) {
+				expect(result.plainText.split(paragraph)).toHaveLength(2);
+			}
+		}
+	);
 
-	it.fails('G6: merge por índice troca o papel do parágrafo revertido', async () => {
-		// Merge por índice: opening no slot 2 é tratado como ungrounded e reverte para
-		// draft[2] (fecho), trocando o papel do parágrafo revertido. O desejado é
-		// preservar opening/proof/close mesmo com ordem ou quantidade diferentes.
+	it('does not mistake applying skills in the body for an application opening', async () => {
 		const platformJob: JobTarget = { ...job, jobTitle: 'Platform Engineer' };
 		const draft = draftLetter({ job: platformJob });
-		const swapped = [draft.paragraphs[1]!, inventedEmployer, draft.paragraphs[0]!];
 		const result = await tailorLetter(
 			letterInput({ job: platformJob }),
-			providerReturning({ paragraphs: swapped })
+			providerReturning({
+				paragraphs: [
+					draft.paragraphs[0],
+					'I would like to apply my TypeScript skills as a Platform Engineer.',
+					draft.paragraphs[2]
+				]
+			})
 		);
 		expect(result.via).toBe('llm');
-		expect(result.html).not.toContain('Globex');
-		expect(result.paragraphs[0]).toMatch(/I am writing to apply/i);
-		expect(result.paragraphs[1]).toBe(draft.paragraphs[1]);
-		expect(result.paragraphs[2]).toBe(draft.paragraphs[2]);
-		expect(letterNamesJobTitle(result.paragraphs, 'Platform Engineer')).toBe(true);
+		expect(result.paragraphs[0]).toBe(draft.paragraphs[0]);
 	});
 
 	it('falls back as incomplete when the opening omits a noisy job-title suffix', async () => {
