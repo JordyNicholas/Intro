@@ -14,7 +14,10 @@ test.describe('Intro smoke', () => {
 		await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: /Connect your AI/i })).toBeVisible();
 
-		await page.getByRole('button', { name: /Manual only/i }).click();
+		const manual = page.getByRole('button', { name: /Manual only/i });
+		const options = page.getByRole('list').filter({ has: manual });
+		await expect(options.getByRole('listitem')).toHaveCount(4);
+		await manual.press('Enter');
 		await expect(page.getByText(/AI setup · 6 \/ 6/i)).toBeVisible();
 		await page.getByRole('button', { name: 'Enter studio' }).click();
 		await expect(page).toHaveURL(/\/app/, { timeout: 15_000 });

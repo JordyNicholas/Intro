@@ -126,14 +126,6 @@ export const AXE_EXCLUDED_SURFACES: readonly {
  */
 export const AXE_ROUTE_EXCEPTIONS: readonly AxeException[] = [
 	{
-		id: 'QA-AXE-001',
-		ruleId: 'aria-required-children',
-		routeId: 'setup-ai',
-		selector: 'div[role="list"]',
-		reason:
-			'AI kind step uses role="list" on a div whose children are <button>s, not listitem. Follow-up U-F0-8 / Q-F0.'
-	},
-	{
 		id: 'QA-AXE-002',
 		ruleId: 'label-content-name-mismatch',
 		routeId: 'templates',
