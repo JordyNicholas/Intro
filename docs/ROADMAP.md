@@ -71,7 +71,7 @@ Use versioned stage inputs and outputs with bounded fields, stable provenance re
 
 Treat postings, company pages, profile files, uploaded templates, retrieved text, drafts, and model output as data. Keep instructions app-owned and providers completion-only for these steps. Keep operational capabilities out of model control. Job vocabulary guides wording. Profile evidence supports candidate claims. Approved facts support claims about the employer. Model citations are suggestions to verify. Repair shares the original deadline and gets its own outcome.
 
-Profile AI cleanup does not replace or create work and education entries. The deterministic parser remains authoritative for those records until Intro can show source-backed proposals and accept them individually.
+Profile AI cleanup does not change the parsed applicant name, email, or phone, and does not replace or create work and education entries. The deterministic parser remains authoritative for those records until Intro can show source-backed proposals and accept them individually.
 
 Start retrieval with the existing profile evidence spans, including role or section metadata. Build a lexical baseline using whole terms, aliases, bilingual normalization, requirement weighting, and stable IDs. Keep an experience record coherent when role, dates, and bullets support the same claim.
 

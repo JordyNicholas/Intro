@@ -32,8 +32,8 @@ function asStringArray(value: unknown, corpus: string): string[] {
 
 /**
  * Optional LLM normalize after heuristic structure.
- * Keeps parsed career and education records unchanged. The model can clean
- * individual profile fields, but whole-source matches do not establish attribution.
+ * Keeps parsed applicant contact fields and work and education records unchanged.
+ * The model can clean other fields; whole-source matches do not establish attribution.
  */
 export async function normalizeProfileWithLlm(
 	heuristic: Profile,
@@ -47,7 +47,10 @@ export async function normalizeProfileWithLlm(
 	try {
 		const built = buildPrompt('normalize_profile', {
 			partialProfile: {
-				identity: heuristic.identity,
+				identity: {
+					location: heuristic.identity.location,
+					headline: heuristic.identity.headline
+				},
 				summary: heuristic.summary,
 				skills: heuristic.skills,
 				languages: heuristic.languages,
@@ -70,21 +73,7 @@ export async function normalizeProfileWithLlm(
 		});
 
 		const identity = {
-			fullName:
-				grounded(
-					typeof raw.identity?.fullName === 'string' ? raw.identity.fullName : undefined,
-					corpus
-				) ?? heuristic.identity.fullName,
-			email:
-				grounded(
-					typeof raw.identity?.email === 'string' ? raw.identity.email : undefined,
-					corpus
-				) ?? heuristic.identity.email,
-			phone:
-				grounded(
-					typeof raw.identity?.phone === 'string' ? raw.identity.phone : undefined,
-					corpus
-				) ?? heuristic.identity.phone,
+			...heuristic.identity,
 			location:
 				grounded(
 					typeof raw.identity?.location === 'string' ? raw.identity.location : undefined,
