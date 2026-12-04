@@ -86,8 +86,8 @@ test('Ink & Signal modes and reduced motion at narrow and desktop widths', async
 	await page.keyboard.press('Escape');
 	await expect(browse).toBeFocused();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 1100, height: 800 });
+	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
 	const nav = page.getByRole('navigation', { name: 'Studio' });
 	await expect(nav.getByRole('link', { name: 'Work: Applications', exact: true })).toHaveText(
 		'Work'
@@ -108,6 +108,17 @@ test('Ink & Signal modes and reduced motion at narrow and desktop widths', async
 	).toHaveText('Vagas');
 	await page.getByRole('button', { name: 'EN', exact: true }).press('Enter');
 	const list = page.getByRole('list', { name: 'Your applications' });
+	await expect
+		.poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))
+		.toBe(true);
 	await page.getByRole('button', { name: 'Next' }).click();
-	expect(await list.evaluate((el) => el.getAnimations().length)).toBe(0);
+	await expect(page.getByText('Page 2 of 4', { exact: true })).toBeVisible();
+	// The global reduced-motion reset can leave an imperceptible 0.01 ms
+	// color transition. Check that the results do not move or visibly animate.
+	const motion = await list.evaluate((el) => ({
+		transform: getComputedStyle(el).transform,
+		visibleAnimations: el.getAnimations().filter((a) => Number(a.effect?.getTiming().duration) > 1)
+			.length
+	}));
+	expect(motion).toEqual({ transform: 'none', visibleAnimations: 0 });
 });
