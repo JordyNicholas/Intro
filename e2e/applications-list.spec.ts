@@ -55,6 +55,7 @@ test('scoped filtering, sorting, keyboard and pointer navigation, and list resto
 	await expect(page.getByLabel('Search company or position')).toHaveValue('cafe');
 	await expect(list.getByRole('link', { name: /Engineer 20/ })).toBeFocused();
 	await expect(page.getByRole('button', { name: 'Filters, 1 applied' })).toBeVisible();
+	await expect(page.locator('html')).not.toHaveAttribute('data-nav-surface', 'applications');
 	await page.getByRole('button', { name: 'Filters, 1 applied' }).click();
 	panel = page.getByRole('dialog', { name: 'Filter applications' });
 	await panel.getByRole('button', { name: 'Clear', exact: true }).press('Enter');
@@ -97,13 +98,14 @@ test('Ink & Signal modes and reduced motion at narrow and desktop widths', async
 		'Applications'
 	);
 	await page.getByRole('button', { name: 'PT', exact: true }).press('Enter');
-	await expect(nav.getByRole('link', { name: 'Candidaturas', exact: true })).toHaveText(
+	const localizedNav = page.getByRole('navigation', { name: 'Estúdio', exact: true });
+	await expect(localizedNav.getByRole('link', { name: 'Candidaturas', exact: true })).toHaveText(
 		'Candidaturas'
 	);
 	await page.getByRole('button', { name: 'Recolher navegação' }).press('Enter');
-	await expect(nav.getByRole('link', { name: 'Vagas: Candidaturas', exact: true })).toHaveText(
-		'Vagas'
-	);
+	await expect(
+		localizedNav.getByRole('link', { name: 'Vagas: Candidaturas', exact: true })
+	).toHaveText('Vagas');
 	await page.getByRole('button', { name: 'EN', exact: true }).press('Enter');
 	const list = page.getByRole('list', { name: 'Your applications' });
 	await page.getByRole('button', { name: 'Next' }).click();

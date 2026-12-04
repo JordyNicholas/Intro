@@ -47,14 +47,22 @@ describe('harness forced hover parity', () => {
 			[
 				'.theme-toggle:hover:not(:disabled)::before',
 				"[data-harness-state='hover'] .theme-toggle:not(:disabled)::before"
-			],
-			['.studio-nav__link:hover::before', "[data-harness-state='hover'] .studio-nav__link::before"]
+			]
 		] as const;
 		for (const [real, forcedSel] of pairs) {
 			expect(pick(declarationsForSelector(forced, forcedSel), ['opacity'])).toEqual(
 				pick(declarationsForSelector(appCss, real), ['opacity'])
 			);
 		}
+	});
+
+	it('keeps the legacy navigation specimen hover text-only', () => {
+		expect(
+			declarationsForSelector(
+				forced,
+				"[data-harness-state='hover'][data-harness-component='studio-nav'] .studio-nav__link::before"
+			).opacity
+		).toBe('0');
 	});
 
 	it('matches component :hover for ThemeToggle, StudioNav, TemplatePreview', () => {

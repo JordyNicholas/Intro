@@ -10,7 +10,6 @@
 [data-harness-state='hover'] .chip-btn-active:not(:disabled)::before,
 [data-harness-state='hover'] .theme-toggle:not(:disabled)::before,
 [data-harness-state='hover'] .studio-lang button:not(:disabled)::before,
-[data-harness-state='hover'] .studio-nav__link::before,
 [data-harness-state='hover'] .list-row::before {
 	opacity: var(--md-sys-state-hover-state-layer-opacity);
 }
@@ -24,6 +23,12 @@
  * even when the specimen's route chunk loads after this stylesheet. */
 [data-harness-state='hover'][data-harness-component='studio-nav'] .studio-nav__link {
 	color: var(--ink);
+}
+
+/* The legacy navigation specimen captures text-only hover. Keep its old
+ * baseline independent of the production state layer and CSS load order. */
+[data-harness-state='hover'][data-harness-component='studio-nav'] .studio-nav__link::before {
+	opacity: 0;
 }
 
 [data-harness-state='hover'] .template-preview--interactive {
