@@ -1,3 +1,4 @@
+import { reviewFit } from './fit-review-helpers';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -348,6 +349,7 @@ async function openDesk(
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
+	await reviewFit(page);
 }
 
 function draftPanels(page: Page) {
@@ -366,14 +368,14 @@ for (const fixture of cases) {
 					saved: 'Salvo neste dispositivo',
 					failed: 'As alterações não foram salvas.',
 					retry: 'Tentar salvar novamente',
-					back: 'Voltar ao estúdio'
+					back: '← Candidaturas'
 				}
 			: {
 					generate: 'Generate letter',
 					saved: 'Saved on this device',
 					failed: 'Changes are not saved.',
 					retry: 'Retry save',
-					back: 'Back to studio'
+					back: '← Applications'
 				};
 		await page.setViewportSize({ width: pt ? 320 : 390, height: 844 });
 		await openDesk(page, fixture, undefined, fixture.posting, ['letter'], fixture.lang);
@@ -774,7 +776,9 @@ for (const fixture of cases) {
 		try {
 			await openDesk(page, fixture, replay.endpoint);
 			const badge = fixture.lang === 'en' ? ' — Remote' : ' (Híbrido)';
+			await page.getByRole('button', { name: /^(Company context|Contexto da empresa)$/ }).click();
 			await page.locator('input[name="jobTitle"]').fill(fixture.title + badge);
+			await reviewFit(page);
 			const [response] = await Promise.all([
 				page.waitForResponse('**/api/generate/letter'),
 				page.getByRole('button', { name: 'Generate letter', exact: true }).click()

@@ -2,7 +2,10 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { approvedFacts } from '$lib/domain/application';
+import { ApplicationSchema, approvedFacts } from '$lib/domain/application';
+import { ProfileSchema } from '$lib/domain/profile';
+import { safeParse } from 'valibot';
+import { getFitReview } from '$lib/fit/review';
 import { resolveProvider } from '$lib/ai/registry';
 import { tailorLetter } from '$lib/letter/tailor';
 import type { LetterLang } from '$lib/letter/build';
@@ -23,9 +26,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const application = body.application;
-	const profile = body.profile;
-	if (!application || !profile) {
+	const appInput = safeParse(ApplicationSchema, body?.application);
+	const profileInput = safeParse(ProfileSchema, body?.profile);
+	if (!appInput.success || !profileInput.success) {
 		return Response.json(
 			{
 				ok: false,
@@ -36,6 +39,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const application = appInput.output;
+	const profile = profileInput.output;
 	if (!application.outputs.includes('letter')) {
 		return Response.json(
 			{
@@ -44,6 +49,17 @@ export const POST: RequestHandler = async ({ request }) => {
 				message: 'This application does not include a cover letter output.'
 			},
 			{ status: 422 }
+		);
+	}
+
+	if (!getFitReview(application, profile).complete) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'fit_review_required',
+				message: 'Complete Fit review for the current posting and profile before drafting.'
+			},
+			{ status: 409 }
 		);
 	}
 

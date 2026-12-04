@@ -10,6 +10,7 @@
 		Application,
 		ApplicationJobSpec,
 		ApplicationLang,
+		FitReviewDecision,
 		CompanyFact
 	} from '$lib/domain/application';
 	import {
@@ -22,6 +23,13 @@
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
 	import FitMapView from '$lib/components/FitMapView.svelte';
 	import FitWorkspaceProgress from '$lib/components/FitWorkspaceProgress.svelte';
+	import {
+		completeFitReview,
+		decideFitRow,
+		evaluateFitReview,
+		getFitReview,
+		prepareFitReview
+	} from '$lib/fit/review';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
@@ -108,7 +116,6 @@
 	let errorReturn = $state<HTMLButtonElement | null>(null);
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
 	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
-	let pane = $state<'draft' | 'facts'>('facts');
 	type WorkspaceSection = 'fit' | 'context' | 'draft';
 	let workspaceSection = $state<WorkspaceSection>('fit');
 	let workspaceMotion: Animation | undefined;
@@ -118,9 +125,6 @@
 		draft: 'desk-documents'
 	} as const;
 	let activeDraft = $state<'cv' | 'letter'>('cv');
-	let paneSwap = $state(false);
-	/** Generate and the editors stay closed until the person leaves the review task. */
-	let advanced = $state(false);
 	let openedAppId = '';
 	let jobTitleDraft = $state('');
 	let jobTitleAppId = '';
@@ -137,17 +141,33 @@
 					context: 'Contexto da empresa',
 					draft: 'Rascunho',
 					views: 'Áreas da candidatura',
-					locked: 'Conclua a revisão do contexto da empresa para abrir o rascunho.'
+					locked: 'Conclua a revisão de aderência antes de abrir o rascunho.',
+					posting: 'Atualizar descrição da vaga',
+					savePosting: 'Salvar descrição',
+					staleRun: 'O rascunho não foi substituído porque a candidatura mudou.'
 				}
 			: {
 					fit: 'Fit',
 					context: 'Company context',
 					draft: 'Draft',
 					views: 'Application workspace',
-					locked: 'Finish reviewing company context to open Draft.'
+					locked: 'Complete the Fit review before opening Draft.',
+					posting: 'Update job description',
+					savePosting: 'Save job description',
+					staleRun: 'The draft was not replaced because the application changed.'
 				}
 	);
-	const hasFitWorkspace = $derived(Boolean(app?.fit?.enabled));
+	const fitId = $derived(app?.id);
+	const fitJob = $derived(app?.job);
+	const fitSpec = $derived(app?.jobSpec);
+	const fitBasis = $derived(
+		fitId && fitJob
+			? prepareFitReview({ id: fitId, job: fitJob, jobSpec: fitSpec }, profile)
+			: undefined
+	);
+	const fitReview = $derived(fitBasis ? evaluateFitReview(fitBasis, app?.fitReview) : undefined);
+	const canDraft = $derived(Boolean(fitReview?.complete && app?.outputs.length));
+	let postingDraft = $state('');
 
 	const persistDraft = debounce(writeToDevice, 400);
 
@@ -175,7 +195,7 @@
 	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
-	const fitOnly = $derived(Boolean(app?.fit?.enabled && !showCv && !showLetter));
+	const fitOnly = $derived(Boolean(app && !showCv && !showLetter));
 	const hasAnyDraft = $derived(Boolean(app?.cvHtml || app?.letterHtml));
 	const draftRequirements = $derived(
 		app && hasAnyDraft ? resolvePromptJobSpec(app.job, app.jobSpec).mustHave : []
@@ -259,7 +279,7 @@
 	}
 
 	$effect(() => {
-		if (!browser || !app || (hasFitWorkspace && workspaceSection !== 'draft')) return;
+		if (!browser || !app || !canDraft || workspaceSection !== 'draft') return;
 		if (app.cvHtml || app.letterHtml) ensureEditor();
 	});
 
@@ -310,22 +330,30 @@
 		if (app.id === jobTitleAppId) return;
 		jobTitleAppId = app.id;
 		jobTitleDraft = app.job.jobTitle ?? '';
+		postingDraft = app.job.rawText;
 	});
 
 	$effect(() => {
 		if (!app) return;
 		if (app.id === openedAppId) return;
 		openedAppId = app.id;
-		const hasDraft = Boolean(app.cvHtml || app.letterHtml);
-		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
-		advanced = !fitOnly && (hasDraft || pastReview);
-		pane = advanced ? 'draft' : 'facts';
 		workspaceSection = untrack(() =>
-			page.url.hash === '#facts' ? 'context' : advanced ? 'draft' : 'fit'
+			page.url.hash === '#facts' ? 'context' : canDraft ? 'draft' : 'fit'
 		);
 		activeDraft = app.letterHtml && !app.cvHtml ? 'letter' : 'cv';
-		paneSwap = false;
 	});
+
+	$effect(() => {
+		if (!canDraft && workspaceSection === 'draft') {
+			void openWorkspace('fit', 'fit-map-heading');
+			cvWait?.cancel();
+			letterWait?.cancel();
+		}
+	});
+
+	function refreshProfile() {
+		profile = loadProfile();
+	}
 
 	async function focusHeading(id: string) {
 		await tick();
@@ -333,11 +361,9 @@
 	}
 
 	async function openWorkspace(next: WorkspaceSection, focus?: string) {
-		if (next === 'draft' && (!advanced || fitOnly)) return;
+		if (next === 'draft' && !canDraft) return;
 		const previous = workspaceSection;
 		workspaceSection = next;
-		if (next === 'draft') pane = 'draft';
-		else pane = 'facts';
 		await tick();
 		if (workspaceSection !== next) return;
 		if (previous !== next) {
@@ -351,32 +377,6 @@
 				);
 		}
 		if (focus) document.getElementById(focus)?.focus();
-	}
-
-	function continueToGenerate() {
-		if (!reviewDone) return;
-		advanced = true;
-		if (hasFitWorkspace) {
-			void openWorkspace('draft', 'generate-heading');
-			return;
-		}
-		pane = 'draft';
-		paneSwap = true;
-		void focusHeading('generate-heading');
-	}
-
-	function toggleDeskPane() {
-		const next = pane === 'draft' ? 'facts' : 'draft';
-		pane = next;
-		paneSwap = true;
-		const currentDraft = activeDraft === 'cv' ? app?.cvHtml : app?.letterHtml;
-		void focusHeading(
-			next === 'facts'
-				? 'facts-heading'
-				: currentDraft
-					? `${activeDraft}-draft-heading`
-					: 'generate-heading'
-		);
 	}
 
 	function commitJobTitle(value: string) {
@@ -394,6 +394,8 @@
 	}
 
 	onDestroy(() => {
+		cvWait?.cancel();
+		letterWait?.cancel();
 		workspaceMotion?.cancel();
 		persistDraft.flush();
 	});
@@ -408,6 +410,37 @@
 		saveJobSpecForId(appId, jobSpec, app, getApplication, (next) => {
 			if (app?.id === next.id) persist(next);
 			else saveApplication(next);
+		});
+	}
+
+	function saveFitDecision(
+		key: string,
+		disposition: FitReviewDecision['disposition'] | '',
+		note?: string
+	) {
+		if (!app || !fitReview) return;
+		const fitReviewResult = decideFitRow(fitReview, key, disposition, note);
+		if (fitReviewResult) persist({ ...app, fitReview: fitReviewResult });
+	}
+
+	function finishFitReview() {
+		if (!app) return;
+		const current = loadProfile();
+		const reviewed = completeFitReview(getFitReview(app, current));
+		profile = current;
+		if (!reviewed) return;
+		const next = markFitCompleted({ ...app, fitReview: reviewed });
+		if (!writeToDevice(next)) return;
+		app = next;
+		if (next.outputs.length) void openWorkspace('draft', 'generate-heading');
+	}
+
+	function replacePosting() {
+		if (!app || !postingDraft.trim() || postingDraft.trim() === app.job.rawText.trim()) return;
+		persist({
+			...app,
+			job: { ...app.job, source: 'paste', rawText: postingDraft.trim(), keywords: [] },
+			companyBriefing: undefined
 		});
 	}
 
@@ -454,18 +487,21 @@
 	}
 
 	async function generateLetter() {
-		if (!app) return;
+		if (!app || busy) return;
 		const profile = loadProfile();
+		if (!getFitReview(app, profile).complete) {
+			refreshProfile();
+			void openWorkspace('fit', 'fit-map-heading');
+			return;
+		}
+		const source = app;
+		const sourceLang = lang;
 		if (!profile) {
 			reportGenerateError('letter', copy.importProfile, letterGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('letter')) {
 			reportGenerateError('letter', copy.noLetter, letterGenerateButton);
-			return;
-		}
-		if (!reviewDone) {
-			reportGenerateError('letter', copy.finishReview, letterGenerateButton);
 			return;
 		}
 		activeDraft = 'letter';
@@ -485,6 +521,23 @@
 				signal: letterWait.signal
 			});
 			const data = await res.json();
+			if (
+				!app ||
+				app.id !== source.id ||
+				app.letterHtml !== source.letterHtml ||
+				app.job !== source.job ||
+				app.jobSpec !== source.jobSpec ||
+				app.companyFacts !== source.companyFacts ||
+				app.companyNotes !== source.companyNotes ||
+				app.letterTemplateId !== source.letterTemplateId ||
+				sourceLang !== lang ||
+				!getFitReview(app, loadProfile()).complete
+			) {
+				refreshProfile();
+				letterView = null;
+				notice = workspaceCopy.staleRun;
+				return;
+			}
 			if (!data.ok) {
 				reportGenerateError(
 					'letter',
@@ -549,18 +602,21 @@
 	}
 
 	async function generateCv() {
-		if (!app) return;
+		if (!app || busyCv) return;
 		const profile = loadProfile();
+		if (!getFitReview(app, profile).complete) {
+			refreshProfile();
+			void openWorkspace('fit', 'fit-map-heading');
+			return;
+		}
+		const source = app;
+		const sourceLang = lang;
 		if (!profile) {
 			reportGenerateError('cv', copy.importProfile, cvGenerateButton);
 			return;
 		}
 		if (!app.outputs.includes('cv')) {
 			reportGenerateError('cv', copy.noCv, cvGenerateButton);
-			return;
-		}
-		if (!reviewDone) {
-			reportGenerateError('cv', copy.finishReview, cvGenerateButton);
 			return;
 		}
 		activeDraft = 'cv';
@@ -588,6 +644,23 @@
 				signal: cvWait.signal
 			});
 			const data = await res.json();
+			if (
+				!app ||
+				app.id !== source.id ||
+				app.cvHtml !== source.cvHtml ||
+				app.job !== source.job ||
+				app.jobSpec !== source.jobSpec ||
+				app.companyFacts !== source.companyFacts ||
+				app.companyNotes !== source.companyNotes ||
+				app.templateId !== source.templateId ||
+				sourceLang !== lang ||
+				!getFitReview(app, loadProfile()).complete
+			) {
+				refreshProfile();
+				cvView = null;
+				notice = workspaceCopy.staleRun;
+				return;
+			}
 			if (!data.ok) {
 				reportGenerateError('cv', aiErrorMessage(copy.cvFailed, data), cvGenerateButton);
 				return;
@@ -686,6 +759,13 @@
 			reportError(kind === 'cv' ? 'revise-cv' : 'revise-letter', copy.importProfile, null);
 			return null;
 		}
+		if (!getFitReview(app, profile).complete) {
+			refreshProfile();
+			void openWorkspace('fit', 'fit-map-heading');
+			return null;
+		}
+		const target = app;
+
 		clearError();
 		try {
 			const connection = loadConnection();
@@ -704,6 +784,8 @@
 				})
 			});
 			const data = await res.json();
+			if (!app || app.id !== target.id || !getFitReview(app, loadProfile()).complete) return null;
+
 			if (!data.ok) {
 				reportError(
 					kind === 'cv' ? 'revise-cv' : 'revise-letter',
@@ -812,79 +894,50 @@
 		{profile}
 		lang={studioLang.current}
 		applicationId={application.id}
-		onReady={() => {
-			if (app?.id !== application.id || !app.fit?.enabled || app.fit.completedAt) return;
-			persist(markFitCompleted(app));
-		}}
+		review={fitReview}
+		onDecision={saveFitDecision}
+		onComplete={finishFitReview}
 	/>
 {/snippet}
 
+<svelte:window onfocus={refreshProfile} onstorage={refreshProfile} />
+
 {#if ready}
 	<div
-		class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6"
-		class:fit-desk-shell={hasFitWorkspace}
+		class="fit-desk-shell mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6"
 	>
 		{#if !app}
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">{ui.backToStudio}</a>
 		{:else}
 			<div class="space-y-3">
-				{#if hasFitWorkspace}
-					<a class="fit-desk-back" href={resolve('/app')}>← {ui.chrome.applications}</a>
-				{/if}
+				<a class="fit-desk-back" href={resolve('/app')}>← {ui.chrome.applications}</a>
 				<div class="flex flex-wrap items-start justify-between gap-4">
 					<div class="min-w-0 space-y-2">
 						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{d.application}
 						</p>
 						<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
-							{hasFitWorkspace ? app.job.jobTitle || app.label : app.label}
+							{app.job.jobTitle || app.label}
 						</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
 							{joinApplicationMeta([
 								app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · '),
-								app.fit?.enabled ? ui.wizard.fitMap : '',
-								hasFitWorkspace
-									? (app.job.companyName ?? '')
-									: app.job.jobTitle || app.job.companyName
-										? [app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)
-										: '',
-								hasFitWorkspace ? '' : d.approvedFacts(approvedFacts(app).length),
-								!hasFitWorkspace && narrativeProposed ? d.narrativeToReview(narrativeProposed) : ''
+								ui.wizard.fitMap,
+								app.job.companyName
 							])}
 						</p>
-						{#if hasFitWorkspace}
-							<FitWorkspaceProgress
-								lang={studioLang.current}
-								current={workspaceSection}
-								{fitOnly}
-								savedProfile={Boolean(profile)}
-								hasTemplate={Boolean(app.templateId || app.letterTemplateId)}
-								hasPosting={Boolean(app.job.rawText.trim())}
-								mapReady={Boolean(app.fit?.completedAt)}
-								hasDraft={hasAnyDraft}
-							/>
-						{:else if !fitOnly}
-							<nav aria-label={d.stepsAria}>
-								<ol class="wizard-steps">
-									<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
-										<span class="wizard-steps__num">{d.factsStep}</span>
-									</li>
-									<li
-										class="wizard-steps__item"
-										aria-current={advanced && !hasAnyDraft ? 'step' : undefined}
-									>
-										<span class="wizard-steps__num">{d.generateStep}</span>
-									</li>
-									<li
-										class="wizard-steps__item"
-										aria-current={advanced && hasAnyDraft ? 'step' : undefined}
-									>
-										<span class="wizard-steps__num">{d.editStep}</span>
-									</li>
-								</ol>
-							</nav>
-						{/if}
+						<FitWorkspaceProgress
+							lang={studioLang.current}
+							current={workspaceSection}
+							{fitOnly}
+							savedProfile={Boolean(profile)}
+							hasTemplate={Boolean(app.templateId || app.letterTemplateId)}
+							hasPosting={Boolean(app.job.rawText.trim())}
+							mapReady={Boolean(fitReview?.result.ok)}
+							fitReviewed={Boolean(fitReview?.complete)}
+							hasDraft={hasAnyDraft && canDraft}
+						/>
 					</div>
 					{#if !fitOnly}
 						<div class="desk-lang shrink-0 space-y-1.5">
@@ -955,56 +1008,34 @@
 				</div>
 			{/if}
 
-			{#if hasFitWorkspace}
-				<div class="fit-workspace-control">
-					<div role="group" class="fit-workspace-switch" aria-label={workspaceCopy.views}>
-						{#each fitOnly ? ['fit', 'context'] : ['fit', 'context', 'draft'] as section (section)}
-							{@const view = section as WorkspaceSection}
-							<button
-								type="button"
-								class={workspaceSection === view ? 'chip-btn-active' : 'chip-btn'}
-								aria-pressed={workspaceSection === view}
-								aria-controls={view !== 'draft' || advanced ? workspacePanes[view] : undefined}
-								aria-describedby={view === 'draft' && !advanced
-									? 'fit-draft-unavailable'
-									: undefined}
-								disabled={view === 'draft' && !advanced}
-								onclick={() => void openWorkspace(view)}>{workspaceCopy[view]}</button
-							>
-						{/each}
-					</div>
-					{#if !fitOnly && !advanced}
-						<p class="fit-workspace-hint" id="fit-draft-unavailable">{workspaceCopy.locked}</p>
-					{/if}
+			<div class="fit-workspace-control">
+				<div role="group" class="fit-workspace-switch" aria-label={workspaceCopy.views}>
+					{#each fitOnly ? ['fit', 'context'] : ['fit', 'context', 'draft'] as section (section)}
+						{@const view = section as WorkspaceSection}
+						<button
+							type="button"
+							class={workspaceSection === view ? 'chip-btn-active' : 'chip-btn'}
+							aria-pressed={workspaceSection === view}
+							aria-controls={view !== 'draft' || canDraft ? workspacePanes[view] : undefined}
+							aria-describedby={view === 'draft' && !canDraft ? 'fit-draft-unavailable' : undefined}
+							disabled={view === 'draft' && !canDraft}
+							onclick={() => void openWorkspace(view)}>{workspaceCopy[view]}</button
+						>
+					{/each}
 				</div>
-				<div id="fit-workspace-map" class="fit-workspace-pane" hidden={workspaceSection !== 'fit'}>
-					{@render fitMap(app)}
-				</div>
-			{/if}
-
-			<div
-				class:desk-panes={!fitOnly && !hasFitWorkspace}
-				class:desk-panes--swap={paneSwap}
-				data-pane={advanced ? pane : 'facts'}
-			>
-				{#if advanced && !hasFitWorkspace}
-					<button
-						type="button"
-						class="btn-outline desk-switch"
-						aria-controls={pane === 'draft' ? 'facts' : 'desk-documents'}
-						onclick={toggleDeskPane}
-					>
-						{pane === 'draft' ? copy.showFacts : copy.showDraft}
-					</button>
+				{#if !fitOnly && !canDraft}
+					<p class="fit-workspace-hint" id="fit-draft-unavailable">{workspaceCopy.locked}</p>
 				{/if}
+			</div>
+			<div id="fit-workspace-map" class="fit-workspace-pane" hidden={workspaceSection !== 'fit'}>
+				{@render fitMap(app)}
+			</div>
 
+			<div>
 				<section
 					id="facts"
-					class="scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
-					class:desk-panes__support={!fitOnly && !hasFitWorkspace}
-					class:fit-workspace-pane={hasFitWorkspace}
-					class:fit-context-card={hasFitWorkspace}
-					hidden={hasFitWorkspace && workspaceSection !== 'context'}
+					class="fit-context-card fit-workspace-pane scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
+					hidden={workspaceSection !== 'context'}
 					aria-labelledby="facts-heading"
 				>
 					<div class="space-y-1">
@@ -1044,6 +1075,21 @@
 							{d.jobTitleHint}
 						</span>
 					</label>
+					<details class="space-y-3">
+						<summary class="font-medium text-accent">{workspaceCopy.posting}</summary>
+						<label class="block space-y-1.5">
+							<span class="text-sm">{workspaceCopy.posting}</span>
+							<textarea rows="5" class="field-input" bind:value={postingDraft}></textarea>
+						</label>
+						<button
+							class="btn-outline"
+							type="button"
+							disabled={!postingDraft.trim() || postingDraft.trim() === app.job.rawText.trim()}
+							onclick={replacePosting}
+						>
+							{workspaceCopy.savePosting}
+						</button>
+					</details>
 					{#key app.id}
 						<JobSpecView
 							applicationId={app.id}
@@ -1164,19 +1210,22 @@
 							</p>
 						{/if}
 					{/if}
-					{#if !advanced && !fitOnly}
+					{#if !reviewDone}
+						<p class="text-sm text-ink-muted">
+							{studioLang.current === 'pt'
+								? 'Somente afirmações aprovadas entram nos documentos.'
+								: 'Only approved claims can be used in the documents.'}
+						</p>
+					{/if}
+					{#if !canDraft && !fitOnly}
 						<div class="flex flex-wrap items-center gap-3">
 							<button
 								type="button"
 								class="btn-primary"
-								disabled={!reviewDone}
-								onclick={continueToGenerate}
+								onclick={() => void openWorkspace('fit', 'fit-map-heading')}
 							>
-								{copy.continueToGenerate}
+								{studioLang.current === 'pt' ? 'Revisar aderência' : 'Review Fit'}
 							</button>
-							{#if !reviewDone}
-								<p class="text-sm text-ink-muted">{copy.reviewHint}</p>
-							{/if}
 						</div>
 					{/if}
 					{#if app.companyBriefing?.summary}
@@ -1192,12 +1241,11 @@
 					{/if}
 				</section>
 
-				{#if advanced}
+				{#if canDraft}
 					<div
-						class="desk-panes__primary space-y-8"
+						class="fit-workspace-pane space-y-8"
 						id="desk-documents"
-						class:fit-workspace-pane={hasFitWorkspace}
-						hidden={hasFitWorkspace && workspaceSection !== 'draft'}
+						hidden={workspaceSection !== 'draft'}
 					>
 						<TailorReviseView
 							lang={studioLang.current}
@@ -1205,7 +1253,7 @@
 							{showCv}
 							{showLetter}
 							{dualOutputs}
-							{reviewDone}
+							reviewDone={canDraft}
 							cvHtml={app.cvHtml}
 							letterHtml={app.letterHtml}
 							{cvView}
@@ -1453,9 +1501,6 @@
 			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				{#if !hasFitWorkspace}<a href={resolve('/app')} class="btn-outline no-underline"
-						>{ui.backToStudio}</a
-					>{/if}
 				<button type="button" class="btn-outline text-danger" onclick={remove}>{d.delete}</button>
 			</div>
 		{/if}

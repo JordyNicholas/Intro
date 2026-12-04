@@ -9,6 +9,7 @@
 		hasTemplate,
 		hasPosting,
 		mapReady,
+		fitReviewed = false,
 		hasDraft
 	}: {
 		lang: ApplicationLang;
@@ -18,6 +19,7 @@
 		hasTemplate: boolean;
 		hasPosting: boolean;
 		mapReady: boolean;
+		fitReviewed?: boolean;
 		hasDraft: boolean;
 	} = $props();
 
@@ -39,6 +41,7 @@
 					selected: 'Selecionado',
 					notYet: 'Pendente',
 					mapReady: 'Mapa pronto',
+					reviewed: 'Revisado',
 					available: 'Disponível',
 					notTracked: 'Não registrada'
 				}
@@ -58,6 +61,7 @@
 					selected: 'Selected',
 					notYet: 'Pending',
 					mapReady: 'Map ready',
+					reviewed: 'Reviewed',
 					available: 'Available',
 					notTracked: 'Not tracked'
 				}
@@ -75,7 +79,7 @@
 		if (!fitOnly) pre.push({ key: 'template', status: hasTemplate ? copy.selected : copy.notYet });
 		pre.push(
 			{ key: 'context', status: hasPosting ? copy.saved : copy.notYet },
-			{ key: 'fit', status: mapReady ? copy.mapReady : copy.notYet }
+			{ key: 'fit', status: fitReviewed ? copy.reviewed : mapReady ? copy.mapReady : copy.notYet }
 		);
 		if (!fitOnly)
 			pre.push(

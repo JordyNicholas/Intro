@@ -1,3 +1,4 @@
+import { withReviewedFit } from '$lib/testing/fit-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
@@ -105,7 +106,7 @@ function applicationWith(overrides: {
 		profileId: profile.id
 	});
 	application.companyBriefing = briefing;
-	return application;
+	return withReviewedFit(application, profile);
 }
 
 function readyConnection(): AiConnection {

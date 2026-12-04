@@ -80,6 +80,7 @@ describe('application desk page', () => {
 		});
 
 		const screen = await render(DeskPageHost);
+		await userEvent.click(screen.getByRole('button', { name: 'Company context', exact: true }));
 		await expect.element(screen.getByRole('heading', { name: 'Company facts' })).toBeVisible();
 		const source = () => screen.container.querySelector('[data-fact-source="job_post"]');
 		await expect
@@ -146,7 +147,7 @@ describe('application desk page', () => {
 		expect(gap?.querySelector('a')?.getAttribute('href')).toContain('/app/profile');
 	});
 
-	it('keeps CV generation available when an empty job post only blocks the map', async () => {
+	it('blocks CV generation on an empty posting and keeps recovery reachable', async () => {
 		const app = createApplication({
 			job: emptyJobTarget({
 				source: 'paste',
@@ -180,8 +181,11 @@ describe('application desk page', () => {
 		expect(screen.container.querySelector('[data-requirement-term]')).toBeNull();
 		await userEvent.click(screen.getByRole('button', { name: 'Company context', exact: true }));
 		await expect.element(screen.getByRole('heading', { name: 'Company facts' })).toBeVisible();
-		await userEvent.click(screen.getByRole('button', { name: 'Continue to generate' }));
-		await expect.element(screen.getByRole('button', { name: 'Generate CV' })).toBeVisible();
+		await expect
+			.element(screen.getByText('Update job description', { exact: true }).first())
+			.toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Review Fit' }));
+		await expect.element(screen.getByRole('button', { name: 'Draft', exact: true })).toBeDisabled();
 	});
 
 	it('explains what to fill when the profile has no evidence', async () => {

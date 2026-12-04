@@ -150,10 +150,8 @@ test.describe('axe JobSpec desk 414px', () => {
 			await seedRoute(page, desk, theme);
 			await page.goto(desk.path, { waitUntil: 'networkidle' });
 			await expect(page.getByRole('heading', { name: desk.readyHeading }).first()).toBeVisible();
-			const showFacts = page.getByRole('button', { name: 'Show facts' });
-			if (await showFacts.isVisible()) {
-				await showFacts.click();
-			}
+			await page.getByRole('button', { name: 'Company context', exact: true }).click();
+			await expect(page.locator('#facts')).toBeVisible();
 			await expect(page.getByRole('heading', { name: 'Job posting requirements' })).toBeVisible();
 			await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 

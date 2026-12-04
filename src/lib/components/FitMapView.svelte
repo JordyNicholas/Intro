@@ -3,6 +3,9 @@
 	import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
 	import type { Profile } from '$lib/domain/profile';
 	import { tick } from 'svelte';
+	import FitReviewRow from './FitReviewRow.svelte';
+	import type { FitReviewState } from '$lib/fit/review';
+	import type { FitReviewDecision } from '$lib/domain/application';
 	import { workspaceInspectorTransition } from '$lib/ux/workspace-motion';
 	import type { FitOrigin, EvidenceRef } from '$lib/fit/fit-map';
 	import RequirementStatusRow from '$lib/components/RequirementStatusRow.svelte';
@@ -17,6 +20,13 @@
 		applicationId: string;
 		onReady?: () => void;
 		inkSignal?: boolean;
+		review?: FitReviewState;
+		onDecision?: (
+			key: string,
+			disposition: FitReviewDecision['disposition'] | '',
+			note?: string
+		) => void;
+		onComplete?: () => void;
 	};
 
 	let {
@@ -26,11 +36,15 @@
 		lang = 'en',
 		applicationId,
 		onReady,
-		inkSignal = false
+		inkSignal = false,
+		review,
+		onDecision,
+		onComplete
 	}: Props = $props();
 
 	const copy = $derived(fitMapCopy(lang));
-	const result = $derived(fitMapResultFor(job, jobSpec, profile, lang));
+	const result = $derived(review?.result ?? fitMapResultFor(job, jobSpec, profile, lang));
+	const reviewed = $derived(new Map(review?.rows.map((row) => [row.item.id, row])));
 	const mustHaveItems = $derived(
 		result.ok ? result.map.items.filter((item) => item.origin === 'mustHave') : []
 	);
@@ -112,7 +126,7 @@
 	data-fit-map={result.ok ? 'ready' : result.code}
 >
 	<div class="space-y-1">
-		<h2 id="fit-map-heading" class="font-display text-xl font-semibold">
+		<h2 id="fit-map-heading" tabindex="-1" class="font-display text-xl font-semibold">
 			{copy.title}
 		</h2>
 		<p class="text-sm text-ink-muted">{inkSignal ? inspectorCopy.lead : copy.lead}</p>
@@ -121,7 +135,13 @@
 	{#if !result.ok && result.code === 'jd_empty'}
 		<div class="fit-map-empty" data-fit-map-empty="jd_empty" role="status">
 			<p class="font-medium text-ink">{copy.emptyJdTitle}</p>
-			<p class="text-sm text-ink-muted">{copy.emptyJdBody}</p>
+			<p class="text-sm text-ink-muted">
+				{review
+					? lang === 'pt'
+						? 'Inclua os requisitos de uma vaga real em Contexto da empresa antes de abrir o rascunho.'
+						: 'Add the requirements from a real posting in Company context before opening Draft.'
+					: copy.emptyJdBody}
+			</p>
 		</div>
 	{:else if !result.ok}
 		<div class="fit-map-empty" data-fit-map-empty="profile_empty" role="status">
@@ -148,6 +168,7 @@
 							</svelte:element>
 							<ul class="fit-map-list">
 								{#each group.items as item (item.id)}
+									{@const row = reviewed.get(item.id)}
 									<RequirementStatusRow
 										requirement={item.term}
 										status={requirementStatusFromFit(item.status)}
@@ -172,7 +193,19 @@
 												}
 											: null}
 										{lang}
-									/>
+									>
+										{#snippet review()}
+											{#if row}
+												{#key row.fingerprint}
+													<FitReviewRow
+														{row}
+														{lang}
+														save={(decision, note) => onDecision?.(row.fingerprint, decision, note)}
+													/>
+												{/key}
+											{/if}
+										{/snippet}
+									</RequirementStatusRow>
 								{/each}
 							</ul>
 						</section>
@@ -202,6 +235,29 @@
 				</aside>
 			{/if}
 		</div>
+		{#if review}
+			<div class="fit-review-summary">
+				<p role="status" class="text-sm text-ink-muted">
+					{review.complete
+						? lang === 'pt'
+							? 'Revisão de aderência concluída.'
+							: 'Fit review complete.'
+						: lang === 'pt'
+							? `${review.pending} requisitos pendentes.`
+							: `${review.pending} requirements pending.`}
+				</p>
+				{#if !review.complete}
+					<button
+						type="button"
+						class="btn-primary"
+						disabled={review.pending !== 0}
+						onclick={onComplete}
+					>
+						{lang === 'pt' ? 'Concluir revisão de aderência' : 'Complete Fit review'}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 </section>
 

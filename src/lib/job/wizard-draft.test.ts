@@ -163,7 +163,7 @@ describe('wizard draft v2', () => {
 			resolve(import.meta.dirname, '../../routes/app/applications/new/+page.svelte'),
 			'utf8'
 		);
-		expect(src).toContain('fit: normalizeWizardDraftFit(fit)');
+		expect(src).toContain('fit: outputs.length > 0 || normalizeWizardDraftFit(fit)');
 		expect(src).toContain('fit = normalizeWizardDraftFit(draft.fit)');
 		const wizard = readFileSync(
 			resolve(import.meta.dirname, '../components/ApplicationWizard.svelte'),

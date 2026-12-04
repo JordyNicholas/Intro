@@ -1,3 +1,6 @@
+import type { Application } from '../domain/application';
+import type { Profile } from '../domain/profile';
+import { withReviewedFit } from './fit-review';
 import type { AxeException, AxeTheme } from './axe';
 
 export const AXE_THEMES = ['light', 'dark'] as const satisfies readonly AxeTheme[];
@@ -130,7 +133,7 @@ const FIXED_AT = '2026-01-15T12:00:00.000Z';
 
 /** Synthetic studio session — Jane Doe / Acme Cloud, no personal data, no API key. */
 export function axeManualStudioState(theme: AxeTheme): Record<string, string> {
-	return {
+	const state = {
 		[AXE_STORAGE_KEYS.theme]: theme,
 		[AXE_STORAGE_KEYS.connection]: JSON.stringify({
 			kind: 'manual',
@@ -191,6 +194,10 @@ export function axeManualStudioState(theme: AxeTheme): Record<string, string> {
 			}
 		])
 	};
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]) as Application[];
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]) as Profile;
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app!, profile)]);
+	return state;
 }
 
 export function axePublicState(theme: AxeTheme): Record<string, string> {

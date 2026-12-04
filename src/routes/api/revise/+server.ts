@@ -2,7 +2,10 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { approvedFacts, resolveApplicationLang } from '$lib/domain/application';
+import { ApplicationSchema, approvedFacts, resolveApplicationLang } from '$lib/domain/application';
+import { ProfileSchema } from '$lib/domain/profile';
+import { safeParse } from 'valibot';
+import { getFitReview } from '$lib/fit/review';
 import { resolveProvider } from '$lib/ai/registry';
 import { reviseInPlace } from '$lib/ai/revise';
 import { isRewriteAction } from '$lib/domain/rewrite';
@@ -27,12 +30,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const application = body.application;
-	const profile = body.profile;
-	const selectedText = body.selectedText?.trim() ?? '';
-	const documentKind = body.documentKind === 'cv' ? 'cv' : 'letter';
-
-	if (!application || !profile) {
+	const appInput = safeParse(ApplicationSchema, body?.application);
+	const profileInput = safeParse(ProfileSchema, body?.profile);
+	if (!appInput.success || !profileInput.success) {
 		return Response.json(
 			{
 				ok: false,
@@ -40,6 +40,17 @@ export const POST: RequestHandler = async ({ request }) => {
 				message: 'Profile and application are required to revise a draft.'
 			},
 			{ status: 400 }
+		);
+	}
+
+	const application = appInput.output;
+	const profile = profileInput.output;
+	const selectedText = typeof body.selectedText === 'string' ? body.selectedText.trim() : '';
+	const documentKind = body.documentKind === 'cv' ? 'cv' : 'letter';
+	if (!getFitReview(application, profile).complete) {
+		return Response.json(
+			{ ok: false, code: 'fit_review_required', message: 'Complete Fit review before revising.' },
+			{ status: 409 }
 		);
 	}
 

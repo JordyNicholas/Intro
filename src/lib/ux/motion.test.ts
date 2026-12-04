@@ -424,17 +424,13 @@ describe('motion on the screens', () => {
 		}
 	});
 
-	it('fades a pane swap only below the expanded breakpoint', () => {
+	it('moves only the incoming workspace view and respects reduced motion', () => {
 		const desk = read('src/routes/app/applications/[id]/+page.svelte');
-		expect(desk).toContain('class:desk-panes--swap={paneSwap}');
-		expect(desk).toContain('paneSwap = true');
-		expect(desk).toContain('paneSwap = false');
-		const narrow = css.slice(css.indexOf('@media (max-width: 839px)'));
-		expect(narrow).toContain(".desk-panes--swap[data-pane='draft'] .desk-panes__primary");
-		expect(narrow).toContain('fade-in var(--md-sys-motion-duration-short4)');
-		expect(css.slice(0, css.indexOf('@media (max-width: 839px)'))).not.toContain(
-			'desk-panes--swap'
-		);
+		const motion = read('src/lib/ux/workspace-motion.ts');
+		expect(desk).toContain('workspaceMotion?.cancel()');
+		expect(desk).toContain('enterWorkspaceSurface(');
+		expect(motion).toContain('WORKSPACE_MOTION_MS = 160');
+		expect(motion).toContain('prefersReducedMotion()');
 	});
 
 	it('pulses placeholders on the short lists and fades the indicator', () => {

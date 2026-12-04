@@ -485,7 +485,7 @@ describe('ApplicationWizard steps', () => {
 		expect(screen.container.querySelector('[data-stepper-pending]')).toBeNull();
 		await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 		const fit = screen.getByRole('checkbox', { name: 'Fit map' }).element() as HTMLInputElement;
-		expect(fit.disabled).toBe(false);
+		expect(fit.disabled).toBe(true);
 		expect(fit.checked).toBe(true);
 		await expectAxeClean(screen.container, 'wizard-fit-restore-create');
 		await userEvent.click(screen.getByRole('button', { name: 'Continue' }));

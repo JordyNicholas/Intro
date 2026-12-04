@@ -332,6 +332,7 @@ const en = {
 		coverLetterLead: 'A one-page letter from your profile and this job.',
 		cvLead: 'A CV tailored to the posting, using your history.',
 		fitMapLead: 'A requirement map from your profile against this posting.',
+		fitMapRequired: 'Review the role requirements before drafting a CV or cover letter.',
 		comboNone: 'Choose what to make. Nothing is selected yet.',
 		comboMap: 'Fit map only.',
 		comboLetter: 'Cover letter from your profile and the job.',
@@ -344,7 +345,7 @@ const en = {
 		stepsPending: 'More steps after you choose',
 		goToField: 'Go to field',
 		goToProfile: 'Go to profile',
-		basicDraft: 'Basic draft — generate will use your profile until the posting is richer.',
+		basicDraft: 'Add a complete job description before starting a draft.',
 		gateJobTitle: 'Add a job title for the cover letter.',
 		gateReview: 'Proposed facts stay on the desk for you to approve.',
 		gateJdFit: 'Fit map needs a job posting.',
@@ -379,7 +380,7 @@ const en = {
 		gather: 'Gather facts',
 		stopResearch: 'Stop research',
 		proposed: (n: number) =>
-			`${n} proposed fact${n === 1 ? '' : 's'} stay proposed until you approve or reject each claim. Create opens that review. Choose language, outputs, and models. Language applies to the whole application.`,
+			`${n} proposed fact${n === 1 ? '' : 's'} stay proposed until you approve or reject each claim. Create opens Fit review. Choose language, outputs, and models. Language applies to the whole application.`,
 		appLang: 'Application language',
 		appLangHint:
 			'One language for company briefing, CV, and cover letter. Suggested from BR models when you have not chosen yet.',
@@ -897,6 +898,7 @@ const pt: typeof en = {
 		coverLetterLead: 'Uma carta de uma página a partir do seu perfil e desta vaga.',
 		cvLead: 'Um CV alinhado ao anúncio, com a sua trajetória.',
 		fitMapLead: 'Um mapa de requisitos do seu perfil contra este anúncio.',
+		fitMapRequired: 'Revise os requisitos da vaga antes de criar um CV ou uma carta.',
 		comboNone: 'Escolha o que gerar. Nada está marcado ainda.',
 		comboMap: 'Só o mapa de aderência.',
 		comboLetter: 'Carta de apresentação a partir do perfil e da vaga.',
@@ -909,7 +911,7 @@ const pt: typeof en = {
 		stepsPending: 'Mais etapas depois que você escolher',
 		goToField: 'Ir ao campo',
 		goToProfile: 'Ir ao perfil',
-		basicDraft: 'Rascunho básico — a geração usa o seu perfil até o anúncio ficar mais completo.',
+		basicDraft: 'Adicione a descrição completa da vaga antes de iniciar um rascunho.',
 		gateJobTitle: 'Informe o título da vaga para a carta.',
 		gateReview: 'Os fatos propostos ficam na mesa para você aprovar.',
 		gateJdFit: 'O mapa de aderência precisa de um anúncio.',
@@ -945,7 +947,7 @@ const pt: typeof en = {
 		gather: 'Reunir fatos',
 		stopResearch: 'Parar a pesquisa',
 		proposed: (n) =>
-			`${n} fato${n === 1 ? '' : 's'} proposto${n === 1 ? '' : 's'} permanece${n === 1 ? '' : 'm'} proposto${n === 1 ? '' : 's'} até você aprovar ou rejeitar cada afirmação. Criar abre essa revisão. Escolha idioma, entregas e modelos. O idioma vale para a candidatura inteira.`,
+			`${n} fato${n === 1 ? '' : 's'} proposto${n === 1 ? '' : 's'} permanece${n === 1 ? '' : 'm'} proposto${n === 1 ? '' : 's'} até você aprovar ou rejeitar cada afirmação. Criar abre a revisão de aderência. Escolha idioma, entregas e modelos. O idioma vale para a candidatura inteira.`,
 		appLang: 'Idioma da candidatura',
 		appLangHint:
 			'Um idioma para o briefing da empresa, o CV e a carta. Sugerido a partir de modelos BR quando você ainda não escolheu.',

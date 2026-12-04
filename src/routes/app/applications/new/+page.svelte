@@ -381,7 +381,7 @@
 			app = createApplication({
 				job,
 				outputs,
-				fit: normalizeWizardDraftFit(fit),
+				fit: outputs.length > 0 || normalizeWizardDraftFit(fit),
 				profileId: profile?.id,
 				templateId: outputs.includes('cv') ? templateId : undefined,
 				letterTemplateId: outputs.includes('letter') ? letterTemplateId : undefined,
@@ -396,8 +396,7 @@
 		}
 		saveApplication(app);
 		clearWizardDraft();
-		const factsAnchor = app.outputs.length ? '#facts' : '';
-		goto(resolve(`/app/applications/${app.id}${factsAnchor}`));
+		goto(resolve(`/app/applications/${app.id}`));
 	}
 
 	function leave() {
