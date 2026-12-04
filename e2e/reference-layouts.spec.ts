@@ -46,6 +46,21 @@ const pairs = [
 		afterExperience: ['Skills'],
 		salutation: 'Dear Hiring Team,',
 		signoff: 'Sincerely,'
+	},
+	{
+		label: 'Europass-inspired',
+		id: 'europass',
+		letterId: 'europass-motivation',
+		paper: 'a4',
+		pdfSize: [595.28, 841.89],
+		docxSize: [11906, 16838],
+		cvMargin: 1080,
+		letterSideMargin: 1440,
+		cvDateEdge: 541.28,
+		cvDateTab: 9746,
+		afterExperience: [],
+		salutation: 'Dear Hiring Team,',
+		signoff: 'Sincerely,'
 	}
 ] as const;
 
@@ -56,7 +71,11 @@ async function bytesFrom(button: Locator) {
 	return new Uint8Array(await readFile(await download.path()));
 }
 
-async function inspect(panel: Locator, pair: Pair, kind: 'cv' | 'letter') {
+async function inspect(
+	panel: Locator,
+	pair: Pick<Pair, 'pdfSize' | 'docxSize' | 'cvMargin' | 'letterSideMargin'>,
+	kind: 'cv' | 'letter'
+) {
 	const pdfBytes = await bytesFrom(panel.getByRole('button', { name: 'PDF', exact: true }));
 	const pdf = await getDocumentProxy(pdfBytes);
 	expect(pdf.numPages).toBe(1);
@@ -105,6 +124,7 @@ for (const pair of pairs) {
 		const state = axeManualStudioState('light');
 		const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
 		profile.identity.fullName = name;
+		if (pair.id === 'europass') profile.languages = ['Spanish'];
 		profile.education = [
 			{ id: 'degree', school, degree: 'BSc Computing', start: '2018', end: '2021', details: [] }
 		];
@@ -129,7 +149,7 @@ for (const pair of pairs) {
 		state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
 		const applications = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
 		applications[0].templateId = pair.id;
-		applications[0].letterTemplateId = pair.id;
+		applications[0].letterTemplateId = 'letterId' in pair ? pair.letterId : pair.id;
 		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
 		await page.addInitScript((entries) => {
 			for (const [key, value] of Object.entries(entries)) {
@@ -176,18 +196,36 @@ for (const pair of pairs) {
 			expect(files.xml).not.toContain(`**${name}**`);
 		}
 		for (const text of [cvFiles.text, cvFiles.xml]) {
-			expectOrder(
-				text,
-				name,
-				'Education',
-				school,
-				educationDates,
-				'Experience',
-				employer,
-				roleDates,
-				proof,
-				...pair.afterExperience
-			);
+			if (pair.id === 'europass') {
+				expectOrder(
+					text,
+					name,
+					'Work Experience',
+					employer,
+					roleDates,
+					proof,
+					'Education and Training',
+					school,
+					educationDates,
+					'Language Skills',
+					'Spanish',
+					'Personal Skills'
+				);
+				expect(text).not.toMatch(/\b(?:A[12]|B[12]|C[12])\b/);
+			} else {
+				expectOrder(
+					text,
+					name,
+					'Education',
+					school,
+					educationDates,
+					'Experience',
+					employer,
+					roleDates,
+					proof,
+					...pair.afterExperience
+				);
+			}
 			expect(text).toContain(edit);
 		}
 		for (const text of [letterFiles.text, letterFiles.xml]) {
@@ -228,3 +266,101 @@ for (const pair of pairs) {
 		}
 	});
 }
+
+test('Yale OCS CV stays experience-first with editable bullets after reopening', async ({
+	page
+}) => {
+	const state = axeManualStudioState('light');
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+	profile.identity.fullName = name;
+	profile.experience = [
+		{
+			id: 'role',
+			title: 'Platform Engineer',
+			company: employer,
+			start: '2022',
+			end: '2025',
+			bullets: [proof]
+		}
+	];
+	profile.education = [
+		{ id: 'degree', school, degree: 'BSc Computing', start: '2018', end: '2021', details: [] }
+	];
+	profile.leadership = [
+		{
+			id: 'volunteer',
+			title: 'Volunteer Coordinator',
+			company: 'Example Community Lab',
+			bullets: ['Coordinated volunteer onboarding']
+		}
+	];
+	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+	app.outputs = ['cv'];
+	app.templateId = 'yale-ocs';
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) {
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+		}
+	}, state);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Generate CV', exact: true }).click();
+	const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+	const editor = cv.locator('.tiptap');
+	await expect(cv.locator('.letter-editor-surface')).toHaveAttribute('data-paper', 'letter');
+	await expect(page.getByRole('button', { name: 'Generate letter', exact: true })).toHaveCount(0);
+	const bullet = editor.locator('li p').filter({ hasText: proof });
+	await bullet.click();
+	await bullet.press('End');
+	await page.keyboard.insertText(`. ${edit}`);
+	await expect(bullet).toContainText(edit);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				({ key, edit }) => {
+					const [saved] = JSON.parse(localStorage.getItem(key) ?? '[]');
+					return saved?.cvHtml?.includes(edit);
+				},
+				{ key: AXE_STORAGE_KEYS.applications, edit }
+			)
+		)
+		.toBe(true);
+
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(bullet).toContainText(edit);
+	const cvFiles = await inspect(
+		cv,
+		{
+			pdfSize: [612, 792],
+			docxSize: [12240, 15840],
+			cvMargin: 1080,
+			letterSideMargin: 1440
+		},
+		'cv'
+	);
+	for (const raw of [cvFiles.text, cvFiles.xml]) {
+		const text = raw.replaceAll('&amp;', '&');
+		expectOrder(
+			text,
+			name,
+			'Experience',
+			employer,
+			roleDates,
+			proof,
+			edit,
+			'Education',
+			school,
+			educationDates,
+			'Skills',
+			'Leadership & Activities',
+			'Coordinated volunteer onboarding'
+		);
+	}
+	const wordBullet = cvFiles.xml
+		.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+		?.find((p) => p.includes(proof));
+	expect(wordBullet).toContain('<w:numPr>');
+	expect(wordBullet).toContain(edit);
+});

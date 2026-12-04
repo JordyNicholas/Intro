@@ -57,9 +57,13 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+The Yale OCS regression generates a CV-only application, edits an achievement, and reopens the desk before downloading PDF and DOCX. It checks US Letter geometry, experience before education, the leadership section, and whether the edited Word bullet is still an editable list item. This covers Intro's Yale-inspired CV; Intro has no Yale letter model.
+
 The Oxford regression (`e2e/reference-layouts.spec.ts`) exports both edited and reopened Oxford Traditional drafts from the built app. It checks A4 and model margins, the CV's education-first reading order and right-aligned dates, and the letter's unnamed-recipient close with the signature on the next line. It also verifies that rich-text heading formatting never adds literal asterisks to the applicant's name. The layout checks are inspired by [Oxford's CV guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cvs) and [cover letter guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cover-letters), not copies of their samples.
 
 The same test runs the Stanford Career models against the [Stanford reference](./models/Stanford-Resume-and-Cover-Letter-Examples.pdf). It checks the pair’s US Letter page size, wider margins, education before experience, and a letter with an opening, work evidence, a request to discuss the role, and the typed signature. No sample text is reused.
+
+The Europass-inspired CV and its motivation letter are also downloaded after editing and reopening. The regression checks A4 dimensions and margins, work experience before education, language skills before personal skills, no invented proficiency level, and the letter’s closing blocks. These are Intro's templates, not official Europass documents.
 
 ## Assisted document artifact baseline
 
