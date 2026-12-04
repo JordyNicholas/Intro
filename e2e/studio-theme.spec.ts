@@ -23,15 +23,14 @@ for (const [theme, canvas, surface] of [
 		);
 
 		for (const [path, title] of surfaces) {
-			await page.goto(path);
+			await page.goto(path, { waitUntil: 'networkidle' });
 			const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
 			await expect(heading).toBeVisible();
 			await expect(page.locator('.ink-signal')).toHaveCSS('background-color', canvas);
 			await expect(page.locator('.studio-header')).toHaveCSS('background-color', surface);
 			await expect(heading).toHaveCSS('font-family', /Intro Baskerville/);
-			const box = await heading.boundingBox();
-			expect(box!.x).toBeGreaterThan(70);
-			expect(box!.x).toBeLessThan(185);
+			await expect.poll(async () => (await heading.boundingBox())?.x ?? 0).toBeGreaterThan(70);
+			await expect.poll(async () => (await heading.boundingBox())?.x ?? Infinity).toBeLessThan(185);
 		}
 
 		const templates = page.getByRole('link', { name: 'Templates', exact: true }).locator('span');

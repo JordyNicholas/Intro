@@ -71,12 +71,10 @@ export function applyNavTransition(
 	const vtDoc = doc as ViewTransitionDocument;
 	const token = ++navDirGeneration;
 	vtDoc.documentElement.dataset.navDir = dir;
-	const detail = /^\/app\/applications\/[^/]+$/;
-	if ((from === '/app' && detail.test(to)) || (to === '/app' && from && detail.test(from))) {
-		vtDoc.documentElement.dataset.navSurface = 'applications';
-	} else {
-		delete vtDoc.documentElement.dataset.navSurface;
-	}
+	const studioPath = /^\/(app|setup)(?:\/|$)/;
+	const isWorkspace = Boolean(from && studioPath.test(from) && studioPath.test(to));
+	if (isWorkspace) vtDoc.documentElement.dataset.navSurface = 'workspace';
+	else delete vtDoc.documentElement.dataset.navSurface;
 	return new Promise((resolve) => {
 		const done = () => {
 			if (token !== navDirGeneration) return;
@@ -89,7 +87,7 @@ export function applyNavTransition(
 				resolve();
 				await navigation.complete;
 			});
-			if (vtDoc.documentElement.dataset.navSurface === 'applications') {
+			if (isWorkspace) {
 				activeWorkspaceTransition = transition.finished.catch(() => {});
 			}
 			void transition.finished.then(done, done);

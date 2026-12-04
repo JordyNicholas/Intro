@@ -750,14 +750,13 @@ main[tabindex='-1']:focus-visible {
 			var(--md-sys-motion-easing-emphasized-decelerate) both;
 	}
 
-	.wizard-pane[data-axis='forward'] {
-		animation: m3-shared-axis-x-in-forward var(--md-sys-motion-duration-medium2)
-			var(--md-sys-motion-easing-emphasized-decelerate) both;
-	}
-
+	.wizard-pane[data-axis='forward'],
 	.wizard-pane[data-axis='back'] {
-		animation: m3-shared-axis-x-in-back var(--md-sys-motion-duration-medium2)
-			var(--md-sys-motion-easing-emphasized-decelerate) both;
+		--intro-workspace-shift: 8px;
+		animation: intro-workspace-in 160ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+	}
+	.wizard-pane[data-axis='back'] {
+		--intro-workspace-shift: -8px;
 	}
 }
 
@@ -1493,7 +1492,8 @@ main[tabindex='-1']:focus-visible {
 }
 
 /* Scope aliases to the product shell. Public and preview fixture styles remain independent. */
-.ink-signal {
+.ink-signal,
+body.studio-themed {
 	--canvas: var(--intro-studio-canvas);
 	--canvas-muted: var(--intro-studio-inset);
 	--surface: var(--intro-studio-surface);
@@ -1551,42 +1551,40 @@ main[tabindex='-1']:focus-visible {
 	}
 }
 
-/* Keep studio chrome still when opening an application or returning to its list. */
+/* Keep the header, sidebar and notices still as workspace content changes. */
 @media (prefers-reduced-motion: no-preference) {
-	html[data-nav-surface='applications'] .studio-workspace {
-		view-transition-name: intro-applications-workspace;
+	html[data-nav-surface='workspace'] .studio-workspace {
+		view-transition-name: intro-workspace;
 	}
-	html[data-nav-surface='applications']::view-transition-old(root),
-	html[data-nav-surface='applications']::view-transition-new(root) {
+	html[data-nav-surface='workspace']::view-transition-old(root),
+	html[data-nav-surface='workspace']::view-transition-new(root) {
 		animation: none;
 	}
-	html[data-nav-surface='applications']::view-transition-group(intro-applications-workspace) {
+	html[data-nav-surface='workspace']::view-transition-group(intro-workspace) {
 		animation-duration: 160ms;
 	}
-	html[data-nav-surface='applications']::view-transition-old(intro-applications-workspace) {
-		animation: intro-applications-out 160ms ease both;
+	html[data-nav-surface='workspace']::view-transition-old(intro-workspace) {
+		animation: intro-workspace-out 160ms ease both;
 	}
-	html[data-nav-surface='applications']::view-transition-new(intro-applications-workspace) {
-		--intro-applications-shift: 8px;
-		animation: intro-applications-in 160ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+	html[data-nav-surface='workspace']::view-transition-new(intro-workspace) {
+		--intro-workspace-shift: 8px;
+		animation: intro-workspace-in 160ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
 	}
-	html[data-nav-surface='applications'][data-nav-dir='back']::view-transition-new(
-			intro-applications-workspace
-		) {
-		--intro-applications-shift: -8px;
+	html[data-nav-surface='workspace'][data-nav-dir='back']::view-transition-new(intro-workspace) {
+		--intro-workspace-shift: -8px;
 	}
 }
-@keyframes intro-applications-in {
+@keyframes intro-workspace-in {
 	from {
 		opacity: 0.76;
-		transform: translateX(var(--intro-applications-shift));
+		transform: translateX(var(--intro-workspace-shift));
 	}
 	to {
 		opacity: 1;
 		transform: none;
 	}
 }
-@keyframes intro-applications-out {
+@keyframes intro-workspace-out {
 	to {
 		opacity: 0;
 	}
