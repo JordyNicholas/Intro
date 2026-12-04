@@ -103,6 +103,8 @@ On these two fixtures, the first three spans recovered neither labeled accomplis
 
 The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
 
+When an assisted letter puts a recognizable application opening after another paragraph, Intro keeps the basic letter rather than guessing how to reorder it. Offline browser replays verify the resulting opening, evidence, and sign-off in the downloaded PDF and DOCX in both languages.
+
 The shared CV and letter editor test moves the selection while a rewrite is running. The response must leave both passages unchanged. The same component tests compare the original with the proposed text, check that a proposal does not save before acceptance, and cover dismiss, stale selections, formatting, and undo.
 
 The revision API tests send malformed, multiline, fenced, and oversized provider responses. The API returns the original passage and a redacted validation outcome without creating a proposal.
