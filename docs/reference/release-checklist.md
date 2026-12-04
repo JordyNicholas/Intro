@@ -3,7 +3,7 @@
 **Audience:** maintainers cutting a `v*` desktop release  
 **Companion:** [`desktop-packaging.md`](./desktop-packaging.md) · [`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml)
 
-Unsigned Linux + Windows installers always build on `v*` tags. Signed macOS / Windows jobs run only when repository secrets exist — never commit certificates.
+Unsigned Linux and Windows installers always build on `v*` tags and manual runs. Signed macOS and Windows jobs require configured signing secrets and either a `v*` tag or an explicit signing choice on the manual run. Never commit certificates.
 
 ---
 
@@ -68,10 +68,10 @@ Always **unsigned** in CI (AppImage + deb). Suitable for OSS demos; Gatekeeper/S
 
 ## Demo without signing
 
-For showing Intro to others without Apple/Windows certs:
+For testing installers without signing or creating a release:
 
-1. Tag a release (or run **Desktop build** via `workflow_dispatch`).
-2. Share the **unsigned** Linux/Windows artifacts from the Actions run.
-3. Or run from source: `bun install && bun run dev` → Manual AI → Load sample profile → generate.
+1. Open **Actions → Desktop build → Run workflow**, select the candidate ref, and leave **Run signing jobs when the required secrets are configured** unchecked.
+2. Check that **Signing secrets present**, **macOS signed**, and **Windows signed** are skipped, then download the two unsigned artifacts. This does not create a tag or GitHub release.
+3. Record the completed run and source commit alongside the installer smoke-test results. To test from source instead, run `bun install && bun run dev`, then enter Manual mode.
 
 Signed / notarized installers remain maintainer-owned once secrets are configured.
