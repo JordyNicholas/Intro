@@ -1094,44 +1094,6 @@ main[tabindex='-1']:focus-visible {
 		-webkit-line-clamp: unset;
 		overflow: visible;
 	}
-
-	.desk-panes {
-		display: flex;
-		align-items: flex-start;
-		gap: 2rem;
-	}
-
-	.desk-panes__primary {
-		order: 1;
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-
-	.desk-panes__support {
-		order: 2;
-		flex: 0 0 22rem;
-		max-width: 22rem;
-	}
-
-	button.desk-switch {
-		display: none;
-	}
-}
-
-@media (max-width: 839px) {
-	.desk-panes[data-pane='draft'] .desk-panes__support,
-	.desk-panes[data-pane='facts'] .desk-panes__primary {
-		display: none;
-	}
-}
-
-@media (max-width: 839px) and (prefers-reduced-motion: no-preference) {
-	/* Pane swap only. Fade, no slide. Wide desks do not use this. */
-	.desk-panes--swap[data-pane='draft'] .desk-panes__primary,
-	.desk-panes--swap[data-pane='facts'] .desk-panes__support {
-		animation: fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard)
-			both;
-	}
 }
 
 /* M3 primitives — wizard Button / Field / Dialog / Stepper (Bits UI + own style) */

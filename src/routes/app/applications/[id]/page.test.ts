@@ -17,7 +17,8 @@ describe('application desk JobSpec save', () => {
 		expect(desk).toContain('onSave={(spec, id) => saveJobSpecFor(id, spec)}');
 		expect(desk).toContain('FitMapView');
 		expect(desk).toContain('markFitCompleted');
-		expect(desk).toContain('app.fit?.enabled');
+		expect(desk).toContain('completeFitReview');
+		expect(desk).toContain('{#if canDraft}');
 		const fitMapView = readFileSync(
 			resolve(import.meta.dirname, '../../../../lib/components/FitMapView.svelte'),
 			'utf8'

@@ -1,3 +1,4 @@
+import { reviewFit } from './fit-review-helpers';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -348,6 +349,7 @@ async function openDesk(
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
+	await reviewFit(page);
 }
 
 function draftPanels(page: Page) {
@@ -366,14 +368,14 @@ for (const fixture of cases) {
 					saved: 'Salvo neste dispositivo',
 					failed: 'As alterações não foram salvas.',
 					retry: 'Tentar salvar novamente',
-					back: 'Voltar ao estúdio'
+					back: '← Candidaturas'
 				}
 			: {
 					generate: 'Generate letter',
 					saved: 'Saved on this device',
 					failed: 'Changes are not saved.',
 					retry: 'Retry save',
-					back: 'Back to studio'
+					back: '← Applications'
 				};
 		await page.setViewportSize({ width: pt ? 320 : 390, height: 844 });
 		await openDesk(page, fixture, undefined, fixture.posting, ['letter'], fixture.lang);
@@ -471,9 +473,9 @@ test('compact desk switches papers without losing an edit or its export', async 
 	await expect(cv.locator('.tiptap')).toContainText(cases[0].edit);
 	await inspectDraft(cv, cases[0], [cases[0].edit]);
 
-	await page.getByRole('button', { name: 'Show facts' }).click();
+	await page.getByRole('button', { name: 'Company context', exact: true }).click();
 	await expect(chooser).toBeHidden();
-	await page.getByRole('button', { name: 'Show the draft' }).click();
+	await page.getByRole('button', { name: 'Draft', exact: true }).click();
 	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
 
 	await page.setViewportSize({ width: 1024, height: 800 });
@@ -518,13 +520,13 @@ test('narrow Portuguese desk reaches the active paper and its evidence by keyboa
 	await expect(page.locator('#cv-draft-pane')).toBeHidden();
 	await expect(letter.locator('.tiptap')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Mostrar os fatos' }).press('Enter');
+	await page.getByRole('button', { name: 'Contexto da empresa', exact: true }).press('Enter');
 	await expect(page.getByRole('heading', { name: 'Fatos da empresa' })).toBeFocused();
 	await expect(evidence).toBeHidden();
-	await page.getByRole('button', { name: 'Mostrar o rascunho' }).press('Enter');
+	await page.getByRole('button', { name: 'Rascunho', exact: true }).press('Enter');
 	await expect(letterHeading).toBeFocused();
 	expect(
-		await page.locator('.desk-panes__primary').evaluate((el) => getComputedStyle(el).animationName)
+		await page.locator('#desk-documents').evaluate((el) => getComputedStyle(el).animationName)
 	).toBe('none');
 
 	await page.keyboard.press('Tab'); // DOCX
@@ -774,7 +776,9 @@ for (const fixture of cases) {
 		try {
 			await openDesk(page, fixture, replay.endpoint);
 			const badge = fixture.lang === 'en' ? ' — Remote' : ' (Híbrido)';
+			await page.getByRole('button', { name: /^(Company context|Contexto da empresa)$/ }).click();
 			await page.locator('input[name="jobTitle"]').fill(fixture.title + badge);
+			await reviewFit(page);
 			const [response] = await Promise.all([
 				page.waitForResponse('**/api/generate/letter'),
 				page.getByRole('button', { name: 'Generate letter', exact: true }).click()

@@ -3,7 +3,10 @@ import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvTemplate } from '$lib/domain/template';
-import { approvedFacts } from '$lib/domain/application';
+import { ApplicationSchema, approvedFacts } from '$lib/domain/application';
+import { ProfileSchema } from '$lib/domain/profile';
+import { safeParse } from 'valibot';
+import { getFitReview } from '$lib/fit/review';
 import { getTemplate as getCuratedTemplate } from '$lib/domain/template';
 import { resolveProvider } from '$lib/ai/registry';
 import { tailorCv } from '$lib/cv/tailor';
@@ -26,9 +29,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const application = body.application;
-	const profile = body.profile;
-	if (!application || !profile) {
+	const appInput = safeParse(ApplicationSchema, body?.application);
+	const profileInput = safeParse(ProfileSchema, body?.profile);
+	if (!appInput.success || !profileInput.success) {
 		return Response.json(
 			{
 				ok: false,
@@ -39,6 +42,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const application = appInput.output;
+	const profile = profileInput.output;
 	if (!application.outputs.includes('cv')) {
 		return Response.json(
 			{
@@ -47,6 +52,17 @@ export const POST: RequestHandler = async ({ request }) => {
 				message: 'This application does not include a CV output.'
 			},
 			{ status: 422 }
+		);
+	}
+
+	if (!getFitReview(application, profile).complete) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'fit_review_required',
+				message: 'Complete Fit review for the current posting and profile before drafting.'
+			},
+			{ status: 409 }
 		);
 	}
 

@@ -20,28 +20,27 @@ describe('application desk tasks', () => {
 	const desk = read('src/routes/app/applications/[id]/+page.svelte');
 	const css = read('src/app.css');
 
-	it('keeps Generate off the page until the person continues', () => {
+	it('keeps Generate off the page until Fit is reviewed', () => {
 		expect(desk).not.toContain('Approve all');
 		expect(desk).not.toContain('paper-sheet');
-		expect(desk).toContain('aria-label={d.stepsAria}');
-		expect(read('src/lib/ux/studio-copy.ts')).toContain('Application steps');
+		expect(desk).toContain('<FitWorkspaceProgress');
 		expect(desk).not.toContain('aria-hidden');
 		expect(desk.match(/<h1\b/g)).toHaveLength(1);
 
-		const facts = between(desk, 'id="facts"', 'desk-panes__primary');
+		const facts = between(desk, 'id="facts"', 'id="desk-documents"');
 		expect(facts.match(/btn-primary/g)).toHaveLength(1);
-		expect(facts).toContain('copy.continueToGenerate');
+		expect(facts).toContain('Review Fit');
 		expect(facts).toContain('copy.approveClaim');
 		expect(facts).toContain('copy.rejectClaim');
 		expect(facts).toContain('class="btn-outline"');
 		expect(facts).toContain('btn-secondary');
 		expect(facts).not.toContain('chip-btn-active');
-		expect(facts).not.toContain('<details');
+		expect(facts).toContain('workspaceCopy.posting');
 
-		const primaryAt = desk.indexOf('desk-panes__primary');
-		expect(desk.slice(primaryAt - 40, primaryAt)).toContain('{#if advanced}');
-		const primary = between(desk, 'desk-panes__primary', 'ui.backToStudio');
-		expect(facts).toContain('{#if !advanced && !fitOnly}');
+		const primaryAt = desk.indexOf('id="desk-documents"');
+		expect(desk.slice(primaryAt - 150, primaryAt)).toContain('{#if canDraft}');
+		const primary = between(desk, 'id="desk-documents"', '{d.delete}');
+		expect(facts).toContain('{#if !canDraft && !fitOnly}');
 		expect(primary).toContain('TailorReviseView');
 		expect(primary).toContain('id="edit-heading"');
 		expect(primary).toContain('aria-labelledby="edit-heading"');
@@ -58,23 +57,17 @@ describe('application desk tasks', () => {
 
 	it('leaves the empty editor without a second Generate', () => {
 		const cvEmpty = between(desk, 'd.cvEmptyTitle', 'd.letterDraft');
-		const letterEmpty = between(desk, 'd.letterEmptyTitle', 'ui.backToStudio');
+		const letterEmpty = between(desk, 'd.letterEmptyTitle', 'onclick={remove}');
 		expect(cvEmpty).not.toContain('<button');
-		expect(letterEmpty).not.toContain('<button');
+		expect(letterEmpty).not.toContain('onGenerate');
 		expect(desk).not.toContain('pane-columns');
 	});
 
-	it('uses one pane below 840px and a supporting pane from there up', () => {
-		expect(css).toContain('@media (min-width: 840px)');
-		expect(css).toContain('@media (max-width: 839px)');
-		expect(css).toContain(".desk-panes[data-pane='draft'] .desk-panes__support");
-		expect(css).toContain(".desk-panes[data-pane='facts'] .desk-panes__primary");
-		expect(css).toContain('button.desk-switch');
-		expect(css).toContain('margin-inline-start: auto');
+	it('uses a separate view for Fit, Company context, and Draft at every width', () => {
+		expect(desk).toContain("hidden={workspaceSection !== 'fit'}");
+		expect(desk).toContain("hidden={workspaceSection !== 'context'}");
+		expect(desk).toContain("hidden={workspaceSection !== 'draft'}");
 		expect(css).toContain('.claim-actions');
-		const actions = between(css, '.claim-actions {', '}');
-		expect(actions).toContain('gap: 8px');
-		expect(css).not.toContain('pane-columns');
 	});
 
 	it('uses one focused document before the ready drafts can share a row', () => {

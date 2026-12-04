@@ -24,8 +24,8 @@ describe('new application task', () => {
 		expect(wizard).not.toContain('next screen');
 		expect(wizard).not.toContain('reviewable');
 		expect(wizard).toContain('t.proposed');
-		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens that review');
-		expect(page).toContain('goto(resolve(`/app/applications/${app.id}${factsAnchor}`))');
+		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens Fit review');
+		expect(page).toContain('goto(resolve(`/app/applications/${app.id}`))');
 		expect(page).toContain('fit,');
 		expect(page).not.toContain('window.confirm');
 		expect(page).not.toContain('confirmInterrupt(');
@@ -45,8 +45,7 @@ describe('new application task', () => {
 		expect(outputs).not.toContain('<BusyBar');
 		expect(outputs).toContain("aria-disabled={noneSelected ? 'true' : undefined}");
 		expect(outputs).toContain('onclick={goNextOutputs}');
-		expect(outputs).not.toContain('outputs.length === 0');
-		expect(wizard).not.toContain('outputs.length === 0');
+		expect(outputs).toContain('t.fitMapRequired');
 		expect(page).toContain('wizardCreateErrorMessage');
 		expect(page).not.toContain('err instanceof Error ? err.message');
 
@@ -141,7 +140,7 @@ describe('wait on the section that is waiting', () => {
 	const desk = read('src/routes/app/applications/[id]/+page.svelte');
 
 	it('replaces the empty draft with one indicator and does not spin each claim', () => {
-		const facts = between(desk, 'id="facts"', 'desk-panes__primary');
+		const facts = between(desk, 'id="facts"', 'id="desk-documents"');
 		expect(facts).not.toContain('BusyBar');
 		expect(facts).not.toContain('skeleton');
 

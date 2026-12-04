@@ -1,3 +1,5 @@
+import { jobSourceHash } from '$lib/job/application-job-spec';
+import { withReviewedFit } from '$lib/testing/fit-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
@@ -79,7 +81,7 @@ function applicationWith() {
 		profileId: profile.id
 	});
 	application.companyBriefing = briefing;
-	return application;
+	return withReviewedFit(application, profile);
 }
 
 function readyConnection(): AiConnection {
@@ -105,6 +107,16 @@ async function postCv(body: unknown) {
 describe('POST /api/generate/cv', () => {
 	beforeEach(() => {
 		vi.mocked(resolveProvider).mockReset();
+	});
+
+	it('blocks both manual and assisted requests without a current human review', async () => {
+		const application = { ...applicationWith(), fitReview: undefined };
+		for (const connection of [null, readyConnection()]) {
+			const { status, json } = await postCv({ application, profile, connection });
+			expect(status).toBe(409);
+			expect(json.code).toBe('fit_review_required');
+		}
+		expect(resolveProvider).not.toHaveBeenCalled();
 	});
 
 	it('returns errorCode timeout and a trace whose promptHash matches buildPrompt', async () => {
@@ -205,10 +217,10 @@ describe('POST /api/generate/cv', () => {
 			mustHave: ['Kubernetes'],
 			excerpt: 'Requirements:\n- Kubernetes',
 			edited: true,
-			sourceHash: 'abcd1234'
+			sourceHash: jobSourceHash(job.rawText)
 		};
 		const { status, json } = await postCv({
-			application,
+			application: withReviewedFit(application, profile),
 			profile,
 			connection: readyConnection()
 		});

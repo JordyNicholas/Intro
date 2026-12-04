@@ -101,8 +101,7 @@ describe('tailor-revise view copy', () => {
 		expect(desk).toContain('letterView = null');
 		expect(desk).toContain("reportGenerateError('cv', copy.importProfile");
 		expect(desk).toContain("reportGenerateError('letter', copy.importProfile");
-		expect(desk).toContain("reportGenerateError('cv', copy.finishReview");
-		expect(desk).toContain("reportGenerateError('letter', copy.finishReview");
+		expect(desk).toContain('!getFitReview(app, profile).complete');
 		expect(desk).toContain('function aiErrorMessage');
 		expect(desk).toContain('isGenerationErrorCode(data.errorCode)');
 		expect(desk).toContain('statusMessage(data.errorCode, studioLang.current)');

@@ -554,23 +554,25 @@
 						</label>
 						<label
 							class="m3-choice-card"
-							data-checked={fitSelectable && fit}
-							data-disabled={!fitSelectable ? 'true' : undefined}
+							data-checked={outputs.length > 0 || (fitSelectable && fit)}
+							data-disabled={!fitSelectable || outputs.length > 0 ? 'true' : undefined}
 						>
 							<input
 								id="wizard-output-fit"
 								type="checkbox"
-								disabled={!fitSelectable}
-								checked={fitSelectable && fit}
+								disabled={!fitSelectable || outputs.length > 0}
+								checked={outputs.length > 0 || (fitSelectable && fit)}
 								aria-labelledby="wizard-output-fit-title"
 								aria-describedby="wizard-output-fit-lead"
 								onchange={() => {
-									if (fitSelectable) toggleFit();
+									if (fitSelectable && outputs.length === 0) toggleFit();
 								}}
 							/>
 							<span>
 								<span id="wizard-output-fit-title" class="m3-choice-card__title">{t.fitMap}</span>
-								<span id="wizard-output-fit-lead" class="m3-choice-card__lead">{t.fitMapLead}</span>
+								<span id="wizard-output-fit-lead" class="m3-choice-card__lead"
+									>{outputs.length ? t.fitMapRequired : t.fitMapLead}</span
+								>
 							</span>
 						</label>
 					</fieldset>

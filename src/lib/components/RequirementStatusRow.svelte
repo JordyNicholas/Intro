@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
 		requirementCitations,
@@ -17,6 +18,7 @@
 		action?: RequirementAction | null;
 		lang?: RequirementLang;
 		inkSignal?: boolean;
+		review?: Snippet;
 		inspection?: {
 			label: string;
 			active: boolean;
@@ -32,7 +34,8 @@
 		action = null,
 		lang = 'en',
 		inkSignal = false,
-		inspection = null
+		inspection = null,
+		review
 	}: Props = $props();
 
 	const copy = $derived(requirementStatusCopy(lang));
@@ -120,6 +123,7 @@
 			>{action.label}</a
 		>
 	{/if}
+	{@render review?.()}
 </li>
 
 <style>

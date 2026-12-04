@@ -1,3 +1,4 @@
+import { reviewFit } from './fit-review-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	formatAxeViolations,
@@ -87,7 +88,7 @@ async function createFitApplication(page: Page, withCv = false) {
 	await expect(fit).toBeVisible();
 	await expect(fit).toBeEnabled();
 	await expect(page.getByText('Coming soon')).toHaveCount(0);
-	await fit.check();
+	if (!withCv) await fit.check();
 	if (withCv) await page.getByRole('checkbox', { name: 'CV', exact: true }).check();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	if (withCv) await page.getByRole('button', { name: 'Create application', exact: true }).click();
@@ -172,14 +173,15 @@ test.describe('Fit map path', () => {
 		}
 	});
 
-	test('keeps the facts review and CV generation for a combined application', async ({ page }) => {
+	test('requires complete Fit before opening a combined application draft', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await createFitApplication(page, true);
-		await expect(page).toHaveURL(/#facts$/);
+		await expect(page).not.toHaveURL(/#facts$/);
 		const map = page.getByRole('region', { name: fitMapCopy('en').title });
 		await expect(page.getByRole('group', { name: 'Application workspace' })).toBeVisible();
-		await expect(map).toBeHidden();
+		await expect(map).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Draft', exact: true })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Complete Fit review' })).toBeDisabled();
 		await page.getByRole('button', { name: 'Fit', exact: true }).click();
 		await expect(map).toBeVisible();
 		await expect(page.locator('#facts')).toBeHidden();
@@ -187,7 +189,8 @@ test.describe('Fit map path', () => {
 		await expect(page.locator('#facts')).toBeVisible();
 		await expect(page.getByRole('group', { name: 'Application language' })).toBeVisible();
 
-		await page.getByRole('button', { name: 'Continue to generate', exact: true }).click();
+		await page.getByRole('button', { name: 'Review Fit', exact: true }).click();
+		await reviewFit(page, false);
 		await expect(map).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Fit', exact: true }).click();
@@ -200,6 +203,24 @@ test.describe('Fit map path', () => {
 		await expect(editor).toHaveCSS('background-color', 'rgb(248, 245, 237)');
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await expect(editor).toHaveCSS('background-color', 'rgb(248, 245, 237)');
+
+		const saved = await page.evaluate(() => {
+			const raw = localStorage.getItem('intro-applications-v1');
+			return raw ? JSON.parse(raw)[0].cvHtml : null;
+		});
+		expect(saved).toBeTruthy();
+		await page.getByRole('button', { name: 'Company context', exact: true }).click();
+		await page.getByLabel('Job title').fill('Platform Engineer II');
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(page.getByRole('button', { name: 'Draft', exact: true })).toBeDisabled();
+		await expect(editor).toHaveCount(0);
+		expect(
+			await page.evaluate(
+				() => JSON.parse(localStorage.getItem('intro-applications-v1')!)[0].cvHtml
+			)
+		).toBe(saved);
+		await reviewFit(page);
+		await expect(editor).toBeVisible();
 	});
 });
 

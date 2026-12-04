@@ -56,6 +56,19 @@ export const ApplicationFitSchema = v.object({
 
 export type ApplicationFit = v.InferOutput<typeof ApplicationFitSchema>;
 
+const FitDispositionSchema = v.picklist(['supported', 'partial', 'gap']);
+export const FitReviewDecisionSchema = v.object({
+	fingerprint: v.string(),
+	disposition: FitDispositionSchema,
+	note: v.optional(v.pipe(v.string(), v.maxLength(500)))
+});
+export const ApplicationFitReviewSchema = v.object({
+	decisions: v.pipe(v.array(FitReviewDecisionSchema), v.maxLength(20)),
+	completedFingerprint: v.optional(v.string())
+});
+export type FitReviewDecision = v.InferOutput<typeof FitReviewDecisionSchema>;
+export type ApplicationFitReview = v.InferOutput<typeof ApplicationFitReviewSchema>;
+
 /** Same code as the wizard `no_output_selected` gate. */
 export const NO_OUTPUT_SELECTED = 'no_output_selected' as const;
 
@@ -175,6 +188,7 @@ export const ApplicationSchema = v.object({
 	 * map payload, so old clients keep reading new records.
 	 */
 	fit: v.optional(ApplicationFitSchema),
+	fitReview: v.fallback(v.optional(ApplicationFitReviewSchema), undefined),
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
 	/**
 	 * Whole-application language — drives briefing, CV, letter, and revise.
