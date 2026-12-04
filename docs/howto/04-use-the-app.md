@@ -57,7 +57,7 @@ Generate-quality track: [generate-quality backlog](../backlog/generate-quality.m
 - Prefer a clean PDF/DOCX export of your CV, or LinkedIn’s own Save to PDF, over a scraped LinkedIn page.
 - Approve only company claims you believe; reject invented culture fluff.
 - Re-run generate after editing the profile or changing the template.
-- Manual mode still builds deterministic drafts when you do not want an LLM. The Brazilian formal letter can use up to two relevant accomplishments from your work history. Keep each accomplishment under its original employer in the profile.
+- Manual mode still builds deterministic drafts when you do not want an LLM. Stanford Email can use one short, relevant accomplishment from your work history. If none fits, it keeps the short work or education introduction. The Brazilian formal letter can use up to two relevant accomplishments. Keep each accomplishment under its original employer in the profile.
 
 ---
 

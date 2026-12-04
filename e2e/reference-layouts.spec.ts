@@ -521,3 +521,64 @@ test('a customized Blank CV keeps the chosen section order and editable bullets 
 	expect(wordBullet).toContain('<w:numPr>');
 	expect(wordBullet).toContain(edit);
 });
+for (const lang of ['en', 'pt'] as const) {
+	test(`Stanford Email exports one relevant, attributed accomplishment (${lang})`, async ({
+		page
+	}) => {
+		const state = axeManualStudioState('light');
+		const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+		const title = lang === 'en' ? 'Platform Engineer' : 'Engenheira de Plataforma';
+		const technology = 'PostgreSQL';
+		const source =
+			lang === 'en'
+				? 'Reduced PostgreSQL recovery time by 24%.'
+				: 'Reduziu o tempo de recuperação do PostgreSQL em 24%.';
+		const accomplishment =
+			lang === 'en'
+				? 'At First Harbor, I reduced PostgreSQL recovery time by 24%.'
+				: 'Em First Harbor, reduzi o tempo de recuperação do PostgreSQL em 24%.';
+		profile.experience = [
+			{
+				id: 'recent',
+				title,
+				company: 'Second Harbor',
+				bullets: [lang === 'en' ? 'Organized the annual survey.' : 'Organizou a pesquisa anual.']
+			},
+			{ id: 'older', title, company: 'First Harbor', bullets: [source] }
+		];
+		state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+		const applications = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+		applications[0].lang = lang;
+		applications[0].letterTemplateId = 'stanford-email';
+		applications[0].job = {
+			source: 'paste',
+			companyName: 'Northwind',
+			jobTitle: title,
+			rawText: `${lang === 'en' ? 'Requirements:' : 'Requisitos:'}\n- ${technology}\n- Redis`,
+			keywords: [technology, 'Redis']
+		};
+		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
+		await page.addInitScript((entries) => {
+			for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+		}, state);
+		await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+		await page.getByRole('button', { name: 'Generate letter', exact: true }).click();
+		const panel = page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..');
+		await expect(panel.locator('.tiptap')).toContainText(accomplishment);
+		const files = await inspect(
+			panel,
+			{ pdfSize: [612, 792], docxSize: [12240, 15840], cvMargin: 1440, letterSideMargin: 1800 },
+			'letter'
+		);
+		for (const output of [files.text, files.xml]) {
+			expectOrder(
+				output,
+				title,
+				accomplishment,
+				lang === 'en' ? 'Kind regards,' : 'Atenciosamente,'
+			);
+			expect(output).not.toMatch(/Second Harbor|Redis/);
+			expect(output.match(/24%/g)).toHaveLength(1);
+		}
+	});
+}
