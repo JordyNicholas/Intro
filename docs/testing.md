@@ -151,8 +151,8 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 
 3. Cite that id in the PR. Do not waive a whole rule on a route.
 
-Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).
+Current route waiver: `QA-AXE-001` (the connection choice list on `setup-ai`). Template preview buttons are named separately from the paper illustration and no longer require `QA-AXE-002` or `QA-AXE-003`.
 
-Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
+Harness grid (`HarnessGrid`, U-F0-7b): no current waivers. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).

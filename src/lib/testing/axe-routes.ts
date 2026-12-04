@@ -132,35 +132,6 @@ export const AXE_ROUTE_EXCEPTIONS: readonly AxeException[] = [
 		selector: 'div[role="list"]',
 		reason:
 			'AI kind step uses role="list" on a div whose children are <button>s, not listitem. Follow-up U-F0-8 / Q-F0.'
-	},
-	{
-		id: 'QA-AXE-002',
-		ruleId: 'label-content-name-mismatch',
-		routeId: 'templates',
-		selector: [
-			// Harvard College
-			'.gap-4.border-rule\\/70.sm\\:flex-row:nth-child(1) > .shrink-0.space-y-1 > .template-preview.paper-sheet[data-heading="ruled"]',
-			// Stanford Career
-			'.gap-4.border-rule\\/70.sm\\:flex-row:nth-child(2) > .shrink-0.space-y-1 > .template-preview.paper-sheet[data-heading="plain"]',
-			// Oxford Traditional
-			'.gap-4.border-rule\\/70.sm\\:flex-row:nth-child(3) > .shrink-0.space-y-1 > .template-preview.paper-sheet[data-heading="ruled"]',
-			// Europass-inspired
-			'button[data-heading="accent"]',
-			// Currículo Estratégico (BR)
-			'.gap-4.border-rule\\/70.sm\\:flex-row:nth-child(5) > .shrink-0.space-y-1 > .template-preview.paper-sheet[data-heading="ruled"]',
-			// Yale OCS
-			'button[aria-label="Preview sample CV for Yale OCS"]'
-		],
-		reason:
-			'TemplatePreview buttons use aria-label "Preview sample CV for {name}" while visible text is the Jane Doe sample. Follow-up U-F0-8 / Q-F0.'
-	},
-	{
-		id: 'QA-AXE-003',
-		ruleId: 'label-content-name-mismatch',
-		routeId: 'application-desk',
-		selector: '.template-preview',
-		reason:
-			'Same TemplatePreview accessible-name vs visible-sample mismatch on the Harvard College preview of the seeded desk. Follow-up U-F0-8 / Q-F0.'
 	}
 ];
 
