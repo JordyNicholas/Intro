@@ -92,9 +92,12 @@ describe('native select theme', () => {
 		expect(read('uno.config.ts')).toContain("'btn-outline':");
 		expect(read('uno.config.ts')).toContain('rounded-full');
 
+		const applications = [...read('src/routes/app/+page.svelte').matchAll(/<select\b[^>]*>/g)];
+		expect(applications).toHaveLength(4);
+		for (const [select] of applications) expect(select).toContain('class="field-input"');
+
 		const svelte = [
 			'src/routes/+page.svelte',
-			'src/routes/app/+page.svelte',
 			'src/routes/app/profile/+page.svelte',
 			'src/routes/app/templates/+page.svelte',
 			'src/routes/app/applications/[id]/+page.svelte',

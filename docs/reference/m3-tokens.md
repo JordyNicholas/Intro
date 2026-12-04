@@ -14,6 +14,10 @@ Companions: [STACK.md](../design/STACK.md) · [branding.md](./branding.md) · [A
 
 ---
 
+## Ink & Signal rollout
+
+The Applications workspace and studio sidebar use scoped brand roles in `src/app.css`. Shared Material 3 controls inherit the Applications accent, surface, outline, and foreground aliases within that workspace; the generated scheme and paper roles do not change. Opening and returning from an application uses the existing shared-axis navigation mechanism with a 160 ms workspace-only transition. The Applications list also uses 160 ms for committed filter, sort, and paging changes, but not search keystrokes. Both respect OS reduced motion.
+
 ## Paper colors
 
 The `--intro-paper-*` colors are fixed hex values for the always-light CV and letter surface. Tests compare those values to `.paper-sheet`. The generated light theme can change independently. The old v3.8 plan’s light-theme equality check is inapplicable to this implementation.

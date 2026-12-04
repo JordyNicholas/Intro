@@ -1427,3 +1427,92 @@ main[tabindex='-1']:focus-visible {
 .m3-stepper__item[data-done='true'] .m3-stepper__label {
 	color: var(--ink);
 }
+
+/* Ink & Signal studio roles. Keep Material 3 controls and generated roles elsewhere. */
+@font-face {
+	font-family: 'Intro Geist';
+	src: url('$lib/assets/ink-signal/Geist-variable.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Intro Baskerville';
+	src: url('$lib/assets/ink-signal/LibreBaskerville-variable.woff2') format('woff2');
+	font-weight: 400 800;
+	font-display: swap;
+}
+:root {
+	--intro-studio-sans: 'Intro Geist', system-ui, sans-serif;
+	--intro-studio-serif: 'Intro Baskerville', Georgia, serif;
+	--intro-studio-canvas: #f8f5ef;
+	--intro-studio-surface: #ffffff;
+	--intro-studio-inset: #eef0f7;
+	--intro-studio-ink: #20283b;
+	--intro-studio-muted: #526077;
+	--intro-studio-rule: #7886a0;
+	--intro-studio-action: #3549c7;
+	--intro-studio-on-action: #ffffff;
+	--intro-studio-selection: #e8ebfc;
+	--intro-rail: #1d2544;
+	--intro-rail-active: #353e69;
+	--intro-rail-ink: #f2f4ff;
+	--intro-rail-line: #69749e;
+	--intro-rail-focus: #bdc8ff;
+}
+:root[data-theme='dark'] {
+	--intro-studio-canvas: #171d2d;
+	--intro-studio-surface: #232d45;
+	--intro-studio-inset: #1c253b;
+	--intro-studio-ink: #ecf0fa;
+	--intro-studio-muted: #b6c2da;
+	--intro-studio-rule: #8998b7;
+	--intro-studio-action: #aab8ff;
+	--intro-studio-on-action: #131a31;
+	--intro-studio-selection: #313d65;
+	--intro-rail: #111626;
+	--intro-rail-active: #313d65;
+	--intro-rail-ink: #ecf0fa;
+	--intro-rail-line: #7180ad;
+	--intro-rail-focus: #aab8ff;
+}
+
+/* Keep studio chrome still when opening an application or returning to its list. */
+@media (prefers-reduced-motion: no-preference) {
+	html[data-nav-surface='applications'] .studio-workspace {
+		view-transition-name: intro-applications-workspace;
+	}
+	html[data-nav-surface='applications']::view-transition-old(root),
+	html[data-nav-surface='applications']::view-transition-new(root) {
+		animation: none;
+	}
+	html[data-nav-surface='applications']::view-transition-group(intro-applications-workspace) {
+		animation-duration: 160ms;
+	}
+	html[data-nav-surface='applications']::view-transition-old(intro-applications-workspace) {
+		animation: intro-applications-out 160ms ease both;
+	}
+	html[data-nav-surface='applications']::view-transition-new(intro-applications-workspace) {
+		--intro-applications-shift: 8px;
+		animation: intro-applications-in 160ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+	}
+	html[data-nav-surface='applications'][data-nav-dir='back']::view-transition-new(
+			intro-applications-workspace
+		) {
+		--intro-applications-shift: -8px;
+	}
+}
+@keyframes intro-applications-in {
+	from {
+		opacity: 0.76;
+		transform: translateX(var(--intro-applications-shift));
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes intro-applications-out {
+	to {
+		opacity: 0;
+	}
+}

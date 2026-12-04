@@ -17,7 +17,7 @@ function block(css: string, start: string, end: string): string {
 describe('desk chrome', () => {
 	const appCss = read('src/app.css');
 	const layout = read('src/routes/+layout.svelte');
-	const nav = read('src/lib/components/studio/StudioNav.svelte');
+	const nav = read('src/lib/components/studio/StudioWorkspaceNav.svelte');
 	const editor = read('src/lib/components/LetterEditor.svelte');
 	const landing = read('src/routes/+page.svelte');
 
@@ -34,13 +34,14 @@ describe('desk chrome', () => {
 		expect(layout).not.toContain('class="paper-grain ');
 	});
 
-	it('keeps the header and rail on surface with a rule hairline', () => {
+	it('keeps the header neutral and styles the rail and Browse drawer together', () => {
 		expect(layout).toContain('border-b border-rule bg-surface');
-		expect(layout).toContain('bg-surface md:block');
+		expect(layout).toContain('studio-rail sticky');
 		expect(layout).not.toContain('backdrop-blur');
 		expect(layout).not.toContain('bg-surface/90');
-		expect(nav).toContain('border-right: 1px solid var(--rule)');
-		expect(nav).toContain('background: var(--surface)');
+		expect(nav).toContain('border-inline-end: 1px solid var(--intro-rail-line)');
+		expect(nav).toContain('background: var(--intro-rail)');
+		expect(nav).toContain('aria-haspopup="dialog"');
 		expect(nav).not.toContain('color-mix(in srgb, var(--surface)');
 	});
 

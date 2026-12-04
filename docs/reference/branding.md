@@ -1,6 +1,8 @@
 # Branding & marketing — Intro
 
-**Status:** Visual identity **B**, with standard Material 3 and Roboto Flex, was accepted in [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). The app uses generated Material 3 tokens and Roboto Flex. Path A library acceptance remains conditional on the Tauri/WebKit verification recorded in the ADR.
+**Applications/sidebar rollout — Ink & Signal.** This slice uses local Geist Sans and Libre Baskerville, with editorial headings and a theme-aware navy rail. The existing generated Material 3 system and the document surfaces remain unchanged. The historical baseline below still describes routes outside this rollout.
+
+**Previous baseline:** Visual identity **B**, with standard Material 3 and Roboto Flex, was accepted in [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). The app uses generated Material 3 tokens and Roboto Flex. Path A library acceptance remains conditional on the Tauri/WebKit verification recorded in the ADR.
 
 **Honest framing:** Intro is a **desktop-first application studio** for tailored CVs and cover letters. AI is a **bring-your-own engine**, not the product name and not the hero claim.
 

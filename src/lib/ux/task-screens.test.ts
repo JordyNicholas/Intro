@@ -82,17 +82,15 @@ describe('other screens, one filled action', () => {
 		expect(test).toContain("testResult?.ok ? 'btn-primary' : 'btn-secondary'");
 	});
 
-	it('keeps studio home to one filled action and a hairline recent list', () => {
+	it('keeps one page action and slices the Applications list before rendering', () => {
 		const page = read('src/routes/app/+page.svelte');
-		const actions = between(page, 'flex flex-wrap gap-3 pt-1', 't.recent');
-		const [withProfile, withoutProfile] = actions.split('{:else}');
-		expect(withProfile.match(/btn-primary/g)).toHaveLength(1);
-		expect(withoutProfile.match(/btn-primary/g)).toHaveLength(1);
+		const actions = between(page, 'class="applications-header"', 'aria-busy="true"');
+		expect(actions.match(/btn-primary/g)).toHaveLength(1);
 		expect(page).toContain('t.empty');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('No applications yet');
-		expect(page).toContain('divide-y divide-rule/70');
-		expect(page).toContain('joinApplicationMeta');
-		expect(page).not.toContain('rounded');
+		expect(page).toContain('rows.slice(offset, offset + size)');
+		expect(page).toContain('{#each visibleRows as row (row.id)}');
+		expect(page).toContain('data-application-id={row.id}');
 	});
 
 	it('keeps profile import and review, with one filled submit in each column', () => {

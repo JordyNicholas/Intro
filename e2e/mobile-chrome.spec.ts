@@ -9,6 +9,7 @@ test.describe('Studio chrome (mobile)', () => {
 		await page.getByRole('button', { name: 'Enter studio' }).click();
 		await expect(page).toHaveURL(/\/app/);
 
+		await page.getByRole('button', { name: 'Browse' }).click();
 		const nav = page.getByRole('navigation', { name: 'Studio' });
 		await expect(nav).toBeVisible();
 		const links = nav.getByRole('link');
@@ -21,6 +22,8 @@ test.describe('Studio chrome (mobile)', () => {
 			expect(box!.height).toBeGreaterThanOrEqual(40);
 		}
 
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('button', { name: 'Browse' })).toBeFocused();
 		await expect(page.getByRole('link', { name: /^AI$/i })).toBeVisible();
 	});
 });

@@ -439,7 +439,7 @@ describe('motion on the screens', () => {
 
 	it('pulses placeholders on the short lists and fades the indicator', () => {
 		expect(read('src/routes/app/+page.svelte')).toContain('list-skeleton');
-		expect(read('src/routes/app/+page.svelte')).toContain('content-fade');
+		expect(read('src/routes/app/+page.svelte')).toContain('duration: 160');
 		expect(read('src/routes/app/templates/+page.svelte')).toContain('list-skeleton');
 		expect(read('src/routes/app/templates/+page.svelte')).toContain('content-fade');
 		expect(read('src/routes/app/profile/+page.svelte')).not.toContain('skeleton');
