@@ -36,7 +36,7 @@ describe('job import outcome', () => {
 		});
 	});
 
-	it.each(['fetch_failed', 'timeout'] as const)(
+	it.each(['fetch_failed', 'timeout', 'response_too_large'] as const)(
 		'keeps %s and the posted text when AI refines the paste fallback',
 		async (code) => {
 			vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: false, code, message: 'Fetch failed.' });

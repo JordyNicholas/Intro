@@ -1,5 +1,9 @@
 import type { EmbeddedOrg } from '$lib/job/extract';
 import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
+import { boundedResponseText, ResponseTooLargeError } from './bounded-response-text';
+
+const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+const MAX_SCRIPT_BYTES = 400_000;
 
 function stripHtml(html: string): string {
 	return html
@@ -187,9 +191,23 @@ function localScriptSrcs(html: string, base: string): string[] {
 
 export type PageFetchFailure = {
 	ok: false;
-	code: 'invalid_url' | 'fetch_failed' | 'empty_text' | 'unreachable' | 'timeout';
+	code:
+		| 'invalid_url'
+		| 'fetch_failed'
+		| 'empty_text'
+		| 'unreachable'
+		| 'timeout'
+		| 'response_too_large';
 	message: string;
 };
+
+function responseTooLarge(): PageFetchFailure {
+	return {
+		ok: false,
+		code: 'response_too_large',
+		message: 'The page was too large to import. Paste the relevant text instead.'
+	};
+}
 
 export async function fetchPageText(
 	url: string,
@@ -222,9 +240,10 @@ export async function fetchPageText(
 			};
 		}
 
-		const html = await response.text();
+		const html = await boundedResponseText(response, MAX_PAGE_BYTES, controller.signal);
 		const readable = readableFromHtml(html, purpose);
 		let text = readable.text;
+		let oversizedScript = false;
 		const finalUrl = response.url || url;
 		if (text.length < 80 && !(purpose === 'job' && hasJobDescriptionEvidence(text))) {
 			for (const src of localScriptSrcs(html, finalUrl)) {
@@ -234,9 +253,12 @@ export async function fetchPageText(
 						headers: { 'user-agent': 'IntroJobIngest/0.1', accept: 'text/javascript,*/*' }
 					});
 					if (!script.ok) continue;
-					const prose = proseFromModule((await script.text()).slice(0, 400_000));
+					const prose = proseFromModule(
+						await boundedResponseText(script, MAX_SCRIPT_BYTES, controller.signal)
+					);
 					if (prose) text = `${text}\n${prose}`.trim();
-				} catch {
+				} catch (error) {
+					if (error instanceof ResponseTooLargeError) oversizedScript = true;
 					// Other bundle failures can still leave useful HTML or JSON-LD.
 					if (controller.signal.aborted) break;
 				}
@@ -249,6 +271,10 @@ export async function fetchPageText(
 				? text.length > 0
 				: text.length >= 80 ||
 					Boolean(embedded?.name || embedded?.description || embedded?.locality);
+		if (oversizedScript && (!useful || (purpose === 'job' && !hasJobDescriptionEvidence(text)))) {
+			controller.signal.throwIfAborted();
+			return responseTooLarge();
+		}
 		if (!useful) {
 			controller.signal.throwIfAborted();
 			return {
@@ -259,10 +285,11 @@ export async function fetchPageText(
 		}
 
 		return { ok: true, text, finalUrl, embedded };
-	} catch {
+	} catch (error) {
 		if (controller.signal.aborted) {
 			return { ok: false, code: 'timeout', message: 'The page took too long to load.' };
 		}
+		if (error instanceof ResponseTooLargeError) return responseTooLarge();
 		return {
 			ok: false,
 			code: 'unreachable',
