@@ -473,9 +473,9 @@ test('compact desk switches papers without losing an edit or its export', async 
 	await expect(cv.locator('.tiptap')).toContainText(cases[0].edit);
 	await inspectDraft(cv, cases[0], [cases[0].edit]);
 
-	await page.getByRole('button', { name: 'Show facts' }).click();
+	await page.getByRole('button', { name: 'Company context', exact: true }).click();
 	await expect(chooser).toBeHidden();
-	await page.getByRole('button', { name: 'Show the draft' }).click();
+	await page.getByRole('button', { name: 'Draft', exact: true }).click();
 	await expect(showCv).toHaveAttribute('aria-pressed', 'true');
 
 	await page.setViewportSize({ width: 1024, height: 800 });
@@ -520,13 +520,13 @@ test('narrow Portuguese desk reaches the active paper and its evidence by keyboa
 	await expect(page.locator('#cv-draft-pane')).toBeHidden();
 	await expect(letter.locator('.tiptap')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Mostrar os fatos' }).press('Enter');
+	await page.getByRole('button', { name: 'Contexto da empresa', exact: true }).press('Enter');
 	await expect(page.getByRole('heading', { name: 'Fatos da empresa' })).toBeFocused();
 	await expect(evidence).toBeHidden();
-	await page.getByRole('button', { name: 'Mostrar o rascunho' }).press('Enter');
+	await page.getByRole('button', { name: 'Rascunho', exact: true }).press('Enter');
 	await expect(letterHeading).toBeFocused();
 	expect(
-		await page.locator('.desk-panes__primary').evaluate((el) => getComputedStyle(el).animationName)
+		await page.locator('#desk-documents').evaluate((el) => getComputedStyle(el).animationName)
 	).toBe('none');
 
 	await page.keyboard.press('Tab'); // DOCX

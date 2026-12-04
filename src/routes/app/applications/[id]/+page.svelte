@@ -1019,7 +1019,19 @@
 							aria-controls={view !== 'draft' || canDraft ? workspacePanes[view] : undefined}
 							aria-describedby={view === 'draft' && !canDraft ? 'fit-draft-unavailable' : undefined}
 							disabled={view === 'draft' && !canDraft}
-							onclick={() => void openWorkspace(view)}>{workspaceCopy[view]}</button
+							onclick={(event) => {
+								const focus =
+									event.detail === 0
+										? view === 'fit'
+											? 'fit-map-heading'
+											: view === 'context'
+												? 'facts-heading'
+												: (activeDraft === 'cv' ? app?.cvHtml : app?.letterHtml)
+													? `${activeDraft}-draft-heading`
+													: 'generate-heading'
+										: undefined;
+								void openWorkspace(view, focus);
+							}}>{workspaceCopy[view]}</button
 						>
 					{/each}
 				</div>
