@@ -1,5 +1,10 @@
 import * as v from 'valibot';
-import { fitsRewriteAction, isSingleRewritePassage, type RewriteAction } from '$lib/domain/rewrite';
+import {
+	fitsRewriteAction,
+	isSingleRewritePassage,
+	preservesScopedNumbers,
+	type RewriteAction
+} from '$lib/domain/rewrite';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type {
 	ApplicationJobSpec,
@@ -160,6 +165,7 @@ export async function reviseInPlace(
 			};
 		}
 		if (
+			!preservesScopedNumbers(action, selected, rewritten) ||
 			!textLooksGrounded(
 				rewritten,
 				claims,

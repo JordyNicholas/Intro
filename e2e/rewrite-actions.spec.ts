@@ -91,3 +91,36 @@ test('scoped editor actions review a shorter proposal and discard a stale clarif
 		{ action: 'clarify', selectedText: original, documentKind: 'letter' }
 	]);
 });
+
+test('a returned clarification cannot replace a figure in the editor preview', async ({ page }) => {
+	const original = 'I cut billing API latency by 20%.';
+	const state = axeManualStudioDraftState('light');
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]);
+	app.letterHtml = `<p>${original}</p>`;
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.connection] = JSON.stringify({
+		kind: 'local',
+		provider: 'ollama',
+		status: 'ready',
+		model: 'fixture-local',
+		baseUrl: 'http://127.0.0.1:11434'
+	});
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+	}, state);
+	await page.route('**/api/revise', (route) =>
+		route.fulfill({ json: { ok: true, via: 'llm', text: 'I cut billing API latency by 40%.' } })
+	);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	const letter = page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..');
+	const paragraph = letter.locator('.tiptap p').first();
+	await expect(paragraph).toHaveText(original);
+	await selectPassage(paragraph);
+	await letter.getByRole('button', { name: 'Clarify', exact: true }).press('Enter');
+	await expect(
+		letter.getByText('The draft is unchanged. No usable rewrite was returned.')
+	).toBeVisible();
+	await expect(letter.getByRole('heading', { name: 'Review rewrite' })).toHaveCount(0);
+	await expect(paragraph).toHaveText(original);
+});
