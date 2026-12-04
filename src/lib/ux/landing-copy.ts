@@ -12,6 +12,14 @@ const EN = {
 	headline: 'Turn one profile into role-fit introductions.',
 	lead: 'Turn a job posting and your profile into a CV and cover letter. Start without AI or connect a provider you choose.',
 	saved: 'your connection is saved in this browser.',
+	sample: {
+		label: 'Sample CV · Fictional profile',
+		role: 'Software engineer',
+		experience: 'Experience',
+		entry: 'Software engineer · Northline Labs',
+		work: 'Built and maintained internal tools for a customer support team.',
+		skills: 'Skills'
+	},
 	howTitle: 'How it works',
 	howLead:
 		'Reuse one profile for many applications. Create basic drafts without AI, or connect your own provider for assistance.',
@@ -47,6 +55,14 @@ const PT: typeof EN = {
 	headline: 'Use um só perfil para montar candidaturas para cada vaga.',
 	lead: 'Transforme uma vaga e seu perfil em um currículo e uma carta de apresentação. Comece sem IA ou conecte um provedor de sua escolha.',
 	saved: 'sua conexão está salva neste navegador.',
+	sample: {
+		label: 'Exemplo de currículo · Perfil fictício',
+		role: 'Engenharia de software',
+		experience: 'Experiência',
+		entry: 'Engenharia de software · Northline Labs',
+		work: 'Desenvolveu e manteve ferramentas internas para uma equipe de suporte.',
+		skills: 'Competências'
+	},
 	howTitle: 'Como funciona',
 	howLead:
 		'Reutilize um perfil em várias candidaturas. Crie rascunhos básicos sem IA ou conecte seu próprio provedor para receber ajuda.',
