@@ -391,6 +391,8 @@ const en = {
 		create: 'Create application',
 		jobNeedSource: 'Add a job URL or paste at least 40 characters of the posting.',
 		jobFetchTimeout: 'The job page took too long to load.',
+		jobFetchTooLarge: 'The job page is too large to import.',
+		jobPasteInstead: 'Paste the job description instead.',
 		jobRetryOrPaste: 'Try again or paste the job description.',
 		outputsNeedOne: 'Choose at least one output.',
 		createFailed: 'Could not create this application.',
@@ -438,6 +440,8 @@ const en = {
 		couldNotConnect: 'Couldn’t connect',
 		code: 'Code',
 		providerResponse: 'Provider response',
+		manualTitle: 'Start without AI',
+		manualConfirm: 'Use templates to create drafts without AI. You can add a connection later.',
 		manualSaved:
 			'Manual mode saved. You can import and edit; generate uses a deterministic template (no LLM) until you add a connection. Revisit Connection anytime.',
 		saveProvider: 'Save',
@@ -953,6 +957,8 @@ const pt: typeof en = {
 		create: 'Criar candidatura',
 		jobNeedSource: 'Informe a URL da vaga ou cole pelo menos 40 caracteres do anúncio.',
 		jobFetchTimeout: 'A página da vaga demorou demais para carregar.',
+		jobFetchTooLarge: 'A página da vaga é grande demais para importar.',
+		jobPasteInstead: 'Cole a descrição da vaga.',
 		jobRetryOrPaste: 'Tente novamente ou cole a descrição da vaga.',
 		outputsNeedOne: 'Escolha pelo menos uma entrega.',
 		createFailed: 'Não foi possível criar esta candidatura.',
@@ -1000,6 +1006,9 @@ const pt: typeof en = {
 		couldNotConnect: 'Não foi possível conectar',
 		code: 'Código',
 		providerResponse: 'Resposta do provedor',
+		manualTitle: 'Começar sem IA',
+		manualConfirm:
+			'Use modelos para criar rascunhos sem IA. Você pode adicionar uma conexão depois.',
 		manualSaved:
 			'Modo manual salvo. Você pode importar e editar; a geração usa um modelo determinístico (sem LLM) até você adicionar uma conexão. Volte em Conexão quando quiser.',
 		saveProvider: 'Salvar',

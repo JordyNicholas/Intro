@@ -308,7 +308,9 @@
 				fail(
 					data.code === 'timeout'
 						? `${t.jobFetchTimeout} ${t.jobRetryOrPaste}`
-						: (data.message ?? 'Job ingest failed.')
+						: data.code === 'response_too_large'
+							? `${t.jobFetchTooLarge} ${t.jobPasteInstead}`
+							: (data.message ?? 'Job ingest failed.')
 				);
 				return;
 			}
@@ -394,7 +396,8 @@
 		}
 		saveApplication(app);
 		clearWizardDraft();
-		goto(resolve(`/app/applications/${app.id}#facts`));
+		const factsAnchor = app.outputs.length ? '#facts' : '';
+		goto(resolve(`/app/applications/${app.id}${factsAnchor}`));
 	}
 
 	function leave() {

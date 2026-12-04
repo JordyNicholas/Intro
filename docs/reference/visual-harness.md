@@ -174,11 +174,7 @@ The original QA backlog also tracked the production bundle, fixed cell inventory
 
 ## Grid accessibility (U-F0-8)
 
-`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper from #87). `QA-AXE-004` (LetterEditor `aria-label` on the TipTap contenteditable) and `QA-AXE-005` (BusyBar `aria-label` on the progressbar) are fixed in the product components. Remaining named findings:
-
-| Id         | Rule                          | Cells / nodes                                                                                          | Follow-up |
-| ---------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ | --------- |
-| QA-AXE-002 | `label-content-name-mismatch` | TemplatePreview default and hover plus TemplatePicker default preview across three themes (nine nodes) | U-F0-8    |
+`HarnessGrid.svelte.test.ts` scans the full grid with `partitionAxeViolations` (helper from #87). `QA-AXE-004` (LetterEditor `aria-label` on the TipTap contenteditable) and `QA-AXE-005` (BusyBar `aria-label` on the progressbar) are fixed in the product components. Template preview buttons have their own concise accessible names, separate from the decorative miniature paper. The grid has no remaining named waivers.
 
 ---
 

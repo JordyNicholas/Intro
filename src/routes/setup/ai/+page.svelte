@@ -91,6 +91,7 @@
 	let cliModelPage = $state(0);
 
 	const step = $derived(steps[stepIndex]);
+	const confirmingManual = $derived(kind === 'manual' && step === 'confirm');
 	const stepLabel = $derived(`${stepIndex + 1} / ${steps.length}`);
 
 	const providers = $derived(kind && kind !== 'manual' ? PROVIDERS_BY_KIND[kind] : []);
@@ -162,6 +163,9 @@
 			baseUrl = existing.baseUrl ?? '';
 			endpoint = existing.endpoint ?? DEFAULT_ENDPOINTS.ollama;
 			stepIndex = steps.indexOf('connect');
+		} else if (!existing && new URLSearchParams(window.location.search).get('mode') === 'manual') {
+			// Landing can preselect Manual, but only Enter studio saves anything.
+			selectKind('manual');
 		}
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (aiSetupInProgress() && !testResult?.ok && kind !== 'manual') {
@@ -399,9 +403,11 @@
 				{s.setupEyebrow} · {stepLabel}
 			</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
-				{s.connect}
+				{confirmingManual ? s.manualTitle : s.connect}
 			</h1>
-			<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
+			{#if !confirmingManual}
+				<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
+			{/if}
 			{#if missingKey && existing}
 				<div class="status-note" data-tone="fail" role="status">
 					<span class="status-note__label">{s.sessionKey}</span>
@@ -430,18 +436,21 @@
 
 		{#key step}
 			{#if step === 'kind'}
-				<div class="flex flex-col" role="list">
+				<ul class="m-0 flex list-none flex-col p-0" role="list">
 					{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
-						<button
-							type="button"
-							class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
-							onclick={() => selectKind(option.id)}
-						>
-							<span class="block font-display text-lg font-semibold text-ink">{option.title}</span>
-							<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
-						</button>
+						<li>
+							<button
+								type="button"
+								class="list-row m3-state-layer w-full border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
+								onclick={() => selectKind(option.id)}
+							>
+								<span class="block font-display text-lg font-semibold text-ink">{option.title}</span
+								>
+								<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
+							</button>
+						</li>
 					{/each}
-				</div>
+				</ul>
 			{:else if step === 'provider'}
 				<div class="flex flex-col">
 					{#each providers as p (p.id)}
@@ -855,8 +864,7 @@
 				<div class="space-y-4">
 					{#if kind === 'manual'}
 						<p class="text-ink-muted">
-							Manual mode saved. You can import and edit; generate uses a deterministic template (no
-							LLM) until you add a connection. Revisit Connection anytime.
+							{s.manualConfirm}
 						</p>
 					{:else}
 						<p class="text-ink-muted">

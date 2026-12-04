@@ -125,6 +125,7 @@
 	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
 	const dualOutputs = $derived(showCv && showLetter);
+	const fitOnly = $derived(Boolean(app?.fit?.enabled && !showCv && !showLetter));
 	const hasAnyDraft = $derived(Boolean(app?.cvHtml || app?.letterHtml));
 	const draftRequirements = $derived(
 		app && hasAnyDraft ? resolvePromptJobSpec(app.job, app.jobSpec).mustHave : []
@@ -266,7 +267,7 @@
 		openedAppId = app.id;
 		const hasDraft = Boolean(app.cvHtml || app.letterHtml);
 		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
-		advanced = hasDraft || pastReview;
+		advanced = !fitOnly && (hasDraft || pastReview);
 		pane = advanced ? 'draft' : 'facts';
 		activeDraft = app.letterHtml && !app.cvHtml ? 'letter' : 'cv';
 		paneSwap = false;
@@ -289,7 +290,14 @@
 		const next = pane === 'draft' ? 'facts' : 'draft';
 		pane = next;
 		paneSwap = true;
-		void focusHeading(next === 'draft' ? 'generate-heading' : 'facts-heading');
+		const currentDraft = activeDraft === 'cv' ? app?.cvHtml : app?.letterHtml;
+		void focusHeading(
+			next === 'facts'
+				? 'facts-heading'
+				: currentDraft
+					? `${activeDraft}-draft-heading`
+					: 'generate-heading'
+		);
 	}
 
 	function commitJobTitle(value: string) {
@@ -721,6 +729,20 @@
 	<title>{app?.label ?? d.missing} — Intro</title>
 </svelte:head>
 
+{#snippet fitMap(application: Application)}
+	<FitMapView
+		job={application.job}
+		jobSpec={application.jobSpec}
+		{profile}
+		lang={studioLang.current}
+		applicationId={application.id}
+		onReady={() => {
+			if (app?.id !== application.id || !app.fit?.enabled || app.fit.completedAt) return;
+			persist(markFitCompleted(app));
+		}}
+	/>
+{/snippet}
+
 {#if ready}
 	<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
 		{#if !app}
@@ -747,54 +769,58 @@
 								narrativeProposed ? d.narrativeToReview(narrativeProposed) : ''
 							])}
 						</p>
-						<nav aria-label={d.stepsAria}>
-							<ol class="wizard-steps">
-								<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
-									<span class="wizard-steps__num">{d.factsStep}</span>
-								</li>
-								<li
-									class="wizard-steps__item"
-									aria-current={advanced && !hasAnyDraft ? 'step' : undefined}
-								>
-									<span class="wizard-steps__num">{d.generateStep}</span>
-								</li>
-								<li
-									class="wizard-steps__item"
-									aria-current={advanced && hasAnyDraft ? 'step' : undefined}
-								>
-									<span class="wizard-steps__num">{d.editStep}</span>
-								</li>
-							</ol>
-						</nav>
+						{#if !fitOnly}
+							<nav aria-label={d.stepsAria}>
+								<ol class="wizard-steps">
+									<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
+										<span class="wizard-steps__num">{d.factsStep}</span>
+									</li>
+									<li
+										class="wizard-steps__item"
+										aria-current={advanced && !hasAnyDraft ? 'step' : undefined}
+									>
+										<span class="wizard-steps__num">{d.generateStep}</span>
+									</li>
+									<li
+										class="wizard-steps__item"
+										aria-current={advanced && hasAnyDraft ? 'step' : undefined}
+									>
+										<span class="wizard-steps__num">{d.editStep}</span>
+									</li>
+								</ol>
+							</nav>
+						{/if}
 					</div>
-					<div class="desk-lang shrink-0 space-y-1.5">
-						<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-							{d.language}
-						</p>
-						<div class="desk-lang__choices" role="group" aria-label={d.languageGroup}>
-							<button
-								type="button"
-								class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
-								aria-label={d.englishAria}
-								aria-pressed={lang === 'en'}
-								onclick={() => setAppLang('en')}
-							>
-								{d.english}
-							</button>
-							<button
-								type="button"
-								class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
-								aria-label={d.portugueseAria}
-								aria-pressed={lang === 'pt'}
-								onclick={() => setAppLang('pt')}
-							>
-								{d.portuguese}
-							</button>
+					{#if !fitOnly}
+						<div class="desk-lang shrink-0 space-y-1.5">
+							<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+								{d.language}
+							</p>
+							<div class="desk-lang__choices" role="group" aria-label={d.languageGroup}>
+								<button
+									type="button"
+									class={lang === 'en' ? 'chip-btn-active' : 'chip-btn'}
+									aria-label={d.englishAria}
+									aria-pressed={lang === 'en'}
+									onclick={() => setAppLang('en')}
+								>
+									{d.english}
+								</button>
+								<button
+									type="button"
+									class={lang === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+									aria-label={d.portugueseAria}
+									aria-pressed={lang === 'pt'}
+									onclick={() => setAppLang('pt')}
+								>
+									{d.portuguese}
+								</button>
+							</div>
+							<p class="max-w-[14rem] text-xs text-ink-muted leading-snug">
+								{d.languageHint}
+							</p>
 						</div>
-						<p class="max-w-[14rem] text-xs text-ink-muted leading-snug">
-							{d.languageHint}
-						</p>
-					</div>
+					{/if}
 				</div>
 			</div>
 
@@ -805,32 +831,46 @@
 				</p>
 			{/if}
 
+			{#if fitOnly}
+				{@render fitMap(app)}
+			{/if}
+
 			<div
-				class="desk-panes"
+				class:desk-panes={!fitOnly}
 				class:desk-panes--swap={paneSwap}
 				data-pane={advanced ? pane : 'facts'}
 			>
 				{#if advanced}
-					<button type="button" class="btn-outline desk-switch" onclick={toggleDeskPane}>
+					<button
+						type="button"
+						class="btn-outline desk-switch"
+						aria-controls={pane === 'draft' ? 'facts' : 'desk-documents'}
+						onclick={toggleDeskPane}
+					>
 						{pane === 'draft' ? copy.showFacts : copy.showDraft}
 					</button>
 				{/if}
 
 				<section
 					id="facts"
-					class="desk-panes__support scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
+					class="scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
+					class:desk-panes__support={!fitOnly}
 					aria-labelledby="facts-heading"
 				>
 					<div class="space-y-1">
-						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-							{d.factsEyebrow}
-						</p>
+						{#if !fitOnly}
+							<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+								{d.factsEyebrow}
+							</p>
+						{/if}
 						<h2 id="facts-heading" tabindex="-1" class="font-display text-xl font-semibold">
-							{d.companyFacts}
+							{fitOnly ? copy.fitJobContext : d.companyFacts}
 						</h2>
-						<p class="text-sm text-ink-muted">
-							{d.factsLead}
-						</p>
+						{#if !fitOnly}
+							<p class="text-sm text-ink-muted">
+								{d.factsLead}
+							</p>
+						{/if}
 					</div>
 					{#if app.job.url || app.job.source}
 						<p class="text-xs text-ink-muted">
@@ -863,24 +903,14 @@
 							onSave={(spec, id) => saveJobSpecFor(id, spec)}
 						/>
 					{/key}
-					{#if app.fit?.enabled}
-						<FitMapView
-							job={app.job}
-							jobSpec={app.jobSpec}
-							{profile}
-							lang={studioLang.current}
-							applicationId={app.id}
-							onReady={() => {
-								if (!app?.fit?.enabled || app.fit.completedAt) return;
-								persist(markFitCompleted(app));
-							}}
-						/>
+					{#if app.fit?.enabled && !fitOnly}
+						{@render fitMap(app)}
 					{/if}
-					{#if !app.companyFacts.length}
+					{#if !app.companyFacts.length && !fitOnly}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
 							{d.noFacts}
 						</p>
-					{:else}
+					{:else if app.companyFacts.length}
 						{#if factPartitions.metadata.length}
 							<div class="space-y-2">
 								<p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -987,7 +1017,7 @@
 							</p>
 						{/if}
 					{/if}
-					{#if !advanced}
+					{#if !advanced && !fitOnly}
 						<div class="flex flex-wrap items-center gap-3">
 							<button
 								type="button"
@@ -1016,7 +1046,7 @@
 				</section>
 
 				{#if advanced}
-					<div class="desk-panes__primary space-y-8">
+					<div class="desk-panes__primary space-y-8" id="desk-documents">
 						<TailorReviseView
 							lang={studioLang.current}
 							documentLang={lang}
@@ -1090,7 +1120,13 @@
 								{#if showCv}
 									<div id="cv-draft-pane" class="min-w-0 space-y-3" aria-busy={busyCv}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">{d.cvDraft}</h3>
+											<h3
+												id="cv-draft-heading"
+												tabindex="-1"
+												class="scroll-mt-24 font-display text-lg font-semibold"
+											>
+												{d.cvDraft}
+											</h3>
 											{#if app.cvHtml}
 												<div class="flex flex-wrap gap-2">
 													<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
@@ -1106,6 +1142,15 @@
 											{/if}
 										</div>
 										{#if app.cvHtml}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.cvHtml}
+													documentKind="cv"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if busyCv}
 												<BusyBar label={d.generatingCv} />
 											{/if}
@@ -1128,15 +1173,6 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
-											{/if}
-											{#if profile}
-												<DraftEvidenceReview
-													html={app.cvHtml}
-													documentKind="cv"
-													{profile}
-													mustHave={draftRequirements}
-													lang={studioLang.current}
-												/>
 											{/if}
 											{#if error && errorScope === 'revise-cv'}
 												<p
@@ -1174,7 +1210,13 @@
 								{#if showLetter}
 									<div id="letter-draft-pane" class="min-w-0 space-y-3" aria-busy={busy}>
 										<div class="flex flex-wrap items-center justify-between gap-2">
-											<h3 class="font-display text-lg font-semibold">{d.letterDraft}</h3>
+											<h3
+												id="letter-draft-heading"
+												tabindex="-1"
+												class="scroll-mt-24 font-display text-lg font-semibold"
+											>
+												{d.letterDraft}
+											</h3>
 											{#if app.letterHtml}
 												<div class="flex flex-wrap gap-2">
 													<button
@@ -1194,6 +1236,15 @@
 											{/if}
 										</div>
 										{#if app.letterHtml}
+											{#if profile}
+												<DraftEvidenceReview
+													html={app.letterHtml}
+													documentKind="letter"
+													{profile}
+													mustHave={draftRequirements}
+													lang={studioLang.current}
+												/>
+											{/if}
 											{#if busy}
 												<BusyBar label={d.generatingLetter} />
 											{/if}
@@ -1210,15 +1261,6 @@
 												/>
 											{:else}
 												<p class="text-sm text-ink-muted">{d.loadingEditor}</p>
-											{/if}
-											{#if profile}
-												<DraftEvidenceReview
-													html={app.letterHtml}
-													documentKind="letter"
-													{profile}
-													mustHave={draftRequirements}
-													lang={studioLang.current}
-												/>
 											{/if}
 											{#if error && errorScope === 'revise-letter'}
 												<p

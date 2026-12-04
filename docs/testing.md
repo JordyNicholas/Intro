@@ -25,6 +25,8 @@ CI (`.github/workflows/ci.yml`) keeps the six jobs: **format**, **lint**, **type
 
 `src/lib/job/fetch-page.test.ts` simulates deadlines during the response headers, body, and script fallback. The intake API tests check that a timeout reaches the caller and survives assisted extraction from pasted text. `e2e/job-intake.spec.ts` exercises the wizard's retry and paste copy in English and Brazilian Portuguese, then reloads the recovered draft to check the visible timeout reason. It also changes a posting URL while import is pending and verifies the obsolete result cannot replace the new input or reach the restored draft.
 
+The shared page reader stops at the decoded HTML or script byte limit rather than treating partial text as a complete posting. Tests verify UTF-8 split across chunks, normal small downloads, alternate script recovery, and the wizard’s localized paste action after a page exceeds the import limit.
+
 The intake tests also distinguish reachable pages from usable descriptions. English and Brazilian Portuguese fixtures cover sign-in and navigation copy, posting metadata without duties, genuinely short descriptions (including three-word duties and qualifications), and paste recovery. A company bio in embedded organization metadata does not count as a job description. Structured posting fixtures cover a single vacancy in a graph, title-only data, malformed data, and ambiguity between multiple vacancies. Confirm unfamiliar posting layouts with controlled fixtures before widening the heuristic.
 
 Assisted-intake route tests reject malformed or oversized provider responses. Deterministic extraction preserves the recovered text, its source, and the original fetch reason.
@@ -55,9 +57,13 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+The Yale OCS regression generates a CV-only application, edits an achievement, and reopens the desk before downloading PDF and DOCX. It checks US Letter geometry, experience before education, the leadership section, and whether the edited Word bullet is still an editable list item. This covers Intro's Yale-inspired CV; Intro has no Yale letter model.
+
 The Oxford regression (`e2e/reference-layouts.spec.ts`) exports both edited and reopened Oxford Traditional drafts from the built app. It checks A4 and model margins, the CV's education-first reading order and right-aligned dates, and the letter's unnamed-recipient close with the signature on the next line. It also verifies that rich-text heading formatting never adds literal asterisks to the applicant's name. The layout checks are inspired by [Oxford's CV guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cvs) and [cover letter guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cover-letters), not copies of their samples.
 
 The same test runs the Stanford Career models against the [Stanford reference](./models/Stanford-Resume-and-Cover-Letter-Examples.pdf). It checks the pair’s US Letter page size, wider margins, education before experience, and a letter with an opening, work evidence, a request to discuss the role, and the typed signature. No sample text is reused.
+
+The Europass-inspired CV and its motivation letter are also downloaded after editing and reopening. The regression checks A4 dimensions and margins, work experience before education, language skills before personal skills, no invented proficiency level, and the letter’s closing blocks. These are Intro's templates, not official Europass documents.
 
 ## Assisted document artifact baseline
 
@@ -147,8 +153,8 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 
 3. Cite that id in the PR. Do not waive a whole rule on a route.
 
-Current waivers (U-F0-7a baseline): `QA-AXE-001` (`div[role="list"]` on `setup-ai`), `QA-AXE-002` (six TemplatePreview buttons on `templates`), `QA-AXE-003` (`.template-preview` on `application-desk`).
+There are no current route waivers. The setup connection choices pass as a native list, and template preview buttons are named separately from their paper illustrations.
 
-Harness grid (`HarnessGrid`, U-F0-7b): same `QA-AXE-002` on the TemplatePreview cells. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
+Harness grid (`HarnessGrid`, U-F0-7b): no current waivers. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).

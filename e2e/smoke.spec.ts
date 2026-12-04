@@ -14,7 +14,10 @@ test.describe('Intro smoke', () => {
 		await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 		await expect(page.getByRole('heading', { name: /Connect your AI/i })).toBeVisible();
 
-		await page.getByRole('button', { name: /Manual only/i }).click();
+		const manual = page.getByRole('button', { name: /Manual only/i });
+		const options = page.getByRole('list').filter({ has: manual });
+		await expect(options.getByRole('listitem')).toHaveCount(4);
+		await manual.press('Enter');
 		await expect(page.getByText(/AI setup · 6 \/ 6/i)).toBeVisible();
 		await page.getByRole('button', { name: 'Enter studio' }).click();
 		await expect(page).toHaveURL(/\/app/, { timeout: 15_000 });
@@ -44,4 +47,59 @@ test.describe('Intro smoke', () => {
 		await page.reload({ waitUntil: 'networkidle' });
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	});
+});
+
+const connectionKey = 'intro-ai-connection-v1';
+
+for (const locale of [
+	{ lang: 'en', start: 'Start without AI', enter: 'Enter studio', back: 'Back' },
+	{ lang: 'pt', start: 'Começar sem IA', enter: 'Entrar no estúdio', back: 'Voltar' }
+] as const) {
+	test(`landing offers Manual confirmation without saving (${locale.lang})`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 780 });
+		await page.addInitScript(
+			(lang) => localStorage.setItem('intro-studio-lang-v1', lang),
+			locale.lang
+		);
+		await page.goto('/', { waitUntil: 'networkidle' });
+		const start = page.getByRole('link', { name: locale.start, exact: true }).first();
+		await expect(start).toBeVisible();
+		await start.press('Enter');
+
+		await expect(page.getByRole('heading', { name: locale.start, exact: true })).toBeVisible();
+		const enter = page.getByRole('button', { name: locale.enter, exact: true });
+		await expect(enter).toBeVisible();
+		expect(await page.evaluate((key) => localStorage.getItem(key), connectionKey)).toBeNull();
+		await expect(page.getByRole('button', { name: locale.back, exact: true })).toBeVisible();
+		await enter.click();
+		await expect(page).toHaveURL(/\/app\/?$/);
+		await expect
+			.poll(() =>
+				page.evaluate((key) => {
+					const stored = localStorage.getItem(key);
+					return stored ? JSON.parse(stored).kind : null;
+				}, connectionKey)
+			)
+			.toBe('manual');
+	});
+}
+
+test('a Manual start link does not replace saved AI settings', async ({ page }) => {
+	const existing = JSON.stringify({
+		kind: 'local',
+		provider: 'ollama',
+		model: 'fixture-local',
+		status: 'ready',
+		endpoint: 'http://127.0.0.1:11434'
+	});
+	await page.addInitScript(
+		({ key, existing }) => {
+			if (!localStorage.getItem(key)) localStorage.setItem(key, existing);
+		},
+		{ key: connectionKey, existing }
+	);
+	await page.goto('/setup/ai?mode=manual', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('heading', { name: 'Already connected' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Enter studio', exact: true })).toHaveCount(0);
+	expect(await page.evaluate((key) => localStorage.getItem(key), connectionKey)).toBe(existing);
 });

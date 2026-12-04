@@ -27,7 +27,7 @@
 </script>
 
 {#snippet preview()}
-	<div class="template-preview__page {densityClass}">
+	<div class="template-preview__page {densityClass}" aria-hidden="true">
 		<div class="template-preview__name"></div>
 		<div class="template-preview__meta"></div>
 		{#each order as sid (sid)}
@@ -48,25 +48,22 @@
 	</div>
 {/snippet}
 
-{#if onOpenSample}
-	<button
-		type="button"
-		class="template-preview paper-sheet template-preview--{size} template-preview--interactive"
-		data-heading={template.headingStyle}
-		aria-label={copy.templates.previewAria(template.name)}
-		onclick={onOpenSample}
-	>
-		{@render preview()}
-	</button>
-{:else}
-	<div
-		class="template-preview paper-sheet template-preview--{size}"
-		data-heading={template.headingStyle}
-		aria-hidden="true"
-	>
-		{@render preview()}
-	</div>
-{/if}
+<div
+	class="template-preview paper-sheet template-preview--{size}"
+	class:template-preview--interactive={onOpenSample}
+	data-heading={template.headingStyle}
+>
+	{@render preview()}
+	{#if onOpenSample}
+		<!-- The illustration is not a text label. Keep the button separate in the DOM. -->
+		<button
+			type="button"
+			class="template-preview__trigger"
+			aria-label={copy.templates.previewAria(template.name)}
+			onclick={onOpenSample}
+		></button>
+	{/if}
+</div>
 
 <style>
 	.template-preview {
@@ -82,7 +79,20 @@
 	}
 
 	.template-preview--interactive {
+		position: relative;
+	}
+
+	.template-preview__trigger {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		padding: 0;
+		background: transparent;
 		cursor: pointer;
+	}
+
+	.template-preview__trigger:focus-visible {
+		outline-offset: -3px;
 	}
 
 	.template-preview--interactive:hover {
