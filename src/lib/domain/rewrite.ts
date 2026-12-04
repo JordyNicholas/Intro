@@ -16,6 +16,31 @@ export function fitsRewriteAction(
 	);
 }
 
+/**
+ * Recognize digit-form dates, quantities, and common attached symbols. Keep order and precision;
+ * do not try to infer equivalence between differently formatted values or number words.
+ */
+function numericAnchors(text: string): string[] {
+	return Array.from(
+		text.matchAll(
+			/[+−-]?(?:(?:US\$|R\$|[$€£])[ \u00a0\u202f]*[+−-]?)?\d+(?:[.,]\d+)*(?:[ \u00a0\u202f]*[/–-][ \u00a0\u202f]*\d+(?:[.,]\d+)*)*(?:[ \u00a0\u202f]*%)?/gu
+		),
+		([anchor]) => anchor.replace(/[ \u00a0\u202f]/gu, '').replaceAll('−', '-')
+	);
+}
+
+/** Scoped edits may trim wording, not substitute, drop, or reorder written figures. */
+export function preservesScopedNumbers(
+	action: RewriteAction,
+	original: string,
+	proposal: string
+): boolean {
+	if (action === 'rewrite') return true;
+	const before = numericAnchors(original);
+	const after = numericAnchors(proposal);
+	return before.length === after.length && before.every((anchor, i) => anchor === after[i]);
+}
+
 /** Maximum UTF-16 length for one selected passage or rewrite suggestion. */
 export const MAX_REWRITE_LENGTH = 1_200;
 

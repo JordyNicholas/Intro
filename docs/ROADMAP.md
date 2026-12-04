@@ -54,7 +54,7 @@ Visible email addresses and explicit HTTP or HTTPS links are clickable in CV and
 
 The wizard now shows job import source and AI assistance separately, including after resuming a draft. Title-only recovery asks for a description and skips AI extraction. A fetch timeout gives the user a retry or paste path and remains visible after recovery. A reachable page must also provide evidence of duties or qualifications before URL text enters extraction; navigation, sign-in prompts, and title-only metadata use the existing recovery paths instead. If a public page describes a single vacancy in structured JobPosting data, intake can recover its description without importing page navigation or unrelated company metadata. Ambiguous or incomplete structured data does not override the visible page. R4 still covers the remaining recovery paths and broader job-board fixtures.
 
-The first R6 editor slice previews one consistently formatted passage and applies it only after confirmation. A stale selection or intervening edit discards the suggestion. Clarify and Shorten now send distinct intents through the same review flow. Shorten rejects a suggestion that is not shorter than the selected passage. More complete checks for factual equivalence remain open.
+The first R6 editor slice previews one consistently formatted passage and applies it only after confirmation. A stale selection or intervening edit discards the suggestion. Clarify and Shorten now send distinct intents through the same review flow. Shorten rejects a suggestion that is not shorter than the selected passage. Scoped actions reject changes to recognized digit-form figures and dates in the selection, even if the replacement exists elsewhere in the profile. Number words and full factual equivalence remain open.
 
 ## Inference and retrieval
 
@@ -73,7 +73,7 @@ Treat postings, company pages, profile files, uploaded templates, retrieved text
 
 AI-assisted job intake keeps employer fact proposals as complete quoted spans from the posting. Combining text across sentences or omitting qualifiers does not create a proposal. Each proposed quote still needs review.
 
-Profile AI cleanup does not replace or create work and education entries. The deterministic parser remains authoritative for those records until Intro can show source-backed proposals and accept them individually.
+Profile AI cleanup does not change the parsed applicant name, email, or phone, and does not replace or create work and education entries. The deterministic parser remains authoritative for those records until Intro can show source-backed proposals and accept them individually.
 
 Start retrieval with the existing profile evidence spans, including role or section metadata. Build a lexical baseline using whole terms, aliases, bilingual normalization, requirement weighting, and stable IDs. Keep an experience record coherent when role, dates, and bullets support the same claim.
 

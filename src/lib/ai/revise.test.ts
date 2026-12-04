@@ -196,6 +196,53 @@ describe('reviseInPlace', () => {
 		expect(result.text).toBe(original);
 	});
 
+	it.each([
+		{
+			lang: 'en' as const,
+			action: 'clarify' as const,
+			selectedText: 'I cut billing API latency by 20%.',
+			suggestion: 'I cut billing API latency by 40%.',
+			other: 'I cut reporting API latency by 40%.'
+		},
+		{
+			lang: 'pt' as const,
+			action: 'shorten' as const,
+			selectedText: 'Em 2022, fiz a entrega da API de faturamento.',
+			suggestion: 'Entreguei a API de faturamento em 2024.',
+			other: 'Entreguei a API de relatórios em 2024.'
+		}
+	])(
+		'rejects swapping in a number from another passage ($lang $action)',
+		async ({ lang, action, selectedText, suggestion, other }) => {
+			const provider: LlmProvider = {
+				id: 'noop',
+				async completeJson<T>() {
+					return { text: suggestion } as T;
+				}
+			};
+			const result = await reviseInPlace(
+				{
+					profile: {
+						...profile,
+						experience: [{ ...profile.experience[0]!, bullets: [selectedText, other] }]
+					},
+					job,
+					approvedFacts: facts,
+					lang,
+					action,
+					documentKind: 'cv',
+					selectedText
+				},
+				provider
+			);
+			expect(result).toMatchObject({
+				text: selectedText,
+				via: 'unchanged',
+				fallbackReason: 'ungrounded'
+			});
+		}
+	);
+
 	it('maps each provider error class to fallbackReason error and the matching errorCode', async () => {
 		const original = 'I enjoy building reliable systems at Acme Cloud.';
 		const cases: { error: unknown; errorCode: GenerationErrorCode }[] = [
