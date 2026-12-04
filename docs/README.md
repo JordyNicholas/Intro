@@ -13,7 +13,7 @@ Product and engineering docs for **Intro**. The app lives at the repo root (Svel
 | Visual harness (dev)    | [reference/visual-harness.md](./reference/visual-harness.md) |
 | Generate-quality track  | [backlog/generate-quality.md](./backlog/generate-quality.md) |
 
-First release: [Roadmap](./ROADMAP.md) · [MVP acceptance plan](./plan/MVP_PLAN.md) · [Implementation prompt for agents](./plan/RELEASE_AGENT_PROMPT.md).
+First release: [Roadmap](./ROADMAP.md) · [MVP acceptance plan](./plan/MVP_PLAN.md) · [First-release evidence](./plan/FIRST_RELEASE_EVIDENCE.md) · [Implementation prompt for agents](./plan/RELEASE_AGENT_PROMPT.md).
 
 ## Users & product
 
