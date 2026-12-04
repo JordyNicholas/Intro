@@ -190,13 +190,48 @@ function splitTitleCompany(before: string): { title?: string; company?: string }
 	return {};
 }
 
+const EMPLOYER_ROW_LOCATION = /,|\b(?:remote|remoto|hybrid|h[ií]brido|on[- ]?site|presencial)\b/i;
+const DATED_EMPLOYER_ROW = new RegExp(
+	`^([^|]+?)\\s*\\|\\s*([^|]+?)\\s*\\|\\s*${DATE_RANGE_RE.source}\\s*$`,
+	'i'
+);
+
 function parseExperienceBlocks(lines: string[]) {
 	const items: Profile['experience'] = [];
 	let current: Profile['experience'][number] | null = null;
 
-	for (const line of lines) {
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
 		const range = line.match(DATE_RANGE_RE);
 		const isBullet = /^[-•*·]/.test(line) || /^[–—]/.test(line);
+		const next = lines[index + 1];
+		const employer = next?.match(DATED_EMPLOYER_ROW);
+
+		// Some single-column CVs print a standalone title directly above
+		// “Employer | Location | Dates”. Consume the pair before a wrapped
+		// bullet or the next record can absorb or mislabel either line.
+		if (
+			employer &&
+			EMPLOYER_ROW_LOCATION.test(employer[2] ?? '') &&
+			!isBullet &&
+			!range &&
+			line.length <= 100 &&
+			!/[|.!?:]$/.test(line) &&
+			!line.includes('|')
+		) {
+			if (current) items.push(current);
+			current = {
+				id: cryptoRandomId(),
+				title: line,
+				company: employer[1]?.trim(),
+				location: employer[2]?.trim(),
+				start: employer[3],
+				end: employer[4],
+				bullets: []
+			};
+			index++;
+			continue;
+		}
 
 		if (isBullet && current) {
 			pushOrJoinBullet(current.bullets, line);
