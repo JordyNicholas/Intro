@@ -342,12 +342,42 @@ function paragraphsForModel(ctx: {
 	}
 }
 
+function firstLetterSentence(paragraphs: string[]): string {
+	const first = paragraphs[0] ?? '';
+	return (first.split(/(?<=[.!?])\s/)[0] ?? first).trim().toLowerCase();
+}
+
+/** Return the shorter spelling only for a verified opening of the same vacancy. */
+export function openingRoleWithoutBadge(paragraphs: string[], jobTitle: string): string | null {
+	const title = jobTitle.trim().toLowerCase();
+	// Validation only: preserve every qualifier other than an isolated work-arrangement badge.
+	const role = title
+		.replace(
+			/\s+(?:[-–—|·]\s*(?:remote|hybrid|remoto|híbrido)|\((?:remote|hybrid|remoto|híbrido)\))$/u,
+			''
+		)
+		.trim();
+	if (!role || role === title) return null;
+
+	// Require an application phrase, not a substring of another level/role or a stray mention.
+	const opening = firstLetterSentence(paragraphs).match(
+		/(?:^|\s)(?:for\s+(?:the\s+)?|(?:vaga de|cargo de|posição de|candidato-me a)\s+)(.+)$/u
+	)?.[1];
+	if (!opening?.startsWith(role)) return null;
+	const afterRole = opening.slice(role.length);
+	return /^(?:[.!?]?$|\s+(?:(?:role|position)(?:[.!?]?$|\s+(?:at|with)\s+)|(?:at|with|em|na|no|da|do)\s+))/u.test(
+		afterRole
+	)
+		? role
+		: null;
+}
+
 export function letterNamesJobTitle(paragraphs: string[], jobTitle: string): boolean {
 	const title = jobTitle.trim().toLowerCase();
-	if (!title) return false;
-	const first = paragraphs[0] ?? '';
-	const sentence = first.split(/(?<=[.!?])\s/)[0] ?? first;
-	return sentence.toLowerCase().includes(title);
+	return Boolean(
+		title &&
+		(firstLetterSentence(paragraphs).includes(title) || openingRoleWithoutBadge(paragraphs, title))
+	);
 }
 
 export function isSkillsInventoryParagraph(paragraph: string): boolean {

@@ -748,15 +748,17 @@ export function stripUnsupportedJobSpecSentences(
 	paragraphs: readonly string[],
 	historyPhrases: string[],
 	vocab: string[],
-	vacancyTerms: string[] = []
+	vacancyTerms: string[] = [],
+	openingVacancyTerms?: string[]
 ): { paragraphs: string[]; dropped: string[] } {
 	const dropped: string[] = [];
 	const next: string[] = [];
-	for (const paragraph of paragraphs) {
+	for (const [index, paragraph] of paragraphs.entries()) {
+		const paragraphTerms = index === 0 ? (openingVacancyTerms ?? vacancyTerms) : vacancyTerms;
 		const { units, joiner } = splitContentUnits(paragraph);
 		const kept: string[] = [];
 		for (const unit of units) {
-			if (hasUnsupportedJobSpecTerms(unit, historyPhrases, vocab, vacancyTerms)) {
+			if (hasUnsupportedJobSpecTerms(unit, historyPhrases, vocab, paragraphTerms)) {
 				dropped.push(unit);
 				continue;
 			}
@@ -781,13 +783,15 @@ export function keepDraftParagraphsWhenUngrounded(
 	vacancyTerms: string[] = [],
 	historyPhrases: string[] = factClaims,
 	history?: HistoryEntry[],
-	sourceCheck?: (text: string) => boolean
+	sourceCheck?: (text: string) => boolean,
+	openingVacancyTerms?: string[]
 ): GroundedParagraph[] {
-	const grounded = (text: string) =>
-		(!sourceCheck || sourceCheck(text)) &&
-		textLooksGrounded(text, claims, vocab, factClaims, vacancyTerms, historyPhrases, history);
 	const out: GroundedParagraph[] = [];
 	for (let i = 0; i < llm.length; i++) {
+		const paragraphTerms = i === 0 ? (openingVacancyTerms ?? vacancyTerms) : vacancyTerms;
+		const grounded = (text: string) =>
+			(!sourceCheck || sourceCheck(text)) &&
+			textLooksGrounded(text, claims, vocab, factClaims, paragraphTerms, historyPhrases, history);
 		const candidate = llm[i];
 		if (candidate && grounded(candidate)) {
 			out.push({ text: candidate, source: 'llm' });
