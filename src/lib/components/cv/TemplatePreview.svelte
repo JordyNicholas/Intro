@@ -80,7 +80,6 @@
 
 	.template-preview--interactive {
 		position: relative;
-		display: inline-block;
 	}
 
 	.template-preview__trigger {
