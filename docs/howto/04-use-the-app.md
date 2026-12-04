@@ -42,6 +42,8 @@ Studio → **Applications** → new.
 
 Above the editor for a generated CV or cover letter, expand **Profile and draft evidence** to compare the posting’s requirements with your profile and the current text. A mention does not prove that you meet a requirement, and a paraphrase may not show as a mention. This check is local and updates when you edit. On a narrow screen, returning from company facts takes you straight back to the selected document if it has a draft.
 
+**Saved on this device** means Intro wrote the current changes to this device, not that optional sync finished. If the save fails, keep the desk open and use **Retry save**. Leaving after a failed save can discard the latest edits.
+
 Changing language on the application clears the company briefing; regenerate drafts in the new language.
 
 Company facts start as **proposed**; generation uses **approved** facts. When AI suggests employer facts from a posting, it keeps the source wording for review. There is no approve-all on the mixed list.
