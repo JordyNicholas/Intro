@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
+import { Document, Packer, Paragraph } from 'docx';
 import { getDocumentProxy } from 'unpdf';
 import { CUSTOM_TEMPLATE_STORAGE_KEY, type CvTemplate } from '../src/lib/domain/template';
 import {
@@ -442,6 +443,86 @@ test('Stanford Email keeps its concise layout through an older template ID, edit
 	const wordSignoff = paragraphs.find((row) => row.includes('Kind regards,'));
 	expect(wordSignoff).toContain('<w:keepLines/>');
 	expect(wordSignoff).toMatch(/<w:br\/>[\s\S]*?Zoë Rivera/);
+});
+
+test('an uploaded DOCX contributes section order but no sample text to exports', async ({
+	page
+}) => {
+	const state = axeManualStudioState('light');
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+	profile.identity.fullName = name;
+	profile.experience = [
+		{ id: 'role', title: 'Platform Engineer', company: employer, bullets: [proof] }
+	];
+	profile.education = [{ id: 'degree', school, degree: 'BSc Computing', details: [] }];
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+	app.outputs = ['cv'];
+	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) {
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+		}
+	}, state);
+	const modelName = 'My skills-first CV';
+	const sample = 'Uploaded sample only: Sample Harbor delivered 91 crates.';
+	const buffer = await Packer.toBuffer(
+		new Document({
+			sections: [
+				{
+					children: ['SKILLS', sample, 'EXPERIENCE', sample, 'EDUCATION', sample].map(
+						(text) => new Paragraph(text)
+					)
+				}
+			]
+		})
+	);
+
+	await page.goto('/app/templates', { waitUntil: 'networkidle' });
+	await page.getByText('Build your own', { exact: true }).click();
+	const [response] = await Promise.all([
+		page.waitForResponse('**/api/templates/infer-from-file'),
+		page.getByLabel('Upload PDF or DOCX').setInputFiles({
+			name: 'original-synthetic-model.docx',
+			mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			buffer
+		})
+	]);
+	expect(response.ok()).toBe(true);
+	expect(await response.json()).toMatchObject({
+		ok: true,
+		inferred: { sections: ['skills', 'experience', 'education'] }
+	});
+	await page.getByLabel('Model name').fill(modelName);
+	const sections = page.getByRole('group', { name: 'Uploaded CV sections' });
+	await sections.getByRole('button', { name: 'Education', exact: true }).click();
+	await page.getByRole('button', { name: 'Save uploaded model' }).click();
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(page.getByLabel('Model name')).toHaveValue(modelName);
+	await expect(sections.getByRole('button', { name: 'Education', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	const option = page.getByRole('option', { name: modelName, exact: true });
+	await option.click();
+	await expect(option).toHaveAttribute('aria-selected', 'true');
+	await page.getByRole('button', { name: 'Generate CV', exact: true }).click();
+	const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+	await expect(cv.locator('.tiptap')).toContainText(proof);
+	const files = await inspect(
+		cv,
+		{ pdfSize: [612, 792], docxSize: [12240, 15840], cvMargin: 1080, letterSideMargin: 1440 },
+		'cv'
+	);
+	for (const output of [files.text, files.xml]) {
+		expectOrder(output, name, 'Skills', 'TypeScript', 'Experience', employer, proof);
+		expect(output).not.toMatch(/Sample Harbor|91 crates|Example Technical College/);
+	}
+	expect(
+		files.xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)?.find((line) => line.includes(proof))
+	).toContain('<w:numPr>');
 });
 
 test('a customized Blank CV keeps the chosen section order and editable bullets after reopening', async ({
