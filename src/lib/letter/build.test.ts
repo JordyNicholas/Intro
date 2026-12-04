@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLetterDeterministic, allowlistFromContext } from './build';
+import { buildLetterDeterministic, allowlistFromContext, type LetterBuildInput } from './build';
 import type { Profile } from '$lib/domain/profile';
 import type { JobTarget } from '$lib/domain/application';
 
@@ -242,6 +242,66 @@ describe('buildLetterDeterministic', () => {
 		});
 		expect(concise.paragraphs.length).toBeLessThanOrEqual(classic.paragraphs.length);
 		expect(concise.plainText).not.toMatch(/Education:/i);
+	});
+
+	it.each([
+		{
+			lang: 'en',
+			title: 'Platform Engineer',
+			requirement: 'Requirements:',
+			unrelated: 'Organized the annual survey.',
+			proof: 'Reduced PostgreSQL recovery time by 24%.',
+			expected: 'At First Harbor, I reduced PostgreSQL recovery time by 24%.'
+		},
+		{
+			lang: 'pt',
+			title: 'Engenheiro de Plataforma',
+			requirement: 'Requisitos:',
+			unrelated: 'Organizou a pesquisa anual.',
+			proof: 'Reduziu o tempo de recuperação do PostgreSQL em 24%.',
+			expected: 'Em First Harbor, reduzi o tempo de recuperação do PostgreSQL em 24%.'
+		}
+	] as const)('uses one relevant, attributed accomplishment in Stanford Email ($lang)', (row) => {
+		const input: LetterBuildInput = {
+			profile: {
+				...profile,
+				experience: [
+					{ id: 'latest', title: row.title, company: 'Second Harbor', bullets: [row.unrelated] },
+					{ id: 'proof', title: row.title, company: 'First Harbor', bullets: [row.proof] }
+				]
+			},
+			job: {
+				...job,
+				jobTitle: row.title,
+				keywords: ['PostgreSQL', 'Redis'],
+				rawText: `${row.requirement}
+- PostgreSQL
+- Redis`
+			},
+			approvedFacts: [],
+			lang: row.lang,
+			templateId: 'concise'
+		};
+		const letter = buildLetterDeterministic(input);
+		expect(letter.templateId).toBe('stanford-email');
+		expect(letter.paragraphs).toHaveLength(3);
+		expect(letter.paragraphs[1]).toBe(row.expected);
+		expect(letter.plainText).not.toMatch(/Second Harbor|Redis|annual survey|pesquisa anual/);
+
+		// No borrowing from the job or switching to an unattributable/oversized accomplishment.
+		input.profile.experience[1]!.bullets = [
+			row.proof + ' ' + 'context '.repeat(32),
+			'Developed by a partner using PostgreSQL.'
+		];
+		input.profile.experience.push({
+			id: 'unknown',
+			title: row.title,
+			company: '',
+			bullets: [row.proof]
+		});
+		const fallback = buildLetterDeterministic(input);
+		expect(fallback.paragraphs[1]).toContain('Second Harbor');
+		expect(fallback.plainText).not.toContain('24%');
 	});
 
 	it('omits third-person résumé summary from letter body', () => {

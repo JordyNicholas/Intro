@@ -43,6 +43,8 @@ Compare Harvard College with Harvard MCS on US Letter, and Currículo Estratégi
 
 CV achievement bullets export as editable DOCX list items with a hanging indent. Wrapped lines in an achievement align with its text.
 
+The built-app [generation](../../e2e/generate-export.spec.ts) and [reference layout](../../e2e/reference-layouts.spec.ts) tests cover edited and reopened PDF/DOCX exports for the curated CV and letter models. The latter also checks a customized Blank CV, the older `concise` ID for Stanford Email, and that an uploaded DOCX model contributes section order without copying sample text into either export. These are synthetic browser checks, not Word, LibreOffice, or native WebView acceptance.
+
 ## Cover letter models
 
 See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta, Europass motivation) with slots + guidance — same copyright honesty as CV models.
