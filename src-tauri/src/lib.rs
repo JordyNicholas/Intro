@@ -11,6 +11,7 @@ const DEFAULT_SERVICE: &str = "intro.ai";
 const DEFAULT_ACCOUNT: &str = "api-key";
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
+const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
 const BUN_SIDECAR: &str = "binaries/intro-bun";
 const BUN_VERSION: &str = "1.2.23";
 
@@ -83,7 +84,8 @@ fn find_repo_root() -> Option<PathBuf> {
 }
 
 fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
-	let dir = app.path().resource_dir().ok()?.join("studio");
+	// Tauri preserves the configured relative path when bundle.resources is a list.
+	let dir = app.path().resource_dir().ok()?.join(PACKAGED_STUDIO_RESOURCE_DIR);
 	if dir.join("index.js").is_file() {
 		Some(dir)
 	} else {
@@ -337,6 +339,21 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	Err(format!(
 		"Started studio ({status}) but :4317 never became reachable."
 	))
+}
+
+#[cfg(test)]
+mod packaged_studio_tests {
+	use super::PACKAGED_STUDIO_RESOURCE_DIR;
+
+	#[test]
+	fn studio_lookup_matches_tauri_bundle_resource() {
+		let config: serde_json::Value =
+			serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+		let resources = config["bundle"]["resources"].as_array().unwrap();
+		assert!(resources
+			.iter()
+			.any(|resource| resource.as_str() == Some(PACKAGED_STUDIO_RESOURCE_DIR)));
+	}
 }
 
 #[cfg(test)]
