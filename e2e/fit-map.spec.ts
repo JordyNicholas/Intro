@@ -29,7 +29,7 @@ const PROFILE = {
 			id: 'e1',
 			title: 'SWE',
 			company: 'Acme Cloud',
-			bullets: ['Shipped the billing API']
+			bullets: ['Shipped the billing API with Node.js']
 		}
 	],
 	education: [],
@@ -113,7 +113,7 @@ test.describe('Fit map path', () => {
 
 		const typescript = page.locator('[data-requirement-term="TypeScript"]');
 		await expect(typescript).toHaveAttribute('data-requirement-status', 'covered');
-		await expect(typescript.getByText(copy.covered)).toBeVisible();
+		await expect(typescript.getByText('Supported', { exact: true })).toBeVisible();
 		await expect(typescript.locator('[data-fit-quote]')).toHaveText('TypeScript');
 
 		const node = page.locator('[data-requirement-term="Node.js"]');
@@ -121,7 +121,7 @@ test.describe('Fit map path', () => {
 
 		const kubernetes = page.locator('[data-requirement-term="Kubernetes"]');
 		await expect(kubernetes).toHaveAttribute('data-requirement-status', 'gap');
-		await expect(kubernetes.getByText(copy.gap)).toBeVisible();
+		await expect(kubernetes.getByText('Not found in profile', { exact: true })).toBeVisible();
 		await expect(page.getByRole('link', { name: copy.editProfile }).first()).toBeVisible();
 
 		const results = await runAxeOnPage(page);
@@ -147,7 +147,13 @@ test.describe('Fit map path', () => {
 				page.getByRole('button', { name: /Continue to generate|Show the draft/ })
 			).toHaveCount(0);
 			await expect(page.locator('[data-tailor-revise]')).toHaveCount(0);
-			await expect(page.getByRole('heading', { name: 'Job details' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Draft', exact: true })).toHaveCount(0);
+			await expect(page.getByRole('heading', { name: 'Job details' })).toBeHidden();
+			const progress = page.getByRole('navigation', { name: 'Application workflow' });
+			await expect(progress.locator('summary')).toContainText('Step 4 of 4');
+			await progress.locator('summary').click();
+			await expect(progress.locator('details [aria-current="step"]')).toHaveText(/Fit/);
+			await expect(progress.getByText('Export', { exact: true })).toHaveCount(0);
 			await expect(map.locator('[data-requirement-term="Kubernetes"]')).toHaveAttribute(
 				'data-requirement-status',
 				'gap'
@@ -171,14 +177,82 @@ test.describe('Fit map path', () => {
 		await createFitApplication(page, true);
 		await expect(page).toHaveURL(/#facts$/);
 		const map = page.getByRole('region', { name: fitMapCopy('en').title });
-		await expect(
-			page.locator('#facts').getByRole('region', { name: fitMapCopy('en').title })
-		).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Application steps' })).toBeVisible();
+		await expect(page.getByRole('group', { name: 'Application workspace' })).toBeVisible();
+		await expect(map).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Draft', exact: true })).toBeDisabled();
+		await page.getByRole('button', { name: 'Fit', exact: true }).click();
+		await expect(map).toBeVisible();
+		await expect(page.locator('#facts')).toBeHidden();
+		await page.getByRole('button', { name: 'Company context', exact: true }).click();
+		await expect(page.locator('#facts')).toBeVisible();
 		await expect(page.getByRole('group', { name: 'Application language' })).toBeVisible();
 
 		await page.getByRole('button', { name: 'Continue to generate', exact: true }).click();
 		await expect(map).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Fit', exact: true }).click();
+		await expect(map).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toBeHidden();
+		await page.getByRole('button', { name: 'Draft', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Generate CV', exact: true }).click();
+		const editor = page.locator('.letter-editor-surface');
+		await expect(editor).toHaveCSS('background-color', 'rgb(248, 245, 237)');
+		await page.emulateMedia({ colorScheme: 'dark' });
+		await expect(editor).toHaveCSS('background-color', 'rgb(248, 245, 237)');
 	});
 });
+
+for (const [mode, background] of [
+	['light', 'rgb(29, 37, 68)'],
+	['dark', 'rgb(17, 22, 38)']
+] as const) {
+	test(`Fit uses the ${mode} sidebar color and lets keyboard users inspect evidence`, async ({
+		page
+	}) => {
+		await page.emulateMedia({
+			colorScheme: mode,
+			reducedMotion: mode === 'dark' ? 'reduce' : 'no-preference'
+		});
+		await page.setViewportSize({ width: mode === 'light' ? 1150 : 320, height: 850 });
+		await createFitApplication(page);
+		const region = page.getByRole('region', { name: fitMapCopy('en').title });
+		await expect(region.getByRole('heading', { name: 'Role requirements' })).toBeVisible();
+		const row = region.locator('[data-requirement-term="TypeScript"]');
+		await expect(row).toHaveCSS('background-color', background);
+		const open = row.getByRole('button', { name: 'View evidence' });
+		await open.press('Enter');
+		const inspector = region.getByRole('complementary', { name: 'Profile evidence' });
+		await expect(inspector).toBeVisible();
+		await expect(inspector.getByRole('heading')).toBeFocused();
+		await expect(inspector.locator('q')).toContainText('TypeScript');
+		if (mode === 'light') {
+			await region
+				.locator('[data-requirement-term="Node.js"]')
+				.getByRole('button', { name: 'View evidence' })
+				.click();
+			await expect(inspector.getByText('Experience · SWE · Acme Cloud')).toBeVisible();
+			const inertOnClose = await inspector
+				.getByRole('button', { name: 'Close evidence' })
+				.evaluate((button) => {
+					const panel = button.closest('aside')!;
+					(button as HTMLButtonElement).click();
+					return panel.inert;
+				});
+			expect(inertOnClose).toBe(true);
+		} else {
+			await page.keyboard.press('Escape');
+		}
+		await expect(inspector).toBeHidden();
+		await expect(
+			mode === 'light'
+				? region
+						.locator('[data-requirement-term="Node.js"]')
+						.getByRole('button', { name: 'View evidence' })
+				: open
+		).toBeFocused();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+			mode === 'light' ? 1150 : 320
+		);
+	});
+}

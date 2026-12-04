@@ -21,6 +21,7 @@
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
 	import FitMapView from '$lib/components/FitMapView.svelte';
+	import FitWorkspaceProgress from '$lib/components/FitWorkspaceProgress.svelte';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
@@ -37,6 +38,7 @@
 	import type { Profile } from '$lib/domain/profile';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { debounce } from '$lib/ux/debounce';
+	import { enterWorkspaceSurface } from '$lib/ux/workspace-motion';
 	import { tailorFallbackNotice, type TailorFallbackReason } from '$lib/ai/fallback-reason';
 	import {
 		claimClampsUntilWide,
@@ -107,6 +109,14 @@
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
 	let letterGenerateButton = $state<HTMLButtonElement | null>(null);
 	let pane = $state<'draft' | 'facts'>('facts');
+	type WorkspaceSection = 'fit' | 'context' | 'draft';
+	let workspaceSection = $state<WorkspaceSection>('fit');
+	let workspaceMotion: Animation | undefined;
+	const workspacePanes = {
+		fit: 'fit-workspace-map',
+		context: 'facts',
+		draft: 'desk-documents'
+	} as const;
 	let activeDraft = $state<'cv' | 'letter'>('cv');
 	let paneSwap = $state(false);
 	/** Generate and the editors stay closed until the person leaves the review task. */
@@ -120,6 +130,24 @@
 	const ui = $derived(studioCopy(studioLang.current));
 	const d = $derived(ui.desk);
 	const copy = $derived(deskCopy(studioLang.current));
+	const workspaceCopy = $derived(
+		studioLang.current === 'pt'
+			? {
+					fit: 'Aderência',
+					context: 'Contexto da empresa',
+					draft: 'Rascunho',
+					views: 'Áreas da candidatura',
+					locked: 'Conclua a revisão do contexto da empresa para abrir o rascunho.'
+				}
+			: {
+					fit: 'Fit',
+					context: 'Company context',
+					draft: 'Draft',
+					views: 'Application workspace',
+					locked: 'Finish reviewing company context to open Draft.'
+				}
+	);
+	const hasFitWorkspace = $derived(Boolean(app?.fit?.enabled));
 
 	const persistDraft = debounce(writeToDevice, 400);
 
@@ -231,7 +259,7 @@
 	}
 
 	$effect(() => {
-		if (!browser || !app) return;
+		if (!browser || !app || (hasFitWorkspace && workspaceSection !== 'draft')) return;
 		if (app.cvHtml || app.letterHtml) ensureEditor();
 	});
 
@@ -292,6 +320,9 @@
 		const pastReview = app.status !== 'draft' && narrativeProposed === 0;
 		advanced = !fitOnly && (hasDraft || pastReview);
 		pane = advanced ? 'draft' : 'facts';
+		workspaceSection = untrack(() =>
+			page.url.hash === '#facts' ? 'context' : advanced ? 'draft' : 'fit'
+		);
 		activeDraft = app.letterHtml && !app.cvHtml ? 'letter' : 'cv';
 		paneSwap = false;
 	});
@@ -301,9 +332,34 @@
 		document.getElementById(id)?.focus();
 	}
 
+	async function openWorkspace(next: WorkspaceSection, focus?: string) {
+		if (next === 'draft' && (!advanced || fitOnly)) return;
+		const previous = workspaceSection;
+		workspaceSection = next;
+		if (next === 'draft') pane = 'draft';
+		else pane = 'facts';
+		await tick();
+		if (workspaceSection !== next) return;
+		if (previous !== next) {
+			const order = ['fit', 'context', 'draft'];
+			const surface = document.getElementById(workspacePanes[next]);
+			workspaceMotion?.cancel();
+			if (surface)
+				workspaceMotion = enterWorkspaceSurface(
+					surface,
+					order.indexOf(next) < order.indexOf(previous) ? -1 : 1
+				);
+		}
+		if (focus) document.getElementById(focus)?.focus();
+	}
+
 	function continueToGenerate() {
 		if (!reviewDone) return;
 		advanced = true;
+		if (hasFitWorkspace) {
+			void openWorkspace('draft', 'generate-heading');
+			return;
+		}
 		pane = 'draft';
 		paneSwap = true;
 		void focusHeading('generate-heading');
@@ -338,6 +394,7 @@
 	}
 
 	onDestroy(() => {
+		workspaceMotion?.cancel();
 		persistDraft.flush();
 	});
 
@@ -750,6 +807,7 @@
 {#snippet fitMap(application: Application)}
 	<FitMapView
 		job={application.job}
+		inkSignal
 		jobSpec={application.jobSpec}
 		{profile}
 		lang={studioLang.current}
@@ -762,32 +820,51 @@
 {/snippet}
 
 {#if ready}
-	<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+	<div
+		class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6"
+		class:fit-desk-shell={hasFitWorkspace}
+	>
 		{#if !app}
 			<p class="text-ink-muted">{notice}</p>
 			<a href={resolve('/app')} class="btn-secondary self-start no-underline">{ui.backToStudio}</a>
 		{:else}
 			<div class="space-y-3">
+				{#if hasFitWorkspace}
+					<a class="fit-desk-back" href={resolve('/app')}>← {ui.chrome.applications}</a>
+				{/if}
 				<div class="flex flex-wrap items-start justify-between gap-4">
 					<div class="min-w-0 space-y-2">
 						<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{d.application}
 						</p>
 						<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
-							{app.label}
+							{hasFitWorkspace ? app.job.jobTitle || app.label : app.label}
 						</h1>
 						<p class="text-sm text-ink-muted leading-relaxed">
 							{joinApplicationMeta([
 								app.outputs.map((item) => (item === 'letter' ? d.coverLetter : d.cv)).join(' · '),
 								app.fit?.enabled ? ui.wizard.fitMap : '',
-								app.job.jobTitle || app.job.companyName
-									? [app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)
-									: '',
-								d.approvedFacts(approvedFacts(app).length),
-								narrativeProposed ? d.narrativeToReview(narrativeProposed) : ''
+								hasFitWorkspace
+									? (app.job.companyName ?? '')
+									: app.job.jobTitle || app.job.companyName
+										? [app.job.jobTitle, app.job.companyName].filter(Boolean).join(` ${d.at} `)
+										: '',
+								hasFitWorkspace ? '' : d.approvedFacts(approvedFacts(app).length),
+								!hasFitWorkspace && narrativeProposed ? d.narrativeToReview(narrativeProposed) : ''
 							])}
 						</p>
-						{#if !fitOnly}
+						{#if hasFitWorkspace}
+							<FitWorkspaceProgress
+								lang={studioLang.current}
+								current={workspaceSection}
+								{fitOnly}
+								savedProfile={Boolean(profile)}
+								hasTemplate={Boolean(app.templateId || app.letterTemplateId)}
+								hasPosting={Boolean(app.job.rawText.trim())}
+								mapReady={Boolean(app.fit?.completedAt)}
+								hasDraft={hasAnyDraft}
+							/>
+						{:else if !fitOnly}
 							<nav aria-label={d.stepsAria}>
 								<ol class="wizard-steps">
 									<li class="wizard-steps__item" aria-current={!advanced ? 'step' : undefined}>
@@ -878,16 +955,39 @@
 				</div>
 			{/if}
 
-			{#if fitOnly}
-				{@render fitMap(app)}
+			{#if hasFitWorkspace}
+				<div class="fit-workspace-control">
+					<div role="group" class="fit-workspace-switch" aria-label={workspaceCopy.views}>
+						{#each fitOnly ? ['fit', 'context'] : ['fit', 'context', 'draft'] as section (section)}
+							{@const view = section as WorkspaceSection}
+							<button
+								type="button"
+								class={workspaceSection === view ? 'chip-btn-active' : 'chip-btn'}
+								aria-pressed={workspaceSection === view}
+								aria-controls={view !== 'draft' || advanced ? workspacePanes[view] : undefined}
+								aria-describedby={view === 'draft' && !advanced
+									? 'fit-draft-unavailable'
+									: undefined}
+								disabled={view === 'draft' && !advanced}
+								onclick={() => void openWorkspace(view)}>{workspaceCopy[view]}</button
+							>
+						{/each}
+					</div>
+					{#if !fitOnly && !advanced}
+						<p class="fit-workspace-hint" id="fit-draft-unavailable">{workspaceCopy.locked}</p>
+					{/if}
+				</div>
+				<div id="fit-workspace-map" class="fit-workspace-pane" hidden={workspaceSection !== 'fit'}>
+					{@render fitMap(app)}
+				</div>
 			{/if}
 
 			<div
-				class:desk-panes={!fitOnly}
+				class:desk-panes={!fitOnly && !hasFitWorkspace}
 				class:desk-panes--swap={paneSwap}
 				data-pane={advanced ? pane : 'facts'}
 			>
-				{#if advanced}
+				{#if advanced && !hasFitWorkspace}
 					<button
 						type="button"
 						class="btn-outline desk-switch"
@@ -901,7 +1001,10 @@
 				<section
 					id="facts"
 					class="scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
-					class:desk-panes__support={!fitOnly}
+					class:desk-panes__support={!fitOnly && !hasFitWorkspace}
+					class:fit-workspace-pane={hasFitWorkspace}
+					class:fit-context-card={hasFitWorkspace}
+					hidden={hasFitWorkspace && workspaceSection !== 'context'}
 					aria-labelledby="facts-heading"
 				>
 					<div class="space-y-1">
@@ -950,9 +1053,6 @@
 							onSave={(spec, id) => saveJobSpecFor(id, spec)}
 						/>
 					{/key}
-					{#if app.fit?.enabled && !fitOnly}
-						{@render fitMap(app)}
-					{/if}
 					{#if !app.companyFacts.length && !fitOnly}
 						<p class="text-sm text-ink-muted border-y border-rule/50 py-4">
 							{d.noFacts}
@@ -1093,7 +1193,12 @@
 				</section>
 
 				{#if advanced}
-					<div class="desk-panes__primary space-y-8" id="desk-documents">
+					<div
+						class="desk-panes__primary space-y-8"
+						id="desk-documents"
+						class:fit-workspace-pane={hasFitWorkspace}
+						hidden={hasFitWorkspace && workspaceSection !== 'draft'}
+					>
 						<TailorReviseView
 							lang={studioLang.current}
 							documentLang={lang}
@@ -1348,9 +1453,67 @@
 			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<a href={resolve('/app')} class="btn-outline no-underline">{ui.backToStudio}</a>
+				{#if !hasFitWorkspace}<a href={resolve('/app')} class="btn-outline no-underline"
+						>{ui.backToStudio}</a
+					>{/if}
 				<button type="button" class="btn-outline text-danger" onclick={remove}>{d.delete}</button>
 			</div>
 		{/if}
 	</div>
 {/if}
+
+<style>
+	.fit-desk-shell {
+		background: var(--intro-studio-canvas);
+		max-width: none;
+		padding-inline: clamp(0.9rem, 4vw, 3.2rem);
+		--font-sans: var(--intro-studio-sans);
+		font-family: var(--font-sans);
+	}
+	.fit-desk-shell h1 {
+		color: var(--intro-studio-ink);
+		font: 700 clamp(1.85rem, 4.5vw, 3.25rem)/1.16 var(--intro-studio-serif);
+		overflow-wrap: anywhere;
+	}
+	.fit-desk-back {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--intro-studio-action);
+		font-weight: 600;
+	}
+	.fit-workspace-control {
+		display: grid;
+		gap: 0.35rem;
+		min-width: 0;
+	}
+	.fit-workspace-switch {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-width: 0;
+	}
+	.fit-workspace-hint {
+		margin: 0;
+		color: var(--intro-studio-muted);
+		font-size: 0.875rem;
+	}
+	.fit-workspace-pane[hidden] {
+		display: none !important;
+	}
+	/* Screen-only paper colors. Export uses the stored document/template layout. */
+	@media screen {
+		.fit-desk-shell :global(.letter-editor-surface) {
+			--surface: var(--intro-fit-preview-paper);
+			--ink: var(--intro-fit-preview-ink);
+			--ink-muted: var(--intro-fit-preview-muted);
+			--accent: var(--intro-fit-preview-link);
+		}
+	}
+	.fit-context-card {
+		padding: clamp(0.85rem, 2vw, 1.4rem);
+		border: 1px solid var(--intro-studio-rule);
+		border-radius: var(--md-sys-shape-corner-large);
+		background: var(--intro-studio-surface);
+	}
+</style>

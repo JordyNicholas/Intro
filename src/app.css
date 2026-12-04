@@ -1444,6 +1444,10 @@ main[tabindex='-1']:focus-visible {
 :root {
 	--intro-studio-sans: 'Intro Geist', system-ui, sans-serif;
 	--intro-studio-serif: 'Intro Baskerville', Georgia, serif;
+	--intro-fit-preview-paper: #f8f5ed;
+	--intro-fit-preview-ink: #20283b;
+	--intro-fit-preview-muted: #526077;
+	--intro-fit-preview-link: #3549c7;
 	--intro-studio-canvas: #f8f5ef;
 	--intro-studio-surface: #ffffff;
 	--intro-studio-inset: #eef0f7;
@@ -1458,6 +1462,12 @@ main[tabindex='-1']:focus-visible {
 	--intro-rail-ink: #f2f4ff;
 	--intro-rail-line: #69749e;
 	--intro-rail-focus: #bdc8ff;
+	--intro-fit-card-muted: #c0cbe3;
+	--intro-fit-card-link: #bec9ff;
+	--intro-fit-proof: #e6f3ec;
+	--intro-fit-proof-ink: #106456;
+	--intro-fit-review: #faecdd;
+	--intro-fit-review-ink: #7b4817;
 }
 :root[data-theme='dark'] {
 	--intro-studio-canvas: #171d2d;
@@ -1474,6 +1484,12 @@ main[tabindex='-1']:focus-visible {
 	--intro-rail-ink: #ecf0fa;
 	--intro-rail-line: #7180ad;
 	--intro-rail-focus: #aab8ff;
+	--intro-fit-card-muted: #b6c2da;
+	--intro-fit-card-link: #aab8ff;
+	--intro-fit-proof: #1c4142;
+	--intro-fit-proof-ink: #8ae0cf;
+	--intro-fit-review: #4f352b;
+	--intro-fit-review-ink: #f8bf87;
 }
 
 /* Keep studio chrome still when opening an application or returning to its list. */
