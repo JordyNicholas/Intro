@@ -353,6 +353,87 @@ function draftPanels(page: Page) {
 	};
 }
 
+for (const fixture of cases) {
+	test(`draft save reports a storage failure and retries on ${fixture.name}`, async ({ page }) => {
+		const pt = fixture.lang === 'pt';
+		const copy = pt
+			? {
+					generate: 'Gerar carta',
+					saved: 'Salvo neste dispositivo',
+					failed: 'As alterações não foram salvas.',
+					retry: 'Tentar salvar novamente',
+					back: 'Voltar ao estúdio'
+				}
+			: {
+					generate: 'Generate letter',
+					saved: 'Saved on this device',
+					failed: 'Changes are not saved.',
+					retry: 'Retry save',
+					back: 'Back to studio'
+				};
+		await page.setViewportSize({ width: pt ? 320 : 390, height: 844 });
+		await openDesk(page, fixture, undefined, fixture.posting, ['letter'], fixture.lang);
+		await page.getByRole('button', { name: copy.generate, exact: true }).click();
+		const editor = page.locator('#letter-draft-pane .tiptap');
+		await expect(editor).toBeVisible();
+		const status = page.locator('[data-draft-save-state]');
+		await expect(status).toHaveText(copy.saved);
+		await page.evaluate(() => {
+			const set = Storage.prototype.setItem;
+			let blocked = true;
+			document.addEventListener('restore-test-storage', () => (blocked = false), { once: true });
+			Storage.prototype.setItem = function (key, value) {
+				if (blocked && key === 'intro-applications-v1') {
+					throw new DOMException('Synthetic full device storage', 'QuotaExceededError');
+				}
+				set.call(this, key, value);
+			};
+			const states: string[] = [];
+			const node = document.querySelector('[data-draft-save-state]')!;
+			new MutationObserver(() =>
+				states.push(node.getAttribute('data-draft-save-state') ?? '')
+			).observe(node, { attributes: true, attributeFilter: ['data-draft-save-state'] });
+			document.addEventListener(
+				'snapshot-test-save-state',
+				() => {
+					document.body.dataset.testSaveStates = states.join(',');
+				},
+				{ once: true }
+			);
+		});
+		await editor.locator('p').last().click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.insertText(fixture.edit);
+		await expect(status).toContainText(copy.failed);
+		await expect(editor).toContainText(fixture.edit);
+		expect(
+			await page.evaluate((edit) => {
+				document.dispatchEvent(new Event('snapshot-test-save-state'));
+				return [
+					document.body.dataset.testSaveStates?.split(',').includes('pending'),
+					localStorage.getItem('intro-applications-v1')?.includes(edit)
+				];
+			}, fixture.edit)
+		).toEqual([true, false]);
+		const confirm = page.waitForEvent('dialog').then(async (dialog) => {
+			expect(dialog.type()).toBe('confirm');
+			await dialog.dismiss();
+		});
+		await page.getByRole('link', { name: copy.back, exact: true }).click();
+		await confirm;
+		await expect(page).toHaveURL(/app\/applications\/e2e-generate-app$/);
+		await page.evaluate(() => document.dispatchEvent(new Event('restore-test-storage')));
+		const retry = page.getByRole('button', { name: copy.retry });
+		await retry.focus();
+		await page.keyboard.press('Enter');
+		await expect(status).toHaveText(copy.saved);
+		await expect(status).toBeFocused();
+		await page.reload();
+		await expect(editor).toContainText(fixture.edit);
+	});
+}
+
 test('compact desk switches papers without losing an edit or its export', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openDesk(page, cases[0]);

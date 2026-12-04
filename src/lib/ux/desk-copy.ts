@@ -8,6 +8,11 @@ export type DeskChromeCopy = {
 	showFacts: string;
 	showDraft: string;
 	chooseDraft: string;
+	draftSaving: string;
+	draftSaved: string;
+	draftSaveFailed: string;
+	retryDraftSave: string;
+	unsavedDraftLeave: string;
 	fitJobContext: string;
 	reviewHint: string;
 	importProfile: string;
@@ -29,6 +34,11 @@ const EN: DeskChromeCopy = {
 	showFacts: 'Show facts',
 	showDraft: 'Show the draft',
 	chooseDraft: 'Choose a draft',
+	draftSaving: 'Saving changes…',
+	draftSaved: 'Saved on this device',
+	draftSaveFailed: 'Changes are not saved. Keep this page open and try again.',
+	retryDraftSave: 'Retry save',
+	unsavedDraftLeave: 'Your latest changes are not saved. Leaving will discard them.',
 	fitJobContext: 'Job details',
 	reviewHint: 'Approve or reject each claim. Generate stays closed until this review is done.',
 	importProfile: 'Import a profile before generating.',
@@ -50,6 +60,11 @@ const PT: DeskChromeCopy = {
 	showFacts: 'Mostrar os fatos',
 	showDraft: 'Mostrar o rascunho',
 	chooseDraft: 'Escolher um rascunho',
+	draftSaving: 'Salvando alterações…',
+	draftSaved: 'Salvo neste dispositivo',
+	draftSaveFailed: 'As alterações não foram salvas. Mantenha esta página aberta e tente novamente.',
+	retryDraftSave: 'Tentar salvar novamente',
+	unsavedDraftLeave: 'As últimas alterações não foram salvas. Se você sair, vai perdê-las.',
 	fitJobContext: 'Detalhes da vaga',
 	reviewHint: 'Aprove ou rejeite cada afirmação. Gerar fica fechado até o fim desta revisão.',
 	importProfile: 'Importe um perfil antes de gerar.',

@@ -2,7 +2,7 @@
 	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
 	import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 	import { browser } from '$app/environment';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
@@ -81,6 +81,7 @@
 	};
 
 	type ActionError = 'cv' | 'letter' | 'revise-cv' | 'revise-letter';
+	type SaveState = 'idle' | 'pending' | 'saved' | 'failed';
 
 	let app = $state<Application | null>(null);
 	let profile = $state<Profile | null>(null);
@@ -113,14 +114,35 @@
 	let openedAppId = '';
 	let jobTitleDraft = $state('');
 	let jobTitleAppId = '';
+	let saveState = $state<SaveState>('idle');
+	let saveStatus = $state<HTMLParagraphElement | null>(null);
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const ui = $derived(studioCopy(studioLang.current));
 	const d = $derived(ui.desk);
 	const copy = $derived(deskCopy(studioLang.current));
 
-	const persistDraft = debounce((next: Application) => {
-		saveApplication(next);
-	}, 400);
+	const persistDraft = debounce(writeToDevice, 400);
+
+	function writeToDevice(next: Application): boolean {
+		try {
+			saveApplication(next);
+			saveState = 'saved';
+			return true;
+		} catch {
+			saveState = 'failed';
+			return false;
+		}
+	}
+
+	function retrySave() {
+		if (app && writeToDevice(app)) saveStatus?.focus();
+	}
+
+	beforeNavigate((navigation) => {
+		persistDraft.flush();
+		if (saveState !== 'failed') return;
+		if (navigation.willUnload || !confirmInterrupt(copy.unsavedDraftLeave)) navigation.cancel();
+	});
 
 	const showCv = $derived(Boolean(app?.outputs.includes('cv')));
 	const showLetter = $derived(Boolean(app?.outputs.includes('letter')));
@@ -163,11 +185,12 @@
 			return;
 		}
 		const id = page.params.id;
+		saveState = 'idle';
 		const loaded = id ? getApplication(id) : null;
 		const nextApp = loaded
 			? recoverDraftLayouts(applicationWithJobHints(loaded), getTemplate)
 			: null;
-		if (nextApp && nextApp !== loaded) saveApplication(nextApp);
+		if (nextApp && nextApp !== loaded) writeToDevice(nextApp);
 		const nextTemplates = listTemplates();
 		const nextLetterTemplates = listLetterTemplates();
 		const nextProfile = loadProfile();
@@ -186,7 +209,7 @@
 					letterLang: lang
 				};
 				app = migrated;
-				saveApplication(migrated);
+				writeToDevice(migrated);
 			}
 		}
 		const connection = loadConnection();
@@ -321,7 +344,7 @@
 	function persist(next: Application) {
 		persistDraft.cancel();
 		app = next;
-		saveApplication(next);
+		writeToDevice(next);
 	}
 
 	function saveJobSpecFor(appId: string, jobSpec: ApplicationJobSpec) {
@@ -560,17 +583,11 @@
 		cvWait?.cancel();
 	}
 
-	function onLetterChange(html: string) {
-		if (!app) return;
-		const next = { ...app, letterHtml: html };
+	function queueDraftChange(field: 'cvHtml' | 'letterHtml', html: string) {
+		if (!app || app[field] === html) return;
+		const next = { ...app, [field]: html };
 		app = next;
-		persistDraft(next);
-	}
-
-	function onCvChange(html: string) {
-		if (!app) return;
-		const next = { ...app, cvHtml: html };
-		app = next;
+		saveState = 'pending';
 		persistDraft(next);
 	}
 
@@ -719,8 +736,9 @@
 		if (!confirmInterrupt(d.deleteReason)) {
 			return;
 		}
-		persistDraft.cancel();
 		deleteApplication(app.id);
+		persistDraft.cancel();
+		saveState = 'idle';
 		goto(resolve('/app'));
 	}
 </script>
@@ -829,6 +847,35 @@
 					<span class="status-note__label">{d.note}</span>
 					{notice}
 				</p>
+			{/if}
+
+			{#if hasAnyDraft || saveState === 'failed'}
+				<div
+					class="flex-wrap items-center gap-2"
+					class:flex={saveState !== 'idle'}
+					hidden={saveState === 'idle'}
+				>
+					<p
+						bind:this={saveStatus}
+						data-draft-save-state={saveState}
+						class="text-sm text-ink-muted"
+						role="status"
+						tabindex="-1"
+					>
+						{#if saveState === 'pending'}
+							{copy.draftSaving}
+						{:else if saveState === 'saved'}
+							{copy.draftSaved}
+						{:else if saveState === 'failed'}
+							{copy.draftSaveFailed}
+						{/if}
+					</p>
+					{#if saveState === 'failed'}
+						<button type="button" class="btn-outline" onclick={retrySave}
+							>{copy.retryDraftSave}</button
+						>
+					{/if}
+				</div>
 			{/if}
 
 			{#if fitOnly}
@@ -1167,7 +1214,7 @@
 													ariaLabel={d.cvDraft}
 													lang={studioLang.current}
 													reviseFieldId="revise-selection-cv"
-													onChange={onCvChange}
+													onChange={(html) => queueDraftChange('cvHtml', html)}
 													{reviseEnabled}
 													onReviseSelection={reviseCvSelection}
 												/>
@@ -1255,7 +1302,7 @@
 													ariaLabel={d.letterDraft}
 													lang={studioLang.current}
 													reviseFieldId="revise-selection-letter"
-													onChange={onLetterChange}
+													onChange={(html) => queueDraftChange('letterHtml', html)}
 													{reviseEnabled}
 													onReviseSelection={reviseLetterSelection}
 												/>
