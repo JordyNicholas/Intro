@@ -23,7 +23,7 @@
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build.
+Local slim builds need network or system Bun/Node. GitHub Actions Linux DEB and AppImage builds bundle pinned Bun so Ubuntu does not need to download or extract the runtime on first launch.
 
 ## Unsigned installers
 
@@ -32,7 +32,7 @@ bun run tauri:build            # slim (lazy Bun)
 bun run tauri:build:embedded   # offline (vendored Bun)
 ```
 
-Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources` only.
+The `beforeBuildCommand` builds and stages Studio with frozen production dependencies, then checks the staged landing page outside the repository without installing any missing modules at runtime.
 `tauri:build:embedded` fetches the sidecar and merges `src-tauri/tauri.embedded.json`.
 
 ## Signing (secrets in GitHub only)
