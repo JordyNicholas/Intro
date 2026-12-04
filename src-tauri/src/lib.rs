@@ -1,4 +1,5 @@
 use keyring::Entry;
+use std::ffi::OsStr;
 use std::fs;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -117,6 +118,21 @@ fn cached_bun_path(app: &AppHandle) -> Result<PathBuf, String> {
 	Ok(dir.join(bin_name))
 }
 
+// The release desktop executable has no console. Do not let a Windows
+// console-subsystem helper allocate one of its own.
+fn studio_helper_command(program: impl AsRef<OsStr>) -> StdCommand {
+	let mut command = StdCommand::new(program);
+	#[cfg(windows)]
+	{
+		use std::os::windows::process::CommandExt;
+
+		const CREATE_NO_WINDOW: u32 = 0x08000000;
+		command.creation_flags(CREATE_NO_WINDOW);
+	}
+	command.stdin(std::process::Stdio::null());
+	command
+}
+
 fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	let dest = cached_bun_path(app)?;
 	if dest.is_file() {
@@ -141,7 +157,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	);
 
 	// Prefer curl (available on macOS/Linux and modern Windows).
-	let curl_status = StdCommand::new("curl")
+	let curl_status = studio_helper_command("curl")
 		.args(["-fsSL", "-o"])
 		.arg(&zip_path)
 		.arg(&url)
@@ -156,7 +172,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	let _ = fs::remove_dir_all(&extract_dir);
 	fs::create_dir_all(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
 
-	let unzip_status = StdCommand::new("unzip")
+	let unzip_status = studio_helper_command("unzip")
 		.args(["-o", "-q"])
 		.arg(&zip_path)
 		.arg("-d")
@@ -167,7 +183,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 		Ok(status) if status.success() => true,
 		_ => {
 			// Windows / some Linux images: try `tar -xf` on zip (bsdtar).
-			StdCommand::new("tar")
+			studio_helper_command("tar")
 				.args(["-xf"])
 				.arg(&zip_path)
 				.arg("-C")
@@ -220,7 +236,7 @@ fn apply_studio_env_shell(
 }
 
 fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path) -> Result<(), String> {
-	StdCommand::new(bun_bin)
+	studio_helper_command(bun_bin)
 		.arg("index.js")
 		.current_dir(studio_dir)
 		.env("HOST", STUDIO_HOST)
