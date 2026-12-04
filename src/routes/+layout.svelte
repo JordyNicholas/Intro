@@ -98,11 +98,12 @@
 <div
 	class="flex min-h-dvh flex-col {isMarketing ? 'bg-transparent' : 'bg-canvas'}"
 	class:paper-grain={isMarketing}
+	class:ink-signal={showStudioChrome}
 >
 	{#if !isMarketing && !isHarness}
-		<header class="sticky top-0 z-10 border-b border-rule bg-surface">
+		<header class="studio-header sticky top-0 z-10 border-b border-rule bg-surface">
 			<div
-				class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
+				class="studio-header-row flex items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3"
 			>
 				<a
 					href={resolve(brandHref as '/' | '/app')}
@@ -147,10 +148,7 @@
 
 	{#if showStudioChrome}
 		<div class="relative flex flex-1">
-			<aside
-				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] shrink-0 md:block"
-				aria-label={copy.chrome.navAria}
-			>
+			<aside class="studio-rail sticky hidden shrink-0 md:block" aria-label={copy.chrome.navAria}>
 				<StudioWorkspaceNav orientation="vertical" />
 			</aside>
 			<main class="studio-workspace flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">

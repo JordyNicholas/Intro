@@ -231,7 +231,7 @@
 </svelte:head>
 
 {#if ready}
-	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
+	<div class="studio-entry flex max-w-[74rem] flex-1 flex-col gap-8">
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
@@ -255,9 +255,9 @@
 		{/if}
 
 		<div class="content-fade">
-			<ul class="space-y-10">
+			<ul class="space-y-5">
 				{#each templates.filter((t) => t.kind === 'curated') as tpl (tpl.id)}
-					<li class="flex flex-col gap-4 border-t border-rule/70 pt-8 sm:flex-row sm:items-start">
+					<li class="studio-entry-panel flex flex-col gap-5 p-4 sm:flex-row sm:items-start sm:p-6">
 						<div class="shrink-0 space-y-1">
 							<TemplatePreview
 								template={tpl}
@@ -291,7 +291,7 @@
 								<p class="text-xs text-ink-muted leading-relaxed">
 									{t.source(tpl.source.name, tpl.source.org)}
 									<a
-										class="text-accent"
+										class="text-accent break-all"
 										href={tpl.source.url}
 										target="_blank"
 										rel="external noreferrer">{tpl.source.url}</a
@@ -306,7 +306,7 @@
 		</div>
 
 		<details
-			class="group border-t border-rule/70 pt-8"
+			class="studio-entry-panel group p-4 sm:p-6"
 			open={preferredId === 'blank' ||
 				preferredId === 'uploaded' ||
 				Boolean(inferred) ||
@@ -507,7 +507,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-10 pb-16 sm:px-6">
+	<div class="studio-entry flex max-w-[74rem] flex-1 flex-col gap-8">
 		<div class="space-y-2">
 			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
 			<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>

@@ -1,6 +1,6 @@
 # Branding & marketing — Intro
 
-**Applications/sidebar rollout — Ink & Signal.** This slice uses local Geist Sans and Libre Baskerville, with editorial headings and a theme-aware navy rail. The existing generated Material 3 system and the document surfaces remain unchanged. The historical baseline below still describes routes outside this rollout.
+**Studio rollout: Ink & Signal.** The studio shell, AI setup, Applications, Profile, Templates, and the new-application wizard share local Geist Sans controls and Libre Baskerville headings, a warm light canvas, and a deep blue dark canvas. Intake forms use distinct panel and field surfaces. The same navy rail works in desktop and narrow layouts without changing the underlying Material 3 primitives. The public welcome and document rendering are not restyled by the shell. The historical baseline below remains a reference for uncovered surfaces.
 
 **Previous baseline:** Visual identity **B**, with standard Material 3 and Roboto Flex, was accepted in [ADR 003](../decisions/003-material-3-padrao.md) (U-F0-1). The app uses generated Material 3 tokens and Roboto Flex. Path A library acceptance remains conditional on the Tauri/WebKit verification recorded in the ADR.
 

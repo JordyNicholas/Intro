@@ -374,7 +374,7 @@
 	</p>
 {/snippet}
 
-<div class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+<div class="studio-entry flex max-w-[64rem] flex-1 flex-col gap-6">
 	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
@@ -428,10 +428,14 @@
 	{/if}
 
 	{#key currentId}
-		<section class="wizard-pane" data-axis={axisDir} aria-labelledby="wizard-step-heading">
+		<section
+			class="wizard-pane studio-entry-panel p-4 sm:p-7"
+			data-axis={axisDir}
+			aria-labelledby="wizard-step-heading"
+		>
 			<h2 id="wizard-step-heading" class="sr-only" tabindex="-1">{stepLabel}</h2>
 			{#if currentId === 'job'}
-				<div class="space-y-5 border-t border-rule/70 pt-6" aria-busy={busy}>
+				<div class="space-y-5" aria-busy={busy}>
 					{#if busy}
 						<BusyBar label={t.fetchingJob} />
 					{/if}
