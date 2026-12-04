@@ -72,7 +72,11 @@ const cases = [
 
 type Fixture = (typeof cases)[number];
 
-async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}.`) {
+async function startProviderReplay(
+	fixture: Fixture,
+	bullet = `${fixture.bullet}.`,
+	letterParagraphs?: string[]
+) {
 	const role =
 		fixture.lang === 'en' ? `${fixture.title} · Example Works` : `Example Works\n${fixture.title}`;
 	const replies = [
@@ -104,7 +108,7 @@ async function startProviderReplay(fixture: Fixture, bullet = `${fixture.bullet}
 			instruction: 'STEP: Tailor a cover letter',
 			step: 'tailor_letter',
 			body: {
-				paragraphs: [
+				paragraphs: letterParagraphs ?? [
 					fixture.assistedLetter[0],
 					`${fixture.assistedLetter[1]} ${fixture.borrowedCompanyResult}`,
 					fixture.assistedLetter[2],
@@ -187,7 +191,7 @@ async function inspectDraft(
 		expect(pdfText).not.toContain(phrase);
 		expect(xml).not.toContain(phrase);
 	}
-	return { xml, pdf: document };
+	return { xml, pdf: document, pdfText };
 }
 
 function docxParagraphWith(xml: string, text: string) {
@@ -630,6 +634,53 @@ for (const fixture of cases) {
 				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1], fixture.companyFact],
 				[postingOnlySkill, unsupportedMetric, fixture.borrowedCompanyResult]
 			);
+		} finally {
+			replay.close();
+		}
+	});
+
+	test(`Out-of-order ${fixture.name} letter exports the coherent basic draft`, async ({ page }) => {
+		const first =
+			fixture.lang === 'en'
+				? `I used TypeScript at Example Works as a ${fixture.title}.`
+				: `Na Example Works, usei TypeScript como ${fixture.title}.`;
+		const replay = await startProviderReplay(fixture, undefined, [
+			first,
+			fixture.assistedLetter[2],
+			fixture.assistedLetter[0],
+			fixture.companyFact
+		]);
+		try {
+			await openDesk(page, fixture, replay.endpoint);
+			const [response] = await Promise.all([
+				page.waitForResponse('**/api/generate/letter'),
+				page.getByRole('button', { name: 'Generate letter', exact: true }).click()
+			]);
+			expect(response.ok()).toBe(true);
+			expect(await response.json()).toMatchObject({
+				via: 'deterministic',
+				fallbackReason: 'incomplete',
+				lang: fixture.lang
+			});
+			expect(replay.calls).toEqual(['brief_company', 'tailor_letter']);
+			const opening =
+				fixture.lang === 'en'
+					? `I am writing to apply for the ${fixture.title} role at Acme Cloud.`
+					: `Candidato-me à vaga de ${fixture.title} em Acme Cloud.`;
+			const evidence =
+				fixture.lang === 'en' ? fixture.bullet : `Trabalhei como ${fixture.title} em Example Works`;
+			const { letter } = draftPanels(page);
+			const files = await inspectDraft(
+				letter,
+				fixture,
+				[opening, evidence, fixture.signoff],
+				[first, fixture.assistedLetter[0], unsupportedMetric]
+			);
+			for (const text of [files.xml, files.pdfText]) {
+				const proofAt = text.indexOf(evidence);
+				expect(text.indexOf(opening)).toBeLessThan(proofAt);
+				expect(proofAt).toBeLessThan(text.indexOf(fixture.signoff));
+			}
 		} finally {
 			replay.close();
 		}

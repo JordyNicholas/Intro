@@ -66,6 +66,19 @@ export type TailorLetterResult = BuiltLetter & {
 	stages: GenerationStage[];
 };
 
+// A later paragraph that explicitly opens the application cannot safely be repaired by position.
+const APPLICATION_OPENING =
+	/^(?:i (?:am writing|wish|would like) to apply for|(?:i am|i['’]m) applying (?:for|to)|candidato-me|venho me candidatar|gostaria de me candidatar)\b/iu;
+
+function hasMisplacedOpening(paragraphs: string[], role: string): boolean {
+	return paragraphs
+		.slice(1)
+		.some(
+			(paragraph) =>
+				APPLICATION_OPENING.test(paragraph.trim()) && letterNamesJobTitle([paragraph], role)
+		);
+}
+
 function paragraphsAsSections(paragraphs: string[]): TailorSection[] {
 	return paragraphs.map((content, index) => ({
 		id: `p${index}`,
@@ -237,7 +250,11 @@ export async function tailorLetter(
 
 		const latencyMs = Math.max(0, Date.now() - startedAt);
 		const role = job.jobTitle?.trim() ?? '';
-		if (paragraphs.length < min || !letterNamesJobTitle(paragraphs, role)) {
+		if (
+			paragraphs.length < min ||
+			!letterNamesJobTitle(paragraphs, role) ||
+			hasMisplacedOpening(paragraphs, role)
+		) {
 			return {
 				...base,
 				via: 'deterministic',
