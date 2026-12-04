@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
 import { getDocumentProxy } from 'unpdf';
+import { CUSTOM_TEMPLATE_STORAGE_KEY, type CvTemplate } from '../src/lib/domain/template';
 import {
 	AXE_SAMPLE_APP_ID,
 	AXE_STORAGE_KEYS,
@@ -361,6 +362,162 @@ test('Yale OCS CV stays experience-first with editable bullets after reopening',
 	const wordBullet = cvFiles.xml
 		.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
 		?.find((p) => p.includes(proof));
+	expect(wordBullet).toContain('<w:numPr>');
+	expect(wordBullet).toContain(edit);
+});
+
+test('Stanford Email keeps its concise layout through an older template ID, edit, and reopen', async ({
+	page
+}) => {
+	const state = axeManualStudioState('light');
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+	profile.identity.fullName = name;
+	profile.experience = [
+		{ id: 'role', title: 'Platform Engineer', company: employer, bullets: [proof] }
+	];
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+	app.outputs = ['letter'];
+	app.letterTemplateId = 'concise';
+	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) {
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+		}
+	}, state);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Generate letter', exact: true }).click();
+	const letter = page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..');
+	const opening = letter.locator('.tiptap p').filter({ hasText: 'I am writing to apply for' });
+	await expect(letter.locator('.letter-editor-surface')).toHaveAttribute('data-paper', 'letter');
+	await expect(page.getByRole('button', { name: 'Generate CV', exact: true })).toHaveCount(0);
+	await opening.click();
+	await opening.press('End');
+	await page.keyboard.insertText(` ${edit}`);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				({ key, edit }) => {
+					const [saved] = JSON.parse(localStorage.getItem(key) ?? '[]');
+					return [saved?.letterDraftLayout, saved?.letterHtml?.includes(edit)];
+				},
+				{ key: AXE_STORAGE_KEYS.applications, edit }
+			)
+		)
+		.toEqual([{ templateId: 'stanford-email', length: 'concise' }, true]);
+
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(opening).toContainText(edit);
+	const files = await inspect(
+		letter,
+		{
+			pdfSize: [612, 792],
+			docxSize: [12240, 15840],
+			cvMargin: 1440,
+			letterSideMargin: 1800
+		},
+		'letter'
+	);
+	for (const raw of [files.text, files.xml]) {
+		expectOrder(
+			raw,
+			name,
+			'Dear Hiring Team,',
+			'I am writing to apply for',
+			edit,
+			employer,
+			'Kind regards,',
+			name
+		);
+	}
+	const pdfName = files.items.find(({ str }) => str === name);
+	const pdfSignoff = files.items.find(({ str }) => str === 'Kind regards,');
+	expect(pdfName?.height).toBeCloseTo(15, 0);
+	expect(pdfSignoff?.transform[4]).toBeCloseTo(90, 0);
+	const paragraphs = files.xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
+	const wordOpening = paragraphs.find((row) => row.includes('I am writing to apply'));
+	expect(wordOpening).toContain('w:line="308"');
+	expect(wordOpening).toContain('w:after="100"');
+	const wordSignoff = paragraphs.find((row) => row.includes('Kind regards,'));
+	expect(wordSignoff).toContain('<w:keepLines/>');
+	expect(wordSignoff).toMatch(/<w:br\/>[\s\S]*?Zoë Rivera/);
+});
+
+test('a customized Blank CV keeps the chosen section order and editable bullets after reopening', async ({
+	page
+}) => {
+	const state = axeManualStudioState('light');
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+	profile.identity.fullName = name;
+	profile.experience = [
+		{ id: 'role', title: 'Platform Engineer', company: employer, bullets: [proof] }
+	];
+	profile.education = [
+		{ id: 'degree', school, degree: 'BSc Computing', start: '2018', end: '2021', details: [] }
+	];
+	const custom = {
+		id: 'blank',
+		name: 'Blank',
+		kind: 'blank',
+		description: 'Fixture with the person’s selected section order.',
+		sections: ['skills', 'experience'],
+		density: 'balanced',
+		headingStyle: 'plain',
+		layout: 'us-classic',
+		defaultLang: 'en'
+	} satisfies CvTemplate;
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+	app.outputs = ['cv'];
+	app.templateId = 'blank';
+	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[CUSTOM_TEMPLATE_STORAGE_KEY] = JSON.stringify(custom);
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) {
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+		}
+	}, state);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Generate CV', exact: true }).click();
+	const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+	const bullet = cv.locator('.tiptap li p').filter({ hasText: proof });
+	await expect(cv.locator('.letter-editor-surface')).toHaveAttribute('data-paper', 'letter');
+	await bullet.click();
+	await bullet.press('End');
+	await page.keyboard.insertText(`. ${edit}`);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				({ key, edit }) => {
+					const [saved] = JSON.parse(localStorage.getItem(key) ?? '[]');
+					return saved?.cvHtml?.includes(edit);
+				},
+				{ key: AXE_STORAGE_KEYS.applications, edit }
+			)
+		)
+		.toBe(true);
+
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(bullet).toContainText(edit);
+	const files = await inspect(
+		cv,
+		{
+			pdfSize: [612, 792],
+			docxSize: [12240, 15840],
+			cvMargin: 1080,
+			letterSideMargin: 1440
+		},
+		'cv'
+	);
+	for (const raw of [files.text, files.xml]) {
+		expectOrder(raw, name, 'Skills', 'TypeScript', 'Experience', employer, proof, edit);
+		expect(raw).not.toContain(school);
+	}
+	const wordBullet = files.xml
+		.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)
+		?.find((paragraph) => paragraph.includes(proof));
 	expect(wordBullet).toContain('<w:numPr>');
 	expect(wordBullet).toContain(edit);
 });
