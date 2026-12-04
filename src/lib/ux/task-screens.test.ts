@@ -25,7 +25,7 @@ describe('new application task', () => {
 		expect(wizard).not.toContain('reviewable');
 		expect(wizard).toContain('t.proposed');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('Create opens that review');
-		expect(page).toContain('goto(resolve(`/app/applications/${app.id}#facts`))');
+		expect(page).toContain('goto(resolve(`/app/applications/${app.id}${factsAnchor}`))');
 		expect(page).toContain('fit,');
 		expect(page).not.toContain('window.confirm');
 		expect(page).not.toContain('confirmInterrupt(');
