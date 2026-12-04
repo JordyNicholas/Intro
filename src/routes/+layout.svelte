@@ -10,7 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
-	import StudioNav from '$lib/components/studio/StudioNav.svelte';
+	import StudioWorkspaceNav from '$lib/components/studio/StudioWorkspaceNav.svelte';
 	import StudioLangToggle from '$lib/components/studio/StudioLangToggle.svelte';
 	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
 	import NoticeRegion from '$lib/components/NoticeRegion.svelte';
@@ -137,9 +137,9 @@
 				</div>
 			</div>
 			{#if showStudioChrome}
-				<!-- Mobile / narrow: horizontal strip under brand -->
+				<!-- Narrow windows use one themed Browse drawer. -->
 				<div class="mx-auto max-w-6xl px-4 sm:px-6 md:hidden">
-					<StudioNav orientation="horizontal" />
+					<StudioWorkspaceNav orientation="horizontal" />
 				</div>
 			{/if}
 		</header>
@@ -148,12 +148,12 @@
 	{#if showStudioChrome}
 		<div class="relative flex flex-1">
 			<aside
-				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] w-56 shrink-0 bg-surface md:block"
+				class="studio-rail sticky top-[3.25rem] hidden h-[calc(100dvh-3.25rem)] shrink-0 md:block"
 				aria-label={copy.chrome.navAria}
 			>
-				<StudioNav orientation="vertical" />
+				<StudioWorkspaceNav orientation="vertical" />
 			</aside>
-			<main class="flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">
+			<main class="studio-workspace flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">
 				{#key page.url.pathname}
 					<div class="flex min-w-0 flex-1 flex-col">
 						{@render children()}

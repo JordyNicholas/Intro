@@ -51,6 +51,11 @@ export function canStartViewTransition(doc: Document = document): boolean {
 }
 
 let navDirGeneration = 0;
+let activeWorkspaceTransition: Promise<void> | undefined;
+
+export function workspaceTransitionSettled(): Promise<void> {
+	return activeWorkspaceTransition ?? Promise.resolve();
+}
 
 /** SvelteKit `onNavigate` helper. Resolves inside `startViewTransition` so the DOM swap is captured. */
 export function applyNavTransition(
@@ -66,16 +71,27 @@ export function applyNavTransition(
 	const vtDoc = doc as ViewTransitionDocument;
 	const token = ++navDirGeneration;
 	vtDoc.documentElement.dataset.navDir = dir;
+	const detail = /^\/app\/applications\/[^/]+$/;
+	if ((from === '/app' && detail.test(to)) || (to === '/app' && from && detail.test(from))) {
+		vtDoc.documentElement.dataset.navSurface = 'applications';
+	} else {
+		delete vtDoc.documentElement.dataset.navSurface;
+	}
 	return new Promise((resolve) => {
 		const done = () => {
 			if (token !== navDirGeneration) return;
 			delete vtDoc.documentElement.dataset.navDir;
+			delete vtDoc.documentElement.dataset.navSurface;
+			activeWorkspaceTransition = undefined;
 		};
 		try {
 			const transition = vtDoc.startViewTransition(async () => {
 				resolve();
 				await navigation.complete;
 			});
+			if (vtDoc.documentElement.dataset.navSurface === 'applications') {
+				activeWorkspaceTransition = transition.finished.catch(() => {});
+			}
 			void transition.finished.then(done, done);
 		} catch {
 			done();
