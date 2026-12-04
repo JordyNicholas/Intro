@@ -6,9 +6,11 @@
  * Env:
  *   INTRO_BUN_VERSION  — default from bun-runtime.mjs
  *   INTRO_TARGET_TRIPLE — default: `rustc -vV` host
+ *   INTRO_BUN_SHA256 — verify the source ZIP before extracting
  *   INTRO_BUN_FORCE — set to re-download
  */
 import {
+	createReadStream,
 	createWriteStream,
 	existsSync,
 	mkdirSync,
@@ -17,6 +19,7 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
@@ -46,7 +49,9 @@ mkdirSync(binariesDir, { recursive: true });
 const outName = `intro-bun-${triple}${mapping.exe ? '.exe' : ''}`;
 const outPath = join(binariesDir, outName);
 
-if (existsSync(outPath) && !process.env.INTRO_BUN_FORCE) {
+const digest = process.env.INTRO_BUN_SHA256?.toLowerCase().trim();
+
+if (existsSync(outPath) && !process.env.INTRO_BUN_FORCE && !digest) {
 	console.log(`Bun sidecar already present: ${outPath}`);
 	process.exit(0);
 }
@@ -62,6 +67,14 @@ if (!res.ok) {
 
 const zipPath = join(tmpdir(), `intro-bun-${version}-${mapping.bun}.zip`);
 await pipeline(Readable.fromWeb(res.body), createWriteStream(zipPath));
+if (digest) {
+	const hash = createHash('sha256');
+	for await (const chunk of createReadStream(zipPath)) hash.update(chunk);
+	if (hash.digest('hex') !== digest) {
+		unlinkSync(zipPath);
+		throw new Error('Bun sidecar archive did not match the expected SHA-256');
+	}
+}
 
 const extractDir = join(tmpdir(), `intro-bun-extract-${Date.now()}`);
 mkdirSync(extractDir, { recursive: true });
