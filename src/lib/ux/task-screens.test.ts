@@ -65,7 +65,8 @@ describe('other screens, one filled action', () => {
 		expect(page).not.toContain('motion-rise');
 		const kind = between(page, "step === 'kind'", "step === 'provider'");
 		expect(kind).toContain('role="list"');
-		expect(kind).not.toContain('grid');
+		expect(kind).toContain('setup-choices');
+		expect(kind).toContain('selectKind(option.id)');
 		expect(kind).not.toContain('btn-primary');
 
 		const test = between(page, "step === 'test'", "step === 'confirm'");
@@ -123,7 +124,7 @@ describe('other screens, one filled action', () => {
 
 	it('keeps template samples on a sheet and saves as the filled action', () => {
 		const page = read('src/routes/app/templates/+page.svelte');
-		expect(page).toContain('<ul class="space-y-10">');
+		expect(page).toMatch(/<ul[\s\S]*?<li class="studio-entry-panel /);
 		expect(page).not.toContain('grid-cols');
 		expect(page).toContain('t.saveBlank');
 		expect(page).toContain('t.saveUploaded');

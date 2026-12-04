@@ -379,235 +379,168 @@
 	<title>{s.title}</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
-	{#if showExistingGate && existing}
-		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{s.settings}</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
-				{s.already}
-			</h1>
-			<p class="text-ink-muted leading-relaxed">{s.alreadyLead}</p>
-		</div>
-		<div class="status-note" data-tone="ok" role="status">
-			<span class="status-note__label">{s.current}</span>
-			{connectionLabel(existing)}
-		</div>
-		<div class="flex flex-wrap gap-3">
-			<a href={resolve('/app')} class="btn-primary no-underline">{s.continueStudio}</a>
-			<button type="button" class="btn-outline" onclick={() => (changing = true)}>{s.change}</button
-			>
-		</div>
-	{:else}
-		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-				{s.setupEyebrow} · {stepLabel}
-			</p>
-			<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
-				{confirmingManual ? s.manualTitle : s.connect}
-			</h1>
-			{#if !confirmingManual}
-				<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
-			{/if}
-			{#if missingKey && existing}
-				<div class="status-note" data-tone="fail" role="status">
-					<span class="status-note__label">{s.sessionKey}</span>
-					<span>
-						{existing.provider} is still configured, but the API key is only kept for this browser tab
-						session. Paste the key again to resume LLM generate.
-					</span>
-				</div>
-			{/if}
-		</div>
-
-		<!-- progress -->
-		<ol class="wizard-steps" aria-label="Setup steps">
-			{#each steps as s, i (s)}
-				<li
-					class="wizard-steps__item"
-					data-active={i === stepIndex}
-					data-done={i < stepIndex}
-					title={stepNames[s]}
+<div class="studio-entry flex flex-1 flex-col gap-6">
+	<div class="studio-entry-panel setup-panel flex flex-col gap-6 p-4 sm:p-8">
+		{#if showExistingGate && existing}
+			<div class="space-y-2">
+				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{s.settings}</p>
+				<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
+					{s.already}
+				</h1>
+				<p class="text-ink-muted leading-relaxed">{s.alreadyLead}</p>
+			</div>
+			<div class="status-note" data-tone="ok" role="status">
+				<span class="status-note__label">{s.current}</span>
+				{connectionLabel(existing)}
+			</div>
+			<div class="flex flex-wrap gap-3">
+				<a href={resolve('/app')} class="btn-primary no-underline">{s.continueStudio}</a>
+				<button type="button" class="btn-outline" onclick={() => (changing = true)}
+					>{s.change}</button
 				>
-					<span class="wizard-steps__num">{i + 1}. {stepNames[s]}</span>
-					<span class="wizard-steps__bar" aria-hidden="true"></span>
-				</li>
-			{/each}
-		</ol>
-
-		{#key step}
-			{#if step === 'kind'}
-				<ul class="m-0 flex list-none flex-col p-0" role="list">
-					{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
-						<li>
-							<button
-								type="button"
-								class="list-row m3-state-layer w-full border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
-								onclick={() => selectKind(option.id)}
-							>
-								<span class="block font-display text-lg font-semibold text-ink">{option.title}</span
-								>
-								<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{:else if step === 'provider'}
-				<div class="flex flex-col">
-					{#each providers as p (p.id)}
-						<button
-							type="button"
-							class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
-							onclick={() => selectProvider(p.id)}
-						>
-							<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
-							{#if p.desktopOnly}
-								<span class="mt-1 block text-sm text-ink-muted"
-									>Desktop shell required to test.</span
-								>
-							{/if}
-						</button>
-					{/each}
-					<button type="button" class="btn-secondary self-start" onclick={back}>{copy.back}</button>
-				</div>
-			{:else if step === 'connect'}
-				<div class="space-y-4">
-					{#if kind === 'api'}
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">API key</span>
-							<input class="field-input" type="password" autocomplete="off" bind:value={apiKey} />
-						</label>
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">Base URL (optional)</span>
-							<input
-								class="field-input"
-								type="url"
-								placeholder="Provider default"
-								bind:value={baseUrl}
-							/>
-						</label>
-					{:else if kind === 'local'}
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">Endpoint</span>
-							<input class="field-input" type="url" bind:value={endpoint} />
-						</label>
-					{:else if kind === 'cli'}
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">Binary path (optional)</span>
-							<input
-								class="field-input"
-								type="text"
-								placeholder={provider === 'cursor-cli'
-									? 'agent (or cursor-agent) on PATH'
-									: 'Auto-detect on PATH'}
-								bind:value={binaryPath}
-							/>
-						</label>
-						<label class="flex items-start gap-3 text-sm text-ink">
-							<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
-							<span>Allow prompts to leave this machine when the CLI requires it.</span>
-						</label>
-						{#if provider === 'cursor-cli'}
-							<p class="text-sm text-ink-muted">
-								Install Cursor CLI, run <code class="text-ink">agent login</code>, and use the
-								desktop shell (<code class="text-ink">bun run tauri:dev</code> or
-								<code class="text-ink">INTRO_DESKTOP=1</code>). Details:
-								<code class="text-ink">docs/howto/cli-providers.md</code>.
-							</p>
-						{/if}
-					{/if}
-					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
-						<button type="button" class="btn-primary" onclick={goNextFromConnect}
-							>{copy.continue}</button
-						>
+			</div>
+		{:else}
+			<div class="space-y-2">
+				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+					{s.setupEyebrow} · {stepLabel}
+				</p>
+				<h1 class="font-display text-3xl font-semibold tracking-tight text-ink" data-notice-focus>
+					{confirmingManual ? s.manualTitle : s.connect}
+				</h1>
+				{#if !confirmingManual}
+					<p class="text-ink-muted leading-relaxed">{s.connectLead}</p>
+				{/if}
+				{#if missingKey && existing}
+					<div class="status-note" data-tone="fail" role="status">
+						<span class="status-note__label">{s.sessionKey}</span>
+						<span>
+							{existing.provider} is still configured, but the API key is only kept for this browser tab
+							session. Paste the key again to resume LLM generate.
+						</span>
 					</div>
-				</div>
-			{:else if step === 'model'}
-				<div class="space-y-4">
-					<label class="block space-y-1.5">
-						<span class="text-sm font-medium text-ink">Model</span>
-						<input class="field-input" type="text" bind:value={model} placeholder="model id" />
-					</label>
-					{#if provider === 'gemini'}
-						<div class="space-y-2">
-							<p class="text-sm text-ink-muted">
-								Default matches Google AI Studio’s sample:
-								<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
-								<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
-							</p>
-							<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
-								{#each GEMINI_SUGGESTED_MODELS as suggestion (suggestion.id)}
-									<li>
-										<button
-											type="button"
-											class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-											suggestion.id
-												? 'border-b-accent'
-												: 'border-b-transparent hover:border-b-accent/50'}"
-											onclick={() => (model = suggestion.id)}
-											aria-pressed={model === suggestion.id}
-										>
-											<span class="block font-medium text-ink">{suggestion.label}</span>
-											<span class="mt-0.5 block font-mono text-xs text-ink-muted"
-												>{suggestion.id}</span
-											>
-											<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{:else if provider === 'ollama'}
-						<div class="space-y-2">
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<p class="text-sm text-ink-muted">
-									Installed models from your Ollama daemon (via <code class="text-ink"
-										>/api/tags</code
-									>).
-								</p>
+				{/if}
+			</div>
+
+			<!-- progress -->
+			<ol class="wizard-steps" aria-label="Setup steps">
+				{#each steps as s, i (s)}
+					<li
+						class="wizard-steps__item"
+						aria-current={i === stepIndex ? 'step' : undefined}
+						data-active={i === stepIndex}
+						data-done={i < stepIndex}
+						title={stepNames[s]}
+					>
+						<span class="wizard-steps__num">{i + 1}. {stepNames[s]}</span>
+						<span class="wizard-steps__bar" aria-hidden="true"></span>
+					</li>
+				{/each}
+			</ol>
+
+			{#key step}
+				{#if step === 'kind'}
+					<ul class="setup-choices m-0 grid list-none gap-3 p-0" role="list">
+						{#each [{ id: 'api' as const, title: 'API', body: 'Gemini, OpenAI, or OpenRouter with your own key.' }, { id: 'local' as const, title: 'Local', body: 'Ollama (or compatible) on this machine.' }, { id: 'cli' as const, title: 'CLI', body: 'Provider CLI on desktop (Gemini, Cursor, Claude Code).' }, { id: 'manual' as const, title: 'Manual only', body: 'Skip the LLM for now. Import, edit, and use deterministic generate.' }] as option (option.id)}
+							<li>
 								<button
 									type="button"
-									class="btn-outline text-xs"
-									disabled={ollamaModelsLoading}
-									onclick={() => void refreshOllamaModels()}
+									class="setup-choice w-full p-4 text-left"
+									onclick={() => selectKind(option.id)}
 								>
-									{ollamaModelsLoading ? 'Refreshing…' : 'Refresh list'}
+									<span class="block text-lg font-semibold text-ink">{option.title}</span>
+									<span class="mt-1 block text-sm text-ink-muted">{option.body}</span>
 								</button>
-							</div>
-							{#if ollamaModelsError}
-								<p class="status-note" data-tone="fail" role="status">
-									<span class="status-note__label">Daemon</span>
-									{ollamaModelsError} Showing suggested pulls below — or paste a model id after
-									<code class="text-ink">ollama pull</code>.
-								</p>
-							{/if}
-							{#if ollamaLiveSuggestions.length}
-								<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
-									{#each ollamaLiveSuggestions as suggestion (suggestion.id)}
-										<li>
-											<button
-												type="button"
-												class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-												suggestion.id
-													? 'border-b-accent'
-													: 'border-b-transparent hover:border-b-accent/50'}"
-												onclick={() => (model = suggestion.id)}
-												aria-pressed={model === suggestion.id}
-											>
-												<span class="block font-medium text-ink">{suggestion.label}</span>
-												<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
-											</button>
-										</li>
-									{/each}
-								</ul>
-							{:else if !ollamaModelsLoading && !ollamaModelsError}
+							</li>
+						{/each}
+					</ul>
+				{:else if step === 'provider'}
+					<div class="flex flex-col">
+						{#each providers as p (p.id)}
+							<button
+								type="button"
+								class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
+								onclick={() => selectProvider(p.id)}
+							>
+								<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
+								{#if p.desktopOnly}
+									<span class="mt-1 block text-sm text-ink-muted"
+										>Desktop shell required to test.</span
+									>
+								{/if}
+							</button>
+						{/each}
+						<button type="button" class="btn-secondary self-start" onclick={back}
+							>{copy.back}</button
+						>
+					</div>
+				{:else if step === 'connect'}
+					<div class="space-y-4">
+						{#if kind === 'api'}
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">API key</span>
+								<input class="field-input" type="password" autocomplete="off" bind:value={apiKey} />
+							</label>
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Base URL (optional)</span>
+								<input
+									class="field-input"
+									type="url"
+									placeholder="Provider default"
+									bind:value={baseUrl}
+								/>
+							</label>
+						{:else if kind === 'local'}
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Endpoint</span>
+								<input class="field-input" type="url" bind:value={endpoint} />
+							</label>
+						{:else if kind === 'cli'}
+							<label class="block space-y-1.5">
+								<span class="text-sm font-medium text-ink">Binary path (optional)</span>
+								<input
+									class="field-input"
+									type="text"
+									placeholder={provider === 'cursor-cli'
+										? 'agent (or cursor-agent) on PATH'
+										: 'Auto-detect on PATH'}
+									bind:value={binaryPath}
+								/>
+							</label>
+							<label class="flex items-start gap-3 text-sm text-ink">
+								<input type="checkbox" class="mt-1" bind:checked={allowExternal} />
+								<span>Allow prompts to leave this machine when the CLI requires it.</span>
+							</label>
+							{#if provider === 'cursor-cli'}
 								<p class="text-sm text-ink-muted">
-									No models installed yet. Pull one, then refresh — or pick a suggestion:
+									Install Cursor CLI, run <code class="text-ink">agent login</code>, and use the
+									desktop shell (<code class="text-ink">bun run tauri:dev</code> or
+									<code class="text-ink">INTRO_DESKTOP=1</code>). Details:
+									<code class="text-ink">docs/howto/cli-providers.md</code>.
 								</p>
 							{/if}
-							{#if !ollamaLiveSuggestions.length || ollamaModelsError}
+						{/if}
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+							<button type="button" class="btn-primary" onclick={goNextFromConnect}
+								>{copy.continue}</button
+							>
+						</div>
+					</div>
+				{:else if step === 'model'}
+					<div class="space-y-4">
+						<label class="block space-y-1.5">
+							<span class="text-sm font-medium text-ink">Model</span>
+							<input class="field-input" type="text" bind:value={model} placeholder="model id" />
+						</label>
+						{#if provider === 'gemini'}
+							<div class="space-y-2">
+								<p class="text-sm text-ink-muted">
+									Default matches Google AI Studio’s sample:
+									<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
+									<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
+								</p>
 								<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
-									{#each otherSuggestions as suggestion (suggestion.id)}
+									{#each GEMINI_SUGGESTED_MODELS as suggestion (suggestion.id)}
 										<li>
 											<button
 												type="button"
@@ -627,95 +560,58 @@
 										</li>
 									{/each}
 								</ul>
-							{/if}
-						</div>
-					{:else if provider === 'cursor-cli'}
-						<div class="space-y-2">
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<p class="text-sm text-ink-muted">
-									Models from your Cursor account via <code class="text-ink"
-										>agent --list-models</code
-									>. Leave blank to use the CLI default.
-								</p>
-								<button
-									type="button"
-									class="btn-outline text-xs"
-									disabled={cliModelsLoading}
-									onclick={() => void refreshCliModels()}
-								>
-									{cliModelsLoading ? 'Refreshing…' : 'Refresh list'}
-								</button>
 							</div>
-							{#if cliModelsError}
-								<p class="status-note" data-tone="fail" role="status">
-									<span class="status-note__label">CLI</span>
-									{cliModelsError} Showing suggested ids below — or paste any id from
-									<code class="text-ink">agent --list-models</code>.
-								</p>
-							{/if}
-							{#if cliLiveSuggestions.length}
-								<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-									<label class="block min-w-0 flex-1 space-y-1.5">
-										<span class="text-sm font-medium text-ink">Search</span>
-										<input
-											class="field-input"
-											type="search"
-											placeholder="Filter by name or id…"
-											value={cliModelQuery}
-											oninput={(e) => onCliModelQueryInput(e.currentTarget.value)}
-										/>
-									</label>
-									<label class="block w-full space-y-1.5 sm:w-48">
-										<span class="text-sm font-medium text-ink">Order</span>
-										<select
-											class="field-input"
-											value={cliModelSort}
-											onchange={(e) => onCliModelSortChange(e.currentTarget.value)}
-										>
-											{#each CLI_MODEL_SORT_OPTIONS as option (option.id)}
-												<option value={option.id}>{option.label}</option>
-											{/each}
-										</select>
-									</label>
-								</div>
-								<div
-									class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted"
-								>
-									<span>{cliModelRangeLabel}</span>
-									{#if cliModelView.pageCount > 1}
-										<div class="flex items-center gap-2">
-											<button
-												type="button"
-												class="btn-outline text-xs"
-												disabled={cliModelView.page <= 0}
-												onclick={() => (cliModelPage = Math.max(0, cliModelView.page - 1))}
-											>
-												Previous
-											</button>
-											<span class="tabular-nums"
-												>{cliModelView.page + 1} / {cliModelView.pageCount}</span
-											>
-											<button
-												type="button"
-												class="btn-outline text-xs"
-												disabled={cliModelView.page >= cliModelView.pageCount - 1}
-												onclick={() =>
-													(cliModelPage = Math.min(
-														cliModelView.pageCount - 1,
-														cliModelView.page + 1
-													))}
-											>
-												Next
-											</button>
-										</div>
-									{/if}
-								</div>
-								{#if cliModelView.items.length}
-									<ul
-										class="max-h-80 divide-y divide-rule/70 overflow-y-auto border-y border-rule/70"
-										role="list"
+						{:else if provider === 'ollama'}
+							<div class="space-y-2">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<p class="text-sm text-ink-muted">
+										Installed models from your Ollama daemon (via <code class="text-ink"
+											>/api/tags</code
+										>).
+									</p>
+									<button
+										type="button"
+										class="btn-outline text-xs"
+										disabled={ollamaModelsLoading}
+										onclick={() => void refreshOllamaModels()}
 									>
-										{#each cliModelView.items as suggestion (suggestion.id)}
+										{ollamaModelsLoading ? 'Refreshing…' : 'Refresh list'}
+									</button>
+								</div>
+								{#if ollamaModelsError}
+									<p class="status-note" data-tone="fail" role="status">
+										<span class="status-note__label">Daemon</span>
+										{ollamaModelsError} Showing suggested pulls below — or paste a model id after
+										<code class="text-ink">ollama pull</code>.
+									</p>
+								{/if}
+								{#if ollamaLiveSuggestions.length}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each ollamaLiveSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{:else if !ollamaModelsLoading && !ollamaModelsError}
+									<p class="text-sm text-ink-muted">
+										No models installed yet. Pull one, then refresh — or pick a suggestion:
+									</p>
+								{/if}
+								{#if !ollamaLiveSuggestions.length || ollamaModelsError}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each otherSuggestions as suggestion (suggestion.id)}
 											<li>
 												<button
 													type="button"
@@ -735,18 +631,155 @@
 											</li>
 										{/each}
 									</ul>
-								{:else}
+								{/if}
+							</div>
+						{:else if provider === 'cursor-cli'}
+							<div class="space-y-2">
+								<div class="flex flex-wrap items-center justify-between gap-2">
 									<p class="text-sm text-ink-muted">
-										No models match “{cliModelQuery.trim()}”. Clear the search or paste an id above.
+										Models from your Cursor account via <code class="text-ink"
+											>agent --list-models</code
+										>. Leave blank to use the CLI default.
+									</p>
+									<button
+										type="button"
+										class="btn-outline text-xs"
+										disabled={cliModelsLoading}
+										onclick={() => void refreshCliModels()}
+									>
+										{cliModelsLoading ? 'Refreshing…' : 'Refresh list'}
+									</button>
+								</div>
+								{#if cliModelsError}
+									<p class="status-note" data-tone="fail" role="status">
+										<span class="status-note__label">CLI</span>
+										{cliModelsError} Showing suggested ids below — or paste any id from
+										<code class="text-ink">agent --list-models</code>.
 									</p>
 								{/if}
-							{:else if !cliModelsLoading && !cliModelsError}
+								{#if cliLiveSuggestions.length}
+									<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+										<label class="block min-w-0 flex-1 space-y-1.5">
+											<span class="text-sm font-medium text-ink">Search</span>
+											<input
+												class="field-input"
+												type="search"
+												placeholder="Filter by name or id…"
+												value={cliModelQuery}
+												oninput={(e) => onCliModelQueryInput(e.currentTarget.value)}
+											/>
+										</label>
+										<label class="block w-full space-y-1.5 sm:w-48">
+											<span class="text-sm font-medium text-ink">Order</span>
+											<select
+												class="field-input"
+												value={cliModelSort}
+												onchange={(e) => onCliModelSortChange(e.currentTarget.value)}
+											>
+												{#each CLI_MODEL_SORT_OPTIONS as option (option.id)}
+													<option value={option.id}>{option.label}</option>
+												{/each}
+											</select>
+										</label>
+									</div>
+									<div
+										class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted"
+									>
+										<span>{cliModelRangeLabel}</span>
+										{#if cliModelView.pageCount > 1}
+											<div class="flex items-center gap-2">
+												<button
+													type="button"
+													class="btn-outline text-xs"
+													disabled={cliModelView.page <= 0}
+													onclick={() => (cliModelPage = Math.max(0, cliModelView.page - 1))}
+												>
+													Previous
+												</button>
+												<span class="tabular-nums"
+													>{cliModelView.page + 1} / {cliModelView.pageCount}</span
+												>
+												<button
+													type="button"
+													class="btn-outline text-xs"
+													disabled={cliModelView.page >= cliModelView.pageCount - 1}
+													onclick={() =>
+														(cliModelPage = Math.min(
+															cliModelView.pageCount - 1,
+															cliModelView.page + 1
+														))}
+												>
+													Next
+												</button>
+											</div>
+										{/if}
+									</div>
+									{#if cliModelView.items.length}
+										<ul
+											class="max-h-80 divide-y divide-rule/70 overflow-y-auto border-y border-rule/70"
+											role="list"
+										>
+											{#each cliModelView.items as suggestion (suggestion.id)}
+												<li>
+													<button
+														type="button"
+														class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
+														suggestion.id
+															? 'border-b-accent'
+															: 'border-b-transparent hover:border-b-accent/50'}"
+														onclick={() => (model = suggestion.id)}
+														aria-pressed={model === suggestion.id}
+													>
+														<span class="block font-medium text-ink">{suggestion.label}</span>
+														<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+															>{suggestion.id}</span
+														>
+														<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+													</button>
+												</li>
+											{/each}
+										</ul>
+									{:else}
+										<p class="text-sm text-ink-muted">
+											No models match “{cliModelQuery.trim()}”. Clear the search or paste an id
+											above.
+										</p>
+									{/if}
+								{:else if !cliModelsLoading && !cliModelsError}
+									<p class="text-sm text-ink-muted">
+										No models returned yet. Sign in with
+										<code class="text-ink">agent login</code>, then refresh — or pick a suggestion:
+									</p>
+								{/if}
+								{#if !cliLiveSuggestions.length || cliModelsError}
+									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										{#each otherSuggestions as suggestion (suggestion.id)}
+											<li>
+												<button
+													type="button"
+													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
+													suggestion.id
+														? 'border-b-accent'
+														: 'border-b-transparent hover:border-b-accent/50'}"
+													onclick={() => (model = suggestion.id)}
+													aria-pressed={model === suggestion.id}
+												>
+													<span class="block font-medium text-ink">{suggestion.label}</span>
+													<span class="mt-0.5 block font-mono text-xs text-ink-muted"
+														>{suggestion.id}</span
+													>
+													<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
+						{:else if otherSuggestions.length}
+							<div class="space-y-2">
 								<p class="text-sm text-ink-muted">
-									No models returned yet. Sign in with
-									<code class="text-ink">agent login</code>, then refresh — or pick a suggestion:
+									Pick a suggested id or paste any model your key can access.
 								</p>
-							{/if}
-							{#if !cliLiveSuggestions.length || cliModelsError}
 								<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
 									{#each otherSuggestions as suggestion (suggestion.id)}
 										<li>
@@ -768,126 +801,126 @@
 										</li>
 									{/each}
 								</ul>
-							{/if}
-						</div>
-					{:else if otherSuggestions.length}
-						<div class="space-y-2">
-							<p class="text-sm text-ink-muted">
-								Pick a suggested id or paste any model your key can access.
-							</p>
-							<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
-								{#each otherSuggestions as suggestion (suggestion.id)}
-									<li>
-										<button
-											type="button"
-											class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-											suggestion.id
-												? 'border-b-accent'
-												: 'border-b-transparent hover:border-b-accent/50'}"
-											onclick={() => (model = suggestion.id)}
-											aria-pressed={model === suggestion.id}
-										>
-											<span class="block font-medium text-ink">{suggestion.label}</span>
-											<span class="mt-0.5 block font-mono text-xs text-ink-muted"
-												>{suggestion.id}</span
-											>
-											<span class="mt-1 block text-sm text-ink-muted">{suggestion.note}</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
-						<button type="button" class="btn-primary" onclick={goNextFromModel}
-							>{copy.continue}</button
-						>
-					</div>
-				</div>
-			{:else if step === 'test'}
-				<div class="space-y-4" aria-busy={testing}>
-					<p class="text-sm text-ink-muted">
-						We send a tiny JSON ping through your provider. Confirm stays locked until the test
-						passes.
-					</p>
-					{#if testing}
-						<BusyBar label={s.testing} />
-					{/if}
-					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
-						<button
-							type="button"
-							class={testResult?.ok ? 'btn-secondary' : 'btn-primary'}
-							onclick={runTest}
-							disabled={testing}
-							bind:this={testButton}
-						>
-							{testing ? s.testing : testResult ? s.retest : s.runTest}
-						</button>
-						{#if testing && testSlow}
-							<button type="button" class="btn-outline" onclick={cancelTest}>{copy.cancel}</button>
+							</div>
 						{/if}
-						<button
-							type="button"
-							class={testResult?.ok ? 'btn-primary' : 'btn-secondary'}
-							disabled={!testResult?.ok}
-							onclick={() => (stepIndex = steps.indexOf('confirm'))}
-						>
-							{copy.continue}
-						</button>
-					</div>
-					{#if testResult?.ok}
-						<div class="status-note" data-tone="ok" role="status">
-							<span class="status-note__label">{s.connected}</span>
-							<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span>
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+							<button type="button" class="btn-primary" onclick={goNextFromModel}
+								>{copy.continue}</button
+							>
 						</div>
-					{:else if testError}
-						<ErrorCard
-							id="ai-test-error"
-							title={testError.title}
-							summary={testError.summary}
-							steps={testError.steps}
-							details={testError.details}
-							nextStepsLabel={copy.errorSurface.nextSteps}
-							retryLabel={testing ? s.testing : s.retest}
-							retryDisabled={testing}
-							showDetailsLabel={copy.errorSurface.showDetails}
-							hideDetailsLabel={copy.errorSurface.hideDetails}
-							copyDetailsLabel={copy.errorSurface.copyDetails}
-							copiedLabel={copy.errorSurface.copied}
-							onRetry={runTest}
-						/>
-					{/if}
-				</div>
-			{:else if step === 'confirm'}
-				<div class="space-y-4">
-					{#if kind === 'manual'}
-						<p class="text-ink-muted">
-							{s.manualConfirm}
-						</p>
-					{:else}
-						<p class="text-ink-muted">
-							Save <strong>{provider}</strong>
-							{#if model}
-								· <strong>{model}</strong>
-							{/if}
-							and open the studio.
-						</p>
-					{/if}
-					<div class="flex flex-wrap gap-3">
-						<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
-						<button
-							type="button"
-							class="btn-primary"
-							disabled={kind !== 'manual' && !testResult?.ok}
-							onclick={enterStudio}
-						>
-							{s.enter}
-						</button>
 					</div>
-				</div>
-			{/if}
-		{/key}
-	{/if}
+				{:else if step === 'test'}
+					<div class="space-y-4" aria-busy={testing}>
+						<p class="text-sm text-ink-muted">
+							We send a tiny JSON ping through your provider. Confirm stays locked until the test
+							passes.
+						</p>
+						{#if testing}
+							<BusyBar label={s.testing} />
+						{/if}
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+							<button
+								type="button"
+								class={testResult?.ok ? 'btn-secondary' : 'btn-primary'}
+								onclick={runTest}
+								disabled={testing}
+								bind:this={testButton}
+							>
+								{testing ? s.testing : testResult ? s.retest : s.runTest}
+							</button>
+							{#if testing && testSlow}
+								<button type="button" class="btn-outline" onclick={cancelTest}>{copy.cancel}</button
+								>
+							{/if}
+							<button
+								type="button"
+								class={testResult?.ok ? 'btn-primary' : 'btn-secondary'}
+								disabled={!testResult?.ok}
+								onclick={() => (stepIndex = steps.indexOf('confirm'))}
+							>
+								{copy.continue}
+							</button>
+						</div>
+						{#if testResult?.ok}
+							<div class="status-note" data-tone="ok" role="status">
+								<span class="status-note__label">{s.connected}</span>
+								<span>Reached <strong>{testResult.model}</strong> in {testResult.latencyMs}ms.</span
+								>
+							</div>
+						{:else if testError}
+							<ErrorCard
+								id="ai-test-error"
+								title={testError.title}
+								summary={testError.summary}
+								steps={testError.steps}
+								details={testError.details}
+								nextStepsLabel={copy.errorSurface.nextSteps}
+								retryLabel={testing ? s.testing : s.retest}
+								retryDisabled={testing}
+								showDetailsLabel={copy.errorSurface.showDetails}
+								hideDetailsLabel={copy.errorSurface.hideDetails}
+								copyDetailsLabel={copy.errorSurface.copyDetails}
+								copiedLabel={copy.errorSurface.copied}
+								onRetry={runTest}
+							/>
+						{/if}
+					</div>
+				{:else if step === 'confirm'}
+					<div class="space-y-4">
+						{#if kind === 'manual'}
+							<p class="text-ink-muted">
+								{s.manualConfirm}
+							</p>
+						{:else}
+							<p class="text-ink-muted">
+								Save <strong>{provider}</strong>
+								{#if model}
+									· <strong>{model}</strong>
+								{/if}
+								and open the studio.
+							</p>
+						{/if}
+						<div class="flex flex-wrap gap-3">
+							<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+							<button
+								type="button"
+								class="btn-primary"
+								disabled={kind !== 'manual' && !testResult?.ok}
+								onclick={enterStudio}
+							>
+								{s.enter}
+							</button>
+						</div>
+					</div>
+				{/if}
+			{/key}
+		{/if}
+	</div>
 </div>
+
+<style>
+	.setup-panel {
+		width: min(100%, 53rem);
+	}
+
+	.setup-choice {
+		height: 100%;
+		min-height: 5.75rem;
+		background: var(--canvas-muted);
+		border: 1px solid var(--rule);
+		border-radius: var(--md-sys-shape-corner-medium);
+	}
+
+	.setup-choice:hover {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+	}
+
+	@media (min-width: 640px) {
+		.setup-choices {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

@@ -309,7 +309,7 @@
 	<title>{t.title}</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+<div class="studio-entry flex max-w-[88rem] flex-1 flex-col gap-8">
 	<div class="space-y-2">
 		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
@@ -380,7 +380,7 @@
 			<div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
 				<!-- CV column -->
 				<div
-					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
+					class="studio-entry-panel flex flex-col gap-5 p-5 sm:p-6"
 					aria-labelledby="import-cv-heading"
 					aria-busy={cvBusy}
 				>
@@ -468,7 +468,7 @@
 
 				<!-- LinkedIn column -->
 				<div
-					class="flex flex-col gap-5 border border-rule/70 p-5 sm:p-6"
+					class="studio-entry-panel flex flex-col gap-5 p-5 sm:p-6"
 					aria-labelledby="import-li-heading"
 					aria-busy={liBusy}
 				>
@@ -628,10 +628,7 @@
 
 		<div class="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
 			<div class="space-y-8">
-				<section
-					class="space-y-4 border border-rule/70 p-5 sm:p-6"
-					aria-labelledby="review-identity"
-				>
+				<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-identity">
 					<h2 id="review-identity" class="font-display text-xl font-semibold">{t.identity}</h2>
 					<div class="grid gap-4 sm:grid-cols-2">
 						<label class="block space-y-1.5 sm:col-span-2">
@@ -662,7 +659,7 @@
 				</section>
 
 				<section
-					class="space-y-4 border border-rule/70 p-5 sm:p-6"
+					class="studio-entry-panel space-y-4 p-5 sm:p-6"
 					aria-labelledby="review-experience"
 				>
 					<h2 id="review-experience" class="font-display text-xl font-semibold">
@@ -714,10 +711,7 @@
 			</div>
 
 			<div class="space-y-8">
-				<section
-					class="space-y-4 border border-rule/70 p-5 sm:p-6"
-					aria-labelledby="review-education"
-				>
+				<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-education">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h2 id="review-education" class="font-display text-xl font-semibold">
 							{t.education(profile.education.length)}
@@ -758,7 +752,7 @@
 					{/each}
 				</section>
 
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-skills">
+				<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-skills">
 					<h2 id="review-skills" class="font-display text-xl font-semibold">{t.skillsHeading}</h2>
 					<label class="block space-y-1.5">
 						<span class="text-sm font-medium text-ink">{t.skills}</span>
@@ -787,7 +781,7 @@
 					</label>
 				</section>
 
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-links">
+				<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-links">
 					<h2 id="review-links" class="font-display text-xl font-semibold">{t.links}</h2>
 					<label class="block space-y-1.5">
 						<span class="text-sm font-medium text-ink">{t.urls}</span>
@@ -803,7 +797,7 @@
 					</label>
 				</section>
 
-				<section class="space-y-4 border border-rule/70 p-5 sm:p-6" aria-labelledby="review-certs">
+				<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-certs">
 					<h2 id="review-certs" class="font-display text-xl font-semibold">{t.certs}</h2>
 					<label class="block space-y-1.5">
 						<span class="text-sm font-medium text-ink">{t.onePerLine}</span>

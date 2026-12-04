@@ -146,7 +146,8 @@
 		flex-direction: column;
 		justify-content: space-between;
 		gap: 12px;
-		width: 74px;
+		box-sizing: border-box;
+		width: 82px;
 		height: 100%;
 		padding: 10px 6px;
 		overflow-y: auto;
@@ -202,7 +203,13 @@
 		min-height: 62px;
 		font-size: 11px;
 		line-height: 1.2;
-		overflow-wrap: anywhere;
+		overflow-wrap: normal;
+	}
+	.studio-rail-content:not(.expanded) a span {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.rail-toggle {
 		justify-content: center;

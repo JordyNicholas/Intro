@@ -1492,6 +1492,65 @@ main[tabindex='-1']:focus-visible {
 	--intro-fit-review-ink: #f8bf87;
 }
 
+/* Scope aliases to the product shell. Public and preview fixture styles remain independent. */
+.ink-signal {
+	--canvas: var(--intro-studio-canvas);
+	--canvas-muted: var(--intro-studio-inset);
+	--surface: var(--intro-studio-surface);
+	--ink: var(--intro-studio-ink);
+	--ink-muted: var(--intro-studio-muted);
+	--rule: var(--intro-studio-rule);
+	--accent: var(--intro-studio-action);
+	--accent-soft: var(--intro-studio-selection);
+	--on-accent: var(--intro-studio-on-action);
+	--font-sans: var(--intro-studio-sans);
+	--font-serif: var(--intro-studio-sans);
+	--font-display: var(--intro-studio-serif);
+	background-color: var(--canvas);
+	color: var(--ink);
+	font-family: var(--font-sans);
+}
+
+.studio-entry {
+	box-sizing: border-box;
+	width: 100%;
+	padding: clamp(1rem, 4vw, 3.25rem);
+}
+
+.studio-entry h1 {
+	font: 700 clamp(1.85rem, 4.5vw, 3.25rem) / 1.16 var(--intro-studio-serif);
+	overflow-wrap: anywhere;
+}
+
+.studio-entry-panel {
+	box-sizing: border-box;
+	min-width: 0;
+	background: var(--surface);
+	border: 1px solid var(--rule);
+	border-radius: var(--md-sys-shape-corner-large);
+}
+
+.studio-entry .field-input,
+.studio-entry .m3-field__control {
+	box-sizing: border-box;
+	min-width: 0;
+	background-color: var(--canvas-muted);
+}
+
+@media (min-width: 768px) {
+	.ink-signal {
+		--intro-studio-header-height: 4.375rem;
+	}
+	.ink-signal .studio-header-row {
+		box-sizing: border-box;
+		height: var(--intro-studio-header-height);
+	}
+	.ink-signal .studio-rail {
+		top: calc(var(--intro-studio-header-height) + 1px);
+		height: calc(100dvh - var(--intro-studio-header-height) - 1px);
+	}
+}
+
 /* Keep studio chrome still when opening an application or returning to its list. */
 @media (prefers-reduced-motion: no-preference) {
 	html[data-nav-surface='applications'] .studio-workspace {
