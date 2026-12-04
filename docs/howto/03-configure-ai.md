@@ -2,7 +2,7 @@
 
 Intro does not sell model access. You bring an API key, a local daemon, a provider CLI, or stay in Manual mode.
 
-Open **Configure AI** in the app (`/setup/ai`).
+From the welcome page, choose **Start without AI** to review Manual mode, then **Enter studio** to save that choice. Or choose **Configure AI** to connect a provider. The Manual shortcut does not replace an existing connection.
 
 ---
 

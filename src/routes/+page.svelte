@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
+	import { getContext } from 'svelte';
+	import { landingCopy } from '$lib/ux/landing-copy';
+	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import BrandLockup from '$lib/components/brand/BrandLockup.svelte';
 	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
 	import {
@@ -19,35 +22,37 @@
 	});
 
 	const configured = $derived(hasConfiguredConnection(connection));
+	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const copy = $derived(landingCopy(studioLang.current));
 </script>
 
 <svelte:head>
-	<title>Intro — role-fit introductions</title>
+	<title>{copy.title}</title>
 </svelte:head>
 
 <div class="flex min-h-dvh flex-col">
 	<header class="mx-auto flex w-full max-w-5xl items-center justify-end px-4 py-5 sm:px-6">
-		<nav aria-label="Primary" class="flex flex-wrap items-center gap-3 sm:gap-4">
+		<nav aria-label={copy.primary} class="flex flex-wrap items-center gap-3 sm:gap-4">
 			<ThemeToggle />
 			{#if configured}
 				<a
 					href={resolve('/app')}
 					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 				>
-					Open studio
+					{copy.open}
 				</a>
 				<a
 					href={resolve('/setup/ai')}
 					class="text-sm text-ink-muted underline-offset-4 hover:underline"
 				>
-					AI settings
+					{copy.settings}
 				</a>
 			{:else}
 				<a
 					href={resolve('/setup/ai')}
 					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 				>
-					Configure AI
+					{copy.configure}
 				</a>
 			{/if}
 		</nav>
@@ -62,15 +67,14 @@
 
 				<div class="max-w-2xl space-y-4">
 					<h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-						Turn one profile into role-fit introductions.
+						{copy.headline}
 					</h1>
 					<p class="max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-						CV and cover letter, tailored to the job — on your terms. You bring the AI; Intro keeps
-						the facts yours.
+						{copy.lead}
 					</p>
 					{#if configured}
 						<p class="text-sm text-ink-muted" role="status">
-							{connectionLabel(connection)} — your connection is saved in this browser.
+							{connectionLabel(connection)} — {copy.saved}
 						</p>
 					{/if}
 				</div>
@@ -78,11 +82,16 @@
 
 			<div class="flex flex-wrap items-center gap-3">
 				{#if configured}
-					<a href={resolve('/app')} class="btn-primary no-underline">Open studio</a>
-					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">Change AI settings</a>
+					<a href={resolve('/app')} class="btn-primary no-underline">{copy.open}</a>
+					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">{copy.change}</a>
 				{:else}
-					<a href={resolve('/setup/ai')} class="btn-primary no-underline">Configure AI</a>
-					<a href="#how" class="btn-secondary no-underline">See how it works</a>
+					<a href={resolve('/setup/ai?mode=manual')} class="btn-primary no-underline"
+						>{copy.manual}</a
+					>
+					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">{copy.configure}</a>
+					<a href="#how" class="text-sm font-medium text-accent underline-offset-4 hover:underline"
+						>{copy.how}</a
+					>
 				{/if}
 			</div>
 		</div>
@@ -92,16 +101,15 @@
 		<div class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-14 sm:px-6 sm:py-16">
 			<div class="max-w-2xl space-y-3">
 				<h2 class="font-display text-2xl font-semibold tracking-tight text-accent sm:text-3xl">
-					How it works
+					{copy.howTitle}
 				</h2>
 				<p class="text-base leading-relaxed text-ink-muted sm:text-lg">
-					One profile, many applications. Works with your API key, Ollama, or a provider CLI — Intro
-					does not sell the model.
+					{copy.howLead}
 				</p>
 			</div>
 
 			<ol class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-				{#each [{ title: 'Import profile', body: 'PDF or DOCX first, then LinkedIn URL or paste — all become a structured profile you can edit.' }, { title: 'Pick a model', body: 'Choose a curated template, start from blank, or upload a model as structure inspiration.' }, { title: 'Target the job', body: 'Paste a job URL (or the description). Approve company facts before they enter the draft.' }, { title: 'Edit & export', body: 'Generate CV, letter, or both. Edit in-app, then download DOCX or PDF.' }] as step, i (step.title)}
+				{#each copy.steps as step, i (step.title)}
 					<li class="flex flex-col gap-2">
 						<span class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
 							{String(i + 1).padStart(2, '0')}
@@ -114,9 +122,11 @@
 
 			<div>
 				{#if configured}
-					<a href={resolve('/app')} class="btn-primary no-underline">Open studio</a>
+					<a href={resolve('/app')} class="btn-primary no-underline">{copy.open}</a>
 				{:else}
-					<a href={resolve('/setup/ai')} class="btn-primary no-underline">Configure AI</a>
+					<a href={resolve('/setup/ai?mode=manual')} class="btn-primary no-underline"
+						>{copy.manual}</a
+					>
 				{/if}
 			</div>
 		</div>
