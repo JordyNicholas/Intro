@@ -72,6 +72,21 @@ test.describe('axe routes (Q-F0-4)', () => {
 	}
 });
 
+test('the template preview opens the readable sample with the keyboard', async ({ page }) => {
+	const templates = AXE_PAGE_ROUTES.find((route) => route.id === 'templates')!;
+	await seedRoute(page, templates, 'light');
+	await page.goto(templates.path, { waitUntil: 'networkidle' });
+	const preview = page.getByRole('button', { name: 'Preview sample CV for Harvard College' });
+	await expect(preview).toBeVisible();
+	await expect(preview).toHaveText('');
+	await preview.press('Enter');
+	const sample = page.getByRole('dialog', { name: 'Sample CV — Harvard College' });
+	await expect(sample).toBeVisible();
+	await expect(sample).toContainText('John Doe');
+	await sample.getByRole('button', { name: 'Close', exact: true }).last().click();
+	await expect(sample).toBeHidden();
+});
+
 test.describe('axe wizard 414px', () => {
 	const wizard = AXE_PAGE_ROUTES.find((route) => route.id === 'application-new');
 	if (!wizard) {
