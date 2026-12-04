@@ -25,6 +25,8 @@
 
 Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build.
 
+The packaged Windows app starts Studio and its runtime helpers without a separate console window. The Studio listener is local to the device (loopback only); first-run runtime download progress and startup failures belong in the Intro splash screen. Verify both a fresh install and a restart with a cached runtime without a console appearing.
+
 ## Unsigned installers
 
 ```bash
