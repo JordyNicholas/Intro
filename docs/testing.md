@@ -103,6 +103,8 @@ On these two fixtures, the first three spans recovered neither labeled accomplis
 
 The draft evidence panel tests cover supported terms missing from the draft, draft mentions with no profile support, and updates after editing. Matching draft wording is not a factual endorsement.
 
+Assisted letter tests allow the exact posting role in the opening without one isolated trailing remote or hybrid badge in English or Brazilian Portuguese. The comparison does not remove specializations or seniority, accept a different role, or translate the title. The stored posting and Manual letter keep the original title.
+
 The shared CV and letter editor test moves the selection while a rewrite is running. The response must leave both passages unchanged. The same component tests compare the original with the proposed text, check that a proposal does not save before acceptance, and cover dismiss, stale selections, formatting, and undo.
 
 The revision API tests send malformed, multiline, fenced, and oversized provider responses. The API returns the original passage and a redacted validation outcome without creating a proposal.

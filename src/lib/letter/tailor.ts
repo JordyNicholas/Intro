@@ -13,6 +13,7 @@ import {
 	isBulletWallParagraph,
 	isSkillsInventoryParagraph,
 	letterNamesJobTitle,
+	openingRoleWithoutBadge,
 	renderLetterDocument,
 	type LetterBuildInput,
 	type BuiltLetter
@@ -259,12 +260,15 @@ export async function tailorLetter(
 			profile: input.profile,
 			approvedFacts: []
 		});
+		const openingAlias = openingRoleWithoutBadge(paragraphs, role);
 		const stripped = stripUnsupportedJobSpecSentences(
 			paragraphs,
 			historyPhrases,
 			vocab,
-			vacancyTerms
+			vacancyTerms,
+			openingAlias ? [...vacancyTerms, openingAlias] : undefined
 		);
+		const retainedOpeningAlias = openingRoleWithoutBadge(stripped.paragraphs, role);
 		const mixed = keepDraftParagraphsWhenUngrounded(
 			stripped.paragraphs,
 			base.paragraphs,
@@ -274,7 +278,8 @@ export async function tailorLetter(
 			vacancyTerms,
 			historyPhrases,
 			candidateHistory(input.profile),
-			candidateQuantityCheck(historyPhrases)
+			candidateQuantityCheck(historyPhrases),
+			retainedOpeningAlias ? [...vacancyTerms, retainedOpeningAlias] : undefined
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
 		const revertWarnings: GenerationWarning[] = [
