@@ -14,7 +14,6 @@
 		CompanyFact
 	} from '$lib/domain/application';
 	import {
-		approvedFacts,
 		joinApplicationMeta,
 		markFitCompleted,
 		resolveApplicationLang
@@ -355,11 +354,6 @@
 		profile = loadProfile();
 	}
 
-	async function focusHeading(id: string) {
-		await tick();
-		document.getElementById(id)?.focus();
-	}
-
 	async function openWorkspace(next: WorkspaceSection, focus?: string) {
 		if (next === 'draft' && !canDraft) return;
 		const previous = workspaceSection;
@@ -529,6 +523,7 @@
 				app.jobSpec !== source.jobSpec ||
 				app.companyFacts !== source.companyFacts ||
 				app.companyNotes !== source.companyNotes ||
+				app.fitReview?.completedFingerprint !== source.fitReview?.completedFingerprint ||
 				app.letterTemplateId !== source.letterTemplateId ||
 				sourceLang !== lang ||
 				!getFitReview(app, loadProfile()).complete
@@ -652,6 +647,7 @@
 				app.jobSpec !== source.jobSpec ||
 				app.companyFacts !== source.companyFacts ||
 				app.companyNotes !== source.companyNotes ||
+				app.fitReview?.completedFingerprint !== source.fitReview?.completedFingerprint ||
 				app.templateId !== source.templateId ||
 				sourceLang !== lang ||
 				!getFitReview(app, loadProfile()).complete
