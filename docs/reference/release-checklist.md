@@ -9,7 +9,7 @@ Unsigned Linux and Windows installers always build on `v*` tags and manual runs.
 
 ## Before the tag
 
-For the first release, verify the [MVP acceptance plan](../plan/MVP_PLAN.md) and record the tests, exact build, real-world acceptance, and supported platform checks in the release record. The [synthetic checkpoint](../plan/FIRST_RELEASE_EVIDENCE.md) is an input to that record, not a release decision.
+For the first release, verify the [MVP acceptance plan](../plan/MVP_PLAN.md) and record the tests, exact build, real-world acceptance, and supported platform checks in the release record. Use the [release-candidate checklist](../plan/FIRST_RELEASE_EVIDENCE.md#release-candidate-checklist) for native and private checks. The synthetic checkpoint is evidence for that record, not a release decision.
 
 1. Sync versions with `bun run bump-version -- <semver>` (updates `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`).
 2. Fill [`../../.github/RELEASE_NOTES_TEMPLATE.md`](../../.github/RELEASE_NOTES_TEMPLATE.md) into the GitHub release description.
