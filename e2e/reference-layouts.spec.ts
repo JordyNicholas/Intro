@@ -3,6 +3,8 @@ import { expect, test, type Locator } from '@playwright/test';
 import JSZip from 'jszip';
 import { Document, Packer, Paragraph } from 'docx';
 import { getDocumentProxy } from 'unpdf';
+import type { Application } from '../src/lib/domain/application';
+import { withReviewedFit } from '../src/lib/testing/fit-review';
 import { CUSTOM_TEMPLATE_STORAGE_KEY, type CvTemplate } from '../src/lib/domain/template';
 import {
 	AXE_SAMPLE_APP_ID,
@@ -154,7 +156,9 @@ for (const pair of pairs) {
 		const applications = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
 		applications[0].templateId = pair.id;
 		applications[0].letterTemplateId = 'letterId' in pair ? pair.letterId : pair.id;
-		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
+		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(
+			applications.map((app: Application) => withReviewedFit(app, profile))
+		);
 		await page.addInitScript((entries) => {
 			for (const [key, value] of Object.entries(entries)) {
 				if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
@@ -316,7 +320,7 @@ test('Yale OCS CV stays experience-first with editable bullets after reopening',
 	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
 	app.outputs = ['cv'];
 	app.templateId = 'yale-ocs';
-	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
 	await page.addInitScript((entries) => {
 		for (const [key, value] of Object.entries(entries)) {
 			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
@@ -396,7 +400,7 @@ test('Stanford Email keeps its concise layout through an older template ID, edit
 	app.outputs = ['letter'];
 	app.letterTemplateId = 'concise';
 	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
-	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
 	await page.addInitScript((entries) => {
 		for (const [key, value] of Object.entries(entries)) {
 			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
@@ -474,7 +478,7 @@ test('an uploaded DOCX contributes section order but no sample text to exports',
 	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
 	app.outputs = ['cv'];
 	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
-	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
 	await page.addInitScript((entries) => {
 		for (const [key, value] of Object.entries(entries)) {
 			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
@@ -568,7 +572,7 @@ test('a customized Blank CV keeps the chosen section order and editable bullets 
 	app.outputs = ['cv'];
 	app.templateId = 'blank';
 	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
-	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
 	state[CUSTOM_TEMPLATE_STORAGE_KEY] = JSON.stringify(custom);
 	await page.addInitScript((entries) => {
 		for (const [key, value] of Object.entries(entries)) {
@@ -654,7 +658,9 @@ for (const lang of ['en', 'pt'] as const) {
 			rawText: `${lang === 'en' ? 'Requirements:' : 'Requisitos:'}\n- ${technology}\n- Redis`,
 			keywords: [technology, 'Redis']
 		};
-		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(applications);
+		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(
+			applications.map((app: Application) => withReviewedFit(app, profile))
+		);
 		await page.addInitScript((entries) => {
 			for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
 		}, state);
