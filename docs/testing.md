@@ -57,6 +57,8 @@ The PDF regression checks a letter with room for the sign-off at the bottom of o
 
 Run the baseline with `bun run test:e2e e2e/generate-export.spec.ts`. See the [MVP acceptance plan](./plan/MVP_PLAN.md) for private live-provider and real-application evaluation.
 
+The Yale OCS regression generates a CV-only application, edits an achievement, and reopens the desk before downloading PDF and DOCX. It checks US Letter geometry, experience before education, the leadership section, and whether the edited Word bullet is still an editable list item. This covers Intro's Yale-inspired CV; Intro has no Yale letter model.
+
 The Oxford regression (`e2e/reference-layouts.spec.ts`) exports both edited and reopened Oxford Traditional drafts from the built app. It checks A4 and model margins, the CV's education-first reading order and right-aligned dates, and the letter's unnamed-recipient close with the signature on the next line. It also verifies that rich-text heading formatting never adds literal asterisks to the applicant's name. The layout checks are inspired by [Oxford's CV guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cvs) and [cover letter guidance](https://www.ox.ac.uk/careers/careers-guidance/job-search-and-applications/writing-applications/cover-letters), not copies of their samples.
 
 The same test runs the Stanford Career models against the [Stanford reference](./models/Stanford-Resume-and-Cover-Letter-Examples.pdf). It checks the pair’s US Letter page size, wider margins, education before experience, and a letter with an opening, work evidence, a request to discuss the role, and the typed signature. No sample text is reused.
@@ -151,7 +153,7 @@ Do **not** change product UI in a QA-infra PR. If a route fails `serious`/`criti
 
 3. Cite that id in the PR. Do not waive a whole rule on a route.
 
-Current route waiver: `QA-AXE-001` (the connection choice list on `setup-ai`). Template preview buttons are named separately from the paper illustration and no longer require `QA-AXE-002` or `QA-AXE-003`.
+There are no current route waivers. The setup connection choices pass as a native list, and template preview buttons are named separately from their paper illustrations.
 
 Harness grid (`HarnessGrid`, U-F0-7b): no current waivers. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
 

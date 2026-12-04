@@ -124,16 +124,7 @@ export const AXE_EXCLUDED_SURFACES: readonly {
  * add/remove rows via docs/testing.md. Follow-up track: U-F0-8 / Q-F0.
  * Each `selector` is an exact axe `node.target` string — one node per entry.
  */
-export const AXE_ROUTE_EXCEPTIONS: readonly AxeException[] = [
-	{
-		id: 'QA-AXE-001',
-		ruleId: 'aria-required-children',
-		routeId: 'setup-ai',
-		selector: 'div[role="list"]',
-		reason:
-			'AI kind step uses role="list" on a div whose children are <button>s, not listitem. Follow-up U-F0-8 / Q-F0.'
-	}
-];
+export const AXE_ROUTE_EXCEPTIONS: readonly AxeException[] = [];
 
 const FIXED_AT = '2026-01-15T12:00:00.000Z';
 
