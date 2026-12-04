@@ -2,21 +2,11 @@ import { Buffer } from 'node:buffer';
 import { expect, it, vi } from 'vitest';
 import { generateArtifacts, replayProvider } from './documents-harness';
 import { FIXTURE_VERSION, releaseCases } from './fixtures';
+import { round, summarize, warmRuns } from './performance-metrics';
 
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
-const warmRuns = 20;
 const stages = ['generate', 'pdf', 'docx'] as const;
-
-function summarize(values: number[]) {
-	const sorted = values.toSorted((a, b) => a - b);
-	const nearestRank = (fraction: number) => round(sorted[Math.ceil(sorted.length * fraction) - 1]!);
-	return { p50: nearestRank(0.5), p95: nearestRank(0.95) };
-}
-
-function round(value: number) {
-	return Math.round(value * 100) / 100;
-}
 
 it('measures real exports from synthetic documents without recording document or prompt text', async () => {
 	for (const fixture of releaseCases) {
