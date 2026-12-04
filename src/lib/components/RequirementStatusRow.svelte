@@ -16,17 +16,39 @@
 		citation?: RequirementCitationInput;
 		action?: RequirementAction | null;
 		lang?: RequirementLang;
+		inkSignal?: boolean;
+		inspection?: {
+			label: string;
+			active: boolean;
+			controls: string;
+			onOpen: (trigger: HTMLButtonElement) => void;
+		} | null;
 	};
 
-	let { requirement, status, citation = null, action = null, lang = 'en' }: Props = $props();
+	let {
+		requirement,
+		status,
+		citation = null,
+		action = null,
+		lang = 'en',
+		inkSignal = false,
+		inspection = null
+	}: Props = $props();
 
 	const copy = $derived(requirementStatusCopy(lang));
-	const statusLabel = $derived(requirementStatusLabel(status, copy));
+	const fitLabels = $derived(
+		lang === 'pt'
+			? { covered: 'Com evidência', partial: 'Requer revisão', gap: 'Não encontrado no perfil' }
+			: { covered: 'Supported', partial: 'Needs review', gap: 'Not found in profile' }
+	);
+	const statusLabel = $derived(requirementStatusLabel(status, inkSignal ? fitLabels : copy));
 	const citations = $derived(requirementCitations(citation));
+	const preview = $derived(inkSignal ? citations.slice(0, 1) : citations);
 </script>
 
 <li
 	class="requirement-row"
+	class:ink-signal-card={inkSignal}
 	data-requirement={requirement}
 	data-requirement-term={requirement}
 	data-requirement-status={status}
@@ -67,7 +89,7 @@
 	</div>
 	{#if citations.length}
 		<ul class="requirement-row__citations">
-			{#each citations as item, i (`${item.quote}:${i}`)}
+			{#each preview as item, i (`${item.quote}:${i}`)}
 				<li>
 					<q data-fit-quote>{item.quote}</q>
 					{#if item.source}
@@ -76,6 +98,17 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+	{#if inspection}
+		<button
+			type="button"
+			class="requirement-row__inspect"
+			aria-expanded={inspection.active}
+			aria-controls={inspection.active ? inspection.controls : undefined}
+			onclick={(event) => inspection?.onOpen(event.currentTarget)}
+		>
+			{inspection.label}
+		</button>
 	{/if}
 	{#if action}
 		{#if action.hint}
@@ -181,5 +214,49 @@
 		color: var(--accent);
 		text-decoration: underline;
 		text-underline-offset: 0.15em;
+	}
+
+	.ink-signal-card {
+		background: var(--intro-rail);
+		border-color: var(--intro-rail-line);
+		--ink: var(--intro-rail-ink);
+		--ink-muted: var(--intro-fit-card-muted);
+		--accent: var(--intro-fit-card-link);
+	}
+	.ink-signal-card .requirement-row__head {
+		display: grid;
+		justify-content: stretch;
+		align-items: start;
+		justify-items: start;
+	}
+	.ink-signal-card .requirement-row__status {
+		color: var(--intro-rail-ink);
+		background: var(--intro-rail-active);
+		border-color: transparent;
+	}
+	.ink-signal-card .requirement-row__status[data-status='covered'] {
+		color: var(--intro-fit-proof-ink);
+		background: var(--intro-fit-proof);
+	}
+	.ink-signal-card .requirement-row__status[data-status='partial'] {
+		color: var(--intro-fit-review-ink);
+		background: var(--intro-fit-review);
+	}
+	.requirement-row__inspect {
+		justify-self: start;
+		min-height: 44px;
+		padding: 0 0.15rem;
+		border: 0;
+		color: var(--accent);
+		background: transparent;
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.ink-signal-card :is(button, a):focus-visible {
+		outline: 2px solid var(--intro-rail-focus);
+		outline-offset: 2px;
 	}
 </style>

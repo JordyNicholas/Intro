@@ -10,7 +10,7 @@ End-user guides, split by process. For changing the product, see [CONTRIBUTING.m
 | [CLI providers](./howto/cli-providers.md)       | Shared CLI setup + Cursor / Gemini / Claude |
 | [4. Use the app](./howto/04-use-the-app.md)     | Profile → templates → application → export  |
 
-Architecture and operator detail: [ai-connection](./reference/ai-connection.md) · [ai-integration](./reference/ai-integration.md) · [fit map](./reference/fit-map.md).
+Architecture and operator detail: [ai-connection](./reference/ai-connection.md) · [ai-integration](./reference/ai-integration.md) · [fit map](./reference/fit-map.md) · [Fit workspace](./reference/fit-workspace.md).
 
 ---
 
