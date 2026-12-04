@@ -91,7 +91,7 @@
 	/>
 </svelte:head>
 
-<svelte:body class:atmosphere={isMarketing} />
+<svelte:body class:atmosphere={isMarketing} class:studio-themed={showStudioChrome} />
 
 <NoticeRegion />
 

@@ -87,6 +87,7 @@ describe('view transition fallbacks', () => {
 		});
 		const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
 			expect(dataset.navDir).toBe('forward');
+			expect(dataset.navSurface).toBe('workspace');
 			void cb();
 			return { finished: Promise.resolve() };
 		});
@@ -108,6 +109,7 @@ describe('view transition fallbacks', () => {
 		expect(startViewTransition).toHaveBeenCalledOnce();
 		await Promise.resolve();
 		expect(dataset.navDir).toBeUndefined();
+		expect(dataset.navSurface).toBeUndefined();
 	});
 
 	it('does not let the first navigation clear the second data-nav-dir', async () => {
