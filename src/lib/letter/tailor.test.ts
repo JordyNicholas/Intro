@@ -772,7 +772,76 @@ describe('tailorLetter', () => {
 		expect(result.paragraphs[0]).toBe(draft.paragraphs[0]);
 	});
 
-	it('falls back as incomplete when the opening omits a noisy job-title suffix', async () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			role: 'Backend Engineer (Platform)',
+			badge: ' — Remote',
+			templateId: 'harvard-mcs'
+		},
+		{
+			lang: 'pt' as const,
+			role: 'Engenheiro de Backend Sênior',
+			badge: ' (Híbrido)',
+			templateId: 'harvard-mcs'
+		}
+	])(
+		'keeps an assisted letter that names the exact role without a posting badge ($lang)',
+		async ({ lang, role, badge, templateId }) => {
+			const target = { ...job, jobTitle: role };
+			const draft = draftLetter({ job: target, lang, templateId });
+			const result = await tailorLetter(
+				letterInput({ job: { ...target, jobTitle: role + badge }, lang, templateId }),
+				providerReturning({ paragraphs: draft.paragraphs })
+			);
+			expect(letterNamesJobTitle(draft.paragraphs, role + badge), draft.paragraphs[0]).toBe(true);
+
+			expect(result.via).toBe('llm');
+			expect(result.fallbackReason).toBeUndefined();
+			expect(result.plainText).toContain(role);
+			expect(result.plainText).not.toContain(badge.trim());
+		}
+	);
+
+	it.each([
+		[
+			'Backend Engineer — Remote',
+			'I am writing to apply for the Senior Backend Engineer role at Northwind Labs.'
+		],
+		[
+			'Backend Engineer — Remote',
+			'I am writing to apply for the Backend Engineer II role at Northwind Labs.'
+		],
+		[
+			'Backend Engineer (Platform) — Remote',
+			'I am writing to apply for the Backend Engineer role at Northwind Labs.'
+		],
+		[
+			'Backend Engineer — Senior',
+			'I am writing to apply for the Backend Engineer role at Northwind Labs.'
+		],
+		[
+			'Backend Engineer — Hybrid',
+			'I am writing to apply for a different role; I worked with a Backend Engineer.'
+		],
+		[
+			'Engenheiro de Backend Sênior (Remoto)',
+			'Candidato-me à vaga de Engenheiro de Backend em Northwind Labs.'
+		]
+	])(
+		'falls back when the opening changes or merely mentions the role: %s / %s',
+		async (jobTitle, opening) => {
+			const draft = draftLetter();
+			const result = await tailorLetter(
+				letterInput({ job: { ...job, jobTitle } }),
+				providerReturning({ paragraphs: [opening, ...draft.paragraphs.slice(1)] })
+			);
+			expect(result.via).toBe('deterministic');
+			expect(result.fallbackReason).toBe('incomplete');
+		}
+	);
+
+	it('falls back as incomplete when the opening omits a role specialization', async () => {
 		const noisyJob: JobTarget = {
 			...job,
 			jobTitle: 'Backend Engineer (Platform) — Remote'
@@ -800,39 +869,23 @@ describe('tailorLetter', () => {
 		expect(result.fallbackReason).toBe('incomplete');
 	});
 
-	it.fails(
-		'G6: título da vaga ruidoso/traduzido ainda conta como letterNamesJobTitle',
-		async () => {
-			// letterNamesJobTitle exige substring exata do cargo; sufixo ruidoso ou tradução
-			// caem em fallbackReason incomplete mesmo quando o papel está nomeado.
-			const noisyJob: JobTarget = {
-				...job,
-				jobTitle: 'Backend Engineer (Platform) — Remote'
-			};
-			const cleanDraft = draftLetter();
-			const noisy = await tailorLetter(
-				letterInput({ job: noisyJob }),
-				providerReturning({ paragraphs: cleanDraft.paragraphs })
-			);
-			expect(noisy.via).toBe('llm');
-			expect(noisy.fallbackReason).toBeUndefined();
-			expect(noisy.plainText).toMatch(/Backend Engineer/);
+	it.fails('G6: tradução do cargo ainda não conta como letterNamesJobTitle', async () => {
+		const cleanDraft = draftLetter();
 
-			const translated = await tailorLetter(
-				letterInput(),
-				providerReturning({
-					paragraphs: [
-						'Candidato-me à vaga de Engenheiro de Backend em Northwind Labs com interesse em APIs estáveis.',
-						cleanDraft.paragraphs[1]!,
-						cleanDraft.paragraphs[2]!
-					]
-				})
-			);
-			expect(translated.via).toBe('llm');
-			expect(translated.fallbackReason).toBeUndefined();
-			expect(translated.plainText).toMatch(/Engenheiro de Backend|Backend Engineer/);
-		}
-	);
+		const translated = await tailorLetter(
+			letterInput(),
+			providerReturning({
+				paragraphs: [
+					'Candidato-me à vaga de Engenheiro de Backend em Northwind Labs com interesse em APIs estáveis.',
+					cleanDraft.paragraphs[1]!,
+					cleanDraft.paragraphs[2]!
+				]
+			})
+		);
+		expect(translated.via).toBe('llm');
+		expect(translated.fallbackReason).toBeUndefined();
+		expect(translated.plainText).toMatch(/Engenheiro de Backend|Backend Engineer/);
+	});
 });
 
 describe('tailorLetter with a real HTTP 429', () => {
