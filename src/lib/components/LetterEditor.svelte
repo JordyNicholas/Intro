@@ -10,6 +10,7 @@
 		fitsRewriteAction,
 		isSingleRewritePassage,
 		MAX_REWRITE_LENGTH,
+		preservesScopedNumbers,
 		type RewriteAction
 	} from '$lib/domain/rewrite';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
@@ -242,7 +243,8 @@
 				!rewritten ||
 				rewritten === original.trim() ||
 				!isSingleRewritePassage(rewritten) ||
-				!fitsRewriteAction(action, original, rewritten)
+				!fitsRewriteAction(action, original, rewritten) ||
+				!preservesScopedNumbers(action, original, rewritten)
 			) {
 				revisionNotice = copy.rewriteNoProposal;
 				return;

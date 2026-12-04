@@ -56,6 +56,47 @@ describe('job import outcome', () => {
 	);
 
 	it.each([
+		{
+			name: 'English',
+			title: 'Platform Engineer',
+			posting:
+				'Acme Cloud is hiring a Platform Engineer to build TypeScript services.\n\nAcme sponsors visas only for current employees. Acme operates in Toronto. Our partner operates in Lima.',
+			valid: 'ACME OPERATES IN TORONTO',
+			sourceQuote: 'Acme operates in Toronto.',
+			dropped: ['Acme sponsors visas', 'Acme operates in Lima.']
+		},
+		{
+			name: 'Brazilian Portuguese',
+			title: 'Engenheira de Plataforma',
+			posting:
+				'A Acme Cloud busca Engenheira de Plataforma para desenvolver serviços com TypeScript.\n\nA Acme não oferece\npatrocínio de vistos. A Acme opera em Recife. Nossa parceira opera em Salvador.',
+			valid: 'A ACME OPERA EM RECIFE',
+			sourceQuote: 'A Acme opera em Recife.',
+			dropped: ['A Acme oferece patrocínio de vistos.', 'A Acme opera em Salvador.']
+		}
+	])('keeps full posting quotes rather than recombining words in $name', async (fixture) => {
+		completeJson.mockResolvedValue({
+			jobTitle: fixture.title,
+			keywords: ['TypeScript'],
+			proposedFacts: [fixture.valid, ...fixture.dropped].map((claim) => ({ claim }))
+		});
+		const reply = await ingest({ url, text: fixture.posting, assist: true, connection });
+		expect(reply).toMatchObject({
+			outcome: { source: 'paste_fallback', fetchFailure: 'fetch_failed', assistance: 'llm' },
+			job: { source: 'paste', url, rawText: fixture.posting }
+		});
+		expect(reply.facts).toEqual([
+			expect.objectContaining({
+				claim: fixture.sourceQuote,
+				status: 'proposed',
+				sourceType: 'job_post',
+				sourceUrl: url,
+				via: 'llm'
+			})
+		]);
+	});
+
+	it.each([
 		['missing required fields', { jobTitle: 'Platform Engineer', keywords: ['TypeScript'] }],
 		[
 			'a malformed keyword',

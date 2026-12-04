@@ -4,7 +4,12 @@ import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { cryptoRandomId } from '$lib/domain/profile';
 import { buildPrompt } from '$lib/ai/prompts';
 import { factsFromJob } from './extract';
-import { JobExtractReplySchema } from './extract-job-contract';
+import {
+	JOB_EXTRACT_FACT_CHARS,
+	JOB_EXTRACT_INPUT_CHARS,
+	JobExtractReplySchema
+} from './extract-job-contract';
+import { stripInjectionLines } from './job-spec';
 
 function grounded(text: string | undefined, corpus: string): string | undefined {
 	const t = text?.trim();
@@ -18,6 +23,44 @@ function grounded(text: string | undefined, corpus: string): string | undefined 
 	if (tokens.length === 0) return undefined;
 	if (tokens.every((w) => hay.includes(w))) return t;
 	return undefined;
+}
+
+const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+function compact(text: string): string {
+	return text.replace(/\s+/g, ' ').trim();
+}
+
+function quoteKey(text: string): string {
+	// Accept a missing final period, but do not turn a question into a statement.
+	return compact(text).replace(/\.$/, '').normalize('NFC').toLowerCase();
+}
+
+function sourceQuotes(posting: string): Map<string, string> {
+	const quotes = new Map<string, string>();
+	const truncated = posting.length > JOB_EXTRACT_INPUT_CHARS;
+	const cleanLines = posting
+		.slice(0, JOB_EXTRACT_INPUT_CHARS)
+		.split(/\r?\n/)
+		.map((line) => stripInjectionLines(line))
+		.join('\n');
+	// A blank line or new bullet starts a separate span; a wrapped line within a
+	// paragraph does not. Never assemble fact phrases from different source spans.
+	const blocks = cleanLines.split(/\n[^\S\n]*\n|\n(?=[^\S\n]*[•*-]\s)/);
+	for (const [index, block] of blocks.entries()) {
+		const content = compact(block.replace(/^\s*[•*-]\s+/, ''));
+		for (const { segment, index: offset } of sentenceSegmenter.segment(content)) {
+			if (truncated && index === blocks.length - 1 && offset + segment.length === content.length) {
+				continue;
+			}
+			const quote = segment.trim();
+			const key = quoteKey(quote);
+			if (key && quote.length <= JOB_EXTRACT_FACT_CHARS && !quotes.has(key)) {
+				quotes.set(key, quote);
+			}
+		}
+	}
+	return quotes;
 }
 
 /**
@@ -64,9 +107,12 @@ export async function extractJobWithLlm(
 			keywords: keywords.length ? keywords : heuristic.keywords
 		};
 
+		const quotes = raw.proposedFacts.length ? sourceQuotes(corpus) : new Map<string, string>();
 		const llmFacts: CompanyFact[] = raw.proposedFacts.flatMap(({ claim: proposed }) => {
-			const claim = grounded(proposed, corpus);
+			const key = quoteKey(proposed);
+			const claim = quotes.get(key);
 			if (!claim) return [];
+			quotes.delete(key);
 			return [
 				{
 					id: cryptoRandomId(),

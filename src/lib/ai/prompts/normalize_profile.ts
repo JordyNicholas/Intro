@@ -7,18 +7,21 @@ export type NormalizeProfileContext = {
 
 export const normalizeProfilePrompt: PromptModule<NormalizeProfileContext> = {
 	step: 'normalize_profile',
-	version: '2',
+	version: '3',
 	useGuardrails: true,
 	instructions: [
-		'Normalize the supplied identity, summary, skills, languages and links.',
-		'Do not emit experience or education records; the application preserves the parsed history.',
+		'Normalize the supplied location, headline, summary, skills, languages and links.',
+		'Do not emit full name, email, or phone. The application keeps parsed contact fields, experience, and education unchanged.',
 		'Never add facts that are not already present.',
 		'Return JSON only matching the schema.'
 	].join(' '),
 	schema: {
 		type: 'object',
 		properties: {
-			identity: { type: 'object' },
+			identity: {
+				type: 'object',
+				properties: { location: { type: 'string' }, headline: { type: 'string' } }
+			},
 			summary: { type: 'string' },
 			skills: { type: 'array', items: { type: 'string' } },
 			languages: { type: 'array', items: { type: 'string' } },

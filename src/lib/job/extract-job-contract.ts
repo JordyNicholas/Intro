@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { JOBSPEC_KEYWORD_CHARS, JOBSPEC_KEYWORD_MAX } from '$lib/domain/application';
 
+export const JOB_EXTRACT_INPUT_CHARS = 20_000;
 export const JOB_EXTRACT_FIELD_CHARS = 160;
 export const JOB_EXTRACT_FACT_CHARS = 240;
 export const JOB_EXTRACT_FACT_MAX = 12;

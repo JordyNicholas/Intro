@@ -114,6 +114,25 @@ describe('normalizeProfileWithLlm', () => {
 		expect(profile.experience).toEqual([]);
 	});
 
+	it('leaves missing applicant contact details for the person to enter', async () => {
+		const heuristic = emptyProfile();
+		const sourceText = 'Reference: Ana Lima, ana.lima@example.com, +1 (202) 555-0148.';
+		const provider: LlmProvider = {
+			id: 'noop',
+			async completeJson<T>() {
+				return {
+					identity: {
+						fullName: 'Ana Lima',
+						email: 'ana.lima@example.com',
+						phone: '+1 (202) 555-0148'
+					}
+				} as T;
+			}
+		};
+		const { profile } = await normalizeProfileWithLlm(heuristic, { sourceText, provider });
+		expect(profile.identity).toEqual(heuristic.identity);
+	});
+
 	it('falls back to heuristic when provider throws', async () => {
 		const heuristic = emptyProfile({ identity: { fullName: 'Pat' } });
 		const provider: LlmProvider = {

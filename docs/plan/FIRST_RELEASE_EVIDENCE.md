@@ -40,4 +40,4 @@ The expected failures are not release passes. They cover legitimate Brazilian Po
 | Native document fidelity        | Open the exported DOCX in Word or LibreOffice and check editable content, paper size, flow, and spacing; verify PDF in a native viewer. Browser tests inspect the actual downloaded bytes but do not replace these checks. |
 | Provider and release operations | Confirm a separately authorized live provider case and Manual fallback. Record supported targets, known issues, signing status, and rollback before tagging or publication.                                                |
 
-No native installers, signing, tagging, publishing, or private materials were used for this checkpoint. Do not dispatch packaging to obtain an unsigned build without first verifying the job cannot sign.
+No native installers, signing, tagging, publishing, or private materials were used for this checkpoint. For an unsigned acceptance build, use the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) on a ref that includes it. Keep signing off and check that the signing jobs were skipped.

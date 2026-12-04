@@ -91,6 +91,14 @@ Run `bun run eval:performance` on a quiet machine. It emits one JSON row per lan
 
 The benchmark reopens both generated files and checks that they contain the fixture identity. File inspection is outside the timing windows. Manual is expected to make no provider calls and is not a fallback. Replay expects one in-process tailoring call per run; prompt bytes are the UTF-8 sizes of message contents before transport, not token counts. Output contains only fixture identifiers, environment labels, counts, and timings. It does not print fixture text, prompts, or documents. The test does not measure application startup, browser downloads, live providers, or native performance.
 
+### Synthetic intake timings
+
+Run `bun run eval:performance:intake` separately on a quiet machine. It uses the same two language fixtures to call the actual Manual handlers for profile paste, DOCX and text-based PDF upload, job paste, and job paste after a simulated immediate URL timeout. Every profile must retain the original identity and work history, and each posting must return its original text and expected source. The runner rejects outbound fetches.
+
+Each JSON row records fixture and environment identifiers, input bytes, the first invocation, and p50/p95 from 20 subsequent invocations. Text input bytes are UTF-8; File input bytes are the archive or PDF size, not multipart wire size. PDF rows also report page count. Timings include handler body decoding, extraction, and response creation. Request construction, generating synthetic files, and checking the response are outside the timing window. Successful runs log no personal data, response text, or prompts.
+
+In two Linux x64 / Node 24.22.3 runs on the `7b5ab8f` runtime, warm p95 was about 3–6 ms for PDF and 4–7 ms for DOCX. The first PDF import in a fresh worker was about 69–74 ms; repeat before judging a regression, because fixture order and parser initialization affect first readings. Both the one-page English PDF and the two-page Brazilian Portuguese PDF retained their source roles and accomplishments. This is an offline baseline, not a user-facing target. Scanned or multi-column PDFs, real network and provider latency, browser upload, and native performance are not measured. The timeout case excludes waiting on a page.
+
 ### Offline evidence selection
 
 Run `bun run eval:retrieval` for the fixed English and Brazilian Portuguese document fixtures. Compare the full set of profile evidence spans, the first three spans in profile order, and up to three spans selected using existing fit-map matches. Lexical selection considers required terms first, prefers an accomplishment over a standalone label, and ignores partial matches. A selected accomplishment keeps its original employer, role, dates, and evidence path.
