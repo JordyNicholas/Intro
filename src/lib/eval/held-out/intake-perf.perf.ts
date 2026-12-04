@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { Document, Packer, Paragraph } from 'docx';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { expect, it, vi } from 'vitest';
 import { POST as ingestJob } from '../../../routes/api/job/ingest/+server';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
@@ -33,6 +34,28 @@ function profileLines({ id, lang, profile }: ReleaseCase): string[] {
 	];
 }
 
+async function profilePdf(lines: string[]) {
+	const document = await PDFDocument.create();
+	const font = await document.embedFont(StandardFonts.Helvetica);
+	const fontSize = 10;
+	const linesPerPage = 30;
+	for (let offset = 0; offset < lines.length; offset += linesPerPage) {
+		const page = document.addPage([595.28, 841.89]);
+		for (const [row, line] of lines.slice(offset, offset + linesPerPage).entries()) {
+			expect(font.widthOfTextAtSize(line, fontSize)).toBeLessThan(page.getWidth() - 80);
+			page.drawText(line, { x: 40, y: page.getHeight() - 44 - row * 14, font, size: fontSize });
+		}
+	}
+	return { bytes: await document.save(), pages: document.getPageCount() };
+}
+
+function postProfileFile(bytes: Uint8Array, name: string, type: string, lang: ReleaseCase['lang']) {
+	const form = new FormData();
+	form.set('file', new File([new Uint8Array(bytes)], name, { type }));
+	form.set('lang', lang);
+	return new Request('http://localhost/api/profile/ingest-file', { method: 'POST', body: form });
+}
+
 function postJson(path: string, value: unknown): Request {
 	return new Request(`http://localhost/api/${path}`, {
 		method: 'POST',
@@ -56,6 +79,7 @@ it('measures the actual Manual intake handlers without network or personal data'
 			const docx = await Packer.toBuffer(
 				new Document({ sections: [{ children: lines.map((text) => new Paragraph(text)) }] })
 			);
+			const pdf = await profilePdf(lines);
 			const expectedProfile = {
 				ok: true,
 				via: 'deterministic',
@@ -91,19 +115,16 @@ it('measures the actual Manual intake handlers without network or personal data'
 				{
 					name: 'profile-docx',
 					handler: ingestProfileFile as Handler,
-					request: () => {
-						const form = new FormData();
-						form.set(
-							'file',
-							new File([new Uint8Array(docx)], 'synthetic.docx', { type: docxType })
-						);
-						form.set('lang', lang);
-						return new Request('http://localhost/api/profile/ingest-file', {
-							method: 'POST',
-							body: form
-						});
-					},
+					request: () => postProfileFile(docx, 'synthetic.docx', docxType, lang),
 					inputBytes: docx.length,
+					expected: { ...expectedProfile, parser: 'cv' }
+				},
+				{
+					name: 'profile-pdf',
+					handler: ingestProfileFile as Handler,
+					request: () => postProfileFile(pdf.bytes, 'synthetic.pdf', 'application/pdf', lang),
+					inputBytes: pdf.bytes.length,
+					pages: pdf.pages,
 					expected: { ...expectedProfile, parser: 'cv' }
 				},
 				{
@@ -125,7 +146,7 @@ it('measures the actual Manual intake handlers without network or personal data'
 					}
 				}
 			];
-			for (const { name, handler, request, inputBytes, expected } of cases) {
+			for (const { name, handler, request, inputBytes, pages, expected } of cases) {
 				const samples: number[] = [];
 				for (let run = 0; run <= warmRuns; run++) {
 					const input = request();
@@ -146,6 +167,7 @@ it('measures the actual Manual intake handlers without network or personal data'
 						mode: 'manual',
 						intake: name,
 						inputBytes,
+						pages,
 						firstMs: round(first!),
 						warmRuns,
 						warmMs: summarize(warm)
