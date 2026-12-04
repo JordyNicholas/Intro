@@ -77,20 +77,28 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build Tauri with bundled Bun (unsigned)
-        run: bun run tauri:build:embedded
+        run: bun run tauri:build:embedded --bundles deb,appimage --verbose
         env:
           INTRO_DESKTOP: '1'
           # Pinned release ZIP; the installer must not require Bun or unzip on end-user machines.
           INTRO_BUN_SHA256: cf0ed0a920799d576ffde4e0cae66d732bf23c2530407f26f59c7831dffe1f0e
           INTRO_BUN_FORCE: '1'
 
-      - name: Upload bundle artifacts
+      # Keep an independently built DEB even if AppImage bundling fails later.
+      - name: Upload Ubuntu DEB
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: intro-linux-unsigned
-          path: |
-            src-tauri/target/release/bundle/appimage/**
-            src-tauri/target/release/bundle/deb/**
+          name: intro-linux-deb-unsigned
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: warn
+
+      - name: Upload AppImage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: intro-linux-appimage-unsigned
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: warn
 
   windows-unsigned:
