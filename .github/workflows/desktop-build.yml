@@ -1,8 +1,8 @@
 name: Desktop build
 
 # Unsigned Linux + Windows always run on v* tags / workflow_dispatch.
-# Signed macOS / Windows jobs are skipped unless repository secrets exist —
-# that is intentional for OSS demos (share unsigned artifacts freely).
+# Manual runs are unsigned unless sign_packages is explicitly enabled.
+# On v* tags or opted-in manual runs, signed jobs still require signing secrets.
 # Never commit certificates or signing keys. See docs/reference/release-checklist.md.
 #
 # Do not reference `secrets` in job-level `if:` — that context is not allowed
@@ -11,6 +11,11 @@ name: Desktop build
 # as outputs; secret values never leave that env comparison.
 on:
   workflow_dispatch:
+    inputs:
+      sign_packages:
+        description: Run signing jobs when the required secrets are configured
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -21,6 +26,7 @@ permissions:
 jobs:
   signing-secrets:
     name: Signing secrets present
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sign_packages == true) }}
     runs-on: ubuntu-latest
     outputs:
       macos: ${{ steps.flags.outputs.macos }}
