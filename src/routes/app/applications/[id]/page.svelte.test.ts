@@ -21,7 +21,8 @@ vi.mock('$app/state', () => ({
 	page: {
 		get params() {
 			return deskParams;
-		}
+		},
+		url: new URL('http://localhost/app/applications/test')
 	}
 }));
 
@@ -141,7 +142,7 @@ describe('application desk page', () => {
 		expect(covered?.querySelector('[data-fit-quote]')?.textContent).toBe('TypeScript');
 		const gap = screen.container.querySelector('[data-requirement-term="Kubernetes"]');
 		expect(gap?.getAttribute('data-requirement-status')).toBe('gap');
-		expect(gap?.textContent).toContain(en.gap);
+		expect(gap?.textContent).toContain('Not found in profile');
 		expect(gap?.querySelector('a')?.getAttribute('href')).toContain('/app/profile');
 	});
 
@@ -177,7 +178,10 @@ describe('application desk page', () => {
 		const en = fitMapCopy('en');
 		await expect.element(screen.getByText(en.emptyJdTitle)).toBeVisible();
 		expect(screen.container.querySelector('[data-requirement-term]')).toBeNull();
+		await userEvent.click(screen.getByRole('button', { name: 'Company context', exact: true }));
 		await expect.element(screen.getByRole('heading', { name: 'Company facts' })).toBeVisible();
+		await userEvent.click(screen.getByRole('button', { name: 'Continue to generate' }));
+		await expect.element(screen.getByRole('button', { name: 'Generate CV' })).toBeVisible();
 	});
 
 	it('explains what to fill when the profile has no evidence', async () => {
