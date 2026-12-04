@@ -20,7 +20,9 @@
 	border-color: var(--accent);
 }
 
-[data-harness-state='hover'] .studio-nav__link {
+/* Keep the legacy specimen's forced hover above its scoped base text color,
+ * even when the specimen's route chunk loads after this stylesheet. */
+[data-harness-state='hover'][data-harness-component='studio-nav'] .studio-nav__link {
 	color: var(--ink);
 }
 

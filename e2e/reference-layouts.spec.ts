@@ -19,6 +19,7 @@ const employer = 'Example Data Cooperative';
 const roleDates = '2022 – 2025';
 const proof = 'Built a TypeScript billing tool';
 const edit = 'Reviewed for this application.';
+const contactEmail = 'jane@example.com';
 
 const pairs = [
 	{
@@ -94,6 +95,7 @@ async function inspect(
 	const docxBytes = await bytesFrom(panel.getByRole('button', { name: 'DOCX', exact: true }));
 	const archive = await JSZip.loadAsync(docxBytes);
 	const xml = await archive.file('word/document.xml')!.async('string');
+	const relationships = await archive.file('word/_rels/document.xml.rels')!.async('string');
 	const size = xml.match(/<w:pgSz\b[^>]*>/)?.[0];
 	expect(size).toContain(`w:w="${pair.docxSize[0]}"`);
 	expect(size).toContain(`w:h="${pair.docxSize[1]}"`);
@@ -107,7 +109,7 @@ async function inspect(
 					: 1440;
 		expect(margin).toContain(`w:${edge}="${expected}"`);
 	}
-	return { items, text, xml };
+	return { items, text, xml, relationships };
 }
 
 function expectOrder(text: string, ...phrases: string[]) {
@@ -169,12 +171,23 @@ for (const pair of pairs) {
 		for (const draft of [cv, letter]) {
 			const surface = draft.locator('.letter-editor-surface');
 			await expect(surface).toHaveAttribute('data-paper', pair.paper);
-			const paragraph = draft.locator('.tiptap p').first();
+			// Append to the known content paragraph. End moves to the end of a
+			// visual line, which may be inside a wrapped contact email.
+			const paragraph = draft.locator('.tiptap p').filter({ hasText: proof }).first();
+			await expect(paragraph).toBeVisible();
 			await paragraph.click();
-			await paragraph.press('End');
+			await paragraph.evaluate((node) => {
+				const selection = window.getSelection()!;
+				const end = document.createRange();
+				end.selectNodeContents(node);
+				end.collapse(false);
+				selection.removeAllRanges();
+				selection.addRange(end);
+			});
 			await page.keyboard.insertText(` ${edit}`);
-			await expect(draft.locator('.tiptap')).toContainText(edit);
+			await expect(paragraph).toContainText(edit);
 		}
+		await expect(letter.locator('.tiptap')).toContainText(contactEmail);
 		await expect
 			.poll(() =>
 				page.evaluate((key) => {
@@ -192,6 +205,9 @@ for (const pair of pairs) {
 		await page.reload({ waitUntil: 'networkidle' });
 		const cvFiles = await inspect(cv, pair, 'cv');
 		const letterFiles = await inspect(letter, pair, 'letter');
+		expect(letterFiles.text).toContain(contactEmail);
+		expect(letterFiles.xml).toContain(contactEmail);
+		expect(letterFiles.relationships).toContain(`Target="mailto:${contactEmail}"`);
 		for (const files of [cvFiles, letterFiles]) {
 			expect(files.items[0]?.str).toBe(name);
 			expect(files.xml).toContain(`>${name}</w:t>`);

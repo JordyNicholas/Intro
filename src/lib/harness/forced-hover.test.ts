@@ -67,9 +67,13 @@ describe('harness forced hover parity', () => {
 			pick(declarationsForSelector(themeToggle, '.theme-toggle:hover'), ['color', 'border-color'])
 		);
 		expect(
-			pick(declarationsForSelector(forced, "[data-harness-state='hover'] .studio-nav__link"), [
-				'color'
-			])
+			pick(
+				declarationsForSelector(
+					forced,
+					"[data-harness-state='hover'][data-harness-component='studio-nav'] .studio-nav__link"
+				),
+				['color']
+			)
 		).toEqual(pick(declarationsForSelector(studioNav, '.studio-nav__link:hover'), ['color']));
 		expect(
 			pick(

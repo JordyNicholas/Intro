@@ -51,12 +51,15 @@
 	<nav aria-label={copy.chrome.navAria}>
 		<ul>
 			{#each links as link (link.href)}
+				{@const fullLabel = copy.chrome[link.key]}
+				{@const visibleLabel =
+					compact && link.key === 'applications' ? (pt ? 'Vagas' : 'Work') : fullLabel}
 				<li>
 					<a
 						href={resolve(link.href)}
 						class:active={active(link.href)}
-						aria-label={copy.chrome[link.key]}
-						title={compact ? copy.chrome[link.key] : undefined}
+						aria-label={visibleLabel !== fullLabel ? `${visibleLabel}: ${fullLabel}` : undefined}
+						title={compact ? fullLabel : undefined}
 						aria-current={page.url.pathname === link.href
 							? 'page'
 							: active(link.href)
@@ -77,13 +80,7 @@
 							stroke-linejoin="round"
 							aria-hidden="true"><path d={link.icon} /></svg
 						>
-						<span
-							>{compact && link.key === 'applications'
-								? pt
-									? 'Vagas'
-									: 'Work'
-								: copy.chrome[link.key]}</span
-						>
+						<span>{visibleLabel}</span>
 					</a>
 				</li>
 			{/each}

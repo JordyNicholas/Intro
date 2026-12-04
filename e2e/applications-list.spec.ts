@@ -88,10 +88,23 @@ test('Ink & Signal modes and reduced motion at narrow and desktop widths', async
 	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 1100, height: 800 });
 	const nav = page.getByRole('navigation', { name: 'Studio' });
-	await expect(nav.getByRole('link', { name: 'Applications' })).toHaveText('Work');
+	await expect(nav.getByRole('link', { name: 'Work: Applications', exact: true })).toHaveText(
+		'Work'
+	);
 	await expect(nav.locator('..')).toHaveCSS('background-color', 'rgb(17, 22, 38)');
 	await page.getByRole('button', { name: 'Expand navigation' }).press('Enter');
-	await expect(nav.getByRole('link', { name: 'Applications' })).toHaveText('Applications');
+	await expect(nav.getByRole('link', { name: 'Applications', exact: true })).toHaveText(
+		'Applications'
+	);
+	await page.getByRole('button', { name: 'PT', exact: true }).press('Enter');
+	await expect(nav.getByRole('link', { name: 'Candidaturas', exact: true })).toHaveText(
+		'Candidaturas'
+	);
+	await page.getByRole('button', { name: 'Recolher navegação' }).press('Enter');
+	await expect(nav.getByRole('link', { name: 'Vagas: Candidaturas', exact: true })).toHaveText(
+		'Vagas'
+	);
+	await page.getByRole('button', { name: 'EN', exact: true }).press('Enter');
 	const list = page.getByRole('list', { name: 'Your applications' });
 	await page.getByRole('button', { name: 'Next' }).click();
 	expect(await list.evaluate((el) => el.getAnimations().length)).toBe(0);
