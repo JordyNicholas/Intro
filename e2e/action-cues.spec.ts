@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { AXE_STORAGE_KEYS, axeManualStudioState } from '../src/lib/testing/axe-routes';
 import type { Profile } from '../src/lib/domain/profile';
 
+// Exercise interactive controls on the built app, without dev dependency reloads.
+test.use({ baseURL: 'http://127.0.0.1:4318' });
+
 for (const theme of ['light', 'dark'] as const) {
 	test(`labeled studio actions distinguish add, remove, and caution in ${theme}`, async ({
 		page
@@ -52,13 +55,32 @@ for (const theme of ['light', 'dark'] as const) {
 test('stopping ordinary progress stays neutral; discarding it requires a distinct confirmation', async ({
 	page
 }) => {
-	await page.addInitScript((seed) => {
-		for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
-	}, axeManualStudioState('light'));
+	const jobPaste = 'Synthetic unfinished job notes for a role building reliable data pipelines.';
+	await page.addInitScript(
+		({ seed, draft }) => {
+			for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
+			sessionStorage.setItem('intro-application-wizard-v1', JSON.stringify(draft));
+		},
+		{
+			seed: axeManualStudioState('light'),
+			draft: {
+				draftVersion: 2,
+				step: 'job',
+				jobUrl: '',
+				jobPaste,
+				companyWebsite: '',
+				companyNotes: '',
+				job: null,
+				facts: [],
+				outputs: [],
+				updatedAt: '2026-01-15T12:00:00.000Z'
+			}
+		}
+	);
 
 	await page.goto('/app/applications/new');
 	const text = page.getByRole('textbox', { name: 'Job description (paste fallback)' });
-	await text.fill('Synthetic unfinished job notes for a role building reliable data pipelines.');
+	await expect(text).toHaveValue(jobPaste);
 	const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
 	await expect(cancel).toHaveClass(/action-cancel/);
 	await expect(cancel).not.toHaveClass(/action-danger/);
@@ -73,7 +95,5 @@ test('stopping ordinary progress stays neutral; discarding it requires a distinc
 	await expect(keep).not.toHaveClass(/action-danger/);
 	await keep.click();
 	await expect(dialog).toBeHidden();
-	await expect(text).toHaveValue(
-		'Synthetic unfinished job notes for a role building reliable data pipelines.'
-	);
+	await expect(text).toHaveValue(jobPaste);
 });

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { axeManualStudioState } from '../src/lib/testing/axe-routes';
 
+// Exercise interactive controls on the built app, without dev dependency reloads.
+test.use({ baseURL: 'http://127.0.0.1:4318' });
+
 const imported = '+1 (202) 555-0123 ext. 47';
 
 test('formats edited profile numbers locally without rewriting untouched or unverified values', async ({
@@ -33,6 +36,7 @@ test('formats edited profile numbers locally without rewriting untouched or unve
 	await expect(number).toHaveValue(imported);
 	await expect(number).toHaveAttribute('type', 'tel');
 	await country.selectOption('BR');
+	await expect(country).toHaveValue('BR');
 	await save.click();
 	expect(await stored()).toBe(imported);
 
