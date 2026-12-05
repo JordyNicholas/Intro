@@ -114,7 +114,7 @@
 				</a>
 				<div class="flex min-w-0 items-center gap-1 sm:gap-2">
 					{#if showStudioChrome}
-						<StudioLangToggle />
+						<StudioLangToggle chrome />
 					{/if}
 					<ThemeToggle />
 					{#if connected}

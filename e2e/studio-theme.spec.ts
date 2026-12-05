@@ -48,6 +48,7 @@ test('setup stays usable in a 390px window and marks the current step', async ({
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('button', { name: 'Browse' })).toBeVisible();
+	await expect(page.locator('.studio-header .studio-lang--chrome svg')).toBeVisible();
 	await expect(page.locator('[aria-current="step"]')).toContainText('1. Kind');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 	await page.getByRole('button', { name: /Manual only/ }).click();
