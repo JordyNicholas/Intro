@@ -1,10 +1,11 @@
 import { cryptoRandomId, emptyProfile, type Profile, type RawSource } from '$lib/domain/profile';
+import { detectCvReviewSections } from './review-order';
 import { pushOrJoinBullet } from '$lib/text/bullets';
 import { SKILL_CATEGORY_LABELS, unglueSkillCategories } from '$lib/text/skills';
 
 /** English + Portuguese CV section headings (exact line match). */
 const SECTION_HEADERS =
-	/^(experience|work experience|employment|professional experience|experiência profissional|experiencia profissional|experiência|experiencia|education|formação acadêmica|formacao academica|formação|formacao|educação|educacao|escolaridade|skills|technical skills|competências técnicas|competencias tecnicas|competências|competencias|habilidades|languages|idiomas|línguas|linguas|projects|projetos|summary|profile|about|resumo|objetivo|certifications|certificados|certificações|certificacoes|links|contact|contatos)\s*:?\s*$/i;
+	/^(experience|work experience|employment|professional experience|experiência profissional|experiencia profissional|experiência|experiencia|education|formação acadêmica|formacao academica|formação|formacao|educação|educacao|escolaridade|skills|technical skills|competências técnicas|competencias tecnicas|competências|competencias|habilidades|languages|idiomas|línguas|linguas|projects|projetos|summary|professional summary|profile|about|resumo|resumo profissional|objetivo|certifications|certificados|certificações|certificacoes|links|contact|contact details|contact information|contatos|dados de contato)\s*:?\s*$/i;
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 /** Prefer longer BR/intl mobiles (e.g. +55 11 91234-5678) over short digit fragments. */
@@ -406,7 +407,8 @@ function extractLocationFromHeader(header: string[]): string | undefined {
 }
 
 export type StructureOptions = {
-	source: Omit<RawSource, 'capturedAt' | 'excerpt'> & { excerpt?: string };
+	source: Pick<RawSource, 'kind' | 'label' | 'excerpt'>;
+	trackCvSectionOrder?: boolean;
 };
 
 /**
@@ -490,7 +492,8 @@ export function structureProfileFromText(text: string, options: StructureOptions
 				kind: options.source.kind,
 				label: options.source.label,
 				capturedAt: new Date().toISOString(),
-				excerpt: options.source.excerpt ?? excerpt
+				excerpt: options.source.excerpt ?? excerpt,
+				...(options.trackCvSectionOrder ? { cvSectionOrder: detectCvReviewSections(sections) } : {})
 			}
 		],
 		needsUserInput

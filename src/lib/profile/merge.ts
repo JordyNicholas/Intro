@@ -80,10 +80,15 @@ export function mergeProfiles(base: Profile | null, incoming: Profile): Profile 
 
 	const rawSources: RawSource[] = [...base.rawSources];
 	for (const src of incoming.rawSources) {
-		const dup = rawSources.some(
+		const duplicate = rawSources.findIndex(
 			(s) => s.kind === src.kind && s.label === src.label && s.excerpt === src.excerpt
 		);
-		if (!dup) rawSources.push(src);
+		if (duplicate === -1) rawSources.push(src);
+		else if (src.cvSectionOrder?.length) {
+			// Re-imports can add or update an outline beyond the retained excerpt.
+			rawSources.splice(duplicate, 1);
+			rawSources.push(src);
+		}
 	}
 
 	return emptyProfile({

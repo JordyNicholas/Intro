@@ -5,10 +5,12 @@
 	import DatePicker from '$lib/components/ui/DatePicker.svelte';
 
 	let {
+		headingId,
 		certifications,
 		lang,
 		onchange
 	}: {
+		headingId: string;
 		certifications: Certification[];
 		lang: ApplicationLang;
 		onchange: (next: Certification[]) => void;
@@ -64,7 +66,7 @@
 
 <div class="space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h2 id="review-certs" class="font-display text-xl font-semibold">
+		<h2 id={headingId} class="font-display text-xl font-semibold">
 			{pt ? 'Certificações' : 'Certifications'}
 		</h2>
 		<button type="button" class="btn-outline" bind:this={addButton} onclick={add}

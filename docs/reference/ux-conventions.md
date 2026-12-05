@@ -151,3 +151,14 @@ Skills, languages, and links each use one editable row per entry. Skill level an
 proficiency are optional. Offer Basic through Expert for skills, CEFR A1 through C2 plus Native
 for languages, and a descriptive label when those scales do not fit. Never derive one scale from
 the other or assign a level to a bare imported name. Optional link titles do not replace URLs.
+
+### Profile Review section order
+
+Use one equal-width stack for the section editors. A sticky index on desktop and a compact index
+above the editors on narrow screens follow the same order as the visible cards and keyboard flow.
+
+The most recent CV with at least two recognizable, nonempty content headings supplies the observed
+order. Place contact details first if there was no contact heading, then append the remaining
+editable sections in the default order. Otherwise show a labeled default order. LinkedIn imports
+do not set the display order, and profiles saved before this feature can recover it by reimporting
+the CV. The order is only for Profile Review; CV templates still control generated documents.

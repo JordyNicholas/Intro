@@ -23,7 +23,8 @@ export function structureUploadedProfile(
 	const label = options.source === 'linkedin' ? `LinkedIn · ${options.filename}` : options.filename;
 	return {
 		profile: structureProfileFromText(text, {
-			source: { kind: options.kind, label }
+			source: { kind: options.kind, label },
+			trackCvSectionOrder: options.source === 'cv'
 		}),
 		parser: 'cv'
 	};

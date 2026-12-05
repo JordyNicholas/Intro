@@ -7,6 +7,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	let body: {
 		text?: string;
 		label?: string;
+		source?: 'cv' | 'linkedin';
 		assist?: boolean;
 		connection?: AiConnection | null;
 		lang?: 'en' | 'pt';
@@ -33,7 +34,11 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	const heuristic = structureProfileFromText(text, {
-		source: { kind: 'paste', label: body.label?.trim() || 'Pasted profile' }
+		source: {
+			kind: 'paste',
+			label: body.label?.trim() || (body.source === 'cv' ? 'Pasted CV' : 'Pasted profile')
+		},
+		trackCvSectionOrder: body.source === 'cv'
 	});
 
 	const provider = body.assist ? providerFromConnection(body.connection) : null;

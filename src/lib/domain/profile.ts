@@ -42,11 +42,30 @@ export function certificationName(certification: Certification): string {
 	return typeof certification === 'string' ? certification : certification.name;
 }
 
+export const PROFILE_REVIEW_SECTIONS = [
+	'identity',
+	'summary',
+	'experience',
+	'education',
+	'skills',
+	'languages',
+	'certifications',
+	'links'
+] as const;
+export type ProfileReviewSection = (typeof PROFILE_REVIEW_SECTIONS)[number];
+
 export const RawSourceSchema = v.object({
 	kind: v.picklist(['pdf', 'docx', 'url', 'paste']),
 	label: v.string(),
 	capturedAt: v.string(),
-	excerpt: v.optional(v.string())
+	excerpt: v.optional(v.string()),
+	/** Headings observed in a user-supplied CV, for Profile Review only. */
+	cvSectionOrder: v.optional(
+		v.pipe(
+			v.array(v.picklist(PROFILE_REVIEW_SECTIONS)),
+			v.maxLength(PROFILE_REVIEW_SECTIONS.length)
+		)
+	)
 });
 
 const ProfileEntryDetailSchema = v.object({ key: v.string(), label: v.string() });
