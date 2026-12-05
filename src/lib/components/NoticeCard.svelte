@@ -9,7 +9,6 @@
 		type NoticeItem
 	} from '$lib/ux/notice';
 	import type { studioCopy } from '$lib/ux/studio-copy';
-	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 
@@ -24,6 +23,7 @@
 	} = $props();
 
 	let interactionPaused = $state(false);
+	let card = $state<HTMLDivElement>();
 	const gate = createHoverFocusGate((paused) => {
 		interactionPaused = paused;
 		if (preview) return;
@@ -35,16 +35,22 @@
 		item.localize ? item.localize(copy) : { label: item.label, message: item.message }
 	);
 
-	async function onDismiss() {
+	function retire() {
+		if (card) card.inert = true;
+	}
+
+	function onDismiss() {
 		if (preview) return;
+		retire();
+		focusAfterNoticeDismiss();
 		dismissNotice(item.id);
-		await tick();
-		requestAnimationFrame(() => focusAfterNoticeDismiss());
 	}
 </script>
 
 <div
 	class="notice"
+	bind:this={card}
+	onoutrostart={retire}
 	out:fade={{ duration: preview || prefersReducedMotion() ? 0 : 160 }}
 	data-tone={item.tone}
 	data-notice-paused={interactionPaused ? 'true' : 'false'}

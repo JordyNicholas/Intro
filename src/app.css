@@ -1696,3 +1696,7 @@ body:has(.ink-signal) .m3-choice-card[data-checked='true'] {
 body:has(.ink-signal) .notice {
 	box-shadow: 0 4px 16px #11162629;
 }
+/* A tonal action must not hide the warning color on destructive controls. */
+body:has(.ink-signal) .btn-outline.text-danger {
+	color: var(--danger);
+}
