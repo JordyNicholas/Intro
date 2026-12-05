@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Document, Packer, Paragraph } from 'docx';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { AXE_STORAGE_KEYS, axeManualStudioState } from '../src/lib/testing/axe-routes';
+import { axeManualStudioState } from '../src/lib/testing/axe-routes';
 
 const lines = [
 	'Jane Doe',
