@@ -5,9 +5,16 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
-	import type { Profile, ProfileEntryDetail, ProfileEntryKind } from '$lib/domain/profile';
+	import type {
+		Profile,
+		ProfileEntryDetail,
+		ProfileEntryKind,
+		ProfileReviewSection
+	} from '$lib/domain/profile';
 	import { loadProfile, saveProfile, clearProfile } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
+	import { resolveProfileReviewOrder } from '$lib/profile/review-order';
+	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
 	import { showNotice } from '$lib/ux/notice';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
@@ -37,6 +44,32 @@
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
 	const t = $derived(copy.profile);
+	const pt = $derived(studioLang.current === 'pt');
+	const reviewOrder = $derived(resolveProfileReviewOrder(profile?.rawSources ?? []));
+	let activeSection = $state<ProfileReviewSection>();
+	const sectionNames = $derived({
+		identity: pt ? 'Dados de contato' : 'Contact details',
+		summary: t.summary,
+		experience: pt ? 'Experiência' : 'Experience',
+		education: pt ? 'Formação' : 'Education',
+		skills: pt ? 'Competências' : 'Skills',
+		languages: pt ? 'Idiomas' : 'Languages',
+		certifications: t.certs,
+		links: t.links
+	} satisfies Record<ProfileReviewSection, string>);
+
+	function jumpToSection(event: MouseEvent, section: ProfileReviewSection) {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		const target = document.getElementById(`profile-review-${section}`);
+		if (!target) return;
+		event.preventDefault();
+		activeSection = section;
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({
+			block: 'start',
+			behavior: prefersReducedMotion() ? 'instant' : 'smooth'
+		});
+	}
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let liFileInput = $state<HTMLInputElement | null>(null);
 	let cvPasteButton = $state<HTMLButtonElement | null>(null);
@@ -129,6 +162,7 @@
 			message,
 			persist: tone === 'caution'
 		});
+		activeSection = undefined;
 		panel = 'review';
 	}
 
@@ -209,6 +243,7 @@
 				signal,
 				body: JSON.stringify({
 					text,
+					source: kind,
 					assist,
 					lang: loadStudioLang(),
 					connection: assist ? loadConnection() : null
@@ -661,166 +696,195 @@
 				</p>
 			{/if}
 
-			<div class="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-				<div class="space-y-8">
-					<section
-						class="studio-entry-panel space-y-4 p-5 sm:p-6"
-						aria-labelledby="review-identity"
-					>
-						<h2 id="review-identity" class="font-display text-xl font-semibold">{t.identity}</h2>
-						<div class="grid gap-4 sm:grid-cols-2">
-							<label class="block space-y-1.5 sm:col-span-2">
-								<span class="text-sm font-medium text-ink">{t.fullName}</span>
-								<input class="field-input" bind:value={profile.identity.fullName} />
-							</label>
-							<label class="block space-y-1.5">
-								<span class="text-sm font-medium text-ink">{t.email}</span>
-								<input class="field-input" bind:value={profile.identity.email} />
-							</label>
-							<label class="block space-y-1.5">
-								<span class="text-sm font-medium text-ink">{t.phone}</span>
-								<input class="field-input" bind:value={profile.identity.phone} />
-							</label>
-							<label class="block space-y-1.5 sm:col-span-2">
-								<span class="text-sm font-medium text-ink">{t.headline}</span>
-								<input class="field-input" bind:value={profile.identity.headline} />
-							</label>
-							<label class="block space-y-1.5 sm:col-span-2">
-								<span class="text-sm font-medium text-ink">{t.location}</span>
-								<input class="field-input" bind:value={profile.identity.location} />
-							</label>
-							<label class="block space-y-1.5 sm:col-span-2">
-								<span class="text-sm font-medium text-ink">{t.summary}</span>
-								<textarea class="field-input min-h-28 py-3" bind:value={profile.summary}></textarea>
-							</label>
-						</div>
-					</section>
+			<p
+				class="review-order-note text-sm text-ink-muted"
+				data-review-order={reviewOrder.followsCv ? 'source' : 'default'}
+			>
+				{#if reviewOrder.followsCv}
+					<span>{pt ? 'Ordem identificada no CV:' : 'Detected CV order:'}</span>
+					<strong>{reviewOrder.sourceLabel}</strong>
+					<span>{pt ? 'As demais seções aparecem no final.' : 'Other sections follow below.'}</span>
+				{:else}
+					{pt ? 'Ordem padrão do perfil' : 'Default profile order'}
+				{/if}
+			</p>
 
-					<section
-						class="studio-entry-panel space-y-4 p-5 sm:p-6"
-						aria-labelledby="review-experience"
-					>
-						<h2 id="review-experience" class="font-display text-xl font-semibold">
-							{t.experience(profile.experience.length)}
-						</h2>
-						{#each profile.experience as job (job.id)}
-							<article class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0">
-								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.titleField}</span>
-									<input class="field-input" bind:value={job.title} />
-								</label>
-								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.company}</span>
-									<input class="field-input" bind:value={job.company} />
-								</label>
-								<div class="grid grid-cols-2 gap-3">
-									<DatePicker label={t.start} lang={studioLang.current} bind:value={job.start} />
-									<DatePicker
-										label={t.end}
-										lang={studioLang.current}
-										bind:value={job.end}
-										allowCurrent
-									/>
+			<div class="review-workspace">
+				<nav class="review-index" aria-labelledby="profile-review-index-label">
+					<h2 id="profile-review-index-label" class="font-display text-lg font-semibold">
+						{pt ? 'Seções do perfil' : 'Profile sections'}
+					</h2>
+					<ol>
+						{#each reviewOrder.sections as section, index (section)}
+							<li>
+								<a
+									href={`#profile-review-${section}`}
+									aria-current={(activeSection ?? reviewOrder.sections[0]) === section
+										? 'location'
+										: undefined}
+									onclick={(event) => jumpToSection(event, section)}
+								>
+									<span aria-hidden="true" class="review-index-number"
+										>{String(index + 1).padStart(2, '0')}</span
+									>
+									<span>{sectionNames[section]}</span>
+								</a>
+							</li>
+						{/each}
+					</ol>
+				</nav>
+				<div class="review-editors">
+					{#each reviewOrder.sections as section (section)}
+						{@const headingId = `profile-review-${section}-heading`}
+						<section
+							id={`profile-review-${section}`}
+							class="studio-entry-panel review-editor space-y-4 p-5 sm:p-6"
+							aria-labelledby={headingId}
+							tabindex="-1"
+							onfocusin={() => (activeSection = section)}
+						>
+							{#if section === 'identity'}
+								<h2 id={headingId} class="font-display text-xl font-semibold">
+									{sectionNames[section]}
+								</h2>
+								<div class="grid gap-4 sm:grid-cols-2">
+									<label class="block space-y-1.5 sm:col-span-2">
+										<span class="text-sm font-medium text-ink">{t.fullName}</span>
+										<input class="field-input" bind:value={profile.identity.fullName} />
+									</label>
+									<label class="block space-y-1.5">
+										<span class="text-sm font-medium text-ink">{t.email}</span>
+										<input class="field-input" bind:value={profile.identity.email} />
+									</label>
+									<label class="block space-y-1.5">
+										<span class="text-sm font-medium text-ink">{t.phone}</span>
+										<input class="field-input" bind:value={profile.identity.phone} />
+									</label>
+									<label class="block space-y-1.5 sm:col-span-2">
+										<span class="text-sm font-medium text-ink">{t.headline}</span>
+										<input class="field-input" bind:value={profile.identity.headline} />
+									</label>
+									<label class="block space-y-1.5 sm:col-span-2">
+										<span class="text-sm font-medium text-ink">{t.location}</span>
+										<input class="field-input" bind:value={profile.identity.location} />
+									</label>
 								</div>
+							{:else if section === 'summary'}
+								<h2 id={headingId} class="font-display text-xl font-semibold">
+									{sectionNames[section]}
+								</h2>
 								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.location}</span>
-									<input class="field-input" bind:value={job.location} />
+									<span class="sr-only">{t.summary}</span>
+									<textarea class="field-input min-h-28 py-3" bind:value={profile.summary}
+									></textarea>
 								</label>
-								<ExperienceBullets
-									bullets={job.bullets}
+							{:else if section === 'experience'}
+								<h2 id={headingId} class="font-display text-xl font-semibold">
+									{t.experience(profile.experience.length)}
+								</h2>
+								{#each profile.experience as job (job.id)}
+									<article
+										class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0"
+									>
+										<label class="block space-y-1.5">
+											<span class="text-sm font-medium text-ink">{t.titleField}</span>
+											<input class="field-input" bind:value={job.title} />
+										</label>
+										<label class="block space-y-1.5">
+											<span class="text-sm font-medium text-ink">{t.company}</span>
+											<input class="field-input" bind:value={job.company} />
+										</label>
+										<div class="grid grid-cols-2 gap-3">
+											<DatePicker
+												label={t.start}
+												lang={studioLang.current}
+												bind:value={job.start}
+											/>
+											<DatePicker
+												label={t.end}
+												lang={studioLang.current}
+												bind:value={job.end}
+												allowCurrent
+											/>
+										</div>
+										<label class="block space-y-1.5">
+											<span class="text-sm font-medium text-ink">{t.location}</span>
+											<input class="field-input" bind:value={job.location} />
+										</label>
+										<ExperienceBullets
+											bullets={job.bullets}
+											lang={studioLang.current}
+											onchange={(next) => {
+												job.bullets = next;
+											}}
+										/>
+									</article>
+								{:else}
+									<p class="text-sm text-ink-muted">
+										{t.noExperience}
+									</p>
+								{/each}
+							{:else if section === 'education'}
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<h2 id={headingId} class="font-display text-xl font-semibold">
+										{t.education(profile.education.length)}
+									</h2>
+									<button type="button" class="btn-outline text-xs" onclick={addEducation}
+										>{t.add}</button
+									>
+								</div>
+								{#each profile.education as ed (ed.id)}
+									<article
+										class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0"
+									>
+										<label class="block space-y-1.5">
+											<span class="text-sm font-medium text-ink">{t.degree}</span>
+											<input class="field-input" bind:value={ed.degree} />
+										</label>
+										<label class="block space-y-1.5">
+											<span class="text-sm font-medium text-ink">{t.school}</span>
+											<input class="field-input" bind:value={ed.school} />
+										</label>
+										<div class="grid grid-cols-2 gap-3">
+											<DatePicker label={t.start} lang={studioLang.current} bind:value={ed.start} />
+											<DatePicker label={t.end} lang={studioLang.current} bind:value={ed.end} />
+										</div>
+										<button
+											type="button"
+											class="text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+											onclick={() => removeEducation(ed.id)}
+										>
+											{t.remove}
+										</button>
+									</article>
+								{:else}
+									<p class="text-sm text-ink-muted">{t.noEducation}</p>
+								{/each}
+							{:else if section === 'certifications'}
+								<CertificationEditor
+									{headingId}
+									certifications={profile.certifications ?? []}
 									lang={studioLang.current}
 									onchange={(next) => {
-										job.bullets = next;
+										if (profile) profile.certifications = next;
 									}}
 								/>
-							</article>
-						{:else}
-							<p class="text-sm text-ink-muted">
-								{t.noExperience}
-							</p>
-						{/each}
-					</section>
-				</div>
-
-				<div class="space-y-8">
-					<section
-						class="studio-entry-panel space-y-4 p-5 sm:p-6"
-						aria-labelledby="review-education"
-					>
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h2 id="review-education" class="font-display text-xl font-semibold">
-								{t.education(profile.education.length)}
-							</h2>
-							<button type="button" class="btn-outline text-xs" onclick={addEducation}
-								>{t.add}</button
-							>
-						</div>
-						{#each profile.education as ed (ed.id)}
-							<article class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0">
-								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.degree}</span>
-									<input class="field-input" bind:value={ed.degree} />
-								</label>
-								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.school}</span>
-									<input class="field-input" bind:value={ed.school} />
-								</label>
-								<div class="grid grid-cols-2 gap-3">
-									<DatePicker label={t.start} lang={studioLang.current} bind:value={ed.start} />
-									<DatePicker label={t.end} lang={studioLang.current} bind:value={ed.end} />
-								</div>
-								<button
-									type="button"
-									class="text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline"
-									onclick={() => removeEducation(ed.id)}
-								>
-									{t.remove}
-								</button>
-							</article>
-						{:else}
-							<p class="text-sm text-ink-muted">{t.noEducation}</p>
-						{/each}
-					</section>
-
-					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-skills">
-						<h2 id="review-skills" class="font-display text-xl font-semibold">{t.skillsHeading}</h2>
-						<ProfileEntryEditor
-							kind="skills"
-							entries={profile.skills}
-							details={profile.entryDetails?.skills}
-							lang={studioLang.current}
-							onchange={(entries, notes) => updateEntries('skills', entries, notes)}
-						/>
-						<ProfileEntryEditor
-							kind="languages"
-							entries={profile.languages}
-							details={profile.entryDetails?.languages}
-							lang={studioLang.current}
-							onchange={(entries, notes) => updateEntries('languages', entries, notes)}
-						/>
-					</section>
-
-					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-links">
-						<h2 id="review-links" class="sr-only">{t.links}</h2>
-						<ProfileEntryEditor
-							kind="links"
-							entries={profile.links}
-							details={profile.entryDetails?.links}
-							lang={studioLang.current}
-							onchange={(entries, notes) => updateEntries('links', entries, notes)}
-							oninvalid={(invalid) => (invalidLink = invalid)}
-						/>
-					</section>
-
-					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-certs">
-						<CertificationEditor
-							certifications={profile.certifications ?? []}
-							lang={studioLang.current}
-							onchange={(next) => {
-								if (profile) profile.certifications = next;
-							}}
-						/>
-					</section>
+							{:else}
+								<h2 id={headingId} class="font-display text-xl font-semibold">
+									{sectionNames[section]}
+								</h2>
+								<ProfileEntryEditor
+									kind={section}
+									entries={profile[section]}
+									details={profile.entryDetails?.[section]}
+									lang={studioLang.current}
+									hideLegend
+									onchange={(entries, notes) => updateEntries(section, entries, notes)}
+									oninvalid={section === 'links' ? (invalid) => (invalidLink = invalid) : undefined}
+								/>
+							{/if}
+						</section>
+					{/each}
 				</div>
 			</div>
 
@@ -846,6 +910,83 @@
 </div>
 
 <style>
+	.review-workspace {
+		display: grid;
+		gap: clamp(1rem, 3vw, 2rem);
+	}
+	.review-order-note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 0.5rem;
+		overflow-wrap: anywhere;
+	}
+	.review-editors {
+		display: grid;
+		gap: clamp(1rem, 3vw, 1.75rem);
+		min-width: 0;
+	}
+	.review-editor {
+		scroll-margin-block-start: 9rem;
+	}
+	.review-editor:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.review-index {
+		min-width: 0;
+	}
+	.review-index ol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		padding: 0;
+		margin: 0.5rem 0 0;
+		list-style: none;
+	}
+	.review-index a {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 44px;
+		border: 1px solid transparent;
+		border-radius: var(--md-sys-shape-corner-medium);
+		padding: 0.45rem 0.6rem;
+		color: var(--ink);
+		font-size: 0.875rem;
+		text-decoration: none;
+	}
+	.review-index a:hover {
+		background: var(--canvas-muted);
+	}
+	.review-index a[aria-current='location'] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		font-weight: 600;
+	}
+	.review-index-number {
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	@media (min-width: 1024px) {
+		.review-workspace {
+			grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+			align-items: start;
+		}
+		.review-index {
+			position: sticky;
+			top: calc(var(--intro-studio-header-height) + 1.25rem);
+			max-height: calc(100dvh - var(--intro-studio-header-height) - 2.5rem);
+			overflow-y: auto;
+			padding-inline-end: 0.75rem;
+		}
+		.review-index ol {
+			display: grid;
+		}
+		.review-editor {
+			scroll-margin-block-start: calc(var(--intro-studio-header-height) + 1.25rem);
+		}
+	}
+
 	@media (min-width: 1024px) {
 		.profile-import-grid {
 			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);

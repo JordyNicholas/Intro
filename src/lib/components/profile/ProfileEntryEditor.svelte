@@ -22,13 +22,15 @@
 		details,
 		lang,
 		onchange,
-		oninvalid
+		oninvalid,
+		hideLegend = false
 	}: {
 		kind: ProfileEntryKind;
 		entries: string[];
 		details?: ProfileEntryDetail[];
 		lang: ApplicationLang;
 		onchange: (next: string[], metadata: ProfileEntryDetail[]) => void;
+		hideLegend?: boolean;
 		oninvalid?: (invalid: boolean) => void;
 	} = $props();
 
@@ -132,7 +134,7 @@
 </script>
 
 <fieldset class="entries">
-	<legend class="text-base font-semibold">{copy.heading}</legend>
+	<legend class={hideLegend ? 'sr-only' : 'text-base font-semibold'}>{copy.heading}</legend>
 	{#each rows as row, index (row.id)}
 		<div
 			class="entry"
