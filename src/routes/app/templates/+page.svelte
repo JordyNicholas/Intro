@@ -33,6 +33,7 @@
 		savePreferredLetterTemplateId,
 		type LetterTemplate
 	} from '$lib/letter/templates';
+	import { templateReferencePdf } from '$lib/ux/template-reference';
 	import { enterWorkspaceSurface } from '$lib/ux/workspace-motion';
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
@@ -50,6 +51,11 @@
 	let sampleHtml = $state('');
 	let letterDialog = $state<HTMLDialogElement>();
 	let previewRequest = 0;
+	const referenceCopy = $derived(
+		studioLang.current === 'pt'
+			? { source: 'Fonte oficial', pdf: 'PDF de referência' }
+			: { source: 'Official source', pdf: 'Reference PDF' }
+	);
 	const galleryCopy = $derived(
 		studioLang.current === 'pt'
 			? {
@@ -137,27 +143,10 @@
 	async function previewLetter(template: LetterTemplate) {
 		const request = ++previewRequest;
 		try {
-			const [{ buildLetterDeterministic }, { johnDoeSampleProfile }] = await Promise.all([
-				import('$lib/letter/build'),
-				import('$lib/cv/sample-profile')
-			]);
+			const { buildGalleryLetter } = await import('$lib/letter/gallery-samples');
 			if (request !== previewRequest || gallery !== 'letter' || !letterDialog?.isConnected) return;
-			const pt = template.defaultLang === 'pt';
-			const jobTitle = pt ? 'Engenheiro de Software' : 'Software Engineer';
-			const sample = buildLetterDeterministic({
-				template,
-				lang: pt ? 'pt' : 'en',
-				profile: johnDoeSampleProfile(),
-				approvedFacts: [],
-				job: {
-					source: 'paste',
-					companyName: 'Example Works',
-					jobTitle,
-					rawText: jobTitle,
-					keywords: []
-				}
-			});
-			if (!sample.html) throw new Error('Empty preview');
+			const sample = buildGalleryLetter(template);
+			if (!sample?.html) throw new Error('Empty preview');
 			sampleLetter = template;
 			sampleHtml = sample.html;
 			await tick();
@@ -321,6 +310,37 @@
 	<title>{t.title}</title>
 </svelte:head>
 
+{#snippet defaultAction(name: string, active: boolean, select: () => void, disabled = false)}
+	<button
+		type="button"
+		class="template-default {active ? 'chip-btn-active' : 'chip-btn'}"
+		aria-pressed={active}
+		aria-label={`${active ? t.default : t.useDefault}: ${name}`}
+		{disabled}
+		onclick={select}
+	>
+		{#if active}<span aria-hidden="true">✓</span>{/if}
+		{active ? t.default : t.useDefault}
+	</button>
+{/snippet}
+
+{#snippet references(kind: 'cv' | 'letter', id: string, sourceUrl?: string)}
+	{@const pdf = templateReferencePdf(kind, id)}
+	{#if sourceUrl}
+		<a
+			class="text-sm font-medium text-accent"
+			href={sourceUrl}
+			target="_blank"
+			rel="external noreferrer">{referenceCopy.source}</a
+		>
+	{/if}
+	{#if pdf}
+		<a class="text-sm font-medium text-accent" href={pdf} target="_blank" rel="external noreferrer"
+			>{referenceCopy.pdf}</a
+		>
+	{/if}
+{/snippet}
+
 {#if ready}
 	<div class="studio-entry flex max-w-[74rem] flex-1 flex-col gap-8">
 		<div class="space-y-2">
@@ -386,13 +406,6 @@
 											<h2 class="font-display text-xl font-semibold">{tpl.name}</h2>
 											<p class="text-sm text-ink-muted">{tpl.description}</p>
 										</div>
-										<button
-											type="button"
-											class={preferredId === tpl.id ? 'chip-btn-active' : 'chip-btn'}
-											onclick={() => selectPreferred(tpl.id)}
-										>
-											{preferredId === tpl.id ? t.default : t.useDefault}
-										</button>
 									</div>
 									<p class="text-xs text-ink-muted">
 										{tpl.sections.join(' → ') || t.emptySections} · {t.density(
@@ -403,15 +416,15 @@
 									{#if tpl.source}
 										<p class="text-xs text-ink-muted leading-relaxed">
 											{t.source(tpl.source.name, tpl.source.org)}
-											<a
-												class="text-accent break-all"
-												href={tpl.source.url}
-												target="_blank"
-												rel="external noreferrer">{tpl.source.url}</a
-											>
 										</p>
 										<p class="text-xs text-ink-muted italic">{tpl.source.notes}</p>
 									{/if}
+									<footer class="template-actions">
+										{@render references('cv', tpl.id, tpl.source?.url)}
+										{@render defaultAction(tpl.name, preferredId === tpl.id, () =>
+											selectPreferred(tpl.id)
+										)}
+									</footer>
 								</div>
 							</li>
 						{/each}
@@ -456,13 +469,6 @@
 												{t.blankHint}
 											</p>
 										</div>
-										<button
-											type="button"
-											class={preferredId === 'blank' ? 'chip-btn-active' : 'chip-btn'}
-											onclick={() => selectPreferred('blank')}
-										>
-											{preferredId === 'blank' ? t.default : t.useDefault}
-										</button>
 									</div>
 
 									<div class="flex flex-wrap gap-2" role="group" aria-label={t.blankSections}>
@@ -535,14 +541,12 @@
 												{t.fromFileHint}
 											</p>
 										</div>
-										<button
-											type="button"
-											class={preferredId === 'uploaded' ? 'chip-btn-active' : 'chip-btn'}
-											onclick={() => selectPreferred('uploaded')}
-											disabled={!uploadedPreview && !inferred}
-										>
-											{preferredId === 'uploaded' ? t.default : t.useDefault}
-										</button>
+
+										<footer class="template-actions">
+											{@render defaultAction(t.blank, preferredId === 'blank', () =>
+												selectPreferred('blank')
+											)}
+										</footer>
 									</div>
 
 									<label class="file-btn inline-flex cursor-pointer">
@@ -609,6 +613,14 @@
 												>
 											{/if}
 										</div>
+										<footer class="template-actions">
+											{@render defaultAction(
+												t.fromFile,
+												preferredId === 'uploaded',
+												() => selectPreferred('uploaded'),
+												!uploadedPreview
+											)}
+										</footer>
 									{/if}
 								</div>
 							</div>
@@ -624,32 +636,20 @@
 							{#if template.source}
 								<p class="text-xs text-ink-muted">
 									{t.source(template.source.name, template.source.org)}
-									{#if template.source.url}
-										<a
-											class="text-accent break-all"
-											href={template.source.url}
-											target="_blank"
-											rel="external noreferrer">{template.source.url}</a
-										>
-									{/if}
 								</p>
 							{/if}
-							<div class="flex flex-wrap gap-2">
+							<footer class="template-actions">
 								<button
 									type="button"
 									class="btn-outline"
 									aria-label={`${galleryCopy.preview}: ${template.name}`}
 									onclick={() => void previewLetter(template)}>{galleryCopy.preview}</button
 								>
-								<button
-									type="button"
-									class={preferredLetter === template.id ? 'chip-btn-active' : 'chip-btn'}
-									aria-pressed={preferredLetter === template.id}
-									aria-label={`${preferredLetter === template.id ? t.default : t.useDefault}: ${template.name}`}
-									onclick={() => selectPreferredLetter(template)}
-									>{preferredLetter === template.id ? t.default : t.useDefault}</button
-								>
-							</div>
+								{@render references('letter', template.id, template.source?.url)}
+								{@render defaultAction(template.name, preferredLetter === template.id, () =>
+									selectPreferredLetter(template)
+								)}
+							</footer>
 						</li>
 					{/each}
 				</ul>
@@ -716,6 +716,19 @@
 </dialog>
 
 <style>
+	.template-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		padding-block-start: 0.75rem;
+		border-block-start: 1px solid var(--rule);
+	}
+	.template-actions :global(.template-default) {
+		margin-inline-start: auto;
+		gap: 0.3rem;
+	}
+
 	.letter-sample {
 		width: min(calc(100% - 1rem), 42rem);
 		max-height: calc(100dvh - 1rem);
