@@ -24,11 +24,15 @@ function mergeExperience(base: ExperienceItem[], incoming: ExperienceItem[]): Ex
 	return out;
 }
 
-function mergeUnique(a: string[], b: string[]): string[] {
-	const seen = new Set(a.map((s) => s.toLowerCase()));
+function mergeUnique(
+	a: string[],
+	b: string[],
+	keyOf = (value: string) => value.toLowerCase()
+): string[] {
+	const seen = new Set(a.map(keyOf));
 	const out = [...a];
 	for (const item of b) {
-		const key = item.toLowerCase();
+		const key = keyOf(item);
 		if (!seen.has(key)) {
 			seen.add(key);
 			out.push(item);
@@ -99,8 +103,9 @@ export function mergeProfiles(base: Profile | null, incoming: Profile): Profile 
 		],
 		skills: mergeUnique(base.skills, incoming.skills),
 		languages: mergeUnique(base.languages, incoming.languages),
-		links: mergeUnique(base.links, incoming.links),
+		links: mergeUnique(base.links, incoming.links, (url) => url.trim()),
 		certifications: mergeCertifications(base.certifications ?? [], incoming.certifications ?? []),
+		entryDetails: base.entryDetails ?? incoming.entryDetails,
 		rawSources,
 		needsUserInput: mergeUnique(base.needsUserInput, incoming.needsUserInput)
 	});
