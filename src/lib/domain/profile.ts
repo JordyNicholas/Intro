@@ -49,6 +49,16 @@ export const RawSourceSchema = v.object({
 	excerpt: v.optional(v.string())
 });
 
+const ProfileEntryDetailSchema = v.object({ key: v.string(), label: v.string() });
+const ProfileEntryDetailsSchema = v.object({
+	skills: v.optional(v.array(ProfileEntryDetailSchema)),
+	languages: v.optional(v.array(ProfileEntryDetailSchema)),
+	links: v.optional(v.array(ProfileEntryDetailSchema))
+});
+
+export type ProfileEntryDetail = v.InferOutput<typeof ProfileEntryDetailSchema>;
+export type ProfileEntryKind = keyof v.InferOutput<typeof ProfileEntryDetailsSchema>;
+
 export const ProfileSchema = v.object({
 	id: v.string(),
 	updatedAt: v.string(),
@@ -63,6 +73,7 @@ export const ProfileSchema = v.object({
 	links: v.array(v.string()),
 	/** Legacy/imported titles and structured records verified or edited by the user. */
 	certifications: v.optional(v.array(v.union([v.string(), CertificationItemSchema]))),
+	entryDetails: v.optional(ProfileEntryDetailsSchema),
 	rawSources: v.array(RawSourceSchema),
 	needsUserInput: v.array(v.string())
 });
@@ -89,6 +100,7 @@ export function emptyProfile(partial?: Partial<Profile>): Profile {
 		languages: partial?.languages ?? [],
 		links: partial?.links ?? [],
 		certifications: partial?.certifications ?? [],
+		entryDetails: partial?.entryDetails,
 		rawSources: partial?.rawSources ?? [],
 		needsUserInput: partial?.needsUserInput ?? []
 	};

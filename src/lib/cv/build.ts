@@ -6,6 +6,7 @@ import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
 import { jobWithUrlHints } from '$lib/job/job-url';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import type { JobSpec } from '$lib/job/job-spec';
+import { profileEntryLines } from '$lib/profile/entry-details';
 import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
@@ -197,7 +198,8 @@ function sectionHtml(
 	id: CvSectionId,
 	profile: Profile,
 	template: CvTemplate,
-	labels: Record<CvSectionId, string>
+	labels: Record<CvSectionId, string>,
+	lang: 'en' | 'pt'
 ): string {
 	const h = (label: string) => heading(label, template.headingStyle);
 	const layout = template.layout ?? 'us-classic';
@@ -259,15 +261,17 @@ function sectionHtml(
 		case 'skills': {
 			if (!profile.skills.length) return '';
 			const categorized = layout === 'br-strategic' || layout === 'europass';
-			return `${h(labels.skills)}${renderSkillsHtml(profile.skills, categorized)}`;
+			return `${h(labels.skills)}${renderSkillsHtml(profileEntryLines(profile, 'skills', lang), categorized)}`;
 		}
 		case 'languages': {
 			if (!profile.languages.length) return '';
-			return `${h(labels.languages)}<p>${escapeHtml(profile.languages.join(' · '))}</p>`;
+			return `${h(labels.languages)}<p>${escapeHtml(profileEntryLines(profile, 'languages', lang).join(' · '))}</p>`;
 		}
 		case 'links': {
 			if (!profile.links.length) return '';
-			return `${h(labels.links)}<p>${profile.links.map((l) => escapeHtml(l)).join('<br>')}</p>`;
+			return `${h(labels.links)}<p>${profileEntryLines(profile, 'links', lang)
+				.map((l) => escapeHtml(l))
+				.join('<br>')}</p>`;
 		}
 	}
 }
@@ -306,7 +310,12 @@ function experiencePlain(exp: Profile['experience'][number], layout: CvTemplate[
 		.join('\n');
 }
 
-function sectionPlain(id: CvSectionId, profile: Profile, template: CvTemplate): string {
+function sectionPlain(
+	id: CvSectionId,
+	profile: Profile,
+	template: CvTemplate,
+	lang: 'en' | 'pt'
+): string {
 	const layout = template.layout ?? 'us-classic';
 	switch (id) {
 		case 'summary':
@@ -325,11 +334,11 @@ function sectionPlain(id: CvSectionId, profile: Profile, template: CvTemplate): 
 				})
 				.join('\n\n');
 		case 'skills':
-			return profile.skills.join('\n');
+			return profileEntryLines(profile, 'skills', lang).join('\n');
 		case 'languages':
-			return profile.languages.join(' · ');
+			return profileEntryLines(profile, 'languages', lang).join(' · ');
 		case 'links':
-			return profile.links.join('\n');
+			return profileEntryLines(profile, 'links', lang).join('\n');
 	}
 }
 
@@ -368,7 +377,7 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 
 	const sections: CvDraftSection[] = [];
 	for (const sid of sectionOrder) {
-		const body = sectionPlain(sid, profile, template).trim();
+		const body = sectionPlain(sid, profile, template, lang).trim();
 		if (!body) continue;
 		sections.push({ id: sid, heading: labels[sid], body });
 	}
@@ -494,7 +503,7 @@ export function buildCvHtml(input: BuildCvInput): string {
 	].join('');
 
 	const body = order
-		.map((sid) => sectionHtml(sid, profile, template, labels))
+		.map((sid) => sectionHtml(sid, profile, template, labels, lang))
 		.filter(Boolean)
 		.join('');
 

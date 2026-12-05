@@ -146,3 +146,8 @@ For full CV paste, retain headings and bullet structure in the editor, then subm
 line breaks and list markers. The rich formatting is not part of the exported CV. Certifications
 keep title, optional issuer, issue date, and expiration date; existing title-only records remain
 editable, and dates/issuer must not be inferred from adjacent certification titles.
+
+Skills, languages, and links each use one editable row per entry. Skill level and language
+proficiency are optional. Offer Basic through Expert for skills, CEFR A1 through C2 plus Native
+for languages, and a descriptive label when those scales do not fit. Never derive one scale from
+the other or assign a level to a bare imported name. Optional link titles do not replace URLs.

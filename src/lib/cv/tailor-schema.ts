@@ -1,3 +1,4 @@
+import { profileEntryLines } from '$lib/profile/entry-details';
 import * as v from 'valibot';
 import type { GenerationErrorCode } from '$lib/ai/generation-trace';
 import type { Profile } from '$lib/domain/profile';
@@ -200,11 +201,15 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 		}
 		for (const detail of item.details) pushField(entries, ref, detail);
 	});
-	profile.skills.forEach((skill, i) => pushField(entries, `skills[${i}]`, skill));
-	profile.languages.forEach((lang, i) => pushField(entries, `languages[${i}]`, lang));
-	profile.links.forEach((link, i) =>
-		pushField(entries, `links[${i}]`, link, { headerContact: true })
-	);
+	for (const kind of ['skills', 'languages', 'links'] as const) {
+		const en = profileEntryLines(profile, kind, 'en');
+		const pt = profileEntryLines(profile, kind, 'pt');
+		profile[kind].forEach((value, i) => {
+			for (const evidence of new Set([value, en[i], pt[i]])) {
+				pushField(entries, `${kind}[${i}]`, evidence, { headerContact: kind === 'links' });
+			}
+		});
+	}
 	(profile.certifications ?? []).forEach((cert, i) => {
 		const path = `certifications[${i}]`;
 		if (typeof cert === 'string') pushField(entries, path, cert);

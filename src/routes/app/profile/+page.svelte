@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
-	import type { Profile } from '$lib/domain/profile';
+	import type { Profile, ProfileEntryDetail, ProfileEntryKind } from '$lib/domain/profile';
 	import { loadProfile, saveProfile, clearProfile } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
@@ -14,6 +14,7 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import BusyBar from '$lib/components/BusyBar.svelte';
+	import ProfileEntryEditor from '$lib/components/profile/ProfileEntryEditor.svelte';
 	import CertificationEditor from '$lib/components/profile/CertificationEditor.svelte';
 	import CvPasteEditor from '$lib/components/profile/CvPasteEditor.svelte';
 	import ExperienceBullets from '$lib/components/profile/ExperienceBullets.svelte';
@@ -26,6 +27,7 @@
 	type Panel = 'import' | 'review';
 
 	let profile = $state<Profile | null>(null);
+	let invalidLink = $state(false);
 	let busyAction = $state<BusyAction>(null);
 	let error = $state<string | null>(null);
 	let errorOn = $state<BusyAction>(null);
@@ -264,8 +266,14 @@
 		}
 	}
 
-	function persistEdits() {
+	function updateEntries(kind: ProfileEntryKind, entries: string[], details: ProfileEntryDetail[]) {
 		if (!profile) return;
+		profile[kind] = entries;
+		profile.entryDetails = { ...profile.entryDetails, [kind]: details };
+	}
+
+	function persistEdits() {
+		if (!profile || invalidLink) return;
 		saveProfile(profile);
 		if (returnTo === '/app/applications/new') {
 			void goto(resolve('/app/applications/new'));
@@ -283,6 +291,7 @@
 		if (!confirmInterrupt(t.clearReason)) return;
 		clearProfile();
 		profile = null;
+		invalidLink = false;
 		fileName = null;
 		showNotice({
 			tone: 'ok',
@@ -775,47 +784,32 @@
 
 					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-skills">
 						<h2 id="review-skills" class="font-display text-xl font-semibold">{t.skillsHeading}</h2>
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">{t.skills}</span>
-							<textarea
-								class="field-input min-h-20 py-3"
-								value={profile.skills.join(', ')}
-								oninput={(e) => {
-									profile!.skills = e.currentTarget.value
-										.split(',')
-										.map((s) => s.trim())
-										.filter(Boolean);
-								}}></textarea>
-						</label>
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">{t.languages}</span>
-							<input
-								class="field-input"
-								value={profile.languages.join(', ')}
-								oninput={(e) => {
-									profile!.languages = e.currentTarget.value
-										.split(',')
-										.map((s) => s.trim())
-										.filter(Boolean);
-								}}
-							/>
-						</label>
+						<ProfileEntryEditor
+							kind="skills"
+							entries={profile.skills}
+							details={profile.entryDetails?.skills}
+							lang={studioLang.current}
+							onchange={(entries, notes) => updateEntries('skills', entries, notes)}
+						/>
+						<ProfileEntryEditor
+							kind="languages"
+							entries={profile.languages}
+							details={profile.entryDetails?.languages}
+							lang={studioLang.current}
+							onchange={(entries, notes) => updateEntries('languages', entries, notes)}
+						/>
 					</section>
 
 					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-links">
-						<h2 id="review-links" class="font-display text-xl font-semibold">{t.links}</h2>
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">{t.urls}</span>
-							<textarea
-								class="field-input min-h-20 py-3"
-								value={profile.links.join('\n')}
-								oninput={(e) => {
-									profile!.links = e.currentTarget.value
-										.split('\n')
-										.map((s) => s.trim())
-										.filter(Boolean);
-								}}></textarea>
-						</label>
+						<h2 id="review-links" class="sr-only">{t.links}</h2>
+						<ProfileEntryEditor
+							kind="links"
+							entries={profile.links}
+							details={profile.entryDetails?.links}
+							lang={studioLang.current}
+							onchange={(entries, notes) => updateEntries('links', entries, notes)}
+							oninvalid={(invalid) => (invalidLink = invalid)}
+						/>
 					</section>
 
 					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-certs">
@@ -831,10 +825,10 @@
 			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<button type="button" class="btn-primary" onclick={persistEdits}>
+				<button type="button" class="btn-primary" disabled={invalidLink} onclick={persistEdits}>
 					{returnTo === '/app/applications/new' ? t.saveAndContinue : t.save}
 				</button>
-				{#if returnTo === '/app/applications/new'}
+				{#if returnTo === '/app/applications/new' && !invalidLink}
 					<a
 						href={resolve('/app/applications/new')}
 						class="btn-secondary no-underline"
