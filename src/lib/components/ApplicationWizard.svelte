@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
 	import { getContext, onDestroy, untrack } from 'svelte';
 	import type {
@@ -491,11 +492,16 @@
 						>
 							{busy ? t.fetching : copy.next}
 						</Button>
-						<Button variant="outlined" bind:buttonEl={leaveButton} onclick={requestLeave}
-							>{copy.cancel}</Button
+						<Button
+							variant="outlined"
+							class="action-cancel"
+							bind:buttonEl={leaveButton}
+							onclick={requestLeave}><ActionIcon kind="cancel" />{copy.cancel}</Button
 						>
 						{#if busy && stepSlow}
-							<Button variant="outlined" onclick={cancelStep}>{t.stopFetch}</Button>
+							<Button variant="outlined" class="action-cancel" onclick={cancelStep}
+								><ActionIcon kind="cancel" />{t.stopFetch}</Button
+							>
 						{/if}
 					</div>
 					{#if error}
@@ -725,7 +731,9 @@
 								{busy ? t.researchingBtn : t.gather}
 							</Button>
 							{#if busy && stepSlow}
-								<Button variant="outlined" onclick={cancelStep}>{t.stopResearch}</Button>
+								<Button variant="outlined" class="action-cancel" onclick={cancelStep}
+									><ActionIcon kind="cancel" />{t.stopResearch}</Button
+								>
 							{/if}
 						</div>
 					</div>
@@ -759,6 +767,7 @@
 	restoreEl={leaveButton}
 	title={t.unfinished}
 	description={copy.leaveProgress}
+	confirmIntent="discard"
 	confirmLabel={copy.continue}
 	cancelLabel={copy.cancel}
 	onConfirm={leave}

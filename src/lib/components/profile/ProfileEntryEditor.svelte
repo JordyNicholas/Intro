@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { onDestroy, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { slide } from 'svelte/transition';
@@ -199,9 +200,9 @@
 			{/if}
 			<button
 				type="button"
-				class="btn-outline remove"
+				class="btn-outline remove action-danger"
 				aria-label={pt ? `Remover item ${index + 1}` : `Remove item ${index + 1}`}
-				onclick={() => remove(index)}>×</button
+				onclick={() => remove(index)}><ActionIcon kind="remove" /></button
 			>
 			{#if row.custom}
 				<label class="wide">
@@ -228,7 +229,9 @@
 	{:else}
 		<p class="text-sm text-ink-muted">{pt ? 'Nenhum item adicionado.' : 'No entries yet.'}</p>
 	{/each}
-	<button type="button" class="btn-outline" bind:this={addButton} onclick={add}>{copy.add}</button>
+	<button type="button" class="btn-outline action-add" bind:this={addButton} onclick={add}
+		><ActionIcon kind="add" />{copy.add}</button
+	>
 </fieldset>
 
 <style>

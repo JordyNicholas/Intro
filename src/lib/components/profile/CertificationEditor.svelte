@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { tick } from 'svelte';
 	import type { ApplicationLang } from '$lib/domain/application';
 	import { cryptoRandomId, type Certification, type CertificationItem } from '$lib/domain/profile';
@@ -69,8 +70,8 @@
 		<h2 id={headingId} class="font-display text-xl font-semibold">
 			{pt ? 'Certificações' : 'Certifications'}
 		</h2>
-		<button type="button" class="btn-outline" bind:this={addButton} onclick={add}
-			>{pt ? 'Adicionar certificação' : 'Add certification'}</button
+		<button type="button" class="btn-outline action-add" bind:this={addButton} onclick={add}
+			><ActionIcon kind="add" />{pt ? 'Adicionar certificação' : 'Add certification'}</button
 		>
 	</div>
 	<p class="text-sm text-ink-muted">
@@ -123,9 +124,9 @@
 			</div>
 			<button
 				type="button"
-				class="btn-outline"
+				class="btn-outline action-danger"
 				aria-label={pt ? `Remover certificação ${i + 1}` : `Remove certification ${i + 1}`}
-				onclick={() => remove(i)}>{pt ? 'Remover' : 'Remove'}</button
+				onclick={() => remove(i)}><ActionIcon kind="remove" />{pt ? 'Remover' : 'Remove'}</button
 			>
 		</fieldset>
 	{:else}

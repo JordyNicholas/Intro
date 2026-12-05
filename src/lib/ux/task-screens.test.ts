@@ -101,7 +101,7 @@ describe('other screens, one filled action', () => {
 		expect(page).toContain("panel === 'review'");
 		const cv = between(page, 'import-cv-heading', 'import-li-heading');
 		expect(cv).toContain('file-btn');
-		expect(cv).toContain('class="btn-outline self-start"');
+		expect(cv).toContain('class="btn-outline action-add self-start"');
 		expect(cv).not.toContain('btn-primary');
 		expect(cv).toContain('aria-busy={cvBusy}');
 		expect(cv).toContain('t.readingFile');
@@ -109,9 +109,9 @@ describe('other screens, one filled action', () => {
 		const linkedin = between(page, 'import-li-heading', 't.loadSample');
 		expect(linkedin.match(/btn-primary/g)).toHaveLength(1);
 		expect(linkedin).toContain('t.addFromUrl');
-		expect(linkedin).toContain('class="file-btn file-btn-outline"');
+		expect(linkedin).toContain('class="file-btn file-btn-outline action-upload"');
 		expect(linkedin).toContain('t.chooseLi');
-		expect(linkedin).toContain('class="btn-outline self-start"');
+		expect(linkedin).toContain('class="btn-outline action-add self-start"');
 		expect(linkedin).toContain('aria-busy={liBusy}');
 		expect(linkedin).toContain('t.fetching');
 		expect(read('src/lib/ux/studio-copy.ts')).toContain('Add from URL');

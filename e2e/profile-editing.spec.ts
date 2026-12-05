@@ -28,7 +28,7 @@ test('edit a bullet and a structured certification without inventing date precis
 	await second.fill('Wrote useful regression tests.');
 	await page.getByRole('button', { name: /Start 2018/ }).click();
 	const calendar = page.getByRole('dialog', { name: 'Start' });
-	await calendar.getByLabel('Year').selectOption('2017');
+	await calendar.getByLabel('Year', { exact: true }).selectOption('2017');
 	await calendar.getByRole('button', { name: 'Use year only' }).click();
 	await expect(page.getByRole('button', { name: 'Start 2017' })).toBeFocused();
 
@@ -43,7 +43,7 @@ test('edit a bullet and a structured certification without inventing date precis
 	await newCert.getByRole('textbox', { name: 'Certification name' }).fill('Application Quality');
 	await newCert.getByRole('button', { name: 'Issue date Choose date' }).click();
 	const issued = page.getByRole('dialog', { name: 'Issue date' });
-	await issued.getByLabel('Year').selectOption('2024');
+	await issued.getByLabel('Year', { exact: true }).selectOption('2024');
 	await issued.getByRole('button', { name: 'February', exact: true }).click();
 	await page.getByRole('button', { name: 'Save profile' }).click();
 	await page.reload();
@@ -129,7 +129,7 @@ test('custom application date filters choose full dates inside the modal', async
 	const from = filter.getByRole('button', { name: 'From Choose date' });
 	await from.click();
 	const picker = page.getByRole('dialog', { name: 'From', exact: true });
-	await picker.getByLabel('Year').selectOption('2026');
+	await picker.getByLabel('Year', { exact: true }).selectOption('2026');
 	await picker.getByLabel('Month', { exact: true }).selectOption('1');
 	await picker.getByRole('button', { name: /January 15, 2026/ }).click();
 	await expect(filter.getByRole('button', { name: /From Jan 15, 2026/ })).toBeFocused();

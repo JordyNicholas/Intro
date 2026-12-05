@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -267,8 +268,8 @@
 	{#if stale}
 		<div class="jobspec-stale space-y-3" data-jobspec="stale" role="status">
 			<p class="text-sm text-ink">{copy.stale}</p>
-			<Button variant="outlined" onclick={() => (confirmOpen = true)}>
-				{copy.rederive}
+			<Button variant="outlined" class="action-caution" onclick={() => (confirmOpen = true)}>
+				<ActionIcon kind="warning" />{copy.rederive}
 			</Button>
 		</div>
 	{/if}
@@ -318,8 +319,8 @@
 				error={keywordMessage}
 				bind:value={keywordDraft}
 			/>
-			<Button variant="outlined" type="submit">
-				{copy.addKeyword}
+			<Button variant="outlined" class="action-add" type="submit">
+				<ActionIcon kind="add" />{copy.addKeyword}
 			</Button>
 		</form>
 	</div>
@@ -369,8 +370,8 @@
 				error={mustHaveMessage}
 				bind:value={mustHaveDraft}
 			/>
-			<Button variant="outlined" type="submit">
-				{copy.addMustHave}
+			<Button variant="outlined" class="action-add" type="submit">
+				<ActionIcon kind="add" />{copy.addMustHave}
 			</Button>
 		</form>
 	</div>
@@ -399,6 +400,7 @@
 		bind:open={confirmOpen}
 		title={copy.rederiveTitle}
 		description={copy.rederiveDescription}
+		confirmIntent="discard"
 		confirmLabel={copy.rederiveConfirm}
 		cancelLabel={copy.cancel}
 		onConfirm={rederive}

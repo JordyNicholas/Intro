@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount } from 'svelte';
@@ -856,8 +857,8 @@
 									{testing ? s.testing : testResult ? s.retest : s.runTest}
 								</button>
 								{#if testing && testSlow}
-									<button type="button" class="btn-outline" onclick={cancelTest}
-										>{copy.cancel}</button
+									<button type="button" class="btn-outline action-cancel" onclick={cancelTest}
+										><ActionIcon kind="cancel" />{copy.cancel}</button
 									>
 								{/if}
 								<button

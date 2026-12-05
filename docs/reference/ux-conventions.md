@@ -162,3 +162,16 @@ order. Place contact details first if there was no contact heading, then append 
 editable sections in the default order. Otherwise show a labeled default order. LinkedIn imports
 do not set the display order, and profiles saved before this feature can recover it by reimporting
 the CV. The order is only for Profile Review; CV templates still control generated documents.
+
+### Contact entries
+
+The phone field is optional. Keep imported formatting untouched until the user edits it; the
+international country selector and validation work locally.
+
+Location fields stay editable by hand. **Search cities online** opens a separate, initially empty
+search and explains that typed city or region queries leave Intro. It does not send an existing
+location, device coordinates, phone number, or any other profile field. Only the chosen display
+label is saved. Configure `INTRO_PHOTON_URL` to enable actual suggestions using a suitably operated
+[Photon instance](https://github.com/komoot/photon); Intro does not use the public demo by default.
+On supported local deployments you can point it to a local instance instead. Search failure or a
+missing configuration does not prevent saving a manually entered location.

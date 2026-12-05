@@ -249,6 +249,7 @@
 	bind:open={confirmOpen}
 	title={confirmCopy.title}
 	description={confirmCopy.description}
+	confirmIntent={confirmKind.startsWith('regenerate-') ? 'discard' : 'warning'}
 	confirmLabel={confirmCopy.confirmLabel}
 	cancelLabel={copy.cancel}
 	onConfirm={confirmAction}
