@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Dialog as BitsDialog } from 'bits-ui';
 	import Button from './Button.svelte';
+	import ActionIcon from './ActionIcon.svelte';
 
 	let {
 		open = $bindable(false),
@@ -8,6 +9,7 @@
 		description,
 		confirmLabel,
 		cancelLabel,
+		confirmIntent = 'default',
 		restoreEl = null,
 		onConfirm
 	}: {
@@ -16,6 +18,7 @@
 		description: string;
 		confirmLabel: string;
 		cancelLabel: string;
+		confirmIntent?: 'default' | 'discard' | 'warning';
 		restoreEl?: HTMLElement | null;
 		onConfirm: () => void;
 	} = $props();
@@ -74,8 +77,21 @@
 			<BitsDialog.Title class="m3-dialog__title">{title}</BitsDialog.Title>
 			<BitsDialog.Description class="m3-dialog__description">{description}</BitsDialog.Description>
 			<div class="m3-dialog__actions">
-				<Button variant="text" onclick={dismiss}>{cancelLabel}</Button>
-				<Button variant="filled" onclick={confirm}>{confirmLabel}</Button>
+				<Button variant="text" class="action-cancel" onclick={dismiss}>
+					<ActionIcon kind="cancel" />{cancelLabel}
+				</Button>
+				<Button
+					variant="filled"
+					class={confirmIntent === 'discard'
+						? 'action-danger'
+						: confirmIntent === 'warning'
+							? 'action-caution'
+							: ''}
+					onclick={confirm}
+				>
+					{#if confirmIntent !== 'default'}<ActionIcon kind={confirmIntent} />{/if}
+					{confirmLabel}
+				</Button>
 			</div>
 		</BitsDialog.Content>
 	</BitsDialog.Portal>

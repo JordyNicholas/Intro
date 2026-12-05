@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import DatePicker from '$lib/components/ui/DatePicker.svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -232,7 +233,9 @@
 				<a
 					href={resolve(hasUsableProfile ? '/app/applications/new' : '/app/profile')}
 					class="btn-primary no-underline"
+					class:action-add={hasUsableProfile && !hasDraft}
 				>
+					{#if hasUsableProfile && !hasDraft}<ActionIcon kind="add" />{/if}
 					{hasUsableProfile ? (hasDraft ? t.continueDraft : t.newApplication) : t.importFirst}
 				</a>
 				<a href={resolve('/app/templates')} class="btn-outline no-underline">{t.browseTemplates}</a>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -577,7 +578,8 @@
 											</footer>
 										</div>
 
-										<label class="file-btn inline-flex cursor-pointer">
+										<label class="file-btn action-upload inline-flex cursor-pointer">
+											<ActionIcon kind="upload" />
 											<input
 												type="file"
 												accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -640,8 +642,10 @@
 													>{t.saveUploaded}</button
 												>
 												{#if uploadedPreview}
-													<button type="button" class="btn-outline" onclick={removeUploaded}
-														>{t.remove}</button
+													<button
+														type="button"
+														class="btn-outline action-danger"
+														onclick={removeUploaded}><ActionIcon kind="remove" />{t.remove}</button
 													>
 												{/if}
 											</div>

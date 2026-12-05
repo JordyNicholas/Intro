@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import RequirementStatusRow from '$lib/components/RequirementStatusRow.svelte';
 	import {
@@ -112,7 +113,9 @@
 		</ol>
 		{#if running && onCancel}
 			<div data-generation="cancel">
-				<Button variant="outlined" onclick={onCancel}>{copy.cancel}</Button>
+				<Button variant="outlined" class="action-cancel" onclick={onCancel}
+					><ActionIcon kind="cancel" />{copy.cancel}</Button
+				>
 			</div>
 		{/if}
 	{/if}

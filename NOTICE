@@ -12,3 +12,20 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1
 The UI self-hosts `@fontsource-variable/roboto-flex`. Documents on `.paper-sheet`
 and PDF export stay on Times / Newsreader and are covered separately under
 `src/lib/export/fonts/`.
+
+Svelte Tel Input
+----------------
+Copyright (c) 2022 - Present Gyorgy Kallai, Budapest, Hungary.
+https://github.com/gyurielf/svelte-tel-input
+
+Licensed under the MIT License. See `third_party/svelte-tel-input/LICENSE.txt`.
+
+libphonenumber-js
+-----------------
+Copyright (c) 2016 @catamphetamine
+https://gitlab.com/catamphetamine/libphonenumber-js
+
+Licensed under the MIT License. See `third_party/libphonenumber-js/LICENSE.txt`.
+The package includes numbering metadata derived from Google's libphonenumber
+(https://github.com/google/libphonenumber), licensed under Apache-2.0. See
+`third_party/libphonenumber-js/LICENSE.Apache.txt`.

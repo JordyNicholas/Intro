@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
 	import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 	import { browser } from '$app/environment';
@@ -1509,7 +1510,9 @@
 			</div>
 
 			<div class="flex flex-wrap gap-3 border-t border-rule/70 pt-6">
-				<button type="button" class="btn-outline text-danger" onclick={remove}>{d.delete}</button>
+				<button type="button" class="btn-outline action-danger" onclick={remove}
+					><ActionIcon kind="remove" />{d.delete}</button
+				>
 			</div>
 		{/if}
 	</div>

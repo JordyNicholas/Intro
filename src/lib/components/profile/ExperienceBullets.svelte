@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { tick } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { prefersReducedMotion, standardFastEffects } from '$lib/ux/motion';
@@ -84,15 +85,15 @@
 					}}></textarea>
 				<button
 					type="button"
-					class="btn-outline"
+					class="btn-outline action-danger"
 					aria-label={pt ? `Remover realização ${index + 1}` : `Remove accomplishment ${index + 1}`}
-					onclick={() => remove(index)}>×</button
+					onclick={() => remove(index)}><ActionIcon kind="remove" /></button
 				>
 			</li>
 		{/each}
 	</ul>
-	<button type="button" class="btn-outline" bind:this={addButton} onclick={() => add()}
-		>{pt ? 'Adicionar realização' : 'Add accomplishment'}</button
+	<button type="button" class="btn-outline action-add" bind:this={addButton} onclick={() => add()}
+		><ActionIcon kind="add" />{pt ? 'Adicionar realização' : 'Add accomplishment'}</button
 	>
 </fieldset>
 

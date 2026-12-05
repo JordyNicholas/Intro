@@ -1704,3 +1704,80 @@ body:has(.ink-signal) .notice {
 body:has(.ink-signal) .btn-outline.text-danger {
 	color: var(--danger);
 }
+
+/* Studio action semantics: the visible label names the action; tone and icon reinforce it. */
+:root {
+	--intro-action-danger-fill: #f9e5e6;
+	--intro-action-danger-ink: #8b273b;
+}
+:root[data-theme='dark'] {
+	--intro-action-danger-fill: #542d3b;
+	--intro-action-danger-ink: #ffb3be;
+}
+
+.action-icon {
+	flex: none;
+	vertical-align: -0.18em;
+}
+
+body:has(.ink-signal)
+	:is(.action-add, .action-upload, .action-danger, .action-caution, .action-cancel) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+}
+
+/* Keep the icon-free design fixtures and public surfaces independent of studio actions. */
+body:not(:has(.ink-signal))
+	:is(.action-add, .action-upload, .action-danger, .action-caution, .action-cancel)
+	> .action-icon {
+	display: none;
+}
+
+body:has(.ink-signal) .action-add {
+	background-color: var(--intro-fit-proof);
+	color: var(--intro-fit-proof-ink);
+	border-color: transparent;
+}
+body:has(.ink-signal) .action-upload {
+	background-color: var(--studio-button-tonal);
+	color: var(--ink);
+	border-color: transparent;
+}
+body:has(.ink-signal) .file-btn.file-btn-outline.action-upload {
+	background-color: transparent;
+	border-color: var(--accent);
+	color: var(--ink);
+}
+body:has(.ink-signal) .action-danger {
+	background-color: var(--intro-action-danger-fill);
+	color: var(--intro-action-danger-ink);
+	border-color: transparent;
+}
+body:has(.ink-signal) .action-caution,
+body:has(.ink-signal) .status-note[data-tone='caution'] {
+	background-color: var(--intro-fit-review);
+	color: var(--intro-fit-review-ink);
+	border-color: transparent;
+}
+body:has(.ink-signal) .status-note[data-tone='caution'] .status-note__label {
+	color: inherit;
+}
+body:has(.ink-signal) .status-note[data-tone='caution']:not(:has(> .status-note__label))::before,
+body:has(.ink-signal) .status-note[data-tone='caution'] > .status-note__label::before,
+body:has(.ink-signal) .notice[data-tone='caution']::before {
+	content: '';
+	display: inline-block;
+	width: 1rem;
+	height: 1rem;
+	margin-inline-end: 0.4rem;
+	vertical-align: -0.18em;
+	flex: none;
+	background: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.3 5-7.7 13.1A1.2 1.2 0 0 0 3.6 20h16.8a1.2 1.2 0 0 0 1-1.9L13.7 5a2 2 0 0 0-3.4 0ZM12 9v4.5m0 3h.01'/%3E%3C/svg%3E")
+		center / contain no-repeat;
+}
+body:has(.ink-signal) .notice[data-tone='caution']::before {
+	margin-inline-end: 0;
+}

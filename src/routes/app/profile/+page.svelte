@@ -1,5 +1,8 @@
 <script lang="ts">
 	import DatePicker from '$lib/components/ui/DatePicker.svelte';
+	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
+	import ProfilePhoneField from '$lib/components/profile/ProfilePhoneField.svelte';
+	import ProfileLocationField from '$lib/components/profile/ProfileLocationField.svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -453,8 +456,10 @@
 						{#if cvBusy}
 							<BusyBar label={busyAction === 'file' ? t.readingFile : t.structuring} />
 							{#if importSlow}
-								<button type="button" class="btn-outline self-start" onclick={cancelImport}
-									>{copy.cancel}</button
+								<button
+									type="button"
+									class="btn-outline action-cancel self-start"
+									onclick={cancelImport}><ActionIcon kind="cancel" />{copy.cancel}</button
 								>
 							{/if}
 						{/if}
@@ -472,7 +477,8 @@
 							<h3 class="text-sm font-semibold text-ink">{t.uploadCv}</h3>
 							<p class="text-sm text-ink-muted">{t.uploadCvHint}</p>
 							<div class="flex flex-wrap items-center gap-3">
-								<label class="file-btn relative">
+								<label class="file-btn action-upload relative">
+									<ActionIcon kind="upload" />
 									{busyAction === 'file' ? t.readingFile : t.chooseFile}
 									<input
 										bind:this={fileInput}
@@ -512,12 +518,12 @@
 							/>
 							<button
 								type="button"
-								class="btn-outline self-start"
+								class="btn-outline action-add self-start"
 								bind:this={cvPasteButton}
 								disabled={busy || pasteCvText.trim().length < 40}
 								onclick={() => ingestPaste('cv')}
 							>
-								{busyAction === 'paste-cv' ? t.structuring : t.addCvPaste}
+								<ActionIcon kind="add" />{busyAction === 'paste-cv' ? t.structuring : t.addCvPaste}
 							</button>
 							{#if error && errorOn === 'paste-cv'}
 								<p
@@ -549,8 +555,10 @@
 										: t.structuring}
 							/>
 							{#if importSlow}
-								<button type="button" class="btn-outline self-start" onclick={cancelImport}
-									>{copy.cancel}</button
+								<button
+									type="button"
+									class="btn-outline action-cancel self-start"
+									onclick={cancelImport}><ActionIcon kind="cancel" />{copy.cancel}</button
 								>
 							{/if}
 						{/if}
@@ -579,12 +587,12 @@
 							</label>
 							<button
 								type="button"
-								class="btn-primary self-start"
+								class="btn-primary action-add self-start"
 								bind:this={urlButton}
 								disabled={busy || !url.trim()}
 								onclick={ingestUrl}
 							>
-								{busyAction === 'url' ? t.fetching : t.addFromUrl}
+								<ActionIcon kind="add" />{busyAction === 'url' ? t.fetching : t.addFromUrl}
 							</button>
 							{#if error && errorOn === 'url'}
 								<p
@@ -604,7 +612,8 @@
 							<h3 class="text-sm font-semibold text-ink">{t.uploadLi}</h3>
 							<p class="text-sm text-ink-muted">{t.uploadLiHint}</p>
 							<div class="flex flex-wrap items-center gap-3">
-								<label class="file-btn file-btn-outline">
+								<label class="file-btn file-btn-outline action-upload">
+									<ActionIcon kind="upload" />
 									{busyAction === 'file-li' ? t.readingFile : t.chooseLi}
 									<input
 										bind:this={liFileInput}
@@ -644,12 +653,12 @@
 							</label>
 							<button
 								type="button"
-								class="btn-outline self-start"
+								class="btn-outline action-add self-start"
 								bind:this={liPasteButton}
 								disabled={busy || pasteLiText.trim().length < 40}
 								onclick={() => ingestPaste('linkedin')}
 							>
-								{busyAction === 'paste-li' ? t.structuring : t.addLiPaste}
+								<ActionIcon kind="add" />{busyAction === 'paste-li' ? t.structuring : t.addLiPaste}
 							</button>
 							{#if error && errorOn === 'paste-li'}
 								<p
@@ -756,18 +765,22 @@
 										<span class="text-sm font-medium text-ink">{t.email}</span>
 										<input class="field-input" bind:value={profile.identity.email} />
 									</label>
-									<label class="block space-y-1.5">
-										<span class="text-sm font-medium text-ink">{t.phone}</span>
-										<input class="field-input" bind:value={profile.identity.phone} />
-									</label>
+									<ProfilePhoneField
+										label={t.phone}
+										lang={studioLang.current}
+										bind:value={profile.identity.phone}
+									/>
 									<label class="block space-y-1.5 sm:col-span-2">
 										<span class="text-sm font-medium text-ink">{t.headline}</span>
 										<input class="field-input" bind:value={profile.identity.headline} />
 									</label>
-									<label class="block space-y-1.5 sm:col-span-2">
-										<span class="text-sm font-medium text-ink">{t.location}</span>
-										<input class="field-input" bind:value={profile.identity.location} />
-									</label>
+									<div class="sm:col-span-2">
+										<ProfileLocationField
+											label={t.location}
+											lang={studioLang.current}
+											bind:value={profile.identity.location}
+										/>
+									</div>
 								</div>
 							{:else if section === 'summary'}
 								<h2 id={headingId} class="font-display text-xl font-semibold">
@@ -807,10 +820,11 @@
 												allowCurrent
 											/>
 										</div>
-										<label class="block space-y-1.5">
-											<span class="text-sm font-medium text-ink">{t.location}</span>
-											<input class="field-input" bind:value={job.location} />
-										</label>
+										<ProfileLocationField
+											label={t.location}
+											lang={studioLang.current}
+											bind:value={job.location}
+										/>
 										<ExperienceBullets
 											bullets={job.bullets}
 											lang={studioLang.current}
@@ -829,8 +843,10 @@
 									<h2 id={headingId} class="font-display text-xl font-semibold">
 										{t.education(profile.education.length)}
 									</h2>
-									<button type="button" class="btn-outline text-xs" onclick={addEducation}
-										>{t.add}</button
+									<button
+										type="button"
+										class="btn-outline action-add text-xs"
+										onclick={addEducation}><ActionIcon kind="add" />{t.add}</button
 									>
 								</div>
 								{#each profile.education as ed (ed.id)}
@@ -851,10 +867,10 @@
 										</div>
 										<button
 											type="button"
-											class="text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+											class="btn-outline action-danger text-sm"
 											onclick={() => removeEducation(ed.id)}
 										>
-											{t.remove}
+											<ActionIcon kind="remove" />{t.remove}
 										</button>
 									</article>
 								{:else}
@@ -902,7 +918,9 @@
 				<button type="button" class="btn-outline" onclick={() => (panel = 'import')}
 					>{t.importMore}</button
 				>
-				<button type="button" class="btn-outline" onclick={resetProfile}>{t.clear}</button>
+				<button type="button" class="btn-outline action-danger" onclick={resetProfile}
+					><ActionIcon kind="discard" />{t.clear}</button
+				>
 				<a href={resolve('/app')} class="btn-outline no-underline">{copy.backToStudio}</a>
 			</div>
 		{/if}
