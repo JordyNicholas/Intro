@@ -48,3 +48,11 @@ The built-app [generation](../../e2e/generate-export.spec.ts) and [reference lay
 ## Cover letter models
 
 See [`letter-models.md`](./letter-models.md). Reference-backed letter shapes (Harvard MCS, Stanford CDC paper + online, Oxford Careers, BR 4-part carta, Europass motivation) with slots + guidance — same copyright honesty as CV models.
+
+## Gallery references
+
+Gallery cards keep the publisher's guidance link. When an original reference PDF
+is available on a publisher's site, the card includes a separate PDF link that
+users can open and save. The app does not copy or bundle the third-party PDFs.
+Gallery cover letters use original, fictional copy specific to each model,
+separate from the generation prompts and the person's own draft.
