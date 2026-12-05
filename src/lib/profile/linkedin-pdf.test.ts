@@ -94,6 +94,28 @@ TypeScript, AWS
 `;
 
 describe('LinkedIn PDF export', () => {
+	it('keeps adjacent certification titles distinct and maps only labelled metadata', () => {
+		const text = EN_EXPORT.replace(
+			'Top Skills',
+			`Certifications
+Example Cloud Associate
+Example Database Specialist
+Issuing organization: Example Institute
+Issued: February 2023
+Expires: 2027
+
+Top Skills`
+		);
+		expect(parseLinkedInPdf(text, 'certifications.pdf')?.certifications).toEqual([
+			'Example Cloud Associate',
+			expect.objectContaining({
+				name: 'Example Database Specialist',
+				issuer: 'Example Institute',
+				issued: 'February 2023',
+				expires: '2027'
+			})
+		]);
+	});
 	it('recognizes the export and leaves a general CV alone', () => {
 		expect(looksLikeLinkedInPdf(EN_EXPORT)).toBe(true);
 		expect(looksLikeLinkedInPdf(PT_EXPORT)).toBe(true);

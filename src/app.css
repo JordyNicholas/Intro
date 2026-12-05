@@ -1508,8 +1508,8 @@ body:has(.ink-signal) {
 		height: var(--intro-studio-header-height);
 	}
 	.ink-signal .studio-rail {
-		top: calc(var(--intro-studio-header-height) + 1px);
-		height: calc(100dvh - var(--intro-studio-header-height) - 1px);
+		top: var(--intro-studio-header-height);
+		height: calc(100dvh - var(--intro-studio-header-height));
 	}
 }
 
@@ -1596,6 +1596,7 @@ body:has(.ink-signal) .studio-header {
 	--studio-tool-selected: var(--intro-rail);
 	color: var(--ink);
 	background: var(--intro-rail);
+	border-bottom: 0;
 }
 body:has(.ink-signal) .studio-header :is(.studio-header-control, .studio-browse) {
 	display: inline-flex;
@@ -1607,6 +1608,9 @@ body:has(.ink-signal) .studio-header :is(.studio-header-control, .studio-browse)
 	border: 1px solid transparent;
 	color: var(--ink);
 	background: var(--studio-tool-fill);
+	font: 600 0.8rem/1.25 var(--intro-studio-sans);
+	letter-spacing: normal;
+	text-decoration: none;
 }
 body:has(.ink-signal) .studio-header :is(.studio-header-control, .studio-browse):hover {
 	background: var(--studio-tool-hover);

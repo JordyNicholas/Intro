@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '$lib/components/ui/DatePicker.svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -13,6 +14,9 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import BusyBar from '$lib/components/BusyBar.svelte';
+	import CertificationEditor from '$lib/components/profile/CertificationEditor.svelte';
+	import CvPasteEditor from '$lib/components/profile/CvPasteEditor.svelte';
+	import ExperienceBullets from '$lib/components/profile/ExperienceBullets.svelte';
 	import { loadStudioLang } from '$lib/ux/studio-lang';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
@@ -37,6 +41,7 @@
 	let urlButton = $state<HTMLButtonElement | null>(null);
 	let liPasteButton = $state<HTMLButtonElement | null>(null);
 	let pasteCvText = $state('');
+	let pasteCvHtml = $state('');
 	let pasteLiText = $state('');
 	let url = $state('');
 	let fileName = $state<string | null>(null);
@@ -394,7 +399,7 @@
 					</span>
 				</label>
 
-				<div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
+				<div class="profile-import-grid grid gap-6 lg:gap-8">
 					<!-- CV column -->
 					<div
 						class="studio-entry-panel flex flex-col gap-5 p-5 sm:p-6"
@@ -453,14 +458,14 @@
 
 						<div class="space-y-3 border-t border-rule/50 pt-5">
 							<h3 class="text-sm font-semibold text-ink">{t.pasteCv}</h3>
-							<label class="block space-y-1.5">
-								<span class="text-sm text-ink-muted">{t.fullCv}</span>
-								<textarea
-									class="field-input min-h-32 py-3"
-									bind:value={pasteCvText}
-									placeholder={t.cvPlaceholder}
-									disabled={busy}></textarea>
-							</label>
+							<CvPasteEditor
+								label={t.fullCv}
+								placeholder={t.cvPlaceholder}
+								lang={studioLang.current}
+								disabled={busy}
+								bind:text={pasteCvText}
+								bind:html={pasteCvHtml}
+							/>
 							<button
 								type="button"
 								class="btn-outline self-start"
@@ -689,7 +694,7 @@
 						<h2 id="review-experience" class="font-display text-xl font-semibold">
 							{t.experience(profile.experience.length)}
 						</h2>
-						{#each profile.experience as job, i (job.id)}
+						{#each profile.experience as job (job.id)}
 							<article class="space-y-3 border-t border-rule/60 pt-4 first:border-t-0 first:pt-0">
 								<label class="block space-y-1.5">
 									<span class="text-sm font-medium text-ink">{t.titleField}</span>
@@ -700,31 +705,25 @@
 									<input class="field-input" bind:value={job.company} />
 								</label>
 								<div class="grid grid-cols-2 gap-3">
-									<label class="block space-y-1.5">
-										<span class="text-sm font-medium text-ink">{t.start}</span>
-										<input class="field-input" bind:value={job.start} />
-									</label>
-									<label class="block space-y-1.5">
-										<span class="text-sm font-medium text-ink">{t.end}</span>
-										<input class="field-input" bind:value={job.end} />
-									</label>
+									<DatePicker label={t.start} lang={studioLang.current} bind:value={job.start} />
+									<DatePicker
+										label={t.end}
+										lang={studioLang.current}
+										bind:value={job.end}
+										allowCurrent
+									/>
 								</div>
 								<label class="block space-y-1.5">
 									<span class="text-sm font-medium text-ink">{t.location}</span>
 									<input class="field-input" bind:value={job.location} />
 								</label>
-								<label class="block space-y-1.5">
-									<span class="text-sm font-medium text-ink">{t.bullets}</span>
-									<textarea
-										class="field-input min-h-24 py-3"
-										value={job.bullets.join('\n')}
-										oninput={(e) => {
-											profile!.experience[i].bullets = (e.currentTarget.value || '')
-												.split('\n')
-												.map((s) => s.trim())
-												.filter(Boolean);
-										}}></textarea>
-								</label>
+								<ExperienceBullets
+									bullets={job.bullets}
+									lang={studioLang.current}
+									onchange={(next) => {
+										job.bullets = next;
+									}}
+								/>
 							</article>
 						{:else}
 							<p class="text-sm text-ink-muted">
@@ -758,14 +757,8 @@
 									<input class="field-input" bind:value={ed.school} />
 								</label>
 								<div class="grid grid-cols-2 gap-3">
-									<label class="block space-y-1.5">
-										<span class="text-sm font-medium text-ink">{t.start}</span>
-										<input class="field-input" bind:value={ed.start} />
-									</label>
-									<label class="block space-y-1.5">
-										<span class="text-sm font-medium text-ink">{t.end}</span>
-										<input class="field-input" bind:value={ed.end} />
-									</label>
+									<DatePicker label={t.start} lang={studioLang.current} bind:value={ed.start} />
+									<DatePicker label={t.end} lang={studioLang.current} bind:value={ed.end} />
 								</div>
 								<button
 									type="button"
@@ -826,19 +819,13 @@
 					</section>
 
 					<section class="studio-entry-panel space-y-4 p-5 sm:p-6" aria-labelledby="review-certs">
-						<h2 id="review-certs" class="font-display text-xl font-semibold">{t.certs}</h2>
-						<label class="block space-y-1.5">
-							<span class="text-sm font-medium text-ink">{t.onePerLine}</span>
-							<textarea
-								class="field-input min-h-24 py-3"
-								value={(profile.certifications ?? []).join('\n')}
-								oninput={(e) => {
-									profile!.certifications = e.currentTarget.value
-										.split('\n')
-										.map((s) => s.trim())
-										.filter(Boolean);
-								}}></textarea>
-						</label>
+						<CertificationEditor
+							certifications={profile.certifications ?? []}
+							lang={studioLang.current}
+							onchange={(next) => {
+								if (profile) profile.certifications = next;
+							}}
+						/>
 					</section>
 				</div>
 			</div>
@@ -863,3 +850,11 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	@media (min-width: 1024px) {
+		.profile-import-grid {
+			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+		}
+	}
+</style>

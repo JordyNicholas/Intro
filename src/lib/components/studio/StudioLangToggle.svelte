@@ -89,7 +89,7 @@
 		border-radius: var(--md-sys-shape-corner-full);
 		padding: 0 0.25rem;
 		color: inherit;
-		font: 600 0.78rem/1 var(--font-sans);
+		font: 600 0.8rem/1.25 var(--intro-studio-sans);
 	}
 	.studio-lang__option[aria-pressed='true'] {
 		background: var(--studio-tool-selected, var(--accent-soft));

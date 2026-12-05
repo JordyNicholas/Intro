@@ -27,6 +27,21 @@ export const EducationItemSchema = v.object({
 	details: v.array(v.string())
 });
 
+export const CertificationItemSchema = v.object({
+	id: v.string(),
+	name: v.string(),
+	issuer: v.optional(v.string()),
+	issued: v.optional(v.string()),
+	expires: v.optional(v.string())
+});
+
+export type CertificationItem = v.InferOutput<typeof CertificationItemSchema>;
+export type Certification = string | CertificationItem;
+
+export function certificationName(certification: Certification): string {
+	return typeof certification === 'string' ? certification : certification.name;
+}
+
 export const RawSourceSchema = v.object({
 	kind: v.picklist(['pdf', 'docx', 'url', 'paste']),
 	label: v.string(),
@@ -46,8 +61,8 @@ export const ProfileSchema = v.object({
 	skills: v.array(v.string()),
 	languages: v.array(v.string()),
 	links: v.array(v.string()),
-	/** Optional cert / course titles from CV sections. */
-	certifications: v.optional(v.array(v.string())),
+	/** Legacy/imported titles and structured records verified or edited by the user. */
+	certifications: v.optional(v.array(v.union([v.string(), CertificationItemSchema]))),
 	rawSources: v.array(RawSourceSchema),
 	needsUserInput: v.array(v.string())
 });

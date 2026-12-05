@@ -1,5 +1,5 @@
-import type { ExperienceItem, Profile, RawSource } from '$lib/domain/profile';
-import { emptyProfile } from '$lib/domain/profile';
+import type { Certification, ExperienceItem, Profile, RawSource } from '$lib/domain/profile';
+import { certificationName, emptyProfile } from '$lib/domain/profile';
 
 function pickText(a?: string, b?: string): string | undefined {
 	const left = a?.trim();
@@ -33,6 +33,28 @@ function mergeUnique(a: string[], b: string[]): string[] {
 			seen.add(key);
 			out.push(item);
 		}
+	}
+	return out;
+}
+
+/** Preserve reviewed records; an unlabelled import must not overwrite edited facts. */
+function mergeCertifications(base: Certification[], incoming: Certification[]): Certification[] {
+	const out = [...base];
+	for (const cert of incoming) {
+		const name = certificationName(cert).trim().toLowerCase();
+		if (!name) continue;
+		const sameName = out.findIndex((known) => {
+			if (certificationName(known).trim().toLowerCase() !== name) return false;
+			return (
+				typeof cert === 'string' ||
+				typeof known === 'string' ||
+				!cert.issuer ||
+				!known.issuer ||
+				known.issuer.trim().toLowerCase() === cert.issuer.trim().toLowerCase()
+			);
+		});
+		if (sameName === -1) out.push(cert);
+		else if (typeof out[sameName] === 'string' && typeof cert !== 'string') out[sameName] = cert;
 	}
 	return out;
 }
@@ -78,7 +100,7 @@ export function mergeProfiles(base: Profile | null, incoming: Profile): Profile 
 		skills: mergeUnique(base.skills, incoming.skills),
 		languages: mergeUnique(base.languages, incoming.languages),
 		links: mergeUnique(base.links, incoming.links),
-		certifications: mergeUnique(base.certifications ?? [], incoming.certifications ?? []),
+		certifications: mergeCertifications(base.certifications ?? [], incoming.certifications ?? []),
 		rawSources,
 		needsUserInput: mergeUnique(base.needsUserInput, incoming.needsUserInput)
 	});

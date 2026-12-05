@@ -4,6 +4,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext, onMount, tick } from 'svelte';
+	import { slide } from 'svelte/transition';
+	import { prefersReducedMotion, standardFastEffects } from '$lib/ux/motion';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 	import {
@@ -34,7 +36,7 @@
 		type LetterTemplate
 	} from '$lib/letter/templates';
 	import { templateReferencePdf } from '$lib/ux/template-reference';
-	import { enterWorkspaceSurface } from '$lib/ux/workspace-motion';
+	import { enterWorkspaceSurface, WORKSPACE_MOTION_MS } from '$lib/ux/workspace-motion';
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
@@ -78,6 +80,7 @@
 				}
 	);
 
+	let buildOpen = $state(false);
 	let blankOrder = $state<CvSectionId[]>([]);
 	let error = $state<string | null>(null);
 	let ready = $state(false);
@@ -120,6 +123,7 @@
 			uploadName = uploadedPreview.name;
 			uploadOrder = [...uploadedPreview.sections];
 		}
+		buildOpen = preferredId === 'blank' || preferredId === 'uploaded' || Boolean(uploadedPreview);
 		hasWizardDraft = Boolean(loadWizardDraft());
 		ready = true;
 	});
@@ -431,157 +435,87 @@
 					</ul>
 				</div>
 
-				<details
-					class="studio-entry-panel group p-4 sm:p-6"
-					open={preferredId === 'blank' ||
-						preferredId === 'uploaded' ||
-						Boolean(inferred) ||
-						Boolean(uploadedPreview)}
-				>
-					<summary
-						class="cursor-pointer list-none font-display text-xl font-semibold text-ink marker:content-none [&::-webkit-details-marker]:hidden"
+				<div class="studio-entry-panel p-4 sm:p-6">
+					<button
+						type="button"
+						class="block w-full rounded-lg border-0 bg-transparent p-0 text-start font-display text-xl font-semibold text-ink"
+						aria-expanded={buildOpen}
+						onclick={() => (buildOpen = !buildOpen)}
 					>
-						<span class="border-b border-transparent group-open:border-accent">{t.buildOwn}</span>
-						<span class="mt-1 block text-sm font-serif font-normal text-ink-muted">
-							{t.buildOwnHint}
+						<span class="inline-flex items-center gap-2">
+							{t.buildOwn}
+							<svg
+								width="18"
+								height="18"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								aria-hidden="true"
+								class="build-chevron"
+								class:expanded={buildOpen}
+							>
+								<path d="m6 9 6 6 6-6" />
+							</svg>
 						</span>
-					</summary>
+						<span class="mt-1 block text-sm font-serif font-normal text-ink-muted"
+							>{t.buildOwnHint}</span
+						>
+					</button>
 
-					<div class="mt-8 space-y-10">
-						<section class="space-y-4">
-							<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-								{#if blankPreview}
-									<div class="shrink-0 space-y-1">
-										<TemplatePreview
-											template={blankPreview}
-											size="md"
-											lang={studioLang.current}
-											onOpenSample={() => (sampleTemplate = blankPreview)}
-										/>
-										<p class="text-xs text-ink-muted">{t.clickSample}</p>
-									</div>
-								{/if}
-								<div class="min-w-0 flex-1 space-y-4">
-									<div class="flex flex-wrap items-start justify-between gap-3">
-										<div class="space-y-1">
-											<h2 class="font-display text-lg font-semibold">{t.blank}</h2>
-											<p class="text-sm text-ink-muted">
-												{t.blankHint}
-											</p>
+					{#if buildOpen}
+						<div
+							class="pt-8 space-y-10"
+							transition:slide={{
+								duration: prefersReducedMotion() ? 0 : WORKSPACE_MOTION_MS,
+								easing: standardFastEffects
+							}}
+							onoutrostart={(event) => {
+								(event.currentTarget as HTMLElement).inert = true;
+							}}
+							onintrostart={(event) => {
+								(event.currentTarget as HTMLElement).inert = false;
+							}}
+						>
+							<section class="space-y-4">
+								<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+									{#if blankPreview}
+										<div class="shrink-0 space-y-1">
+											<TemplatePreview
+												template={blankPreview}
+												size="md"
+												lang={studioLang.current}
+												onOpenSample={() => (sampleTemplate = blankPreview)}
+											/>
+											<p class="text-xs text-ink-muted">{t.clickSample}</p>
 										</div>
-									</div>
-
-									<div class="flex flex-wrap gap-2" role="group" aria-label={t.blankSections}>
-										{#each ALL_SECTIONS as sid (sid)}
-											<button
-												type="button"
-												class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
-												aria-pressed={blankOrder.includes(sid)}
-												onclick={() => toggleBlankSection(sid)}
-											>
-												{t.sections[sid]}
-											</button>
-										{/each}
-									</div>
-
-									{#if blankOrder.length}
-										<ol class="space-y-2">
-											{#each blankOrder as sid, i (sid)}
-												<li
-													class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
-												>
-													<span>{i + 1}. {t.sections[sid]}</span>
-													<span class="flex gap-2">
-														<button
-															type="button"
-															class="btn-outline"
-															onclick={() => moveBlank(sid, -1)}>{t.up}</button
-														>
-														<button
-															type="button"
-															class="btn-outline"
-															onclick={() => moveBlank(sid, 1)}>{t.down}</button
-														>
-													</span>
-												</li>
-											{/each}
-										</ol>
-									{:else}
-										<p class="text-sm text-ink-muted">
-											{t.noSections}
-										</p>
 									{/if}
-
-									<button type="button" class="btn-primary" onclick={saveBlank}
-										>{t.saveBlank}</button
-									>
-									>
-								</div>
-							</div>
-						</section>
-
-						<section class="space-y-4 border-t border-rule/50 pt-8">
-							<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-								{#if draftUploadPreview}
-									<div class="shrink-0 space-y-1">
-										<TemplatePreview
-											template={draftUploadPreview}
-											size="md"
-											lang={studioLang.current}
-											onOpenSample={() => (sampleTemplate = draftUploadPreview)}
-										/>
-										<p class="text-xs text-ink-muted">{t.clickSample}</p>
-									</div>
-								{/if}
-								<div class="min-w-0 flex-1 space-y-4">
-									<div class="flex flex-wrap items-start justify-between gap-3">
-										<div class="space-y-1">
-											<h2 class="font-display text-lg font-semibold">{t.fromFile}</h2>
-											<p class="text-sm text-ink-muted">
-												{t.fromFileHint}
-											</p>
+									<div class="min-w-0 flex-1 space-y-4">
+										<div class="flex flex-wrap items-start justify-between gap-3">
+											<div class="space-y-1">
+												<h2 class="font-display text-lg font-semibold">{t.blank}</h2>
+												<p class="text-sm text-ink-muted">
+													{t.blankHint}
+												</p>
+											</div>
 										</div>
 
-										<footer class="template-actions">
-											{@render defaultAction(t.blank, preferredId === 'blank', () =>
-												selectPreferred('blank')
-											)}
-										</footer>
-									</div>
-
-									<label class="file-btn inline-flex cursor-pointer">
-										<input
-											type="file"
-											accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-											class="sr-only"
-											onchange={onUploadFile}
-											disabled={uploading}
-										/>
-										<span>{uploading ? t.reading : t.uploadFile}</span>
-									</label>
-
-									{#if inferred || uploadedPreview}
-										<label class="block space-y-1.5">
-											<span class="text-sm font-medium text-ink">{t.modelName}</span>
-											<input class="field-input" type="text" bind:value={uploadName} />
-										</label>
-
-										<div class="flex flex-wrap gap-2" role="group" aria-label={t.uploadedSections}>
+										<div class="flex flex-wrap gap-2" role="group" aria-label={t.blankSections}>
 											{#each ALL_SECTIONS as sid (sid)}
 												<button
 													type="button"
-													class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
-													aria-pressed={uploadOrder.includes(sid)}
-													onclick={() => toggleUploadSection(sid)}
+													class={blankOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+													aria-pressed={blankOrder.includes(sid)}
+													onclick={() => toggleBlankSection(sid)}
 												>
 													{t.sections[sid]}
 												</button>
 											{/each}
 										</div>
 
-										{#if uploadOrder.length}
+										{#if blankOrder.length}
 											<ol class="space-y-2">
-												{#each uploadOrder as sid, i (sid)}
+												{#each blankOrder as sid, i (sid)}
 													<li
 														class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
 													>
@@ -590,43 +524,142 @@
 															<button
 																type="button"
 																class="btn-outline"
-																onclick={() => moveUpload(sid, -1)}>{t.up}</button
+																onclick={() => moveBlank(sid, -1)}>{t.up}</button
 															>
 															<button
 																type="button"
 																class="btn-outline"
-																onclick={() => moveUpload(sid, 1)}>{t.down}</button
+																onclick={() => moveBlank(sid, 1)}>{t.down}</button
 															>
 														</span>
 													</li>
 												{/each}
 											</ol>
+										{:else}
+											<p class="text-sm text-ink-muted">
+												{t.noSections}
+											</p>
 										{/if}
 
-										<div class="flex flex-wrap gap-3">
-											<button type="button" class="btn-primary" onclick={saveUploaded}
-												>{t.saveUploaded}</button
-											>
-											{#if uploadedPreview}
-												<button type="button" class="btn-outline" onclick={removeUploaded}
-													>{t.remove}</button
-												>
-											{/if}
-										</div>
-										<footer class="template-actions">
-											{@render defaultAction(
-												t.fromFile,
-												preferredId === 'uploaded',
-												() => selectPreferred('uploaded'),
-												!uploadedPreview
-											)}
-										</footer>
-									{/if}
+										<button type="button" class="btn-primary" onclick={saveBlank}
+											>{t.saveBlank}</button
+										>
+									</div>
 								</div>
-							</div>
-						</section>
-					</div>
-				</details>
+							</section>
+
+							<section class="space-y-4 border-t border-rule/50 pt-8">
+								<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+									{#if draftUploadPreview}
+										<div class="shrink-0 space-y-1">
+											<TemplatePreview
+												template={draftUploadPreview}
+												size="md"
+												lang={studioLang.current}
+												onOpenSample={() => (sampleTemplate = draftUploadPreview)}
+											/>
+											<p class="text-xs text-ink-muted">{t.clickSample}</p>
+										</div>
+									{/if}
+									<div class="min-w-0 flex-1 space-y-4">
+										<div class="flex flex-wrap items-start justify-between gap-3">
+											<div class="space-y-1">
+												<h2 class="font-display text-lg font-semibold">{t.fromFile}</h2>
+												<p class="text-sm text-ink-muted">
+													{t.fromFileHint}
+												</p>
+											</div>
+
+											<footer class="template-actions">
+												{@render defaultAction(t.blank, preferredId === 'blank', () =>
+													selectPreferred('blank')
+												)}
+											</footer>
+										</div>
+
+										<label class="file-btn inline-flex cursor-pointer">
+											<input
+												type="file"
+												accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+												class="sr-only"
+												onchange={onUploadFile}
+												disabled={uploading}
+											/>
+											<span>{uploading ? t.reading : t.uploadFile}</span>
+										</label>
+
+										{#if inferred || uploadedPreview}
+											<label class="block space-y-1.5">
+												<span class="text-sm font-medium text-ink">{t.modelName}</span>
+												<input class="field-input" type="text" bind:value={uploadName} />
+											</label>
+
+											<div
+												class="flex flex-wrap gap-2"
+												role="group"
+												aria-label={t.uploadedSections}
+											>
+												{#each ALL_SECTIONS as sid (sid)}
+													<button
+														type="button"
+														class={uploadOrder.includes(sid) ? 'chip-btn-active' : 'chip-btn'}
+														aria-pressed={uploadOrder.includes(sid)}
+														onclick={() => toggleUploadSection(sid)}
+													>
+														{t.sections[sid]}
+													</button>
+												{/each}
+											</div>
+
+											{#if uploadOrder.length}
+												<ol class="space-y-2">
+													{#each uploadOrder as sid, i (sid)}
+														<li
+															class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 py-2 text-sm"
+														>
+															<span>{i + 1}. {t.sections[sid]}</span>
+															<span class="flex gap-2">
+																<button
+																	type="button"
+																	class="btn-outline"
+																	onclick={() => moveUpload(sid, -1)}>{t.up}</button
+																>
+																<button
+																	type="button"
+																	class="btn-outline"
+																	onclick={() => moveUpload(sid, 1)}>{t.down}</button
+																>
+															</span>
+														</li>
+													{/each}
+												</ol>
+											{/if}
+
+											<div class="flex flex-wrap gap-3">
+												<button type="button" class="btn-primary" onclick={saveUploaded}
+													>{t.saveUploaded}</button
+												>
+												{#if uploadedPreview}
+													<button type="button" class="btn-outline" onclick={removeUploaded}
+														>{t.remove}</button
+													>
+												{/if}
+											</div>
+											<footer class="template-actions">
+												{@render defaultAction(
+													t.fromFile,
+													preferredId === 'uploaded',
+													() => selectPreferred('uploaded'),
+													!uploadedPreview
+												)}
+											</footer>
+										{/if}
+									</div>
+								</div>
+							</section>
+						</div>
+					{/if}
+				</div>
 			{:else}
 				<ul class="m-0 list-none space-y-4 p-0">
 					{#each letters as template (template.id)}
@@ -716,6 +749,15 @@
 </dialog>
 
 <style>
+	.build-chevron.expanded {
+		transform: rotate(180deg);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.build-chevron {
+			transition: transform 160ms ease;
+		}
+	}
+
 	.template-actions {
 		display: flex;
 		flex-wrap: wrap;

@@ -134,3 +134,15 @@ Selecting a CV model shows a miniature paper preview (`TemplatePreview`) of sect
 ## Screen transitions
 
 Studio route changes use the View Transitions API (`onNavigate` + `document.startViewTransition`) with M3 shared-axis X (forward slides left, back slides right). If the API is missing or `prefers-reduced-motion: reduce` is on, the swap is instant. Wizard step changes use the same axis on `.wizard-pane` and move focus to `#wizard-step-heading` after the transition.
+
+### Profile and application dates
+
+Use the same date picker in profile history, certifications, and application filters.
+Profile entries may use a year alone or select a month. A missing value stays missing; an ongoing
+role is distinct from an unknown end date. Opening a picker does not rewrite imported values.
+Calendar filters require an exact day and store a local calendar date, not a UTC timestamp.
+
+For full CV paste, retain headings and bullet structure in the editor, then submit plain text with
+line breaks and list markers. The rich formatting is not part of the exported CV. Certifications
+keep title, optional issuer, issue date, and expiration date; existing title-only records remain
+editable, and dates/issuer must not be inferred from adjacent certification titles.

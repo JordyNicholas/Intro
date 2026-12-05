@@ -151,7 +151,6 @@
 		height: 100%;
 		padding: 10px 6px;
 		overflow-y: auto;
-		border-inline-end: 1px solid var(--intro-rail-line);
 	}
 	.studio-rail-content.expanded {
 		width: 184px;

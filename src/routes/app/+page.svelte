@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+	import DatePicker from '$lib/components/ui/DatePicker.svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount, tick } from 'svelte';
@@ -417,24 +418,22 @@
 					</select>
 				</label>
 				{#if pending.range === 'custom'}
-					<label
-						>{ui.from}<input
-							class="field-input"
-							type="date"
-							bind:value={pending.from}
-							oninput={() => (invalidDates = false)}
-						/></label
-					>
-					<label
-						>{ui.to}<input
-							id="applications-date-to"
-							class="field-input"
-							aria-invalid={invalidDates}
-							type="date"
-							bind:value={pending.to}
-							oninput={() => (invalidDates = false)}
-						/></label
-					>
+					<DatePicker
+						label={ui.from}
+						lang={studioLang.current}
+						precision="day"
+						bind:value={pending.from}
+						onchange={() => (invalidDates = false)}
+					/>
+					<DatePicker
+						id="applications-date-to"
+						label={ui.to}
+						lang={studioLang.current}
+						precision="day"
+						bind:value={pending.to}
+						invalid={invalidDates}
+						onchange={() => (invalidDates = false)}
+					/>
 				{/if}
 			</div>
 			{#if invalidDates}<p role="alert" class="text-ink">{ui.dateError}</p>{/if}
