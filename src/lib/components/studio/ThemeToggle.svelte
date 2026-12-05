@@ -73,7 +73,7 @@
 
 <button
 	type="button"
-	class="theme-toggle m3-state-layer"
+	class="theme-toggle studio-header-control m3-state-layer"
 	onclick={onToggle}
 	aria-label={aria}
 	title={aria}
@@ -164,7 +164,7 @@
 		display: none;
 	}
 
-	@media (min-width: 640px) {
+	@media (min-width: 390px) {
 		.theme-toggle__label {
 			display: inline;
 		}

@@ -14,10 +14,22 @@
 </script>
 
 <div class="studio-lang" role="group" aria-label={copy.chrome.langAria}>
+	<svg
+		width="16"
+		height="16"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.6"
+		aria-hidden="true"
+		><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path
+			d="M3 12h18"
+		/></svg
+	>
 	<span class="studio-lang__label">{copy.chrome.lang}</span>
 	<button
 		type="button"
-		class={studioLang.current === 'en' ? 'chip-btn-active' : 'chip-btn'}
+		class="studio-lang__option"
 		aria-pressed={studioLang.current === 'en'}
 		onclick={() => setLang('en')}
 	>
@@ -25,7 +37,7 @@
 	</button>
 	<button
 		type="button"
-		class={studioLang.current === 'pt' ? 'chip-btn-active' : 'chip-btn'}
+		class="studio-lang__option"
 		aria-pressed={studioLang.current === 'pt'}
 		onclick={() => setLang('pt')}
 	>
@@ -37,8 +49,32 @@
 	.studio-lang {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.125rem;
+		padding-inline: 0.35rem;
+		border-radius: var(--md-sys-shape-corner-full);
+		background: var(--studio-tool-fill, var(--surface));
 		min-height: 2.75rem;
+	}
+
+	.studio-lang svg {
+		flex: none;
+		margin-inline: 0.2rem;
+	}
+	.studio-lang__option {
+		min-width: 2rem;
+		min-height: 44px;
+		background: transparent;
+		border: 0;
+		border-radius: var(--md-sys-shape-corner-full);
+		padding: 0 0.25rem;
+		color: inherit;
+		font: 600 0.78rem/1 var(--font-sans);
+	}
+	.studio-lang__option[aria-pressed='true'] {
+		background: var(--studio-tool-selected, var(--accent-soft));
+	}
+	.studio-lang__option:hover {
+		background: var(--studio-tool-hover, var(--canvas-muted));
 	}
 
 	.studio-lang__label {

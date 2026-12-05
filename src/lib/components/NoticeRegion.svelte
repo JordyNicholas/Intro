@@ -22,10 +22,8 @@
 	const items = $derived(previewItems ?? storeItems);
 </script>
 
-{#if items.length}
-	<div class="notice-region" aria-live="polite" aria-relevant="additions">
-		{#each items as item (item.id)}
-			<NoticeCard {item} {copy} preview={previewItems !== undefined} />
-		{/each}
-	</div>
-{/if}
+<div class="notice-region" aria-live="polite" aria-relevant="additions">
+	{#each items as item (item.id)}
+		<NoticeCard {item} {copy} preview={previewItems !== undefined} />
+	{/each}
+</div>

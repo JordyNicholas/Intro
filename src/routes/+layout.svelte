@@ -112,7 +112,7 @@
 				>
 					<BrandLockup size="sm" />
 				</a>
-				<div class="flex min-w-0 items-center gap-2 sm:gap-3">
+				<div class="flex min-w-0 items-center gap-1 sm:gap-2">
 					{#if showStudioChrome}
 						<StudioLangToggle />
 					{/if}
@@ -120,9 +120,19 @@
 					{#if connected}
 						<a
 							href={resolve('/setup/ai')}
-							class="inline-flex min-h-11 max-w-[9.5rem] items-center truncate text-sm text-accent underline-offset-4 hover:underline sm:max-w-none"
+							class="studio-header-control studio-ai-control"
 							title={connectionLabel(connection, lang)}
 						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								aria-hidden="true"
+								><path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-6 6v4m0-4a6 6 0 0 1-6-6V8Z" /></svg
+							>
 							<span class="sm:hidden">AI</span>
 							<span class="hidden sm:inline"
 								>{connectionMissingApiKey(connection)

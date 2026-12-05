@@ -107,6 +107,12 @@
 	let cliModelQuery = $state('');
 	let cliModelSort = $state<CliModelSort>('cli');
 	let cliModelPage = $state(0);
+	let cliResults = $state<HTMLUListElement>();
+
+	function setCliPage(next: number) {
+		cliModelPage = Math.max(0, Math.min(cliModelView.pageCount - 1, next));
+		if (cliResults) cliResults.scrollTop = 0;
+	}
 
 	const step = $derived(steps[stepIndex]);
 	const confirmingManual = $derived(kind === 'manual' && step === 'confirm');
@@ -465,7 +471,7 @@
 								<li>
 									<button
 										type="button"
-										class="setup-choice w-full p-4 text-left"
+										class="setup-choice studio-choice-row"
 										onclick={() => selectKind(option.id)}
 									>
 										<span class="block text-lg font-semibold text-ink">{option.title}</span>
@@ -479,7 +485,7 @@
 							{#each providers as p (p.id)}
 								<button
 									type="button"
-									class="list-row m3-state-layer border-0 border-b border-rule bg-transparent px-0 py-4 text-left hover:border-b-accent"
+									class="studio-choice-row"
 									onclick={() => selectProvider(p.id)}
 								>
 									<span class="font-display text-lg font-semibold text-ink">{p.label}</span>
@@ -490,8 +496,10 @@
 									{/if}
 								</button>
 							{/each}
-							<button type="button" class="btn-secondary self-start" onclick={back}
-								>{copy.back}</button
+							<button
+								type="button"
+								class="btn-secondary studio-back-action self-start"
+								onclick={back}>{copy.back}</button
 							>
 						</div>
 					{:else if step === 'connect'}
@@ -546,7 +554,9 @@
 								{/if}
 							{/if}
 							<div class="flex flex-wrap gap-3">
-								<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+								<button type="button" class="btn-secondary studio-back-action" onclick={back}
+									>{copy.back}</button
+								>
 								<button type="button" class="btn-primary" onclick={goNextFromConnect}
 									>{copy.continue}</button
 								>
@@ -565,15 +575,12 @@
 										<code class="text-ink">gemini-flash-latest</code>. Retired ids such as
 										<code class="text-ink">gemini-2.0-flash</code> return model_not_found.
 									</p>
-									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+									<ul class="studio-choice-list" role="list">
 										{#each GEMINI_SUGGESTED_MODELS as suggestion (suggestion.id)}
 											<li>
 												<button
 													type="button"
-													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-													suggestion.id
-														? 'border-b-accent'
-														: 'border-b-transparent hover:border-b-accent/50'}"
+													class="studio-choice-row"
 													onclick={() => (model = suggestion.id)}
 													aria-pressed={model === suggestion.id}
 												>
@@ -612,15 +619,12 @@
 										</p>
 									{/if}
 									{#if ollamaLiveSuggestions.length}
-										<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										<ul class="studio-choice-list" role="list">
 											{#each ollamaLiveSuggestions as suggestion (suggestion.id)}
 												<li>
 													<button
 														type="button"
-														class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-														suggestion.id
-															? 'border-b-accent'
-															: 'border-b-transparent hover:border-b-accent/50'}"
+														class="studio-choice-row"
 														onclick={() => (model = suggestion.id)}
 														aria-pressed={model === suggestion.id}
 													>
@@ -636,15 +640,12 @@
 										</p>
 									{/if}
 									{#if !ollamaLiveSuggestions.length || ollamaModelsError}
-										<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										<ul class="studio-choice-list" role="list">
 											{#each otherSuggestions as suggestion (suggestion.id)}
 												<li>
 													<button
 														type="button"
-														class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-														suggestion.id
-															? 'border-b-accent'
-															: 'border-b-transparent hover:border-b-accent/50'}"
+														class="studio-choice-row"
 														onclick={() => (model = suggestion.id)}
 														aria-pressed={model === suggestion.id}
 													>
@@ -708,51 +709,17 @@
 												</select>
 											</label>
 										</div>
-										<div
-											class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted"
-										>
-											<span>{cliModelRangeLabel}</span>
-											{#if cliModelView.pageCount > 1}
-												<div class="flex items-center gap-2">
-													<button
-														type="button"
-														class="btn-outline text-xs"
-														disabled={cliModelView.page <= 0}
-														onclick={() => (cliModelPage = Math.max(0, cliModelView.page - 1))}
-													>
-														Previous
-													</button>
-													<span class="tabular-nums"
-														>{cliModelView.page + 1} / {cliModelView.pageCount}</span
-													>
-													<button
-														type="button"
-														class="btn-outline text-xs"
-														disabled={cliModelView.page >= cliModelView.pageCount - 1}
-														onclick={() =>
-															(cliModelPage = Math.min(
-																cliModelView.pageCount - 1,
-																cliModelView.page + 1
-															))}
-													>
-														Next
-													</button>
-												</div>
-											{/if}
-										</div>
 										{#if cliModelView.items.length}
 											<ul
-												class="max-h-80 divide-y divide-rule/70 overflow-y-auto border-y border-rule/70"
+												class="studio-choice-list studio-model-scroll"
+												bind:this={cliResults}
 												role="list"
 											>
 												{#each cliModelView.items as suggestion (suggestion.id)}
 													<li>
 														<button
 															type="button"
-															class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-															suggestion.id
-																? 'border-b-accent'
-																: 'border-b-transparent hover:border-b-accent/50'}"
+															class="studio-choice-row"
 															onclick={() => (model = suggestion.id)}
 															aria-pressed={model === suggestion.id}
 														>
@@ -773,6 +740,37 @@
 												above.
 											</p>
 										{/if}
+										<nav
+											aria-label={studioLang.current === 'pt'
+												? 'Páginas de modelos'
+												: 'Model pages'}
+											class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted"
+										>
+											<span>{cliModelRangeLabel}</span>
+											{#if cliModelView.pageCount > 1}
+												<div class="flex items-center gap-2">
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														disabled={cliModelView.page <= 0}
+														onclick={() => setCliPage(cliModelView.page - 1)}
+													>
+														Previous
+													</button>
+													<span class="tabular-nums"
+														>{cliModelView.page + 1} / {cliModelView.pageCount}</span
+													>
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														disabled={cliModelView.page >= cliModelView.pageCount - 1}
+														onclick={() => setCliPage(cliModelView.page + 1)}
+													>
+														Next
+													</button>
+												</div>
+											{/if}
+										</nav>
 									{:else if !cliModelsLoading && !cliModelsError}
 										<p class="text-sm text-ink-muted">
 											No models returned yet. Sign in with
@@ -781,15 +779,12 @@
 										</p>
 									{/if}
 									{#if !cliLiveSuggestions.length || cliModelsError}
-										<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+										<ul class="studio-choice-list" role="list">
 											{#each otherSuggestions as suggestion (suggestion.id)}
 												<li>
 													<button
 														type="button"
-														class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-														suggestion.id
-															? 'border-b-accent'
-															: 'border-b-transparent hover:border-b-accent/50'}"
+														class="studio-choice-row"
 														onclick={() => (model = suggestion.id)}
 														aria-pressed={model === suggestion.id}
 													>
@@ -809,15 +804,12 @@
 									<p class="text-sm text-ink-muted">
 										Pick a suggested id or paste any model your key can access.
 									</p>
-									<ul class="divide-y divide-rule/70 border-y border-rule/70" role="list">
+									<ul class="studio-choice-list" role="list">
 										{#each otherSuggestions as suggestion (suggestion.id)}
 											<li>
 												<button
 													type="button"
-													class="w-full border-0 border-b-2 bg-transparent px-0 py-3 text-left {model ===
-													suggestion.id
-														? 'border-b-accent'
-														: 'border-b-transparent hover:border-b-accent/50'}"
+													class="studio-choice-row"
 													onclick={() => (model = suggestion.id)}
 													aria-pressed={model === suggestion.id}
 												>
@@ -833,7 +825,9 @@
 								</div>
 							{/if}
 							<div class="flex flex-wrap gap-3">
-								<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+								<button type="button" class="btn-secondary studio-back-action" onclick={back}
+									>{copy.back}</button
+								>
 								<button type="button" class="btn-primary" onclick={goNextFromModel}
 									>{copy.continue}</button
 								>
@@ -849,7 +843,9 @@
 								<BusyBar label={s.testing} />
 							{/if}
 							<div class="flex flex-wrap gap-3">
-								<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+								<button type="button" class="btn-secondary studio-back-action" onclick={back}
+									>{copy.back}</button
+								>
 								<button
 									type="button"
 									class={testResult?.ok ? 'btn-secondary' : 'btn-primary'}
@@ -914,7 +910,9 @@
 								</p>
 							{/if}
 							<div class="flex flex-wrap gap-3">
-								<button type="button" class="btn-secondary" onclick={back}>{copy.back}</button>
+								<button type="button" class="btn-secondary studio-back-action" onclick={back}
+									>{copy.back}</button
+								>
 								<button
 									type="button"
 									class="btn-primary"
@@ -956,13 +954,6 @@
 		height: 100%;
 		min-height: 5.75rem;
 		background: var(--canvas-muted);
-		border: 1px solid var(--rule);
-		border-radius: var(--md-sys-shape-corner-medium);
-	}
-
-	.setup-choice:hover {
-		background: var(--accent-soft);
-		border-color: var(--accent);
 	}
 
 	@media (min-width: 640px) {

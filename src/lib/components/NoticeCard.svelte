@@ -10,6 +10,8 @@
 	} from '$lib/ux/notice';
 	import type { studioCopy } from '$lib/ux/studio-copy';
 	import { tick } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { prefersReducedMotion } from '$lib/ux/motion';
 
 	let {
 		item,
@@ -43,6 +45,7 @@
 
 <div
 	class="notice"
+	out:fade={{ duration: preview || prefersReducedMotion() ? 0 : 160 }}
 	data-tone={item.tone}
 	data-notice-paused={interactionPaused ? 'true' : 'false'}
 	role={item.tone === 'fail' ? 'alert' : 'status'}
