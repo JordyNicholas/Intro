@@ -99,7 +99,11 @@ describe('structureProfileFromText', () => {
 		expect(profile.education.every((e) => !(e.school ?? '').endsWith('('))).toBe(true);
 		expect(profile.links.some((l) => /linkedin\.com\/in\/maria-exemplo/i.test(l))).toBe(true);
 		expect(profile.links.some((l) => /github\.com\/maria-exemplo/i.test(l))).toBe(true);
-		expect(profile.certifications?.some((c) => /Certified Cloud Foundations/i.test(c))).toBe(true);
+		expect(
+			profile.certifications?.some((c) =>
+				/Certified Cloud Foundations/i.test(typeof c === 'string' ? c : c.name)
+			)
+		).toBe(true);
 		expect(profile.skills.some((s) => /TypeScript/i.test(s))).toBe(true);
 		expect(profile.skills.some((s) => /^Tecnologias:/i.test(s))).toBe(true);
 		expect(profile.skills.some((s) => s === 'Tecnologias TypeScript')).toBe(false);

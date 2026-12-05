@@ -1,4 +1,10 @@
-import { cryptoRandomId, emptyProfile, type Profile } from '$lib/domain/profile';
+import {
+	cryptoRandomId,
+	emptyProfile,
+	type Profile,
+	type Certification,
+	type CertificationItem
+} from '$lib/domain/profile';
 import { pushOrJoinBullet } from '$lib/text/bullets';
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
@@ -284,19 +290,40 @@ function parseEducation(educationLines: string[]): Profile['education'] {
 	return items.filter((item) => item.school || item.degree);
 }
 
-function parseCertifications(lines: string[]): string[] {
-	const out: string[] = [];
-	let name: string | undefined;
+function parseCertifications(lines: string[]): Certification[] {
+	const out: Certification[] = [];
+	let current: CertificationItem | undefined;
+	const save = () => {
+		if (!current) return;
+		out.push(current.issuer || current.issued || current.expires ? current : current.name);
+		current = undefined;
+	};
 	for (const line of lines) {
-		if (/^(issued|emitid[oa]|expedid[oa])\b/i.test(line) || RANGE_RE.test(line)) continue;
-		if (!name) {
-			name = line;
+		// Some Save-to-PDF exports carry only titles in their rail. Never turn
+		// the following title into an issuer without explicit source evidence.
+		const issuer = line.match(
+			/^(?:issuing (?:organi[sz]ation|body)|issuer|organiza[cç][aã]o emissora|emissor)\s*:\s*(.+)$/iu
+		);
+		const issued = line.match(
+			/^(?:issued|emitid[oa](?: em)?|expedid[oa](?: em)?)\b\s*:?\s*(.+)$/iu
+		);
+		const expires = line.match(/^(?:expires?|expira(?: em)?|v[aá]lid[oa] at[eé])\b\s*:?\s*(.+)$/iu);
+		if (issuer || issued || expires) {
+			if (!current) continue;
+			if (issuer) current.issuer = issuer[1].trim();
+			if (issued) current.issued = issued[1].trim();
+			if (expires) current.expires = expires[1].trim();
 			continue;
 		}
-		out.push(`${name} — ${line}`);
-		name = undefined;
+		if (
+			RANGE_RE.test(line) ||
+			/^(?:credential (?:id|url)|id da credencial|https?:\/\/)/iu.test(line)
+		)
+			continue;
+		save();
+		current = { id: cryptoRandomId(), name: line };
 	}
-	if (name) out.push(name);
+	save();
 	return out;
 }
 

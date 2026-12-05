@@ -5,7 +5,7 @@
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { browser } from '$app/environment';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -35,18 +35,36 @@
 	import type { AiConnection } from '$lib/domain/ai-connection';
 	import { enableM3Ripples } from '$lib/ux/m3-ripple';
 	import { applyNavTransition } from '$lib/ux/view-transition';
+	import { enterWorkspaceSurface } from '$lib/ux/workspace-motion';
 
 	let { children } = $props();
 
 	let lang = $state<ApplicationLang>('en');
+	let workspace: HTMLElement | undefined = $state();
+	let chrome: HTMLElement | undefined = $state();
+	let localeAnimations: (Animation | undefined)[] = [];
+	let localeRequest = 0;
+
+	function applyLanguage(value: ApplicationLang) {
+		lang = value;
+		saveStudioLang(value);
+		if (browser) document.documentElement.lang = value === 'pt' ? 'pt-BR' : 'en';
+	}
 	const studioLangContext: StudioLangContext = {
 		get current() {
 			return lang;
 		},
 		set current(value) {
-			lang = value;
-			saveStudioLang(value);
-			if (browser) document.documentElement.lang = value === 'pt' ? 'pt-BR' : 'en';
+			if (value === lang) return;
+			const request = ++localeRequest;
+			applyLanguage(value);
+			void tick().then(() => {
+				if (request !== localeRequest) return;
+				for (const animation of localeAnimations) animation?.cancel();
+				localeAnimations = [workspace, chrome].map((surface) =>
+					surface ? enterWorkspaceSurface(surface, value === 'pt' ? 1 : -1) : undefined
+				);
+			});
 		}
 	};
 	setContext(STUDIO_LANG_CONTEXT, studioLangContext);
@@ -60,7 +78,7 @@
 	});
 
 	onMount(() => {
-		studioLangContext.current = loadStudioLang();
+		applyLanguage(loadStudioLang());
 		const stopRipples = enableM3Ripples();
 		void (async () => {
 			await warmSecretVault();
@@ -112,7 +130,7 @@
 				>
 					<BrandLockup size="sm" />
 				</a>
-				<div class="flex min-w-0 items-center gap-1 sm:gap-2">
+				<div bind:this={chrome} class="flex min-w-0 items-center gap-1 sm:gap-2">
 					{#if showStudioChrome}
 						<StudioLangToggle chrome />
 					{/if}
@@ -161,7 +179,11 @@
 			<aside class="studio-rail sticky hidden shrink-0 md:block" aria-label={copy.chrome.navAria}>
 				<StudioWorkspaceNav orientation="vertical" />
 			</aside>
-			<main class="studio-workspace flex min-w-0 flex-1 flex-col bg-transparent" tabindex="-1">
+			<main
+				bind:this={workspace}
+				class="studio-workspace flex min-w-0 flex-1 flex-col bg-transparent"
+				tabindex="-1"
+			>
 				{#key page.url.pathname}
 					<div class="flex min-w-0 flex-1 flex-col">
 						{@render children()}

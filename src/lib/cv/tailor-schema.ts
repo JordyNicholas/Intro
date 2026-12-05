@@ -205,9 +205,16 @@ export function candidateHistory(profile: Profile): HistoryEntry[] {
 	profile.links.forEach((link, i) =>
 		pushField(entries, `links[${i}]`, link, { headerContact: true })
 	);
-	(profile.certifications ?? []).forEach((cert, i) =>
-		pushField(entries, `certifications[${i}]`, cert)
-	);
+	(profile.certifications ?? []).forEach((cert, i) => {
+		const path = `certifications[${i}]`;
+		if (typeof cert === 'string') pushField(entries, path, cert);
+		else if (cert.name.trim()) {
+			pushField(entries, `${path}.name`, cert.name);
+			pushField(entries, `${path}.issuer`, cert.issuer);
+			pushField(entries, `${path}.issued`, cert.issued);
+			pushField(entries, `${path}.expires`, cert.expires);
+		}
+	});
 	return entries;
 }
 

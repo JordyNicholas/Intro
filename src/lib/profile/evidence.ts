@@ -1,4 +1,4 @@
-import type { Profile } from '$lib/domain/profile';
+import { certificationName, type Profile } from '$lib/domain/profile';
 
 export type EvidenceSection =
 	| 'headline'
@@ -129,11 +129,15 @@ export function profileEvidenceSpans(profile: Profile | null | undefined): Profi
 		pushSpan(spans, { section: 'languages', itemIndex, path: `languages[${itemIndex}]` }, language);
 	}
 	for (const [itemIndex, cert] of (profile.certifications ?? []).entries()) {
-		pushSpan(
-			spans,
-			{ section: 'certifications', itemIndex, path: `certifications[${itemIndex}]` },
-			cert
-		);
+		const path = `certifications[${itemIndex}]`;
+		const ref = { section: 'certifications' as const, itemIndex };
+		if (typeof cert === 'string') {
+			pushSpan(spans, { ...ref, path }, cert);
+		} else if (cert.name.trim()) {
+			const owner = { ...ref, heading: cert.name, subheading: cert.issuer };
+			pushSpan(spans, { ...owner, path: `${path}.name` }, cert.name);
+			pushSpan(spans, { ...owner, path: `${path}.issuer` }, cert.issuer);
+		}
 	}
 	return spans;
 }
@@ -179,6 +183,6 @@ export function profileHasEvidence(profile: Profile | null | undefined): boolean
 	if (educationHasEvidence(profile.education)) return true;
 	if (profile.skills.some((item) => itemHasText(item))) return true;
 	if (profile.languages.some((item) => itemHasText(item))) return true;
-	if (profile.certifications?.some((item) => itemHasText(item))) return true;
+	if (profile.certifications?.some((item) => itemHasText(certificationName(item)))) return true;
 	return false;
 }

@@ -39,7 +39,8 @@ describe('desk chrome', () => {
 		expect(layout).toContain('studio-rail sticky');
 		expect(layout).not.toContain('backdrop-blur');
 		expect(layout).not.toContain('bg-surface/90');
-		expect(nav).toContain('border-inline-end: 1px solid var(--intro-rail-line)');
+		expect(nav).not.toContain('border-inline-end: 1px solid var(--intro-rail-line)');
+		expect(appCss).toMatch(/\.studio-header \{[^}]*border-bottom: 0;/s);
 		expect(nav).toContain('background: var(--intro-rail)');
 		expect(nav).toContain('aria-haspopup="dialog"');
 		expect(nav).not.toContain('color-mix(in srgb, var(--surface)');
