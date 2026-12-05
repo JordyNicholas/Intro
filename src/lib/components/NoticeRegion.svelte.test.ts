@@ -199,9 +199,8 @@ describe('NoticeRegion', () => {
 		] as HTMLButtonElement[];
 		expect(dismiss).toHaveLength(2);
 		await userEvent.click(dismiss[1]);
-		await expect
-			.poll(() => document.activeElement?.classList.contains('notice__dismiss'))
-			.toBe(true);
+		await expect.poll(() => document.activeElement).toBe(dismiss[0]);
+		await expect.element(screen.getByRole('button', { name: /Dismiss/i })).toBeVisible();
 		expect(document.activeElement).not.toBe(document.body);
 		await userEvent.click(screen.getByRole('button', { name: /Dismiss/i }));
 		await expect.poll(() => document.activeElement?.hasAttribute('data-notice-focus')).toBe(true);

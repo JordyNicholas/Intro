@@ -189,3 +189,14 @@ Tap targets ≥ 44px on mobile. Document editing is possible on phone; **review 
 - Paid acquisition / SEO programs in the identity track
 - Cloning Flux’s teal-on-paper kit
 - Editable PDF as the primary edit surface (edit in-app → export DOCX/PDF)
+
+### Studio control polish
+
+The studio header and navigation rail use the same Ink & Signal surface in each
+theme. Primary and selected controls have a clear fill; secondary actions are
+tonal; Back is quiet. Keyboard focus retains its own high-contrast treatment.
+Provider and model rows use full-width hover and a distinct selected state; model
+pagination follows the scrollable results. Transient confirmations fade away
+after their normal timeout, while errors and current-connection notes remain
+visible. The control styling is scoped to the studio and does not change the
+document or its exports.
