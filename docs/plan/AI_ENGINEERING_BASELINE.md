@@ -22,3 +22,9 @@ Run `bun x vitest --project release-eval --run src/lib/eval/held-out/ai-engineer
 - The paired English posting labels 0–5 years separately from the Senior title. Portuguese evidence about staging releases is a useful **partial** match for production ownership; a standalone tool mention is not proof of ownership. Kubernetes is a genuine gap. The labeled Draft examples separate supported wording from an invented responsibility and a fact transferred to the wrong role.
 
 The next comparison should add exact source/block attribution for the structured reader, expose the role-date conflict in Review, and compare the reader candidates' field outcomes before any installed default changes. Later retrieval and Draft comparisons should consume the same evidence and claim labels. Do not treat an eval process passing as proof that the tracked accuracy gaps are fixed.
+
+### Follow-up: grouped employer tenure in LinkedIn PDFs
+
+The dedicated LinkedIn PDF mapper now ignores a standalone employer tenure label between the company and the first role title. It reads role dates only from their own date ranges, retains the employer when the role that follows does not repeat it, and switches when the next employer is explicitly present. Synthetic unit coverage checks English and Brazilian Portuguese tenure, including a month-only label. The existing paired PDF eval now requires both LinkedIn roles, their own dates and accomplishments, and the labeled certification issuer and date to survive the upload handler. This incorporates the case reported in #217 on the current baseline; no parser or merger for a LinkedIn URL is involved.
+
+The CV and LinkedIn files still enter independently. The earlier role's January versus February 2021 disagreement remains a fixture for a separate enrichment/conflict step, not evidence that automatic conflict handling has shipped. An actual private LinkedIn export and installed-app run have not been validated here.
