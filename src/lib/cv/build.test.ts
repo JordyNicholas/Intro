@@ -106,6 +106,36 @@ describe('buildCvHtml', () => {
 		expect(exp).toBeGreaterThan(edu);
 	});
 
+	it('renders distinct Europass job titles without repeating a title used in place of an employer', () => {
+		const html = buildCvHtml({
+			profile: {
+				...profile,
+				identity: { fullName: 'Jordan Example' },
+				experience: [
+					profile.experience[0]!,
+					{
+						id: 'independent',
+						title: 'Independent Repair Technician',
+						location: 'Cleveland, OH',
+						bullets: ['Repaired donated computers']
+					},
+					{
+						id: 'company-only',
+						company: 'Elm Cooperative',
+						bullets: ['Sorted requested records']
+					}
+				]
+			},
+			template: getTemplate('europass'),
+			lang: 'en'
+		});
+		expect(html).toMatch(
+			/Acme Cloud<\/strong>[^<]*<span class="doc-dates">2022 – Present<\/span><br>Platform Engineer/
+		);
+		expect(html.match(/Independent Repair Technician/g)).toHaveLength(1);
+		expect(html).toContain('<strong>Elm Cooperative</strong></p>');
+	});
+
 	it('puts languages before skills for europass', () => {
 		const html = buildCvHtml({
 			profile,

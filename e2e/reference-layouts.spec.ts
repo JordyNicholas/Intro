@@ -225,6 +225,7 @@ for (const pair of pairs) {
 					'Work Experience',
 					employer,
 					roleDates,
+					'Platform Engineer',
 					proof,
 					'Education and Training',
 					school,

@@ -217,7 +217,10 @@ it.each(templates)(
 					expect(artifact).toContain(role.company);
 					expect(artifact).toContain(`${role.start} – ${role.end}`);
 					for (const bullet of role.bullets) expect(artifact).toContain(normalize(bullet));
-					return { ...role, titleInArtifact: artifact.includes(role.title!) };
+					expect(artifact, `${template.id} ${kind}: role title must survive export`).toContain(
+						role.title
+					);
+					return { ...role, titleInArtifact: true };
 				});
 				const { output: parsed, ...uploadTiming } = upload;
 				const { output: structural, ...candidateTiming } = candidate;
