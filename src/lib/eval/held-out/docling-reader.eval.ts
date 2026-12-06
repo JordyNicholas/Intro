@@ -1,9 +1,6 @@
-import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import * as v from 'valibot';
 import { expect, it } from 'vitest';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { structureUploadedProfile } from '$lib/profile/structure-upload';
@@ -11,60 +8,12 @@ import { foldLower } from '$lib/text/fold';
 import { AI_ENGINEERING_FIXTURE_VERSION, platformCase } from './ai-engineering-fixtures';
 import { attribution, scanPdf, textDocx, textPdf } from './ai-engineering-reader-fixtures';
 
-const blockSchema = v.object({
-	id: v.string(),
-	parentId: v.nullable(v.string()),
-	level: v.number(),
-	kind: v.string(),
-	text: v.string(),
-	anchors: v.array(
-		v.object({
-			page: v.number(),
-			box: v.object({
-				l: v.number(),
-				t: v.number(),
-				r: v.number(),
-				b: v.number(),
-				coord_origin: v.string()
-			})
-		})
-	)
-});
-
-const outputSchema = v.array(
-	v.object({
-		file: v.string(),
-		status: v.literal('success'),
-		firstMs: v.number(),
-		processFirstMs: v.nullable(v.number()),
-		warmMs: v.tuple([v.number(), v.number(), v.number()]),
-		blocks: v.array(blockSchema)
-	})
-);
-
-type Block = v.InferOutput<typeof blockSchema>;
-const python = process.env.INTRO_DOCLING_PYTHON;
-const assets = process.env.INTRO_DOCLING_ARTIFACTS;
-
-function readerRun(paths: string[], ocr: boolean) {
-	const script = fileURLToPath(
-		new URL('../../../../scripts/eval/docling-reader.py', import.meta.url)
-	);
-	const result = spawnSync(
-		python!,
-		[script, '--artifacts', assets!, ...(ocr ? ['--ocr'] : []), ...paths],
-		{
-			encoding: 'utf8',
-			timeout: 120_000,
-			maxBuffer: 2 * 1024 * 1024,
-			windowsHide: true
-		}
-	);
-	if (result.error) throw result.error;
-	if (result.status !== 0)
-		throw new Error(`Docling benchmark exited ${result.status}: ${result.stderr.trim()}`);
-	return v.parse(outputSchema, JSON.parse(result.stdout));
-}
+import {
+	doclingAssets,
+	doclingPython,
+	readDoclingFixtures,
+	type DoclingBlock
+} from './docling-eval-runner';
 
 function mapperResult(text: string, filename: string, source: 'cv' | 'linkedin', scan: boolean) {
 	if (!text.trim()) return { outcome: 'empty_text' };
@@ -95,7 +44,7 @@ function mapperResult(text: string, filename: string, source: 'cv' | 'linkedin',
 	};
 }
 
-function evidenceRead(blocks: Block[], probes: Record<string, string>) {
+function evidenceRead(blocks: DoclingBlock[], probes: Record<string, string>) {
 	return Object.fromEntries(
 		Object.entries(probes).map(([label, quote]) => {
 			const target = foldLower(quote);
@@ -111,10 +60,10 @@ function evidenceRead(blocks: Block[], probes: Record<string, string>) {
 	);
 }
 
-it.skipIf(!python && !assets)(
+it.skipIf(!doclingPython && !doclingAssets)(
 	'compares Docling and the current reader without changing the mapper',
 	async () => {
-		if (!python || !assets)
+		if (!doclingPython || !doclingAssets)
 			throw new Error('Set both INTRO_DOCLING_PYTHON and INTRO_DOCLING_ARTIFACTS');
 		const root = await mkdtemp(join(tmpdir(), 'intro-docling-eval-'));
 		try {
@@ -134,11 +83,11 @@ it.skipIf(!python && !assets)(
 				{ file: 'scan-only.pdf', source: 'cv', bytes: await scanPdf() }
 			] as const;
 			await Promise.all(fixtures.map(({ file, bytes }) => writeFile(join(root, file), bytes)));
-			const regular = readerRun(
+			const regular = readDoclingFixtures(
 				fixtures.slice(0, -1).map(({ file }) => join(root, file)),
 				false
 			);
-			const scan = readerRun([join(root, 'scan-only.pdf')], true);
+			const scan = readDoclingFixtures([join(root, 'scan-only.pdf')], true);
 			const candidate = [...regular, ...scan];
 			expect(candidate.map(({ file }) => file)).toEqual(fixtures.map(({ file }) => file));
 			for (const [i, { file, bytes, source }] of fixtures.entries()) {
