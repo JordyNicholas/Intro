@@ -151,10 +151,10 @@ function experienceBlock(exp: Profile['experience'][number], layout: CvTemplate[
 		return `<div class="doc-role"><p style="margin:0.7em 0 0.15em">${parts.join('<br>')}</p>${list}</div>`;
 	}
 
-	const left = [company || title, loc].filter(Boolean).join(' · ');
+	const primary = company || title;
+	const left = [primary, loc].filter(Boolean).join(' · ');
 	const dates = when ? `<span class="doc-dates">${escapeHtml(when)}</span>` : '';
-	const second = layout === 'uk-education' || layout === 'us-classic' ? title : '';
-	const showTitle = second && second !== left;
+	const showTitle = title && title !== primary;
 	return `<div class="doc-role"><p style="margin:0.6em 0 0.15em"><strong>${escapeHtml(left || 'Role')}</strong>${dates}${
 		showTitle ? `<br>${escapeHtml(title)}` : ''
 	}</p>${list}</div>`;
