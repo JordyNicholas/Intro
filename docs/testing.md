@@ -31,6 +31,10 @@ The intake tests also distinguish reachable pages from usable descriptions. Engl
 
 Assisted-intake route tests reject malformed or oversized provider responses. Deterministic extraction preserves the recovered text, its source, and the original fetch reason.
 
+## AI engineering benchmark sequence
+
+Use the [approved implementation plan](./plan/AI_ENGINEERING_PLAN.md#2-implementation-sequence). Record the commit and runtime for intake, retrieval, and delivered-artifact comparisons. Keep the existing three-span lexical baseline for comparison and split-field/role attribution from evidence ranking and emitted claims. Verify installed OCR separately from source tests. DeepEval is an optional advisory check on fictional drafts, using their original claim links; it does not replace deterministic checks.
+
 ## Profile import attribution
 
 Profile normalization fixtures check that optional AI cleanup preserves parsed work and education entries, including their IDs, dates, and accomplishments. A provider reply cannot create new history when no parser entry supports it or move evidence between similar roles.

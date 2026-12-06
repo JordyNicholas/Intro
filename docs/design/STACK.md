@@ -30,6 +30,10 @@ Companion: [`SOLUTION_DESIGN.md`](./SOLUTION_DESIGN.md) · [`../ROADMAP.md`](../
 
 ---
 
+## Planned AI engineering adapters (not shipped)
+
+[Approved sequence and adoption gates](../plan/AI_ENGINEERING_PLAN.md): Docling as the first candidate for a local reader, with `unpdf`/Mammoth and paste retained for recovery; multilingual E5-small through a local runtime candidate; and exact search in a device-local libSQL cache if the packaged build supports it. Do not reuse the optional remote database mirror for embeddings. Keep Vitest and Playwright for release checks; DeepEval is advisory and eval-only. LangChain is not needed for the app's workflow and would require a specific integration benefit.
+
 ## Explicitly rejected (for this product)
 
 | Reject                                | Why                                            |

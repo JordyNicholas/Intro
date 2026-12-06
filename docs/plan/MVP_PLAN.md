@@ -10,6 +10,8 @@ A person can complete **profile → job → generate → review → edit → exp
 
 The deterministic fit map landed in [#141](https://github.com/JordyNicholas/Intro/pull/141), and the first CV and letter grounding slice landed in [#143](https://github.com/JordyNicholas/Intro/pull/143). The baseline still has open document quality, layout, and workflow issues. Read the [audit and release slices](../ROADMAP.md#audit-findings) for their status. The [previous MVP plan](https://github.com/JordyNicholas/Intro/blob/4d7c7c162ccffa3974ee5221b192420a27fe8525/docs/plan/MVP_PLAN.md) preserves the original slice details.
 
+The [AI engineering implementation plan](./AI_ENGINEERING_PLAN.md) defines the baseline, parser and retrieval experiments, and rollout order. Those experiments do not replace the gates below. Fit must be resolved before either Manual or assisted Draft; an acknowledged gap is not evidence in a document.
+
 ## Automated gate
 
 Use synthetic profiles, postings, layout fixtures, and replayed provider responses. Cover English and Brazilian Portuguese, required and preferred skills, missing evidence, adjacent roles with similar facts, partial or blocked import, invalid model output, and changes to an active draft.
