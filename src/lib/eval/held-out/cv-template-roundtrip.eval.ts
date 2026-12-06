@@ -16,7 +16,7 @@ import { round, summarize } from './performance-metrics';
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
 const templates = CURATED_TEMPLATES.filter((template) => template.kind === 'curated');
-const version = 'cv-template-roundtrip-v3';
+const version = 'cv-template-roundtrip-v4';
 type Role = Pick<Profile['experience'][number], 'company' | 'title' | 'start' | 'end' | 'bullets'>;
 type GoldRole = Role & { titleInArtifact: boolean };
 
@@ -233,29 +233,24 @@ it.each(templates)(
 				const { output: structural, ...candidateTiming } = candidate;
 				const uploadScore = score(expected, parsed.experience);
 				const structuralScore = score(expected, structural.roles ?? []);
-				if (template.id === 'br-estrategico') {
-					// Manual tailoring may rank relevant evidence first, but it must not
-					// combine two distinct list items or move one to another employer.
-					const bulletCount = expected.reduce((total, role) => total + role.bullets.length, 0);
-					expect(html.match(/<li>/g)).toHaveLength(bulletCount);
-					expect(
-						parsed.experience.map(({ company, title, start, end, bullets }) => ({
-							company,
-							title,
-							start,
-							end,
-							accomplishments: sortedBullets(bullets)
-						}))
-					).toEqual(
-						expected.map(({ company, title, start, end, bullets }) => ({
-							company,
-							title,
-							start,
-							end,
-							accomplishments: sortedBullets(bullets)
-						}))
-					);
-				}
+
+				const bulletCount = expected.reduce((total, role) => total + role.bullets.length, 0);
+				if (template.id === 'br-estrategico') expect(html.match(/<li>/g)).toHaveLength(bulletCount);
+
+				const label = `${template.id} / ${kind}`;
+				expect(normalize(parsed.identity.fullName), label).toBe(
+					normalize(profile.identity.fullName)
+				);
+				// Verify every role's own exact fields. Manual tailoring can reorder bullets but
+				// cannot turn unrelated sections into new roles or replace one bullet with another.
+				const reportFields = ({ company, title, start, end, bullets }: Role) => ({
+					company,
+					title,
+					start,
+					end,
+					accomplishments: sortedBullets(bullets)
+				});
+				expect(parsed.experience.map(reportFields), label).toEqual(expected.map(reportFields));
 
 				expect(structural.emptyPages).toEqual([]);
 				expect(structuralScore).toMatchObject({
