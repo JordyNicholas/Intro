@@ -123,6 +123,25 @@ Top Skills`
 		expect(parseLinkedInPdf(GENERAL_CV, 'cv.pdf')).toBeNull();
 	});
 
+	it('keeps grouped employer tenure out of company names in English and Portuguese', () => {
+		const english = EN_EXPORT.replace(
+			'Acme Cloud\nPlatform Engineer',
+			'Acme Cloud\n4 years 3 months\nPlatform Engineer'
+		);
+		const portuguese = PT_EXPORT.replace(
+			'Empresa Exemplo\nEngenheira de Software',
+			'Empresa Exemplo\n2 anos 4 meses\nEngenheira de Software'
+		);
+		expect(parseLinkedInPdf(english, 'synthetic.pdf')?.experience[0]).toMatchObject({
+			title: 'Platform Engineer',
+			company: 'Acme Cloud'
+		});
+		expect(parseLinkedInPdf(portuguese, 'synthetic.pdf')?.experience[0]).toMatchObject({
+			title: 'Engenheira de Software',
+			company: 'Empresa Exemplo'
+		});
+	});
+
 	it('maps an English export onto profile fields', () => {
 		const profile = parseLinkedInPdf(EN_EXPORT, 'jordan.pdf');
 		expect(profile?.identity.fullName).toBe('Jordan Example');

@@ -22,6 +22,8 @@ const RANGE_RE = new RegExp(
 	'i'
 );
 const DURATION_RE = /\(\s*\d+\s+(?:years?|months?|anos?|meses)\b/i;
+const DURATION_ONLY =
+	/^\d+\s+(?:years?|months?|anos?|m[eê]s(?:es)?)(?:\s+\d+\s+(?:months?|m[eê]s(?:es)?))?$/i;
 
 const EMPLOYMENT_TYPE =
 	/^(?:full-time|part-time|contract|freelance|internship|self-employed|temporary|tempo integral|meio per[ií]odo|contrato|est[aá]gio|aut[oô]nomo|tempor[aá]rio)$/i;
@@ -205,6 +207,10 @@ function peelRoleHeader(buffer: string[]): {
 	const lines = buffer.filter((line) => !EMPLOYMENT_TYPE.test(line));
 	const title = lines.pop();
 	let company: string | undefined;
+	// A grouped employer prints its total tenure between the employer name
+	// and first role. That duration is not the name of the employer.
+	const grouped = DURATION_ONLY.test(lines.at(-1) ?? '');
+	if (grouped) lines.pop();
 	if (lines.length && isRoleHeaderLine(lines[lines.length - 1]!)) {
 		company = lines.pop();
 	}
