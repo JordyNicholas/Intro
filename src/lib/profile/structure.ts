@@ -7,6 +7,17 @@ import { SKILL_CATEGORY_LABELS, unglueSkillCategories } from '$lib/text/skills';
 const SECTION_HEADERS =
 	/^(experience|work experience|employment|professional experience|experiência profissional|experiencia profissional|experiência|experiencia|education|formação acadêmica|formacao academica|formação|formacao|educação|educacao|escolaridade|skills|technical skills|competências técnicas|competencias tecnicas|competências|competencias|habilidades|languages|idiomas|línguas|linguas|projects|projetos|summary|professional summary|profile|about|resumo|resumo profissional|objetivo|certifications|certificados|certificações|certificacoes|links|contact|contact details|contact information|contatos|dados de contato)\s*:?\s*$/i;
 
+// Curated exports use these exact labels for their existing review sections.
+const TEMPLATE_SECTION_ALIASES = new Map([
+	['education and training', 'education'],
+	['language skills', 'languages'],
+	['personal skills', 'skills'],
+	['skills and interests', 'skills'],
+	['positions of responsibility', 'leadership'],
+	['leadership & involvement', 'leadership'],
+	['leadership & activities', 'leadership']
+]);
+
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 /** Prefer longer BR/intl mobiles (e.g. +55 11 91234-5678) over short digit fragments. */
 const PHONE_RE =
@@ -164,8 +175,10 @@ function splitSections(lines: string[]): Map<string, string[]> {
 	map.set(current, []);
 
 	for (const line of lines) {
-		if (SECTION_HEADERS.test(line) && line.length < 80) {
-			current = normalizeSectionKey(line);
+		const key = line.length < 80 ? normalizeSectionKey(line) : '';
+		const alias = TEMPLATE_SECTION_ALIASES.get(key);
+		if (alias || (key && SECTION_HEADERS.test(line))) {
+			current = alias ?? key;
 			if (!map.has(current)) map.set(current, []);
 			continue;
 		}

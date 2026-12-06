@@ -73,6 +73,42 @@ describe('structureProfileFromText', () => {
 		expect(profile.rawSources[0]?.kind).toBe('paste');
 	});
 
+	it('keeps curated education, leadership, and skills headings out of work experience', () => {
+		const profile = structureProfileFromText(
+			[
+				'Jordan Example',
+				'Work Experience',
+				'Cedar Cooperative 2022 – 2025',
+				'Operations Analyst',
+				'- Reconciled weekly invoices',
+				'Education and Training:',
+				'Example College 2018 – 2021',
+				'Positions of Responsibility',
+				'Volunteer Treasurer 2020 – 2021',
+				'Language Skills',
+				'English',
+				'Personal Skills',
+				'SQL · Tableau'
+			].join('\n'),
+			{ source: { kind: 'pdf', label: 'synthetic.pdf' }, trackCvSectionOrder: true }
+		);
+		expect(profile.experience).toHaveLength(1);
+		expect(profile.experience[0]).toMatchObject({
+			company: 'Cedar Cooperative',
+			title: 'Operations Analyst',
+			bullets: ['Reconciled weekly invoices']
+		});
+		expect(profile.education).toEqual([expect.objectContaining({ school: 'Example College' })]);
+		expect(profile.languages).toEqual(['English']);
+		expect(profile.skills).toEqual(['SQL', 'Tableau']);
+		expect(profile.rawSources[0]?.cvSectionOrder).toEqual([
+			'experience',
+			'education',
+			'languages',
+			'skills'
+		]);
+	});
+
 	it('flags missing experience when absent', () => {
 		const profile = structureProfileFromText('Only a name\nAlex\nalex@test.com', {
 			source: { kind: 'paste', label: 'thin' }

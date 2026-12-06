@@ -45,3 +45,9 @@ The experience layout now prints a distinct job title directly below the employe
 ## Follow-up: keep authored accomplishments separate
 
 Generation now cleans whitespace within each structured profile bullet without merging neighboring entries. Soft-wrap handling remains at the points where plain source lines are parsed. The Brazilian fixture verifies 22 separate draft list items and all 22 distinct accomplishments under the correct six roles after PDF and DOCX round trips. Manual tailoring may still rank relevant bullets first. This does not split accomplishments that were already combined in a saved profile or draft.
+
+## Follow-up: enforce import ownership for all curated layouts
+
+A fresh run at `8be18ca128c9ea11248372bcaff498e4deeaaefc` recovered all employers, job titles, and date ranges in all 12 files. Oxford and Europass still reimported only two of three exact accomplishments in both formats. Oxford appended its skills heading to an accomplishment. Europass also misread a dated education line as work experience and created one extra role in each format. Harvard, Stanford, Yale, and Currículo Estratégico already retained all tested role fields.
+
+Exact aliases for the shipped education, language, skills, and leadership headings now keep those sections out of work history. Education, language, and skills aliases also feed their existing profile sections. Leadership acts as a boundary; this change does not introduce a separate leadership import. All 12 artifacts now pass exact assertions for the fixture identity, each role's employer, title, and dates, and the list of accomplishments belonging to each role. The CI unit job runs this offline check on PRs and pushes, without running optional OCR or requiring an AI provider.
