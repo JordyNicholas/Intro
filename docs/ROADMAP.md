@@ -1,6 +1,6 @@
 # Development roadmap — Intro
 
-**Status** — First-release plan, December 2, 2026
+**Status** — First-release plan, updated December 6, 2026
 
 **Audited baseline** — [`main` at `4d7c7c1`](https://github.com/JordyNicholas/Intro/commit/4d7c7c162ccffa3974ee5221b192420a27fe8525), after fit map [#141](https://github.com/JordyNicholas/Intro/pull/141) and grounding [#143](https://github.com/JordyNicholas/Intro/pull/143)
 
@@ -58,6 +58,8 @@ The first R6 editor slice previews one consistently formatted passage and applie
 
 ## Inference and retrieval
 
+The [approved AI engineering implementation plan](./plan/AI_ENGINEERING_PLAN.md) sequences R1/R4/R5/R6/R7/R8/R9 through R11. Start from the [merged UI and Fit gate baseline](./reference/fit-workspace.md): capture the current evaluations, validate Docling behind the document-reader boundary, keep CV and LinkedIn PDF mapping separate, then compare retrieval and Draft grounding. Benchmark URL retrieval last. The audit findings above are historical; the plan records the newer `00886a9` implementation baseline and open work.
+
 Use versioned stage inputs and outputs with bounded fields, stable provenance references, and outcomes for deterministic, assisted, rejected, and cancelled work. Provider-native structured outputs can improve schema adherence. Runtime validation in Intro remains authoritative.
 
 | Step                          | Design                                                                                                                                                                                                                                                                   |
@@ -77,7 +79,7 @@ Profile AI cleanup does not change the parsed applicant name, email, or phone, a
 
 Start retrieval with the existing profile evidence spans, including role or section metadata. Build a lexical baseline using whole terms, aliases, bilingual normalization, requirement weighting, and stable IDs. Keep an experience record coherent when role, dates, and bullets support the same claim.
 
-Compare three variants on the same tasks and provider: existing pipeline, lexical retrieval, and lexical plus embeddings. Begin with CV and letter tailoring. Try retrieval elsewhere when an evaluation shows an evidence recall gap. Benchmark in-process similarity for a personal profile before choosing a vector store. Prefer a local embedding path. Any remote embedding experiment needs explicit consent, provider disclosure, retention, deletion, and an opt-in scope. Treat embeddings as derived personal data. Keep the fit map deterministic.
+Compare three variants on the same tasks and provider: existing pipeline, lexical retrieval, and lexical plus embeddings. Begin with CV and letter tailoring. Try retrieval elsewhere when an evaluation shows an evidence recall gap. Benchmark exact similarity on a personal profile. If persistent vectors earn adoption, use a device-local libSQL cache, never the optional remote mirror. Docling, embeddings and advisory DeepEval have explicit rollout gates in the implementation plan. Any remote embedding experiment needs explicit consent, provider disclosure, retention, deletion, and an opt-in scope. Treat embeddings as derived personal data. Keep the fit map deterministic.
 
 Measure evidence recall at k, citation precision, unsupported claims, faithful rewrites rejected, requirements used in delivered drafts, human sendability, tokens, provider calls, fallback rates, and p50/p95 latency. Adopt hybrid retrieval only when it improves a measured failure while preserving facts, Manual behavior, and responsiveness. Compare on a held-out set after tuning.
 

@@ -38,6 +38,8 @@ The audit was at `4d7c7c162ccffa3974ee5221b192420a27fe8525` after #141 and #143.
 - `src/app.css`, `uno.config.ts`, `src/lib/theme/`, `src/lib/ux/`, `src/lib/ui/`, and `src/lib/components/` provide the UI system. `m3-motion.ts`, `motion.ts`, and `view-transition.ts` provide interaction foundations. The visual harness is component-level. Read the branding ADRs and use page-level screenshots for full journey changes.
 - `src/lib/eval/`, `e2e/`, `docs/testing.md`, and `.github/workflows/` are the verification map. Historical eval gaps include legitimate PT month forms, numbers in words, and verb synonym cases. A passing cassette test does not establish live quality.
 
+For AI engineering work, follow the [approved sequence](./AI_ENGINEERING_PLAN.md). Establish the exact-commit baseline first. Keep reader, mapper, retrieval, and evaluator experiments separate; do not change installed defaults without meeting the documented checks. Keep URL work after the profile and evidence pipeline. The approval in this plan does not authorize unrelated merges, new remote data handling, or publication.
+
 ## Slice instructions
 
 ### R1 — Establish the baseline and quality rubric

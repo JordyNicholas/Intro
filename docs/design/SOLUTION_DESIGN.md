@@ -19,6 +19,15 @@ Outputs are optional: user selects **CV**, **Cover letter**, **fit map**, or a c
 
 ---
 
+## Approved AI engineering extension
+
+See the [implementation plan and final target diagram](../plan/AI_ENGINEERING_PLAN.md#3-final-proposed-system-design). This is a staged extension to the current ports-and-adapters design, not a description of shipped behavior.
+
+- Readers return structured blocks and source anchors. Base CV and LinkedIn mappers are separate; reviewed corrections are authoritative.
+- Exact and lexical matching remain available. Optional on-device vectors retrieve candidates, not verdicts. Persist vectors only in a rebuildable device-local cache.
+- The existing Fit review gate is authoritative for Manual and assisted Draft. Versioned approvals carry profile evidence and approved employer facts in separate scopes. Relevant changes invalidate approvals and stale writes without deleting saved drafts.
+- Provider suggestions are completion-only and validated by Intro. DeepEval is an advisory dev/CI experiment, not an app or release dependency. Document export remains code-owned.
+
 ## Architecture
 
 Intro is **ports and adapters** (hexagonal), desktop-first.
