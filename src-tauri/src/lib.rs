@@ -419,21 +419,8 @@ pub fn run() {
 				let _ = window.eval(
 					"window.__INTRO_DESKTOP__ = true; window.__TAURI__ = window.__TAURI__ || {};"
 				);
-				let app_handle = app.handle().clone();
-				let window_clone = window.clone();
-				tauri::async_runtime::spawn(async move {
-					let _ = ensure_studio(app_handle).await;
-					let _ = window_clone.eval(
-						r#"
-						(async () => {
-						  try {
-						    await fetch('http://127.0.0.1:4317/', { mode: 'no-cors', cache: 'no-store' });
-						    location.replace('http://127.0.0.1:4317/');
-						  } catch (_) {}
-						})();
-						"#
-					);
-				});
+				// The packaged webview starts Studio and handles retries. Starting it here
+				// as well races the download and attempts to bind port 4317 twice.
 			}
 			let _ = (DEFAULT_SERVICE, DEFAULT_ACCOUNT);
 			Ok(())
