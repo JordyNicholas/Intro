@@ -27,7 +27,7 @@ Run `bun run eval:performance:intake`, `bun run eval:retrieval`, and `bun run ev
 
 ### 2 · Spike Docling and implement the Base CV mapper (R4, R5, R7, R9)
 
-The [reader comparison](./DOCLING_READER_SPIKE.md) measures this step before wiring a structured mapper or changing the installed default.
+The [reader comparison](./DOCLING_READER_SPIKE.md) measures this step before wiring a structured mapper or changing the installed default. The [incremental reader prototype](./CV_INCREMENTAL_READER.md) tests preserving native layout and using Docling only for selected recovery pages.
 
 Give the app a `DocumentReader` contract that returns ordered blocks, optional page/geometry anchors, and extraction warnings. Prototype [Docling](https://docling-project.github.io/docling/reference/document_converter/) as a local worker using bounded input, time and output. Preserve structure to the mapper. Compare Docling with the current PDF and DOCX readers using the same fixtures. Use OCR only where needed. Return field-level value, owner and provenance; use low confidence or a critical conflict to route to fallback or Review. Compute overall quality for routing, not as permission to accept suspect fields. Keep current readers and paste as recovery paths. Keep the native startup fixes and the package-size/startup spike separate from the mapper PR.
 
