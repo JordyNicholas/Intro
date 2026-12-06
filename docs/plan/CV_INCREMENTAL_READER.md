@@ -26,3 +26,5 @@ Warm read-plus-map medians (three samples, Linux x64/Node 24.22.3, no OCR): 6.00
 The mixed-document fixture has a readable CV as page 1 and a raster-only page 2. The fast read selects page 2 only; targeted OCR recovers its text and boxes as review candidates on the original page. The two roles mapped from page 1 remain unchanged. The result does not establish OCR role accuracy or native availability.
 
 **Next gate:** Broaden the labeled cases to different role header orders, multiple pages and genuine interleaved columns. Compare false associations, abstentions and supported role recall before wiring the candidate into Base CV upload. Then test packaging and recovery independently before enabling Docling in an installed app.
+
+The [built-in template round-trip benchmark](./CV_TEMPLATE_ROUNDTRIP.md) now covers six curated PDF and DOCX layouts. The prototype abstains on those files; expand role mapping and measure again before wiring it into uploads.

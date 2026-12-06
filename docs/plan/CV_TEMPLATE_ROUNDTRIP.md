@@ -1,0 +1,33 @@
+# Base CV round-trip benchmark using Intro's templates
+
+The [incremental reader prototype](./CV_INCREMENTAL_READER.md) was exercised on a deliberately narrow employer/date layout. Before changing uploads, use Intro's own existing styles as a broader, reproducible target. This is an offline source test, not native acceptance or a claim about CVs from other apps.
+
+## Reproduce
+
+```sh
+bun x vitest --project release-eval --run src/lib/eval/held-out/cv-template-roundtrip.eval.ts
+```
+
+The test uses Intro's actual Manual generator and PDF/DOCX exporters for all six curated CV templates; it doesn't create look-alike files or use third-party sample content. It uses two synthetic profiles from the held-out corpus, with an additional English role and education entry to expose ownership errors. The Brazilian CV yields two PDF pages. Each role has a unique employer and distinct accomplishments. The customizable blank template, LinkedIn, OCR, saved edits, and provider-assisted behavior are outside this test.
+
+The same bytes go through the existing Base CV upload handler (assistance off) and through the unshipped structure reader plus its narrow role mapper. The test checks that employer names, date ranges and accomplishments are present in the exports before scoring import. It reports titles missing at export separately, checks exact dates and whitespace-normalized accomplishment text on the right role, and distinguishes missing matches, unexpected roles, cross-role assignments, and a reader declining to map. It verifies no wrong associations from the prototype but does not require it to claim unsupported layouts. Only fixture IDs, scores, and timings are printed.
+
+## Results on the PR #234 baseline
+
+PDF / DOCX respectively. Counts are out of the expected value **per file**. A successful upload response alone does not imply correct mapping.
+
+| Intro template        | Legacy employers | Legacy exact date ranges | Legacy exact accomplishments on the right role |
+| --------------------- | ---------------- | ------------------------ | ---------------------------------------------- |
+| Harvard College       | 2/2 · 2/2        | 2/2 · 2/2                | 3/3 · 3/3                                      |
+| Stanford Career       | 2/2 · 2/2        | 2/2 · 2/2                | 3/3 · 3/3                                      |
+| Oxford Traditional    | 2/2 · 2/2        | 2/2 · 2/2                | 2/3 · 2/3                                      |
+| Europass-inspired     | 2/2 · 2/2        | 2/2 · 2/2                | 3/3 · 1/3                                      |
+| Currículo Estratégico | 0/6 · 0/6        | 0/6 · 0/6                | 0/22 · 0/22                                    |
+| Yale OCS              | 2/2 · 2/2        | 2/2 · 2/2                | 3/3 · 3/3                                      |
+
+- **Brazilian import:** all six role titles, employers, date ranges, and 22 accomplishments are in both exported files. The existing importer returns success but misses all six employer/role associations and returns one unexpected experience entry per file.
+- **Europass-inspired export and import:** both job titles are absent from each exported file, so no parser can restore them from the file alone. The legacy importer nevertheless populates incorrect titles (one in PDF, two in DOCX) and adds one unexpected experience entry per file. Fix the export omission separately from the import mapping.
+- **Prototype:** the fast reader found text on every PDF page, but its narrow mapper abstained on all 12 artifacts. It therefore cannot replace the existing mapper. There was no OCR recovery to test on these files; the problem occurs after text extraction.
+- **Timing:** the benchmark logs the first timed call per file and the median of five repeats, not cold app startup. The handler includes multipart parsing and response serialization, whereas the prototype only reads and maps roles. These figures are useful for detecting unexpectedly expensive cases, not for claiming an end-to-end speedup.
+
+**Next gate:** Use these same exports to improve the local mapper's role and section boundaries, starting with the Brazilian company/title/date sequence, then recheck right-aligned dates and wrapped or dropped accomplishments. Preserve currently passing layouts and abstain on ambiguity instead of reading a title from surrounding text. Keep the separate scan and external-layout cases: Intro's own exports don't represent everything users import.
