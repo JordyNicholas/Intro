@@ -16,12 +16,16 @@ import { round, summarize } from './performance-metrics';
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
 const templates = CURATED_TEMPLATES.filter((template) => template.kind === 'curated');
-const version = 'cv-template-roundtrip-v2';
+const version = 'cv-template-roundtrip-v3';
 type Role = Pick<Profile['experience'][number], 'company' | 'title' | 'start' | 'end' | 'bullets'>;
 type GoldRole = Role & { titleInArtifact: boolean };
 
 function normalize(value = '') {
 	return value.normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
+function sortedBullets(bullets: readonly string[]) {
+	return bullets.map(normalize).sort();
 }
 
 function score(expected: readonly GoldRole[], actual: readonly Role[]) {
@@ -34,7 +38,7 @@ function score(expected: readonly GoldRole[], actual: readonly Role[]) {
 		dateRangesMatched: 0,
 		dateRangesWrong: 0,
 		bulletsMatched: 0,
-		rolesWithExactAccomplishmentText: 0,
+		rolesWithExactBullets: 0,
 		bulletsAssignedElsewhere: 0
 	};
 	const byCompany = (role: Role) => normalize(role.company);
@@ -64,8 +68,11 @@ function score(expected: readonly GoldRole[], actual: readonly Role[]) {
 				metrics.dateRangesWrong++;
 			}
 		}
-		if (owner && normalize(owner.bullets.join(' ')) === normalize(gold.bullets.join(' '))) {
-			metrics.rolesWithExactAccomplishmentText++;
+		if (owner && owner.bullets.length === gold.bullets.length) {
+			const expectedBullets = sortedBullets(gold.bullets);
+			if (sortedBullets(owner.bullets).every((bullet, i) => bullet === expectedBullets[i])) {
+				metrics.rolesWithExactBullets++;
+			}
 		}
 		for (const bullet of gold.bullets.map(normalize)) {
 			if (owner?.bullets.some((text) => normalize(text) === bullet)) metrics.bulletsMatched++;
@@ -227,13 +234,17 @@ it.each(templates)(
 				const uploadScore = score(expected, parsed.experience);
 				const structuralScore = score(expected, structural.roles ?? []);
 				if (template.id === 'br-estrategico') {
+					// Manual tailoring may rank relevant evidence first, but it must not
+					// combine two distinct list items or move one to another employer.
+					const bulletCount = expected.reduce((total, role) => total + role.bullets.length, 0);
+					expect(html.match(/<li>/g)).toHaveLength(bulletCount);
 					expect(
 						parsed.experience.map(({ company, title, start, end, bullets }) => ({
 							company,
 							title,
 							start,
 							end,
-							accomplishments: normalize(bullets.join(' '))
+							accomplishments: sortedBullets(bullets)
 						}))
 					).toEqual(
 						expected.map(({ company, title, start, end, bullets }) => ({
@@ -241,7 +252,7 @@ it.each(templates)(
 							title,
 							start,
 							end,
-							accomplishments: normalize(bullets.join(' '))
+							accomplishments: sortedBullets(bullets)
 						}))
 					);
 				}

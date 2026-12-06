@@ -34,8 +34,7 @@ const messyProfile: Profile = {
 			title: 'Software Engineer',
 			company: 'PriorCo',
 			bullets: [
-				'Built a secure data export pipeline with AWS',
-				'Lambda and Step Functions for billing.',
+				'Built a secure data export pipeline with AWS\nLambda and Step Functions for billing.',
 				'Company: Skeelo',
 				'x'
 			]
@@ -82,7 +81,7 @@ describe('generate-quality golden fixtures', () => {
 		expect(letter.plainText).toMatch(/Candidato-me/i);
 	});
 
-	it('sanitizer rejoins soft-wrapped bullets and drops junk', () => {
+	it('sanitizer cleans whitespace within bullets and drops junk', () => {
 		const cleaned = sanitizeProfileForGenerate(messyProfile);
 		const bullets = cleaned.experience[0]?.bullets ?? [];
 		expect(bullets.some((b) => /Lambda and Step Functions/i.test(b))).toBe(true);

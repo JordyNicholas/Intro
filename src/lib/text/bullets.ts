@@ -84,10 +84,10 @@ export function pushOrJoinBullet(bullets: string[], text: string): void {
 	bullets.push(cleaned);
 }
 
-/** Drop junk / wrap orphans from experience bullets before generate. */
+/** Clean already-structured bullets without merging independent evidence entries. */
 export function sanitizeBullets(bullets: string[]): string[] {
-	const rejoined = rejoinSoftWrappedLines(bullets.map((b) => b.trim()).filter(Boolean));
-	return rejoined.filter((b) => {
+	const entries = bullets.map((bullet) => bullet.replace(/\s+/g, ' ').trim());
+	return entries.filter((b) => {
 		const t = b.replace(BULLET_PREFIX, '').trim();
 		if (t.length < 8) return false;
 		// Pure labeled metadata that slipped into bullets
