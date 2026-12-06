@@ -116,9 +116,12 @@ function docxLines(document: DocxNode): CvLayoutLine[] {
 	return lines;
 }
 
-/** Experimental fast reader. Use only local file bytes; not connected to upload routes. */
+export const CV_LAYOUT_BYTE_LIMIT = 8 * 1024 * 1024;
+
+/** Structural read of local file bytes, with conservative input and page limits. */
 export async function readCvLayout(bytes: Uint8Array, kind: CvLayout['kind']): Promise<CvLayout> {
-	if (bytes.byteLength > 8 * 1024 * 1024) throw new Error('CV layout reader input limit exceeded');
+	if (bytes.byteLength > CV_LAYOUT_BYTE_LIMIT)
+		throw new Error('CV layout reader input limit exceeded');
 	if (kind === 'docx') {
 		let lines: CvLayoutLine[] = [];
 		await mammoth.convertToHtml(
