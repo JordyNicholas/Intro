@@ -123,6 +123,64 @@ Top Skills`
 		expect(parseLinkedInPdf(GENERAL_CV, 'cv.pdf')).toBeNull();
 	});
 
+	it('keeps an English employer group together without borrowing the next employer', () => {
+		const text = EN_EXPORT.replace(
+			'Acme Cloud\nPlatform Engineer',
+			'Acme Cloud\n4 years 3 months\nPlatform Engineer'
+		)
+			.replace(
+				'Northwind Labs\nSoftware Engineer',
+				[
+					'Release Engineer',
+					'January 2020 - December 2021 (2 years)',
+					'- Stabilized weekly releases',
+					'Northwind Labs',
+					'Software Engineer'
+				].join('\n')
+			)
+			.replace(
+				'March 2019 - December 2021 (2 years 9 months)',
+				'March 2018 - December 2019 (1 year 10 months)'
+			);
+		const roles = parseLinkedInPdf(text, 'synthetic.pdf')?.experience;
+		expect(roles).toEqual([
+			expect.objectContaining({
+				company: 'Acme Cloud',
+				title: 'Platform Engineer',
+				start: 'January 2022',
+				end: 'Present',
+				bullets: [
+					'Led the PostgreSQL 15 to 17 upgrade with no downtime.',
+					'Authored the Step Functions release pipeline.'
+				]
+			}),
+			expect.objectContaining({
+				company: 'Acme Cloud',
+				title: 'Release Engineer',
+				start: 'January 2020',
+				end: 'December 2021',
+				bullets: ['Stabilized weekly releases']
+			}),
+			expect.objectContaining({ company: 'Northwind Labs', title: 'Software Engineer' })
+		]);
+	});
+
+	it('does not turn Portuguese month-only employer tenure into a company or date', () => {
+		const text = PT_EXPORT.replace(
+			'Empresa Exemplo\nEngenheira de Software',
+			'Empresa Exemplo\n1 mês\nEngenheira de Software'
+		).replace('junho de 2023 - o momento (2 anos 4 meses)', 'junho de 2023 - o momento (1 mês)');
+		expect(parseLinkedInPdf(text, 'synthetic.pdf')?.experience).toEqual([
+			expect.objectContaining({
+				title: 'Engenheira de Software',
+				company: 'Empresa Exemplo',
+				start: 'junho de 2023',
+				end: 'o momento',
+				bullets: ['Desenvolveu um pipeline de exportação com AWS Lambda.']
+			})
+		]);
+	});
+
 	it('maps an English export onto profile fields', () => {
 		const profile = parseLinkedInPdf(EN_EXPORT, 'jordan.pdf');
 		expect(profile?.identity.fullName).toBe('Jordan Example');

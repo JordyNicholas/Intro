@@ -23,6 +23,10 @@ const RANGE_RE = new RegExp(
 );
 const DURATION_RE = /\(\s*\d+\s+(?:years?|months?|anos?|meses)\b/i;
 
+// Standalone employment-group total, not the dated tenure of any individual role.
+const GROUP_TENURE =
+	/^(?:\d+\s+(?:years?|anos?)(?:\s+\d+\s+(?:months?|mês|meses))?|\d+\s+(?:months?|mês|meses))$/iu;
+
 const EMPLOYMENT_TYPE =
 	/^(?:full-time|part-time|contract|freelance|internship|self-employed|temporary|tempo integral|meio per[ií]odo|contrato|est[aá]gio|aut[oô]nomo|tempor[aá]rio)$/i;
 
@@ -204,6 +208,9 @@ function peelRoleHeader(buffer: string[]): {
 } {
 	const lines = buffer.filter((line) => !EMPLOYMENT_TYPE.test(line));
 	const title = lines.pop();
+	// At the role header boundary, the group total sits between the company and title.
+	// Discard only this marker; the role's dates still come from its own range.
+	if (GROUP_TENURE.test(lines.at(-1) ?? '')) lines.pop();
 	let company: string | undefined;
 	if (lines.length && isRoleHeaderLine(lines[lines.length - 1]!)) {
 		company = lines.pop();

@@ -71,7 +71,20 @@ it('records field attribution from the real upload handler on paired PDFs', asyn
 			expect(result.profile.identity.fullName).toBe('Luisa Exemplo');
 			const scores = attribution(result.profile, fixture.earlierStart);
 			const outline = result.profile.rawSources[0]?.cvSectionOrder;
-			if (source === 'linkedin') expect(outline).toBeUndefined();
+			if (source === 'linkedin') {
+				expect(outline).toBeUndefined();
+				expect(result.profile.experience).toHaveLength(platformCase.roles.length);
+				expect(scores).toEqual({
+					laterEmployer: true,
+					laterDates: true,
+					laterAchievement: true,
+					earlierEmployer: true,
+					earlierDates: true,
+					earlierAchievement: true,
+					noCrossRoleTransfer: true,
+					certificationMetadata: true
+				});
+			}
 			const cvOrderMatched =
 				source === 'cv' && JSON.stringify(outline) === JSON.stringify(platformCase.cv.headers);
 			process.stdout.write(
