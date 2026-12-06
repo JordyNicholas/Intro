@@ -46,14 +46,18 @@ describe('bullet soft-wrap rejoin', () => {
 		expect(bullets).toEqual(['First item without end', 'Second marked item']);
 	});
 
-	it('sanitizeBullets drops junk and rejoins wraps', () => {
+	it('preserves each authored accomplishment even when the preceding item has no period', () => {
+		const entries = [
+			'Organizou a passagem de turno entre as equipes',
+			'Revisou a pauta de ocorrências da semana',
+			'com foco no atendimento e na expedição'
+		];
+		expect(sanitizeBullets(entries)).toEqual(entries);
+	});
+
+	it('sanitizeBullets drops junk and cleans whitespace within one entry', () => {
 		expect(
-			sanitizeBullets([
-				'Built a secure export with AWS',
-				'Lambda for billing.',
-				'Company: Acme',
-				'x'
-			])
+			sanitizeBullets(['Built a secure export with AWS\nLambda for billing.', 'Company: Acme', 'x'])
 		).toEqual(['Built a secure export with AWS Lambda for billing.']);
 	});
 });

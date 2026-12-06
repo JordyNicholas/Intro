@@ -41,3 +41,7 @@ The six-role fixture now recovers all six employer/title/date associations and t
 ## Follow-up: Europass-inspired job titles
 
 The experience layout now prints a distinct job title directly below the employer and date line in the draft and both file formats. If the title already stands in for a missing employer, it is not repeated. The round-trip benchmark requires source titles to survive every curated export, and the browser export test checks the title’s position in the edited and reopened Europass-inspired CV. This corrects an omission at generation, not a change to import rules or existing saved drafts.
+
+## Follow-up: keep authored accomplishments separate
+
+Generation now cleans whitespace within each structured profile bullet without merging neighboring entries. Soft-wrap handling remains at the points where plain source lines are parsed. The Brazilian fixture verifies 22 separate draft list items and all 22 distinct accomplishments under the correct six roles after PDF and DOCX round trips. Manual tailoring may still rank relevant bullets first. This does not split accomplishments that were already combined in a saved profile or draft.
