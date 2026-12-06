@@ -1,23 +1,8 @@
-import { readFile } from 'node:fs/promises';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { expect, it, vi } from 'vitest';
 import type { Profile } from '$lib/domain/profile';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
+import { attribution, scanPdf, textPdf } from './ai-engineering-reader-fixtures';
 import { AI_ENGINEERING_FIXTURE_VERSION, platformCase } from './ai-engineering-fixtures';
-
-async function textPdf(lines: readonly string[], twoColumn = false) {
-	const pdf = await PDFDocument.create();
-	const font = await pdf.embedFont(StandardFonts.Helvetica);
-	const page = pdf.addPage([595.28, 841.89]);
-	for (const [i, line] of lines.entries()) {
-		const right = twoColumn && i >= 13;
-		const x = right ? 310 : 32;
-		const y = page.getHeight() - 40 - (right ? i - 11 : i) * 14;
-		expect(font.widthOfTextAtSize(line, 8)).toBeLessThan(260);
-		page.drawText(line, { x, y, size: 8, font });
-	}
-	return pdf.save();
-}
 
 function sourcePdfRequest(bytes: Uint8Array, source: 'cv' | 'linkedin') {
 	const form = new FormData();
@@ -25,35 +10,6 @@ function sourcePdfRequest(bytes: Uint8Array, source: 'cv' | 'linkedin') {
 	form.set('source', source);
 	form.set('lang', 'pt');
 	return new Request('http://localhost/api/profile/ingest-file', { method: 'POST', body: form });
-}
-
-function attribution(profile: Profile, start: string) {
-	const { roles, certification } = platformCase;
-	const [later, earlier] = roles;
-	const byTitle = (title: string) => profile.experience.find((role) => role.title === title);
-	const laterRole = byTitle(later.title);
-	const earlierRole = byTitle(earlier.title);
-	return {
-		laterEmployer: laterRole?.company === later.employer,
-		laterDates: laterRole?.start === later.start && laterRole.end === later.end,
-		laterAchievement: laterRole?.bullets.includes(later.achievement) ?? false,
-		earlierEmployer: earlierRole?.company === earlier.employer,
-		earlierDates: earlierRole?.start === start && earlierRole.end === earlier.end,
-		earlierAchievement: earlierRole?.bullets.includes(earlier.achievement) ?? false,
-		noCrossRoleTransfer:
-			profile.experience.filter(({ bullets }) => bullets.includes(later.achievement)).length ===
-				Number(laterRole?.bullets.includes(later.achievement) ?? false) &&
-			profile.experience.filter(({ bullets }) => bullets.includes(earlier.achievement)).length ===
-				Number(earlierRole?.bullets.includes(earlier.achievement) ?? false),
-		certificationMetadata:
-			profile.certifications?.some(
-				(item) =>
-					typeof item === 'object' &&
-					item.name === certification.name &&
-					item.issuer === certification.issuer &&
-					item.issued === certification.issued
-			) ?? false
-	};
 }
 
 it('labels conflicting role dates, cross-language evidence, and a true gap independently', () => {
@@ -137,13 +93,8 @@ it('records field attribution from the real upload handler on paired PDFs', asyn
 });
 
 it('records the scan-only upload outcome without a text-layer shortcut', async () => {
-	const imageBytes = await readFile(new URL('./assets/synthetic-cv-scan.png', import.meta.url));
-	const pdf = await PDFDocument.create();
-	const page = pdf.addPage([595.28, 841.89]);
-	const image = await pdf.embedPng(imageBytes);
-	page.drawImage(image, { x: 0, y: 400, width: 595.28, height: 441.21 });
 	const response = await ingestProfileFile({
-		request: sourcePdfRequest(await pdf.save(), 'cv')
+		request: sourcePdfRequest(await scanPdf(), 'cv')
 	} as Parameters<typeof ingestProfileFile>[0]);
 	const result = (await response.json()) as { ok: boolean; code?: string; profile?: Profile };
 	const scanRole = platformCase.roles[0];
