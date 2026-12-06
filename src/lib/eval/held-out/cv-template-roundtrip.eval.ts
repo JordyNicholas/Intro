@@ -16,7 +16,7 @@ import { round, summarize } from './performance-metrics';
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
 const templates = CURATED_TEMPLATES.filter((template) => template.kind === 'curated');
-const version = 'cv-template-roundtrip-v1';
+const version = 'cv-template-roundtrip-v2';
 type Role = Pick<Profile['experience'][number], 'company' | 'title' | 'start' | 'end' | 'bullets'>;
 type GoldRole = Role & { titleInArtifact: boolean };
 
@@ -34,6 +34,7 @@ function score(expected: readonly GoldRole[], actual: readonly Role[]) {
 		dateRangesMatched: 0,
 		dateRangesWrong: 0,
 		bulletsMatched: 0,
+		rolesWithExactAccomplishmentText: 0,
 		bulletsAssignedElsewhere: 0
 	};
 	const byCompany = (role: Role) => normalize(role.company);
@@ -62,6 +63,9 @@ function score(expected: readonly GoldRole[], actual: readonly Role[]) {
 			) {
 				metrics.dateRangesWrong++;
 			}
+		}
+		if (owner && normalize(owner.bullets.join(' ')) === normalize(gold.bullets.join(' '))) {
+			metrics.rolesWithExactAccomplishmentText++;
 		}
 		for (const bullet of gold.bullets.map(normalize)) {
 			if (owner?.bullets.some((text) => normalize(text) === bullet)) metrics.bulletsMatched++;
@@ -185,7 +189,7 @@ it.each(templates)(
 				const bytes = new Uint8Array(await blob.arrayBuffer());
 				const kind = filename.endsWith('.pdf') ? 'pdf' : 'docx';
 				const pages = kind === 'pdf' ? (await PDFDocument.load(bytes)).getPageCount() : undefined;
-				const legacy = await sampleLane(async () => {
+				const upload = await sampleLane(async () => {
 					const form = new FormData();
 					form.set('file', new File([bytes], filename));
 					form.set('source', 'cv');
@@ -215,10 +219,30 @@ it.each(templates)(
 					for (const bullet of role.bullets) expect(artifact).toContain(normalize(bullet));
 					return { ...role, titleInArtifact: artifact.includes(role.title!) };
 				});
-				const { output: parsed, ...legacyTiming } = legacy;
+				const { output: parsed, ...uploadTiming } = upload;
 				const { output: structural, ...candidateTiming } = candidate;
-				const legacyScore = score(expected, parsed.experience);
+				const uploadScore = score(expected, parsed.experience);
 				const structuralScore = score(expected, structural.roles ?? []);
+				if (template.id === 'br-estrategico') {
+					expect(
+						parsed.experience.map(({ company, title, start, end, bullets }) => ({
+							company,
+							title,
+							start,
+							end,
+							accomplishments: normalize(bullets.join(' '))
+						}))
+					).toEqual(
+						expected.map(({ company, title, start, end, bullets }) => ({
+							company,
+							title,
+							start,
+							end,
+							accomplishments: normalize(bullets.join(' '))
+						}))
+					);
+				}
+
 				expect(structural.emptyPages).toEqual([]);
 				expect(structuralScore).toMatchObject({
 					unexpectedRoles: 0,
@@ -241,11 +265,11 @@ it.each(templates)(
 							dateRanges: expected.length,
 							bullets: expected.reduce((total, role) => total + role.bullets.length, 0)
 						},
-						legacy: {
+						upload: {
 							identityMatched:
 								normalize(parsed.identity.fullName) === normalize(profile.identity.fullName),
-							...legacyScore,
-							...legacyTiming
+							...uploadScore,
+							...uploadTiming
 						},
 						structural: {
 							abstained: structural.roles === undefined,

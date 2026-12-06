@@ -1,5 +1,8 @@
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
+import { cryptoRandomId } from '$lib/domain/profile';
+import { CV_LAYOUT_BYTE_LIMIT, readCvLayout } from '$lib/profile/cv-layout';
+import { mapStackedPtRoles, mayHaveStackedPtRoles } from '$lib/profile/cv-stacked-roles';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { structureUploadedProfile } from '$lib/profile/structure-upload';
 import { normalizeProfileWithLlm, providerFromConnection } from '$lib/profile/normalize-with-llm';
@@ -54,6 +57,25 @@ export const POST: RequestHandler = async ({ request }) => {
 			kind,
 			source
 		});
+
+		if (
+			source === 'cv' &&
+			parser === 'cv' &&
+			file.size <= CV_LAYOUT_BYTE_LIMIT &&
+			mayHaveStackedPtRoles(text)
+		) {
+			try {
+				// PDF.js can transfer the first input buffer. Read fresh bytes only for this layout.
+				const layout = await readCvLayout(new Uint8Array(await file.arrayBuffer()), kind);
+				const roles = mapStackedPtRoles(layout);
+				if (roles) {
+					heuristic.experience = roles.map((role) => ({ id: cryptoRandomId(), ...role }));
+					heuristic.needsUserInput = heuristic.needsUserInput.filter((key) => key !== 'experience');
+				}
+			} catch {
+				// Preserve the original deterministic import if the optional read is unavailable.
+			}
+		}
 
 		const provider = assist ? providerFromConnection(connection) : null;
 		if (provider) {
