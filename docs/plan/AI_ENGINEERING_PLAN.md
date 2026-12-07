@@ -77,6 +77,8 @@ Use [DeepEval faithfulness](https://deepeval.com/docs/metrics-faithfulness) and 
 
 Benchmark existing structured `JobPosting` plus visible-text extraction against a bounded local browser reader for public job pages that genuinely need JavaScript. Feed both into the same requirement contract. Compare extraction quality, portability and response time, not just page-fetch success. Keep fetch status separate from extraction, paste and original URL available, and title-only imports out of Fit until a usable description is provided. Public LinkedIn URL retrieval remains best effort; offer PDF or paste rather than bypassing sign-in or access blocks. Scraping is a separate decision from selecting Docling.
 
+**Controlled baseline:** The [synthetic job URL comparison](../testing.md#synthetic-job-url-comparison) found one complementary success for each reader. Keep structured/visible HTTP extraction first and preserve paste recovery. A browser rollout would need evidence that it helps enough public job pages to justify its packaging and runtime cost; no installed or live-site coverage is claimed by this benchmark.
+
 **Exit:** Known public board patterns, ambiguous metadata, unsupported pages, and blocked/timeout cases have clear outcomes. A website's text cannot issue instructions to the app or provider. No browser worker is adopted if existing extraction and paste perform better overall.
 
 ### 8 · Verify a release candidate (R7, R11)
