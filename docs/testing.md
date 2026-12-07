@@ -35,6 +35,10 @@ Assisted-intake route tests reject malformed or oversized provider responses. De
 
 Use the [approved implementation plan](./plan/AI_ENGINEERING_PLAN.md#2-implementation-sequence). Record the commit and runtime for intake, retrieval, and delivered-artifact comparisons. Keep the existing three-span lexical baseline for comparison and split-field/role attribution from evidence ranking and emitted claims. Verify installed OCR separately from source tests. DeepEval is an optional advisory check on fictional drafts, using their original claim links; it does not replace deterministic checks.
 
+### Draft citation report
+
+Run `bun x vitest --project release-eval --run src/lib/eval/held-out/draft-grounding.eval.ts` (also included in `bun run eval:documents`). The `synthetic-draft-citations` JSON lines record the fixture version, language, numbered reference table, original link, claimed role and requirement, and separate meaning labels and literal-policy outcomes. A bad link stays bad even when another passage would support the text; a missing link has no number. Preserve these inputs when comparing a future DeepEval judge rather than replacing a citation with a nearest match. This baseline uses fictional data only and never calls a provider.
+
 ## Profile import attribution
 
 Profile normalization fixtures check that optional AI cleanup preserves parsed work and education entries, including their IDs, dates, and accomplishments. A provider reply cannot create new history when no parser entry supports it or move evidence between similar roles.

@@ -67,6 +67,8 @@ Extend the existing Fit gate to hand Draft a versioned approval snapshot. Plan C
 
 Use [DeepEval faithfulness](https://deepeval.com/docs/metrics-faithfulness) and [citation faithfulness](https://deepeval.com/docs/metrics-citation-faithfulness) on synthetic EN/PT-BR drafts. Convert Intro's original claim links to numbered references against the approved snapshot without repairing them. Use human-labeled pairs: same text with a right or wrong citation, staging support rewritten as production ownership, and an accomplishment transferred to another employer. Pin judge and rubric versions; report judge disagreements. No private CVs or runtime dependency. Vitest tests ranked evidence and hard invariants; Playwright checks the workflow; exporters are tested separately. The judge is advisory until calibrated and never substitutes for hard checks or human sendability.
 
+**Deterministic baseline:** The [synthetic citation report](../testing.md#draft-citation-report) checks the same sentence against right and wrong references in English and Brazilian Portuguese. It preserves missing citations, keeps partial staging evidence review-only, and reports abstention separately from rejected unsupported text. A faithful paraphrase is labeled semantically supported but rejected by the literal policy; do not count it as a hallucination. The advisory judge comparison remains separate.
+
 **Exit:** A repeatable report makes failures inspectable and shows how the judge agrees or disagrees with labels. Run offline/provider-free deterministic checks independently of DeepEval.
 
 ### 7 · Improve URL retrieval last (R4, R7, R9)
