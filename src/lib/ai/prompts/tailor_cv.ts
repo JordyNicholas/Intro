@@ -118,3 +118,29 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		draftSections: input.draftSections
 	})
 };
+
+type GroundedCvContext = TailorCvContext & {
+	experienceChoices?: ReadonlyArray<{ number: number; text: string }>;
+};
+
+/** Keep v2 reproducible for recorded evaluations; the live route uses the v3 variant. */
+export const groundedTailorCvPrompt: PromptModule<GroundedCvContext> = {
+	...tailorCvPrompt,
+	version: '3',
+	instructions: [
+		tailorCvPrompt.instructions,
+		'Intro renders the Experience section separately. Do not return that section or rewrite its entries.',
+		'Return experienceOrder as an array of the offered numbers in preferred order, or [] for no preference.'
+	].join(' '),
+	schema: {
+		...tailorCvPrompt.schema,
+		properties: {
+			...(tailorCvPrompt.schema.properties as Record<string, unknown>),
+			experienceOrder: { type: 'array', items: { type: 'integer' }, maxItems: 24 }
+		}
+	},
+	buildContext: (input) => ({
+		...(tailorCvPrompt.buildContext(input) as Record<string, unknown>),
+		experienceChoices: input.experienceChoices ?? []
+	})
+};

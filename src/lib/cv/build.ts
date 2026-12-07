@@ -342,6 +342,28 @@ function sectionPlain(
 	}
 }
 
+export function prepareCvProfile(input: BuildCvInput): Profile {
+	const job = input.job ? jobWithUrlHints(input.job) : null;
+	return emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job, input.jobSpec);
+}
+
+/** Represent the same role bullets that the template actually renders. */
+export function canonicalCvExperience(
+	profile: Profile,
+	template: CvTemplate,
+	lang: 'en' | 'pt'
+): CvDraftSection {
+	const layout = template.layout ?? 'us-classic';
+	return {
+		id: 'experience',
+		heading: resolveLabels(template, lang).experience,
+		body: profile.experience
+			.map((role) => experiencePlain({ ...role, bullets: roleBullets(role, layout) }, layout))
+			.join('\n\n')
+			.trim()
+	};
+}
+
 /** Plain-text draft for LLM tailor prompts (facts only, no invented content). */
 export function buildCvDraftForPrompt(input: BuildCvInput): {
 	headerLines: string[];
@@ -349,14 +371,9 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 	sectionOrder: CvSectionId[];
 	lang: 'en' | 'pt';
 } {
-	const { template, job = null } = input;
+	const { template } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(
-		sanitizeProfileForGenerate(input.profile),
-		hintedJob,
-		input.jobSpec
-	);
+	const profile = prepareCvProfile(input);
 	const sectionOrder =
 		template.kind === 'curated' && template.sections.length
 			? template.sections
@@ -431,6 +448,7 @@ export function assembleCvHtmlFromTailored(input: {
 	headerLines: string[];
 	sections: { id: string; body: string }[];
 	labels?: Record<CvSectionId, string>;
+	canonicalExperienceProfile?: Profile;
 }): string {
 	const labels = input.labels ?? resolveLabels(input.template, input.lang);
 	const parts: string[] = [];
@@ -446,6 +464,12 @@ export function assembleCvHtmlFromTailored(input: {
 		const body = section.body.trim();
 		if (!body) continue;
 		const id = section.id as CvSectionId;
+		if (id === 'experience' && input.canonicalExperienceProfile) {
+			parts.push(
+				sectionHtml(id, input.canonicalExperienceProfile, input.template, labels, input.lang)
+			);
+			continue;
+		}
 		const label = labels[id] ?? section.id;
 		const prose = id === 'summary' || id === 'skills' ? repairSplitSummary(body) : body;
 		parts.push(heading(label, input.template.headingStyle));
@@ -463,14 +487,9 @@ export function assembleCvHtmlFromTailored(input: {
  * Never invents employers, dates, metrics, or leadership entries.
  */
 export function buildCvHtml(input: BuildCvInput): string {
-	const { template, job = null } = input;
+	const { template } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(
-		sanitizeProfileForGenerate(input.profile),
-		hintedJob,
-		input.jobSpec
-	);
+	const profile = prepareCvProfile(input);
 	const order =
 		template.kind === 'curated' && template.sections.length
 			? template.sections

@@ -1,4 +1,4 @@
-import { jobSourceHash } from '$lib/job/application-job-spec';
+import { deriveApplicationJobSpec, jobSourceHash } from '$lib/job/application-job-spec';
 import { withReviewedFit } from '$lib/testing/fit-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
@@ -120,6 +120,111 @@ describe('POST /api/generate/cv', () => {
 		});
 		expect(json).not.toHaveProperty('approvalSnapshot');
 	});
+
+	it.each([true, false])(
+		'renders the original role blocks in a single provider request (valid picks: %s)',
+		async (valid) => {
+			const first = 'Maintained TypeScript build checks.';
+			const second = 'Wrote TypeScript integration tests.';
+			const reference = 'Documented release procedures.';
+			const candidate = emptyProfile({
+				id: 'role-plan-fixture',
+				identity: { fullName: 'Jordan Example' },
+				experience: [
+					{
+						id: 'api',
+						title: 'Engineer',
+						company: 'Example Studio',
+						start: '2022',
+						end: '2024',
+						bullets: [reference, first, second]
+					},
+					{
+						id: 'research',
+						title: 'Analyst',
+						company: 'Example Labs',
+						start: '2018',
+						end: '2020',
+						bullets: ['Analyzed survey results.']
+					}
+				],
+				education: [{ id: 'ed1', school: 'State University', degree: 'B.Sc. CS', details: [] }]
+			});
+			const posting = {
+				source: 'paste' as const,
+				rawText: 'Backend Engineer\nRequired: TypeScript.',
+				keywords: []
+			};
+			const application = withReviewedFit(
+				createApplication({
+					job: posting,
+					outputs: ['cv'],
+					templateId: 'harvard-college',
+					jobSpec: {
+						...deriveApplicationJobSpec(posting),
+						mustHave: ['TypeScript'],
+						keywords: [],
+						edited: true
+					}
+				}),
+				candidate
+			);
+			const completeJson = vi.fn(async (input: CompleteJsonInput) => {
+				const payload = JSON.parse(input.messages[1].content);
+				expect(payload.experienceChoices.map((choice: { text: string }) => choice.text)).toEqual([
+					first,
+					second
+				]);
+				expect(
+					payload.draftSections.some((section: { id: string }) => section.id === 'experience')
+				).toBe(false);
+				return {
+					headerLines: ['Jordan Example'],
+					sections: [
+						{
+							id: 'experience',
+							content: 'Invented Programmer at Fiction Labs. Cut latency by 80%.'
+						}
+					],
+					experienceOrder: valid ? [2, 1] : [99, 2]
+				};
+			});
+			vi.mocked(resolveProvider).mockReturnValue({
+				id: 'fixture',
+				async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+					return (await completeJson(input)) as T;
+				}
+			});
+			const { status, json } = await postCv({
+				profile: candidate,
+				application,
+				connection: readyConnection()
+			});
+			expect(status).toBe(200);
+			expect(completeJson).toHaveBeenCalledTimes(1);
+			expect(json.html).toContain('class="doc-role"');
+			for (const expected of [
+				first,
+				second,
+				reference,
+				'Example Studio',
+				'Example Labs',
+				'2022',
+				'State University'
+			]) {
+				expect(json.html).toContain(expected);
+			}
+			expect(JSON.stringify(json)).not.toMatch(/Fiction Labs|80%|evidence-v1:/);
+			expect(json.html.indexOf(first) < json.html.indexOf(second)).toBe(!valid);
+			const experience = json.sections.find(
+				(section: { id: string }) => section.id === 'experience'
+			);
+			expect(experience.content.indexOf(first) < experience.content.indexOf(second)).toBe(!valid);
+			const manual = await postCv({ profile: candidate, application });
+			expect(manual.json.via).toBe('deterministic');
+			expect(manual.json.html.indexOf(first)).toBeLessThan(manual.json.html.indexOf(second));
+		}
+	);
 
 	it('blocks both manual and assisted requests without a current human review', async () => {
 		const application = { ...applicationWith(), fitReview: undefined };
