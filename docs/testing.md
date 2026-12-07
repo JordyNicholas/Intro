@@ -107,6 +107,20 @@ Each JSON row records fixture and environment identifiers, input bytes, the firs
 
 In two Linux x64 / Node 24.22.3 runs on the `7b5ab8f` runtime, warm p95 was about 3–6 ms for PDF and 4–7 ms for DOCX. The first PDF import in a fresh worker was about 69–74 ms; repeat before judging a regression, because fixture order and parser initialization affect first readings. Both the one-page English PDF and the two-page Brazilian Portuguese PDF retained their source roles and accomplishments. This is an offline baseline, not a user-facing target. Scanned or multi-column PDFs, real network and provider latency, browser upload, and native performance are not measured. The timeout case excludes waiting on a page.
 
+### Synthetic job URL comparison
+
+Install the project's Playwright Chromium with `bun x playwright install chromium`, then run:
+
+```sh
+bun x vitest --project document-perf --run src/lib/eval/held-out/job-url.perf.ts
+```
+
+Set `INTRO_JOB_BENCH_CHROMIUM` only to use an existing Chromium executable. The opt-in benchmark uses a loopback server with fixed synthetic pages and assets. It is not a crawler and accepts no job URLs. The existing HTTP reader and a rendered-text Chromium comparator feed the same deterministic description check, role mapper, and JobSpec requirement mapper. The browser gets a fresh context per sample; only fixed fixture paths are allowed, and readiness uses a fixture-specific marker, not a general site selector.
+
+On Linux x64 (Node 24.22.3, Chromium 153.0.8010.12), both readers recovered the exact title and required lines for visible Portuguese text, a page with conflicting structured records but valid visible text, and a page with posting prose in a JavaScript bundle. HTTP alone recovered a metadata-only posting with a full structured description; Chromium alone recovered the fixture that fetched its description and rendered it after load. Neither counted the title-only page, the 403, or the page that never rendered as a usable posting. The actual ingest handler's paste fallback recovered all four cases supplied with pasted copy, retained the URL and failure reason, and returned the exact role and requirements. Without pasted copy, the title-only control returned no description.
+
+The HTTP reader's successful loopback cases took about 1–3 ms at warm p95; Chromium's successful cases took about 60–90 ms at warm p95, plus a separate ~0.33 s launch. The missing render marker exhausted the 300 ms wait. Each p95 is from 20 readings of a single fixture after its first reading; timings include deterministic mapping and, for Chromium, context setup and disposal. Paste recovery reports one local handler round trip per case, not the time a person takes to paste. These timings do not measure public sites, anti-bot behavior, or installed desktop performance. Keep HTTP first and paste available. This result does not justify shipping a browser reader or changing LinkedIn URL intake.
+
 ### Offline evidence selection
 
 Run `bun run eval:retrieval` for the fixed English and Brazilian Portuguese document fixtures. Compare the full set of profile evidence spans, the first three spans in profile order, and up to three spans selected using existing fit-map matches. Lexical selection considers required terms first, prefers an accomplishment over a standalone label, and ignores partial matches. A selected accomplishment keeps its original employer, role, dates, and evidence path.
