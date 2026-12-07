@@ -8,6 +8,8 @@
 
 ## First release
 
+**Completion target: Saturday, December 12, 2026.** This is a target for the roadmap work, not a publication date. Installed Windows/Ubuntu checks and private document acceptance still determine release readiness.
+
 A job seeker imports a profile once, targets a real posting, understands where the application has evidence and gaps, and exports a CV and cover letter they would send after small edits. A fit-only application and Manual drafting are supported paths. Intro remains a desktop-first studio with responsive review and export, English and Brazilian Portuguese, and a choice of AI connections.
 
 The owner reported that current drafts still contain invented claims and that CV and letter formatting falls short of the references. Both are release blockers. The previous milestones describe features shipped to `main`. Quality of the full workflow is measured on delivered documents and real applications.
