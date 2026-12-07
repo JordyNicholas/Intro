@@ -55,6 +55,8 @@ Start with **pasted jobs** and reviewed profiles, so crawler behavior cannot mas
 
 Extend the existing Fit gate to hand Draft a versioned approval snapshot. Plan CV sections and letter paragraphs from supported material. Posting vocabulary can guide wording but cannot support a candidate claim; approved company facts can only support employer claims. Check evidence IDs, ownership, factual values, qualifiers, language, and snapshot freshness before saving. On a rejected rewrite, preserve the existing or deterministic text. Keep revision proposals scoped to the original block and revision and require acceptance. Preserve saved edits, templates, A4/US Letter and both exporters.
 
+**Offline approval slice:** Recompute the existing Fit gate against the proposed application and profile, then create a versioned receipt for freshness. Covered and partial decisions reference only literal matched profile evidence and its role and dates; acknowledged gaps carry no evidence. Employer claims have a distinct scope and must already be approved. A revoked employer fact invalidates the receipt without requiring Fit to be redone. The snapshot uses existing Fit terms, which can be edited labels rather than verbatim posting quotes. This slice is not yet called by generation, revision or persistence, and the receipt is not an authentication mechanism or a document/template revision.
+
 **Exit:** Automated fixtures show no unsupported dates, metrics, or cross-role transfers and no generation/rewrite from stale or unresolved Fit. Real PDF and DOCX exports retain the correct evidence and layout after edit, reload, and re-export.
 
 ### 6 · Add DeepEval as a separate quality check (R1, R5, R8)
