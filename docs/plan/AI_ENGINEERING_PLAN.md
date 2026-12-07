@@ -47,6 +47,8 @@ Start with **pasted jobs** and reviewed profiles, so crawler behavior cannot mas
 
 **Offline contract slice:** The comparison uses stable keys for profile fields and literal posting requirements. Reordering a role or bullet does not change its evidence key. For repeatable text without its own record ID, editing the text creates a new key. Owner and date changes update evidence revisions. Posting classifications are supplied by the labeled fixture and accepted only with an exact range in the same posting revision; they are not inferred here. Profile references point to fields, not to original PDF page boxes. These records are evaluation inputs, not evidence approvals, saved data, or changes to production Fit.
 
+**Ranking benchmark:** The [local E5 comparison](./LOCAL_RETRIEVAL_BENCHMARK.md) recovers one cross-language match but misses a labeled partial result and returns unrelated candidates for genuine gaps. Keep E5 out of the release path pending downstream grounding, actual document quality, and installed performance checks.
+
 **Exit:** Hybrid recovers meaningful misses on held-out cases without increasing false coverage, losing exact matches, or breaching agreed native latency/resource budgets. Otherwise ship the stronger lexical path and leave embeddings off. No model dependency for Manual mode.
 
 ### 5 · Bind Draft, revisions and exports to approved evidence (R5, R6, R8; R2/R3 regression)
