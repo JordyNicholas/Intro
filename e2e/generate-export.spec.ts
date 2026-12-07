@@ -241,7 +241,8 @@ async function openDesk(
 	endpoint?: string,
 	posting = fixture.posting as string,
 	outputs: ('cv' | 'letter')[] = ['cv', 'letter'],
-	studioLang: 'en' | 'pt' = 'en'
+	studioLang: 'en' | 'pt' = 'en',
+	beforeReview?: () => Promise<void>
 ) {
 	await page.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /Manual only/i }).click();
@@ -349,6 +350,7 @@ async function openDesk(
 	);
 
 	await page.goto(`/app/applications/${appId}`, { waitUntil: 'networkidle' });
+	await beforeReview?.();
 	await reviewFit(page);
 }
 
@@ -819,3 +821,49 @@ for (const fixture of cases) {
 		}
 	});
 }
+
+test('a required Go gap cannot become a claim in either Manual export', async ({ page }) => {
+	const fixture = cases[0];
+	const posting = [
+		'Acme Cloud is hiring a Platform Engineer to build billing services.',
+		'Requirements',
+		'- Go',
+		'- TypeScript'
+	].join('\n');
+	const required = page.locator('section[aria-labelledby="fit-map-mustHave"]');
+	const go = required.locator('[data-requirement-term="Go"]');
+	await openDesk(page, fixture, undefined, posting, ['cv', 'letter'], 'en', async () => {
+		const fit = page.getByRole('button', { name: 'Fit', exact: true });
+		if ((await fit.getAttribute('aria-pressed')) !== 'true') await fit.click();
+		await expect(go).toHaveAttribute('data-requirement-status', 'gap');
+		await expect(go.locator('[data-fit-quote]')).toHaveCount(0);
+		await expect(required.locator('[data-requirement-term="TypeScript"]')).toHaveAttribute(
+			'data-requirement-status',
+			'covered'
+		);
+		const choice = go.getByRole('combobox', { name: 'Review decision: Go' });
+		await expect(choice.locator('option[value="supported"]')).toHaveCount(0);
+		await choice.selectOption('gap');
+		await go.getByRole('button', { name: 'Confirm decision', exact: true }).click();
+		await expect(go.locator('[data-fit-decision]')).toHaveAttribute('data-fit-decision', 'gap');
+	});
+	await expect(go).toHaveAttribute('data-requirement-status', 'gap');
+
+	await page.getByRole('button', { name: 'Generate CV', exact: true }).click();
+	await page.getByRole('button', { name: 'Generate letter', exact: true }).click();
+	const { cv, letter } = draftPanels(page);
+	const cvFiles = await inspectDraft(cv, fixture, ['Jane Doe', fixture.bullet, 'TypeScript']);
+	const letterFiles = await inspectDraft(letter, fixture, [
+		'Jane Doe',
+		'Platform Engineer',
+		fixture.bullet,
+		fixture.signoff
+	]);
+	// The role title and evidence contain no Go, so its name belongs in Fit only.
+	for (const { pdfText, xml } of [cvFiles, letterFiles]) {
+		const visibleDocx = [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
+			.map((match) => match[1])
+			.join(' ');
+		for (const text of [pdfText, visibleDocx]) expect(text).not.toMatch(/\bGo(?:lang)?\b/);
+	}
+});
