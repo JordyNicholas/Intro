@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProfile, type ExperienceItem } from '$lib/domain/profile';
-import { previewLinkedInDateReview } from './linkedin-date-review';
+import { previewLinkedInDateReview, resolveLinkedInDateReview } from './linkedin-date-review';
 
 const source = {
 	kind: 'pdf' as const,
@@ -71,7 +71,7 @@ describe('LinkedIn date review preview', () => {
 		expect(preview([role], [{ ...incoming, title: 'Coordenadora' }]).conflicts).toEqual([]);
 	});
 
-	it('does trust a filename over the upload parser discriminator', () => {
+	it('does not trust a filename over the upload parser discriminator', () => {
 		const { conflicts } = previewLinkedInDateReview(
 			emptyProfile({ experience: [role] }),
 			emptyProfile({
@@ -81,5 +81,26 @@ describe('LinkedIn date review preview', () => {
 			'cv'
 		);
 		expect(conflicts).toEqual([]);
+	});
+});
+
+describe('resolving a LinkedIn date review', () => {
+	const incoming = { ...role, id: 'imported', start: '2021-02', end: '2022-12' };
+
+	it('requires every explicit choice and changes only the selected date on the matching role', () => {
+		const pending = preview([role], [incoming]);
+		expect(resolveLinkedInDateReview(pending, ['linkedin'])).toBeNull();
+		expect(resolveLinkedInDateReview(pending, ['linkedin', undefined])).toBeNull();
+		const resolved = resolveLinkedInDateReview(pending, ['linkedin', 'current']);
+		expect(resolved?.experience).toEqual([{ ...role, start: '2021-02' }]);
+		expect(pending.profile.experience).toEqual([role]);
+	});
+
+	it('refuses to apply if a target row is stale or no longer unique', () => {
+		const pending = preview([role], [incoming]);
+		pending.profile.experience = [{ ...role, start: '2020-11' }];
+		expect(resolveLinkedInDateReview(pending, ['linkedin', 'linkedin'])).toBeNull();
+		pending.profile.experience = [role, role];
+		expect(resolveLinkedInDateReview(pending, ['linkedin', 'linkedin'])).toBeNull();
 	});
 });

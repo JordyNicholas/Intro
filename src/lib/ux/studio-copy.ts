@@ -243,6 +243,18 @@ const en = {
 		uploadFailed: 'Upload failed.',
 		pasteFailed: 'Paste ingest failed.',
 		urlFailed: 'URL ingest failed.',
+		dateReview: {
+			title: 'Review LinkedIn dates',
+			description:
+				'The PDF and your profile have different dates for the same role. Choose one date per field. Nothing from this import is saved until you apply it.',
+			start: 'Start date',
+			end: 'End date',
+			keep: 'Keep profile date',
+			use: 'Use LinkedIn date',
+			apply: 'Apply import',
+			discard: 'Discard import',
+			stale: 'Your saved profile changed. Discard this import, reload the page, and try again.'
+		},
 		mergedLinkedInPdf: (had: boolean): string =>
 			had
 				? 'Merged the LinkedIn PDF export into your profile.'
@@ -808,6 +820,19 @@ const pt: typeof en = {
 		uploadFailed: 'Falha no envio.',
 		pasteFailed: 'Falha ao importar o texto colado.',
 		urlFailed: 'Falha ao importar a URL.',
+		dateReview: {
+			title: 'Revise as datas do LinkedIn',
+			description:
+				'O PDF e o seu perfil têm datas diferentes para o mesmo cargo. Escolha uma data por campo. Nada desta importação será salvo até você aplicá-la.',
+			start: 'Data de início',
+			end: 'Data de término',
+			keep: 'Manter data do perfil',
+			use: 'Usar data do LinkedIn',
+			apply: 'Aplicar importação',
+			discard: 'Descartar importação',
+			stale:
+				'O perfil salvo mudou. Descarte esta importação, recarregue a página e tente novamente.'
+		},
 		mergedLinkedInPdf: (had) =>
 			had
 				? 'PDF do LinkedIn mesclado ao perfil.'

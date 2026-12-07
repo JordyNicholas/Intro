@@ -37,6 +37,8 @@ Give the app a `DocumentReader` contract that returns ordered blocks, optional p
 
 Reuse document reading, not CV field heuristics. Recognize grouped employers, company tenure vs. role dates, sub-roles, and certification metadata across EN/PT-BR exports. Review [#216](https://github.com/JordyNicholas/Intro/pull/216) and [#217](https://github.com/JordyNicholas/Intro/pull/217) for reusable regressions. When sources disagree, keep both source anchors and the current reviewed value, and ask for an explicit resolution. Optional AI verification proposes a narrow correction anchored to the relevant block; it cannot silently overwrite reviewed facts. LinkedIn enrichment must not change the CV outline.
 
+**Date review slice:** A deterministic LinkedIn PDF import pauses on supported date disagreements for a uniquely matched role. Profile Review shows the current profile value and the PDF's value with its file label. Each choice is explicit. The import stays in memory until applied, so discard, reload, or navigation leaves the saved profile unchanged. Apply refuses to replace a profile that changed in another window. This slice does not yet expose page/block anchors or offer dates from AI-normalized imports; the existing assisted merge still retains reviewed role dates.
+
 **Exit:** Role ownership, dates and certifications match labeled fixtures; unresolved conflicts don't become evidence; re-import preserves user edits and legacy records.
 
 ### 4 · Establish evidence and requirement contracts; trial retrieval (R5, R8, R9)

@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import type {
 		Profile,
 		ProfileEntryDetail,
@@ -16,6 +16,12 @@
 	} from '$lib/domain/profile';
 	import { loadProfile, saveProfile, clearProfile } from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
+	import {
+		previewLinkedInDateReview,
+		resolveLinkedInDateReview,
+		type LinkedInDateReview,
+		type LinkedInDateChoice
+	} from '$lib/profile/linkedin-date-review';
 	import { resolveProfileReviewOrder } from '$lib/profile/review-order';
 	import { prefersReducedMotion } from '$lib/ux/motion';
 	import { confirmInterrupt } from '$lib/ux/confirm-interrupt';
@@ -31,10 +37,10 @@
 	import { loadStudioLang } from '$lib/ux/studio-lang';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
-	import { cryptoRandomId } from '$lib/domain/profile';
+	import { cryptoRandomId, PROFILE_STORAGE_KEY } from '$lib/domain/profile';
 
 	type BusyAction = 'file' | 'file-li' | 'url' | 'paste-cv' | 'paste-li' | null;
-	type Panel = 'import' | 'review';
+	type Panel = 'import' | 'review' | 'date-review';
 
 	let profile = $state<Profile | null>(null);
 	let invalidLink = $state(false);
@@ -87,6 +93,15 @@
 	let assist = $state(false);
 	let canAssist = $state(false);
 	let panel = $state<Panel>('import');
+	let pendingDateReview = $state.raw<LinkedInDateReview | null>(null);
+	let dateChoices = $state<Array<LinkedInDateChoice | undefined>>([]);
+	let staleDateReview = $state(false);
+	let savedProfileSnapshot: string | null;
+	let dateReviewHeading = $state<HTMLHeadingElement>();
+	let reviewTabButton = $state<HTMLButtonElement>();
+	const allDatesChosen = $derived(
+		pendingDateReview?.conflicts.every((_, index) => dateChoices[index] !== undefined) ?? false
+	);
 	let paneSurface = $state<HTMLElement>();
 	let lastPanel: Panel | undefined;
 
@@ -96,7 +111,7 @@
 		const surface = paneSurface;
 		lastPanel = current;
 		if (surface && previous && current !== previous) {
-			const animation = enterWorkspaceSurface(surface, current === 'review' ? 1 : -1);
+			const animation = enterWorkspaceSurface(surface, current === 'import' ? -1 : 1);
 			return () => animation?.cancel();
 		}
 	});
@@ -153,12 +168,22 @@
 	});
 
 	onMount(() => {
+		savedProfileSnapshot = localStorage.getItem(PROFILE_STORAGE_KEY);
 		panel = loadProfile() ? 'review' : 'import';
 	});
 
+	function persistProfile(next: Profile) {
+		saveProfile(next);
+		savedProfileSnapshot = localStorage.getItem(PROFILE_STORAGE_KEY);
+	}
+
 	function applyIncoming(incoming: Profile, message: string, tone: 'ok' | 'caution' = 'ok') {
-		profile = mergeProfiles(profile, incoming);
-		saveProfile(profile!);
+		commitImport(mergeProfiles(profile, incoming), message, tone);
+	}
+
+	function commitImport(next: Profile, message: string, tone: 'ok' | 'caution' = 'ok') {
+		persistProfile(next);
+		profile = next;
 		showNotice({
 			tone,
 			label: tone === 'caution' ? copy.caution : copy.updated,
@@ -167,6 +192,39 @@
 		});
 		activeSection = undefined;
 		panel = 'review';
+	}
+
+	async function beginDateReview(preview: LinkedInDateReview) {
+		dateChoices = preview.conflicts.map(() => undefined);
+		staleDateReview = false;
+		pendingDateReview = preview;
+		panel = 'date-review';
+		await tick();
+		dateReviewHeading?.focus();
+	}
+
+	async function discardDateReview() {
+		pendingDateReview = null;
+		dateChoices = [];
+		liFileName = null;
+		panel = 'review';
+		await tick();
+		reviewTabButton?.focus();
+	}
+
+	async function applyDateReview(event: SubmitEvent) {
+		event.preventDefault();
+		if (!pendingDateReview || !allDatesChosen || staleDateReview) return;
+		const resolved = resolveLinkedInDateReview(pendingDateReview, dateChoices);
+		if (!resolved || localStorage.getItem(PROFILE_STORAGE_KEY) !== savedProfileSnapshot) {
+			staleDateReview = true;
+			return;
+		}
+		commitImport(resolved, t.mergedLinkedInPdf(true));
+		pendingDateReview = null;
+		dateChoices = [];
+		await tick();
+		reviewTabButton?.focus();
 	}
 
 	function beginImport(): AbortSignal {
@@ -217,7 +275,15 @@
 				: source === 'linkedin'
 					? t.mergedGeneralOnLinkedIn(file.name, had)
 					: t.mergedCv(file.name, had);
-			applyIncoming(data.profile as Profile, `${message}${viaNote}`);
+			const incoming = data.profile as Profile;
+			// Only offer dates from the dedicated reader, not AI-normalized suggestions.
+			if (linkedInPdf && data.via === 'deterministic') {
+				const preview = previewLinkedInDateReview(profile, incoming, 'linkedin-pdf');
+				if (preview.conflicts.length) await beginDateReview(preview);
+				else commitImport(preview.profile, message);
+			} else {
+				applyIncoming(incoming, `${message}${viaNote}`);
+			}
 		} catch (err) {
 			if (!isAbortError(err)) failImport(action, t.ingestUnreachable);
 		} finally {
@@ -312,7 +378,7 @@
 
 	function persistEdits() {
 		if (!profile || invalidLink) return;
-		saveProfile(profile);
+		persistProfile(profile);
 		if (returnTo === '/app/applications/new') {
 			void goto(resolve('/app/applications/new'));
 			return;
@@ -328,6 +394,7 @@
 	function resetProfile() {
 		if (!confirmInterrupt(t.clearReason)) return;
 		clearProfile();
+		savedProfileSnapshot = null;
 		profile = null;
 		invalidLink = false;
 		fileName = null;
@@ -346,7 +413,7 @@
 		if (profile && !confirmInterrupt(t.sampleReason)) return;
 		const sample = johnDoeSampleProfile();
 		profile = { ...sample, id: cryptoRandomId(), updatedAt: new Date().toISOString() };
-		saveProfile(profile);
+		persistProfile(profile);
 		panel = 'review';
 		showNotice({
 			tone: 'ok',
@@ -398,7 +465,7 @@
 		{/if}
 	</div>
 
-	{#if profile}
+	{#if profile && panel !== 'date-review'}
 		<div
 			class="flex flex-wrap gap-2 border-b border-rule/70 pb-1"
 			role="group"
@@ -419,6 +486,7 @@
 				type="button"
 				aria-controls="profile-content"
 				aria-pressed={panel === 'review'}
+				bind:this={reviewTabButton}
 				class="border-0 border-b-2 bg-transparent px-1 py-2 text-sm {panel === 'review'
 					? 'border-b-accent font-medium text-ink'
 					: 'border-b-transparent text-ink-muted hover:text-ink'}"
@@ -692,6 +760,69 @@
 			</section>
 		{/if}
 
+		{#if panel === 'date-review' && pendingDateReview}
+			<section
+				class="studio-entry-panel space-y-4 p-5 sm:p-6"
+				aria-labelledby="linkedin-date-review-heading"
+			>
+				<h2
+					id="linkedin-date-review-heading"
+					class="font-display text-xl font-semibold"
+					tabindex="-1"
+					bind:this={dateReviewHeading}
+				>
+					{t.dateReview.title}
+				</h2>
+				<p class="text-sm text-ink-muted">{t.dateReview.description}</p>
+				<p class="text-sm break-words text-ink">
+					{pendingDateReview.conflicts[0]?.incoming.source.label}
+				</p>
+				<form class="space-y-4" onsubmit={applyDateReview}>
+					{#each pendingDateReview.conflicts as conflict, index (index)}
+						{@const role = profile?.experience.find((row) => row.id === conflict.current.roleId)}
+						<fieldset class="min-w-0 space-y-2 rounded-xl border border-rule/70 p-3">
+							<legend class="max-w-full break-words px-1 text-sm font-semibold">
+								{role?.title} · {role?.company} · {t.dateReview[conflict.field]}
+							</legend>
+							<label class="flex cursor-pointer items-start gap-2 rounded-lg p-2 text-sm">
+								<input
+									type="radio"
+									class="mt-0.5"
+									name={`linkedin-date-${index}`}
+									required
+									checked={dateChoices[index] === 'current'}
+									onchange={() => (dateChoices[index] = 'current')}
+								/>
+								<span>{t.dateReview.keep}: <strong>{conflict.current.value}</strong></span>
+							</label>
+							<label class="flex cursor-pointer items-start gap-2 rounded-lg p-2 text-sm">
+								<input
+									type="radio"
+									class="mt-0.5"
+									name={`linkedin-date-${index}`}
+									required
+									checked={dateChoices[index] === 'linkedin'}
+									onchange={() => (dateChoices[index] = 'linkedin')}
+								/>
+								<span>{t.dateReview.use}: <strong>{conflict.incoming.value}</strong></span>
+							</label>
+						</fieldset>
+					{/each}
+					{#if staleDateReview}
+						<p class="status-note" data-tone="caution" role="alert">{t.dateReview.stale}</p>
+					{/if}
+					<div class="flex flex-wrap gap-3">
+						<button type="submit" class="btn-primary" disabled={!allDatesChosen || staleDateReview}>
+							{t.dateReview.apply}
+						</button>
+						<button type="button" class="btn-outline" onclick={discardDateReview}>
+							{t.dateReview.discard}
+						</button>
+					</div>
+				</form>
+			</section>
+		{/if}
+
 		{#if panel === 'review' && profile}
 			{#if profile.needsUserInput.length}
 				<div class="status-note" data-tone="caution" role="status">
@@ -912,7 +1043,7 @@
 					<a
 						href={resolve('/app/applications/new')}
 						class="btn-secondary no-underline"
-						onclick={() => saveProfile(profile!)}>{t.continueToJob}</a
+						onclick={() => persistProfile(profile!)}>{t.continueToJob}</a
 					>
 				{/if}
 				<button type="button" class="btn-outline" onclick={() => (panel = 'import')}
