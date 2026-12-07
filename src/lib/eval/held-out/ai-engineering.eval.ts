@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { Profile } from '$lib/domain/profile';
 import { candidateHistory } from '$lib/cv/tailor-schema';
 import { previewLinkedInDateReview } from '$lib/profile/linkedin-date-review';
+import { anchorPostingRequirements, retrievalEvidence } from '$lib/retrieval/contracts';
 import { resolveProfileReviewOrder } from '$lib/profile/review-order';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
 import { attribution, scanPdf, textPdf } from './ai-engineering-reader-fixtures';
@@ -154,6 +155,19 @@ it('previews a LinkedIn date conflict against an already reviewed CV without pro
 	).toBe(false);
 	expect(candidateHistory(preview.profile).some(({ text }) => text === '2021-01')).toBe(true);
 
+	const searchable = await retrievalEvidence(preview.profile);
+	const earlier = searchable.filter(({ owner }) => owner?.id === 'systems');
+	expect(earlier.length).toBeGreaterThan(0);
+	expect(earlier.every(({ owner }) => owner?.start === '2021-01')).toBe(true);
+	expect(JSON.stringify(searchable)).not.toContain(platformCase.linkedin.earlierStart);
+	for (const label of platformCase.evidence) {
+		const matches = searchable.filter(
+			({ text, owner }) =>
+				text === label.text && (label.owner === 'skills' ? !owner : owner?.id === label.owner)
+		);
+		expect(matches.map(({ id }) => id)).toHaveLength(1);
+	}
+
 	const repeated = previewLinkedInDateReview(
 		preview.profile,
 		await upload('linkedin'),
@@ -198,4 +212,23 @@ it('records the scan-only upload outcome without a text-layer shortcut', async (
 				: {})
 		})}\n`
 	);
+});
+
+it('anchors the English job requirements without changing their literal claims or turning them into evidence', async () => {
+	const lines = [platformCase.posting.title, ...platformCase.posting.lines];
+	const text = lines.join('\n');
+	const priorities = ['context', 'required', 'required', 'required', 'preferred'] as const;
+	const { requirements, rejected } = await anchorPostingRequirements(
+		{ id: platformCase.id, text },
+		lines.map((quote, index) => {
+			const start = lines.slice(0, index).reduce((offset, line) => offset + line.length + 1, 0);
+			return { quote, start, end: start + quote.length, priority: priorities[index]! };
+		})
+	);
+	expect(rejected).toEqual([]);
+	expect(requirements.map(({ priority }) => priority)).toEqual(priorities);
+	expect(requirements.map(({ quote }) => quote)).toEqual(lines);
+	expect(requirements[0]?.priority).toBe('context'); // Senior title does not set experience years.
+	expect(requirements[1]?.quote).toBe('Experience: 0–5 years.');
+	expect(requirements.every(({ source }) => source.kind === 'posting')).toBe(true);
 });

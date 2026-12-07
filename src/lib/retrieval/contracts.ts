@@ -1,0 +1,176 @@
+import type { Profile } from '$lib/domain/profile';
+import { profileEvidenceSpans, type EvidenceRef } from '$lib/profile/evidence';
+
+type Owner = {
+	id: string;
+	heading?: string;
+	subheading?: string;
+	start?: string;
+	end?: string;
+	issued?: string;
+	expires?: string;
+};
+
+/** Internal comparison inputs, not approvals, storage records, or retrieval verdicts. */
+export type RetrievalEvidence = {
+	id: string;
+	revision: string;
+	source: { kind: 'profile'; profileId: string; ref: EvidenceRef };
+	field: string;
+	text: string;
+	owner?: Owner;
+};
+
+export type RequirementPriority = 'required' | 'preferred' | 'context';
+export type PostingQuote = {
+	quote: string;
+	start: number;
+	end: number;
+	priority: RequirementPriority;
+};
+export type AnchoredRequirement = {
+	id: string;
+	quote: string;
+	priority: RequirementPriority;
+	source: { kind: 'posting'; id: string; revision: string };
+	/** UTF-16 half-open ranges in the exact source revision. */
+	ranges: Array<{ start: number; end: number }>;
+};
+
+async function key(kind: string, ...parts: unknown[]): Promise<string> {
+	const bytes = new TextEncoder().encode(JSON.stringify([kind, ...parts]));
+	const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
+	return `${kind}:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function idCounts(rows: ReadonlyArray<{ id: string } | string>) {
+	const counts = new Map<string, number>();
+	for (const row of rows) {
+		if (typeof row !== 'string') counts.set(row.id, (counts.get(row.id) ?? 0) + 1);
+	}
+	return counts;
+}
+
+/**
+ * Take only fields already in the candidate corpus. Raw imported sources, contact details,
+ * other candidates, and unresolved review alternatives are not searchable evidence.
+ */
+export async function retrievalEvidence(profile: Profile): Promise<RetrievalEvidence[]> {
+	const items = {
+		experience: profile.experience,
+		leadership: profile.leadership ?? [],
+		education: profile.education,
+		certifications: profile.certifications ?? []
+	};
+	const counts = {
+		experience: idCounts(items.experience),
+		leadership: idCounts(items.leadership),
+		education: idCounts(items.education),
+		certifications: idCounts(items.certifications)
+	};
+	const candidates = await Promise.all(
+		profileEvidenceSpans(profile).map(async ({ ref, text }): Promise<RetrievalEvidence | null> => {
+			const { section, itemIndex, subIndex, heading, subheading } = ref;
+			let owner: Owner | undefined;
+			if (itemIndex !== undefined && section in items) {
+				const sectionKey = section as keyof typeof items;
+				const row = items[sectionKey][itemIndex];
+				if (row && typeof row !== 'string') {
+					// Ambiguous legacy IDs must not tie unrelated evidence to the same role.
+					if (!row.id.trim() || counts[sectionKey].get(row.id) !== 1) return null;
+					owner = {
+						id: row.id,
+						heading,
+						subheading,
+						...('start' in row ? { start: row.start } : {}),
+						...('end' in row ? { end: row.end } : {}),
+						...('issued' in row ? { issued: row.issued } : {}),
+						...('expires' in row ? { expires: row.expires } : {})
+					};
+				}
+			}
+			const field =
+				subIndex !== undefined
+					? section === 'education'
+						? 'details'
+						: 'bullets'
+					: ref.path
+							.split('.')
+							.at(-1)!
+							.replace(/\[\d+\]$/, '');
+			// Singular owned fields retain their IDs when edited. Repeatable text has no
+			// underlying row ID, so its literal value identifies it within the owning field.
+			const contentKey =
+				subIndex !== undefined || (!owner && itemIndex !== undefined) ? text : null;
+			return {
+				id: await key('evidence-v1', profile.id, section, owner?.id ?? null, field, contentKey),
+				revision: await key('evidence-revision-v1', text, owner ?? null),
+				source: { kind: 'profile', profileId: profile.id, ref },
+				field,
+				text,
+				owner
+			};
+		})
+	);
+	const unique = new Map<string, RetrievalEvidence>();
+	for (const item of candidates) if (item && !unique.has(item.id)) unique.set(item.id, item);
+	return [...unique.values()];
+}
+
+/**
+ * Verify caller-supplied classifications and quotes against a single posting revision.
+ * This does not classify arbitrary text or turn a posting quote into candidate evidence.
+ */
+export async function anchorPostingRequirements(
+	source: { id: string; text: string },
+	inputs: readonly PostingQuote[]
+): Promise<{ requirements: AnchoredRequirement[]; rejected: number[] }> {
+	const rejected: number[] = [];
+	const revision = await key('posting-revision-v1', source.text);
+	const byQuote = new Map<string, AnchoredRequirement>();
+	const classificationByRange = new Map<string, Set<RequirementPriority>>();
+	for (const { quote, start, end, priority } of inputs) {
+		if (source.text.slice(start, end) !== quote) continue;
+		if (!['required', 'preferred', 'context'].includes(priority)) continue;
+		const rangeKey = JSON.stringify([start, end]);
+		const classes = classificationByRange.get(rangeKey) ?? new Set<RequirementPriority>();
+		classes.add(priority);
+		classificationByRange.set(rangeKey, classes);
+	}
+	for (const [index, input] of inputs.entries()) {
+		const { start, end, quote, priority } = input;
+		if (
+			!source.id.trim() ||
+			!Number.isInteger(start) ||
+			!Number.isInteger(end) ||
+			start < 0 ||
+			end > source.text.length ||
+			start >= end ||
+			!quote.trim() ||
+			!['required', 'preferred', 'context'].includes(priority) ||
+			source.text.slice(start, end) !== quote ||
+			classificationByRange.get(JSON.stringify([start, end]))?.size !== 1
+		) {
+			rejected.push(index);
+			continue;
+		}
+		const identity = JSON.stringify([quote, priority]);
+		const prior = byQuote.get(identity);
+		if (prior) {
+			if (!prior.ranges.some((range) => range.start === start && range.end === end)) {
+				prior.ranges.push({ start, end });
+			}
+		} else {
+			byQuote.set(identity, {
+				id: await key('requirement-v1', source.id, quote, priority),
+				quote,
+				priority,
+				source: { kind: 'posting', id: source.id, revision },
+				ranges: [{ start, end }]
+			});
+		}
+	}
+	for (const item of byQuote.values())
+		item.ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+	return { requirements: [...byQuote.values()], rejected };
+}

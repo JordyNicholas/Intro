@@ -45,6 +45,8 @@ Reuse document reading, not CV field heuristics. Recognize grouped employers, co
 
 Start with **pasted jobs** and reviewed profiles, so crawler behavior cannot mask evidence errors. Preserve source quotes and required/preferred/context classification. Add stable evidence IDs with role and dates, not array positions. Keep exact terms, aliases and date rules separate from semantic scoring. Compare **current context**, **lexical**, and **lexical + local E5-small** on the same cases, provider, and context budget. Benchmark ranked evidence and downstream draft quality first, without changing production Fit verdicts. If hybrid helps, bring candidates into Fit in a separate reviewable slice; Intro's rules and the user's decision still determine coverage.
 
+**Offline contract slice:** The comparison uses stable keys for profile fields and literal posting requirements. Reordering a role or bullet does not change its evidence key. For repeatable text without its own record ID, editing the text creates a new key. Owner and date changes update evidence revisions. Posting classifications are supplied by the labeled fixture and accepted only with an exact range in the same posting revision; they are not inferred here. Profile references point to fields, not to original PDF page boxes. These records are evaluation inputs, not evidence approvals, saved data, or changes to production Fit.
+
 **Exit:** Hybrid recovers meaningful misses on held-out cases without increasing false coverage, losing exact matches, or breaching agreed native latency/resource budgets. Otherwise ship the stronger lexical path and leave embeddings off. No model dependency for Manual mode.
 
 ### 5 · Bind Draft, revisions and exports to approved evidence (R5, R6, R8; R2/R3 regression)
