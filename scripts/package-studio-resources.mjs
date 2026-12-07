@@ -1,36 +1,76 @@
 #!/usr/bin/env bun
 /**
- * Copy the adapter-node `build/` output into Tauri resources for packaged shells.
- * Run after `bun run build:desktop`.
+ * Stage the adapter-node output and its locked runtime dependencies for Tauri.
+ * Run after bun run build:desktop, on the installer target platform.
  */
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const buildDir = join(root, 'build');
 const outDir = join(root, 'src-tauri', 'resources', 'studio');
 
-if (!existsSync(buildDir)) {
-	console.error('Missing build/. Run: bun run build:desktop');
+function removeInstallMetadata(dir) {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (basename(dir) === 'node_modules' && ['.bin', '.cache'].includes(entry.name)) {
+			rmSync(path, { recursive: true, force: true });
+		} else if (entry.isDirectory()) {
+			removeInstallMetadata(path);
+		}
+	}
+}
+
+if (!existsSync(join(buildDir, 'index.js'))) {
+	console.error('Missing build/index.js. Run: bun run build:desktop');
 	process.exit(1);
 }
 
 rmSync(outDir, { recursive: true, force: true });
-mkdirSync(outDir, { recursive: true });
-cpSync(buildDir, outDir, { recursive: true });
+try {
+	mkdirSync(outDir, { recursive: true });
+	cpSync(buildDir, outDir, { recursive: true });
 
-writeFileSync(
-	join(outDir, 'intro-studio.json'),
-	JSON.stringify(
-		{
-			port: 4317,
-			host: '127.0.0.1',
-			origin: 'http://127.0.0.1:4317',
-			entry: 'index.js'
-		},
-		null,
-		2
-	) + '\n'
-);
+	// adapter-node externalizes package.json dependencies. Install from the
+	// repository lockfile at build time, not in the user's installed app.
+	for (const file of ['package.json', 'bun.lock']) cpSync(join(root, file), join(outDir, file));
+	const install = spawnSync(
+		process.execPath,
+		[
+			'install',
+			'--production',
+			'--frozen-lockfile',
+			'--ignore-scripts',
+			'--linker=hoisted',
+			'--backend=copyfile'
+		],
+		{ cwd: outDir, stdio: 'inherit' }
+	);
+	if (install.error) throw install.error;
+	if (install.status !== 0)
+		throw new Error(`Production dependency install failed (${install.status ?? install.signal}).`);
 
-console.log(`Packaged studio resources → ${outDir}`);
+	// Not part of module resolution: Bun's install cache and CLI shims can
+	// contain links to build-machine paths, which must not enter the installer.
+	removeInstallMetadata(join(outDir, 'node_modules'));
+	rmSync(join(outDir, 'bun.lock'));
+
+	writeFileSync(
+		join(outDir, 'intro-studio.json'),
+		JSON.stringify(
+			{
+				port: 4317,
+				host: '127.0.0.1',
+				origin: 'http://127.0.0.1:4317',
+				entry: 'index.js'
+			},
+			null,
+			2
+		) + '\n'
+	);
+	console.log(`Packaged studio resources → ${outDir}`);
+} catch (error) {
+	rmSync(outDir, { recursive: true, force: true });
+	throw error;
+}

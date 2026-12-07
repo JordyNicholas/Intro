@@ -40,6 +40,14 @@ Verified [`b440c19`](https://github.com/JordyNicholas/Intro/commit/b440c19d46c5f
 - Browser journey: all 40 targeted browser tests passed. They exercised Manual setup, fit-only and combined applications, job-paste recovery, reviewable rewrites, and actual PDF and Word downloads after edit and reopen, including an uploaded Word model.
 - [Repository checks for #211](https://github.com/JordyNicholas/Intro/actions/runs/47258196364) passed on the same source tree. The [offline intake benchmark](../testing.md#synthetic-intake-timings) includes synthetic DOCX and PDF uploads. Neither result represents a native install, native document-viewer check, live provider, or real application.
 
+## Staged desktop startup checkpoint: 2026-12-07
+
+The unchanged [`9040070` source](https://github.com/JordyNicholas/Intro/commit/90400704a90b95903ff9dbd888ce4b2470406325) built its desktop resources and bound a loopback port on Debian 13 (x64, Bun 1.4.3), but `GET /setup/ai` returned HTTP 500 outside the checkout: adapter-node needed `valibot` and the staged files contained no production dependencies. Port readiness did not establish usable startup.
+
+With the packaging fix staged and copied outside the checkout, the [payload smoke](../reference/desktop-packaging.md#check-the-staged-payload-before-native-testing) passed setup and synthetic Manual job intake. Seven Chromium checks against that same staged adapter passed: timeout and oversized-posting paste recovery in both languages, and edited Oxford, Stanford, and Europass-inspired PDF/DOCX exports. The dependency-inclusive staging directory was about 246 MiB on that machine (~66 MiB as a tar.gz), versus ~7 MiB before the fix. Neither size is a Tauri installer measurement.
+
+Native Ubuntu and Windows remain open. The source test host was Debian without an Ubuntu desktop session, Rust/Cargo, GTK or WebKitGTK development libraries, or display; the tested commit had no existing Desktop build artifact. The smoke did not exercise first-run Bun download, native data reopen, native document viewers, or private/live-provider acceptance.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.
