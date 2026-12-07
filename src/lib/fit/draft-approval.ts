@@ -80,7 +80,12 @@ export async function buildDraftApproval(
 		return { ok: false, code: 'fit_review_required' };
 	}
 	const byPath = new Map<string, RetrievalEvidence>();
-	for (const evidence of await retrievalEvidence(profile)) {
+	const reviewedPaths = new Set(
+		fit.rows.flatMap(({ item, decision }) =>
+			decision && decision.disposition !== 'gap' ? item.evidence.map(({ ref }) => ref.path) : []
+		)
+	);
+	for (const evidence of await retrievalEvidence(profile, reviewedPaths)) {
 		byPath.set(evidence.source.ref.path, evidence);
 		for (const path of evidence.source.duplicatePaths) byPath.set(path, evidence);
 	}
@@ -143,11 +148,26 @@ export async function buildDraftApproval(
 }
 
 /** Reject replies computed for a different approval. Rebuild the snapshot before calling. */
-export function sameDraftApproval(previous: DraftApprovalReceipt, current: DraftApprovalResult) {
+export function sameDraftApproval(
+	previous: DraftApprovalReceipt | null | undefined,
+	current: DraftApprovalResult
+) {
 	return (
+		previous != null &&
 		current.ok &&
 		previous.version === current.snapshot.receipt.version &&
 		previous.applicationId === current.snapshot.receipt.applicationId &&
 		previous.fingerprint === current.snapshot.receipt.fingerprint
 	);
+}
+
+/** Convert only the approved employer scope to the existing tailor/briefing input. */
+export function draftEmployerFacts(snapshot: DraftApprovalSnapshot): CompanyFact[] {
+	return snapshot.employer.map(({ id, claim, sourceType, sourceUrl }) => ({
+		id,
+		claim,
+		sourceType,
+		sourceUrl,
+		status: 'approved'
+	}));
 }

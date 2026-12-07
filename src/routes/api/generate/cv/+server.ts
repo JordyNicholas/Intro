@@ -3,10 +3,10 @@ import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { CvTemplate } from '$lib/domain/template';
-import { ApplicationSchema, approvedFacts } from '$lib/domain/application';
+import { ApplicationSchema } from '$lib/domain/application';
 import { ProfileSchema } from '$lib/domain/profile';
 import { safeParse } from 'valibot';
-import { getFitReview } from '$lib/fit/review';
+import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { getTemplate as getCuratedTemplate } from '$lib/domain/template';
 import { resolveProvider } from '$lib/ai/registry';
 import { tailorCv } from '$lib/cv/tailor';
@@ -55,12 +55,16 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	if (!getFitReview(application, profile).complete) {
+	const approval = await buildDraftApproval(application, profile);
+	if (!approval.ok) {
 		return Response.json(
 			{
 				ok: false,
-				code: 'fit_review_required',
-				message: 'Complete Fit review for the current posting and profile before drafting.'
+				code: approval.code,
+				message:
+					approval.code === 'unresolved_evidence'
+						? 'A Fit quote could not be tied to one profile entry. Review the profile and Fit before drafting.'
+						: 'Complete Fit review for the current posting and profile before drafting.'
 			},
 			{ status: 409 }
 		);
@@ -82,6 +86,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const connection = body.connection ?? null;
 	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
 
+	const facts = draftEmployerFacts(approval.snapshot);
 	const started = Date.now();
 	const result = await tailorCv(
 		{
@@ -90,8 +95,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			job: application.job,
 			jobSpec: application.jobSpec,
 			lang,
-			approvedFacts: approvedFacts(application),
-			companyFacts: application.companyFacts,
+			approvedFacts: facts,
+			companyFacts: facts,
 			companyBriefing: application.companyBriefing,
 			briefingConnection: connection,
 			userNotes: application.companyNotes,
@@ -102,6 +107,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	return Response.json({
 		ok: true,
+		draftApproval: approval.snapshot.receipt,
 		html: result.html,
 		templateId: result.templateId,
 		lang: result.lang,
