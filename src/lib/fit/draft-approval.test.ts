@@ -5,6 +5,8 @@ import { deriveApplicationJobSpec } from '$lib/job/application-job-spec';
 import { buildDraftApproval, sameDraftApproval } from './draft-approval';
 import { completeFitReview, getFitReview } from './review';
 
+import { validateCandidateSelection, type CandidateSelection } from './candidate-selection';
+
 const posting = {
 	source: 'paste' as const,
 	jobTitle: 'Platform Engineer',
@@ -221,5 +223,111 @@ describe('Draft approval snapshot', () => {
 			ok: false,
 			code: 'unresolved_evidence'
 		});
+	});
+});
+
+describe('Literal candidate selections', () => {
+	async function choose(term = 'TypeScript') {
+		const approval = await snapshot();
+		const decision = approval.decisions.find((row) => row.term === term)!;
+		const reference = approval.candidate.find(
+			(item) => item.id === decision.supports[0]?.evidenceId
+		)!;
+		const selection: CandidateSelection = {
+			decisionFingerprint: decision.fingerprint,
+			evidenceId: reference.id,
+			evidenceRevision: reference.revision,
+			section: reference.section,
+			ownerId: reference.owner?.id ?? null,
+			text: reference.text
+		};
+		return { approval, selection, reference };
+	}
+
+	it('selects the literal profile passage with the original role and dates', async () => {
+		const { approval, selection, reference } = await choose();
+		expect(validateCandidateSelection(approval, selection)).toEqual({
+			kind: 'approved',
+			reference
+		});
+	});
+
+	it('rejects cross-role and cross-section use even when the text is exact', async () => {
+		const { approval, selection } = await choose();
+		for (const change of [
+			{ ownerId: 'other-role' },
+			{ ownerId: null },
+			{ section: 'education' as const }
+		]) {
+			expect(validateCandidateSelection(approval, { ...selection, ...change })).toEqual({
+				kind: 'rejected'
+			});
+		}
+	});
+
+	it('rejects invented numbers, dates, proficiency and truncated excerpts', async () => {
+		const { approval, selection } = await choose();
+		for (const text of [
+			'Built a TypeScript service with 99.9% uptime',
+			'Built a TypeScript service in 2020',
+			'Expert in TypeScript',
+			'TypeScript'
+		]) {
+			expect(validateCandidateSelection(approval, { ...selection, text })).toEqual({
+				kind: 'rejected'
+			});
+		}
+	});
+
+	it('requires the current evidence revision, even if only the owner dates changed', async () => {
+		const { selection } = await choose();
+		const shifted = { ...profile, experience: [{ ...profile.experience[0], start: '2020' }] };
+		const current = await snapshot(finish(fixture(), shifted), shifted);
+		const candidate = current.candidate.find((item) => item.id === selection.evidenceId)!;
+		const decision = current.decisions.find((item) => item.term === 'TypeScript')!;
+		expect(
+			validateCandidateSelection(current, {
+				...selection,
+				decisionFingerprint: decision.fingerprint
+			})
+		).toEqual({ kind: 'rejected' });
+		expect(
+			validateCandidateSelection(current, {
+				...selection,
+				decisionFingerprint: decision.fingerprint,
+				evidenceRevision: candidate.revision
+			})
+		).toMatchObject({ kind: 'approved' });
+	});
+
+	it('does not substitute approval from another requirement, a gap, or employer scope', async () => {
+		const { approval, selection } = await choose();
+		for (const decision of approval.decisions.filter((row) => row.term !== 'TypeScript')) {
+			expect(
+				validateCandidateSelection(approval, {
+					...selection,
+					decisionFingerprint: decision.fingerprint
+				})
+			).toEqual({ kind: 'rejected' });
+		}
+		const employer = approval.employer[0];
+		expect(
+			validateCandidateSelection(approval, {
+				...selection,
+				evidenceId: employer.id,
+				text: employer.claim
+			})
+		).toEqual({ kind: 'rejected' });
+	});
+
+	it('keeps an exact partial passage review-only without approving production experience', async () => {
+		const { approval, selection } = await choose('production deployment');
+		expect(validateCandidateSelection(approval, selection)).toEqual({ kind: 'review_only' });
+		expect(
+			validateCandidateSelection(approval, {
+				...selection,
+				text: 'Automated production deployment'
+			})
+		).toEqual({ kind: 'rejected' });
 	});
 });
