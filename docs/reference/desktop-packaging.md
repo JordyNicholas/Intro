@@ -44,7 +44,11 @@ bun run package:studio-resources
 bun scripts/smoke-studio-resources.mjs
 ```
 
-The smoke test launches the staged files outside the checkout, then checks that setup renders and that the Manual job-intake endpoint accepts a synthetic posting. Running inside the repository can hide missing dependencies because the server can resolve packages from the checkout. A pass here is not a Tauri installer or WebView check.
+The smoke test launches the staged files outside the checkout, checks setup and synthetic Manual job intake, and writes and reads synthetic mirror data across a full server restart. On Unix, the staged resource directory is made non-writable. Running inside the repository can hide missing dependencies because the server can resolve packages from the checkout. The test supplies the separate database URL directly and does not exercise Tauri's launcher or WebView.
+
+### Local SQLite mirror
+
+For a fresh packaged install, Studio keeps its optional SQLite mirror at `data/intro.db` under the user's [Tauri app-local data directory](https://docs.rs/tauri/2.11.6/tauri/path/struct.PathResolver.html#method.app_local_data_dir), not under the installed resources. The embedded, cached, downloaded and system runtimes use the same location. A pre-existing mirror beside the packaged server remains in use unless a mirror already exists in app-local data; neither file is automatically copied or deleted. Repo development still uses its existing relative database. Browser storage and the OS keychain are unchanged.
 
 ## Signing (secrets in GitHub only)
 

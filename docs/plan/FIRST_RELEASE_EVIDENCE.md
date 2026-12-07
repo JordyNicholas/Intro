@@ -48,6 +48,12 @@ With the packaging fix staged and copied outside the checkout, the [payload smok
 
 Native Ubuntu and Windows remain open. The source test host was Debian without an Ubuntu desktop session, Rust/Cargo, GTK or WebKitGTK development libraries, or display; the tested commit had no existing Desktop build artifact. The smoke did not exercise first-run Bun download, native data reopen, native document viewers, or private/live-provider acceptance.
 
+### Desktop mirror restart check: 2026-12-07
+
+The staged adapter at [`fffba30`](https://github.com/JordyNicholas/Intro/commit/fffba300dafaea6580cf7d622d18475961d1f1ec), started on Debian 13 x64 as an unprivileged user with the packaged Bun version (1.2.23), returned `503 db_open_failed` when its relative SQLite path resolved under non-writable resources. An absolute file URL under a writable sibling app-data directory preserved synthetic preferences across a complete server restart, including spaces and accented characters in the path. The extended [staged smoke check](../reference/desktop-packaging.md#check-the-staged-payload-before-native-testing) verifies that recovery directly through the database API rather than relying on WebView storage.
+
+Native Ubuntu DEB and AppImage should be verified separately, with an empty Bun cache for a slim build. The staged pass does not verify Tauri path resolution, the first-run download, Windows, or native WebViews.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.
