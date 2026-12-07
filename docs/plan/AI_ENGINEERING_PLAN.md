@@ -59,6 +59,8 @@ Extend the existing Fit gate to hand Draft a versioned approval snapshot. Plan C
 
 **Exit:** Automated fixtures show no unsupported dates, metrics, or cross-role transfers and no generation/rewrite from stale or unresolved Fit. Real PDF and DOCX exports retain the correct evidence and layout after edit, reload, and re-export.
 
+**Offline candidate selection:** A candidate proposal can select a whole literal passage by reviewed Fit row, evidence ID and revision, section, and owner. Partial passages remain review-only, even when quoted exactly; a gap, edited wording, stale evidence, a different role, or an employer fact cannot serve as candidate proof. This is not a paraphrase evaluator. It does not change provider prompts, Manual layout, or saved documents. A later consumer must render the canonical text in its original scope and keep the deterministic or existing text when a proposal is not accepted.
+
 ### 6 · Add DeepEval as a separate quality check (R1, R5, R8)
 
 Use [DeepEval faithfulness](https://deepeval.com/docs/metrics-faithfulness) and [citation faithfulness](https://deepeval.com/docs/metrics-citation-faithfulness) on synthetic EN/PT-BR drafts. Convert Intro's original claim links to numbered references against the approved snapshot without repairing them. Use human-labeled pairs: same text with a right or wrong citation, staging support rewritten as production ownership, and an accomplishment transferred to another employer. Pin judge and rubric versions; report judge disagreements. No private CVs or runtime dependency. Vitest tests ranked evidence and hard invariants; Playwright checks the workflow; exporters are tested separately. The judge is advisory until calibrated and never substitutes for hard checks or human sendability.
