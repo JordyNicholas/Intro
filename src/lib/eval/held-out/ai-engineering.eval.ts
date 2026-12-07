@@ -1,5 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import type { Profile } from '$lib/domain/profile';
+import { candidateHistory } from '$lib/cv/tailor-schema';
+import { previewLinkedInDateReview } from '$lib/profile/linkedin-date-review';
+import { resolveProfileReviewOrder } from '$lib/profile/review-order';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
 import { attribution, scanPdf, textPdf } from './ai-engineering-reader-fixtures';
 import { AI_ENGINEERING_FIXTURE_VERSION, platformCase } from './ai-engineering-fixtures';
@@ -103,6 +106,66 @@ it('records field attribution from the real upload handler on paired PDFs', asyn
 	} finally {
 		outbound.mockRestore();
 	}
+});
+
+it('previews a LinkedIn date conflict against an already reviewed CV without promoting it', async () => {
+	async function upload(source: 'cv' | 'linkedin') {
+		const response = await ingestProfileFile({
+			request: sourcePdfRequest(await textPdf(platformCase[source].lines), source)
+		} as Parameters<typeof ingestProfileFile>[0]);
+		expect(response.status).toBe(200);
+		const result = (await response.json()) as { profile: Profile; parser: string; via: string };
+		expect(result.via).toBe('deterministic');
+		expect(result.parser).toBe(source === 'cv' ? 'cv' : 'linkedin-pdf');
+		return result.profile;
+	}
+	const reviewed = await upload('cv');
+	// Model the user fixing the two rows in Review. The baseline CV mapper still misses
+	// the role fields in this particular layout; don't pretend its upload got them right.
+	reviewed.experience = platformCase.roles.map((role) => ({
+		id: role.id,
+		company: role.employer,
+		title: role.title,
+		start: 'start' in role ? role.start : '2021-01',
+		end: role.end,
+		bullets: [role.achievement]
+	}));
+	const linkedin = await upload('linkedin');
+	const preview = previewLinkedInDateReview(reviewed, linkedin, 'linkedin-pdf');
+	expect(preview.conflicts).toEqual([
+		{
+			field: 'start',
+			current: { roleId: 'systems', value: '2021-01' },
+			incoming: {
+				roleId: linkedin.experience.find(({ title }) => title === platformCase.roles[1].title)?.id,
+				value: platformCase.linkedin.earlierStart,
+				source: expect.objectContaining({ kind: 'pdf', label: 'LinkedIn PDF · linkedin.pdf' })
+			}
+		}
+	]);
+	expect(preview.profile.experience).toEqual(reviewed.experience);
+	expect(resolveProfileReviewOrder(preview.profile.rawSources)).toEqual(
+		resolveProfileReviewOrder(reviewed.rawSources)
+	);
+	expect(
+		candidateHistory(preview.profile).some(({ text }) =>
+			text.includes(platformCase.linkedin.earlierStart)
+		)
+	).toBe(false);
+	expect(candidateHistory(preview.profile).some(({ text }) => text === '2021-01')).toBe(true);
+
+	const repeated = previewLinkedInDateReview(
+		preview.profile,
+		await upload('linkedin'),
+		'linkedin-pdf'
+	);
+	expect(repeated.profile.experience).toEqual(reviewed.experience);
+	expect(repeated.profile.rawSources).toHaveLength(preview.profile.rawSources.length);
+	expect(
+		repeated.conflicts.map(({ field, current, incoming }) => [field, current, incoming.value])
+	).toEqual(
+		preview.conflicts.map(({ field, current, incoming }) => [field, current, incoming.value])
+	);
 });
 
 it('records the scan-only upload outcome without a text-layer shortcut', async () => {
