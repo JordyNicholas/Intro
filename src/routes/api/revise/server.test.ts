@@ -176,8 +176,9 @@ describe('POST /api/revise', () => {
 				return { text } as T;
 			}
 		});
+		const application = applicationWith();
 		const { status, json } = await postRevise({
-			application: applicationWith(),
+			application,
 			profile,
 			connection: readyConnection(),
 			documentKind: 'letter',
@@ -187,6 +188,11 @@ describe('POST /api/revise', () => {
 		expect(status).toBe(200);
 		expect(action).toBe('shorten');
 		expect(json).toMatchObject({ ok: true, via: 'llm', text });
+		expect(json.draftApproval).toEqual({
+			version: 1,
+			applicationId: application.id,
+			fingerprint: expect.stringMatching(/^draft-approval-v1:[a-f0-9]{64}$/)
+		});
 	});
 
 	it('rejects unsupported actions before contacting the provider', async () => {
