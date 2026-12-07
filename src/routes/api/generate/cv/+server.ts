@@ -92,6 +92,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		{
 			profile,
 			template,
+			experienceApproval: { application, snapshot: approval.snapshot },
 			job: application.job,
 			jobSpec: application.jobSpec,
 			lang,

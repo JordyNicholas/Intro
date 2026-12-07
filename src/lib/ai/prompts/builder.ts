@@ -45,7 +45,10 @@ export function listPromptSteps(): PromptStep[] {
  * Prompt factory: product preface + guardrails (when enabled) + step instructions + context.
  */
 export function buildPrompt<TContext>(step: PromptStep, input: TContext): BuiltPrompt {
-	const mod = getPromptModule(step) as PromptModule<TContext>;
+	return composePrompt(getPromptModule(step) as PromptModule<TContext>, input);
+}
+
+export function composePrompt<TContext>(mod: PromptModule<TContext>, input: TContext): BuiltPrompt {
 	const context = mod.buildContext(input);
 	const systemParts = [mod.useGuardrails ? CORE_GUARDRAILS : '', mod.instructions].filter(Boolean);
 
@@ -58,7 +61,7 @@ export function buildPrompt<TContext>(step: PromptStep, input: TContext): BuiltP
 	];
 
 	return {
-		step,
+		step: mod.step,
 		messages,
 		schema: mod.schema,
 		version: mod.version,

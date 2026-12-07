@@ -671,13 +671,8 @@ for (const fixture of cases) {
 					expect(sections).toContainEqual(
 						expect.objectContaining({
 							id: 'experience',
-							claims: expect.arrayContaining([
-								expect.objectContaining({
-									text: `${fixture.bullet}.`,
-									supported: true,
-									sourceRef: 'experience[0]'
-								})
-							])
+							content: expect.stringContaining(fixture.bullet),
+							claims: []
 						})
 					);
 				}
@@ -705,12 +700,13 @@ for (const fixture of cases) {
 				contentType: 'application/json'
 			});
 			const { cv, letter } = draftPanels(page);
-			await inspectDraft(
+			const cvExport = await inspectDraft(
 				cv,
 				fixture,
-				['Jane Doe', 'Example Works', `${fixture.bullet}.`, 'TypeScript', '2020 – 2024'],
-				[postingOnlySkill, unsupportedMetric]
+				['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'],
+				[postingOnlySkill, unsupportedMetric, `${fixture.bullet}.`]
 			);
+			expect(docxParagraphWith(cvExport.xml, fixture.bullet)).toContain('<w:numPr>');
 			await inspectDraft(
 				letter,
 				fixture,
@@ -794,7 +790,7 @@ for (const fixture of cases) {
 		}
 	});
 
-	test(`Provider replay retains the original ${fixture.name} CV proof if claim checks remove its rewrite`, async ({
+	test(`Provider replay retains the original ${fixture.name} CV proof when the provider returns a rewrite`, async ({
 		page
 	}) => {
 		const replay = await startProviderReplay(fixture, fixture.cvRewrite);
@@ -805,10 +801,11 @@ for (const fixture of cases) {
 				page.getByRole('button', { name: 'Generate CV', exact: true }).click()
 			]);
 			expect(response.ok()).toBe(true);
-			const { status } = await response.json();
-			expect(status.warnings).toContainEqual(
-				expect.objectContaining({ kind: 'unsupported_claim', sectionId: 'experience' })
-			);
+			const { sections } = await response.json();
+			const experience = sections.find((section: { id: string }) => section.id === 'experience');
+			expect(experience.content).toContain(fixture.bullet);
+			expect(experience.content).not.toContain(fixture.cvRewrite);
+			expect(experience.claims).toEqual([]);
 			expect(replay.calls).toEqual(['brief_company', 'tailor_cv']);
 			const { cv } = draftPanels(page);
 			await inspectDraft(
