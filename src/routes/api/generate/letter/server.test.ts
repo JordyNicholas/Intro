@@ -134,6 +134,18 @@ describe('POST /api/generate/letter', () => {
 		vi.mocked(resolveProvider).mockReset();
 	});
 
+	it('returns only the approval receipt on a successful Manual request', async () => {
+		const application = applicationWith({});
+		const { status, json } = await postLetter({ application, profile });
+		expect(status).toBe(200);
+		expect(json.draftApproval).toEqual({
+			version: 1,
+			applicationId: application.id,
+			fingerprint: expect.stringMatching(/^draft-approval-v1:[a-f0-9]{64}$/)
+		});
+		expect(json).not.toHaveProperty('approvalSnapshot');
+	});
+
 	it('returns 400 invalid_json when the body is not JSON', async () => {
 		const { status, json } = await postLetter('not-json{');
 		expect(status).toBe(400);

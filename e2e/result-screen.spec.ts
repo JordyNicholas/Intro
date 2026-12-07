@@ -15,7 +15,7 @@ import { runAxeOnPage } from './run-axe';
 
 /**
  * QA — tela de resultado E-F2a (#103) lendo o envelope tailor_cv.
- * /api/generate/cv é interceptado: nenhum provedor real, só dados sintéticos (Jane Doe / Acme Cloud).
+ * O endpoint Manual fornece o recibo; o restante da resposta usa dados sintéticos.
  */
 
 const DESK = AXE_PAGE_ROUTES.find((route) => route.id === 'application-desk');
@@ -106,9 +106,16 @@ async function seed(page: Page) {
 }
 
 async function mockCv(page: Page, body: CvEnvelope) {
-	await page.route('**/api/generate/cv', (route: Route) =>
-		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-	);
+	await page.route('**/api/generate/cv', async (route: Route) => {
+		const response = await route.fetch();
+		expect(response.ok()).toBe(true);
+		const { draftApproval } = await response.json();
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			json: { ...body, draftApproval }
+		});
+	});
 }
 
 async function openDeskAndGenerate(page: Page) {

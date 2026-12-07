@@ -30,6 +30,11 @@
 		getFitReview,
 		prepareFitReview
 	} from '$lib/fit/review';
+	import {
+		buildDraftApproval,
+		sameDraftApproval,
+		type DraftApprovalReceipt
+	} from '$lib/fit/draft-approval';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
@@ -481,6 +486,19 @@
 		notice = d.langSet(next.toUpperCase());
 	}
 
+	/** Capture the locally stored state separately from unsaved edits in the desk. */
+	function captureDraftState(appId: string) {
+		return JSON.stringify([getApplication(appId), loadProfile()]);
+	}
+
+	async function generationApprovalIsCurrent(
+		receipt: DraftApprovalReceipt | undefined,
+		current: Application
+	) {
+		const approval = await buildDraftApproval(current, loadProfile());
+		return sameDraftApproval(receipt, approval);
+	}
+
 	async function generateLetter() {
 		if (!app || busy) return;
 		const profile = loadProfile();
@@ -491,6 +509,7 @@
 		}
 		const source = app;
 		const sourceLang = lang;
+		const storedAtStart = captureDraftState(source.id);
 		if (!profile) {
 			reportGenerateError('letter', copy.importProfile, letterGenerateButton);
 			return;
@@ -506,6 +525,7 @@
 		letterView = runningView('tailor_letter');
 		letterWait?.finish();
 		letterWait = openWait();
+		const signal = letterWait.signal;
 		const selectedTemplateId = app.letterTemplateId;
 		try {
 			const connection = loadConnection();
@@ -513,9 +533,12 @@
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ application: app, profile, connection, lang }),
-				signal: letterWait.signal
+				signal
 			});
 			const data = await res.json();
+			const approved =
+				data.ok && app ? await generationApprovalIsCurrent(data.draftApproval, app) : false;
+			signal.throwIfAborted();
 			if (
 				!app ||
 				app.id !== source.id ||
@@ -527,6 +550,8 @@
 				app.fitReview?.completedFingerprint !== source.fitReview?.completedFingerprint ||
 				app.letterTemplateId !== source.letterTemplateId ||
 				sourceLang !== lang ||
+				!app.outputs.includes('letter') ||
+				(data.ok && (!approved || captureDraftState(source.id) !== storedAtStart)) ||
 				!getFitReview(app, loadProfile()).complete
 			) {
 				refreshProfile();
@@ -607,6 +632,7 @@
 		}
 		const source = app;
 		const sourceLang = lang;
+		const storedAtStart = captureDraftState(source.id);
 		if (!profile) {
 			reportGenerateError('cv', copy.importProfile, cvGenerateButton);
 			return;
@@ -622,6 +648,7 @@
 		cvView = runningView();
 		cvWait?.finish();
 		cvWait = openWait();
+		const signal = cvWait.signal;
 		const selectedTemplateId = app.templateId;
 		const requestedTemplate = getTemplate(selectedTemplateId);
 		try {
@@ -637,9 +664,12 @@
 					template: requestedTemplate,
 					lang
 				}),
-				signal: cvWait.signal
+				signal
 			});
 			const data = await res.json();
+			const approved =
+				data.ok && app ? await generationApprovalIsCurrent(data.draftApproval, app) : false;
+			signal.throwIfAborted();
 			if (
 				!app ||
 				app.id !== source.id ||
@@ -651,6 +681,8 @@
 				app.fitReview?.completedFingerprint !== source.fitReview?.completedFingerprint ||
 				app.templateId !== source.templateId ||
 				sourceLang !== lang ||
+				!app.outputs.includes('cv') ||
+				(data.ok && (!approved || captureDraftState(source.id) !== storedAtStart)) ||
 				!getFitReview(app, loadProfile()).complete
 			) {
 				refreshProfile();

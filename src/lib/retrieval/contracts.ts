@@ -61,7 +61,12 @@ function idCounts(rows: ReadonlyArray<{ id: string } | string>) {
  * Take only fields already in the candidate corpus. Raw imported sources, contact details,
  * other candidates, and unresolved review alternatives are not searchable evidence.
  */
-export async function retrievalEvidence(profile: Profile): Promise<RetrievalEvidence[]> {
+export async function retrievalEvidence(
+	profile: Profile,
+	paths?: ReadonlySet<string>
+): Promise<RetrievalEvidence[]> {
+	const spans = profileEvidenceSpans(profile);
+	const selected = paths ? spans.filter(({ ref }) => paths.has(ref.path)) : spans;
 	const items = {
 		experience: profile.experience,
 		leadership: profile.leadership ?? [],
@@ -75,7 +80,7 @@ export async function retrievalEvidence(profile: Profile): Promise<RetrievalEvid
 		certifications: idCounts(items.certifications)
 	};
 	const candidates = await Promise.all(
-		profileEvidenceSpans(profile).map(async ({ ref, text }): Promise<RetrievalEvidence | null> => {
+		selected.map(async ({ ref, text }): Promise<RetrievalEvidence | null> => {
 			const { section, itemIndex, subIndex, heading, subheading } = ref;
 			let owner: Owner | undefined;
 			if (itemIndex !== undefined && section in items) {

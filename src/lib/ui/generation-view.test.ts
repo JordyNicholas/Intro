@@ -122,8 +122,8 @@ describe('generation-view adapter', () => {
 	it('wires the adapter into the application result desk', () => {
 		expect(desk).toContain("from '$lib/ui/generation-view'");
 		expect(desk).toContain('TailorReviseView');
-		expect(desk).toContain('signal: cvWait.signal');
-		expect(desk).toContain('signal: letterWait.signal');
+		expect(desk).toContain('const signal = cvWait.signal');
+		expect(desk).toContain('const signal = letterWait.signal');
 		expect(desk).toContain('onCancelCv={cancelCv}');
 		expect(desk).toContain('onCancelLetter={cancelLetter}');
 		expect(desk).toContain('data.sections');
