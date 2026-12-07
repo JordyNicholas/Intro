@@ -51,7 +51,7 @@ function dateDisagrees(current: string, proposed: string) {
 }
 
 /**
- * Testable preview only. Conflict values are separate from the merged Profile, so
+ * Build a review preview without changing saved data. Conflict values are separate from the merged Profile, so
  * gathering evidence from that Profile cannot pick up an unresolved alternative.
  */
 export function previewLinkedInDateReview(
@@ -88,4 +88,31 @@ export function previewLinkedInDateReview(
 		}
 	}
 	return { profile, conflicts };
+}
+
+export type LinkedInDateReview = ReturnType<typeof previewLinkedInDateReview>;
+export type LinkedInDateChoice = 'current' | 'linkedin';
+
+/** Don't apply incomplete choices, or choices for rows no longer matching the preview. */
+export function resolveLinkedInDateReview(
+	{ profile, conflicts }: LinkedInDateReview,
+	choices: ReadonlyArray<LinkedInDateChoice | undefined>
+): Profile | null {
+	if (!conflicts.length || choices.length !== conflicts.length) return null;
+	const experience = [...profile.experience];
+	for (const [index, conflict] of conflicts.entries()) {
+		const choice = choices[index];
+		if (choice !== 'current' && choice !== 'linkedin') return null;
+		const matches = experience.flatMap((role, roleIndex) =>
+			role.id === conflict.current.roleId ? [roleIndex] : []
+		);
+		const roleIndex = matches[0];
+		if (matches.length !== 1 || roleIndex === undefined) return null;
+		const role = experience[roleIndex]!;
+		if (role[conflict.field] !== conflict.current.value) return null;
+		if (choice === 'linkedin') {
+			experience[roleIndex] = { ...role, [conflict.field]: conflict.incoming.value };
+		}
+	}
+	return { ...profile, experience };
 }
