@@ -15,7 +15,13 @@ type Owner = {
 export type RetrievalEvidence = {
 	id: string;
 	revision: string;
-	source: { kind: 'profile'; profileId: string; ref: EvidenceRef };
+	source: {
+		kind: 'profile';
+		profileId: string;
+		ref: EvidenceRef;
+		/** Exact duplicate text in the same owning field can have several display paths. */
+		duplicatePaths: string[];
+	};
 	field: string;
 	text: string;
 	owner?: Owner;
@@ -37,7 +43,7 @@ export type AnchoredRequirement = {
 	ranges: Array<{ start: number; end: number }>;
 };
 
-async function key(kind: string, ...parts: unknown[]): Promise<string> {
+export async function contentFingerprint(kind: string, ...parts: unknown[]): Promise<string> {
 	const bytes = new TextEncoder().encode(JSON.stringify([kind, ...parts]));
 	const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
 	return `${kind}:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
@@ -103,9 +109,16 @@ export async function retrievalEvidence(profile: Profile): Promise<RetrievalEvid
 			const contentKey =
 				subIndex !== undefined || (!owner && itemIndex !== undefined) ? text : null;
 			return {
-				id: await key('evidence-v1', profile.id, section, owner?.id ?? null, field, contentKey),
-				revision: await key('evidence-revision-v1', text, owner ?? null),
-				source: { kind: 'profile', profileId: profile.id, ref },
+				id: await contentFingerprint(
+					'evidence-v1',
+					profile.id,
+					section,
+					owner?.id ?? null,
+					field,
+					contentKey
+				),
+				revision: await contentFingerprint('evidence-revision-v1', text, owner ?? null),
+				source: { kind: 'profile', profileId: profile.id, ref, duplicatePaths: [] },
 				field,
 				text,
 				owner
@@ -113,7 +126,12 @@ export async function retrievalEvidence(profile: Profile): Promise<RetrievalEvid
 		})
 	);
 	const unique = new Map<string, RetrievalEvidence>();
-	for (const item of candidates) if (item && !unique.has(item.id)) unique.set(item.id, item);
+	for (const item of candidates) {
+		if (!item) continue;
+		const prior = unique.get(item.id);
+		if (prior) prior.source.duplicatePaths.push(item.source.ref.path);
+		else unique.set(item.id, item);
+	}
 	return [...unique.values()];
 }
 
@@ -126,7 +144,7 @@ export async function anchorPostingRequirements(
 	inputs: readonly PostingQuote[]
 ): Promise<{ requirements: AnchoredRequirement[]; rejected: number[] }> {
 	const rejected: number[] = [];
-	const revision = await key('posting-revision-v1', source.text);
+	const revision = await contentFingerprint('posting-revision-v1', source.text);
 	const byQuote = new Map<string, AnchoredRequirement>();
 	const classificationByRange = new Map<string, Set<RequirementPriority>>();
 	for (const { quote, start, end, priority } of inputs) {
@@ -162,7 +180,7 @@ export async function anchorPostingRequirements(
 			}
 		} else {
 			byQuote.set(identity, {
-				id: await key('requirement-v1', source.id, quote, priority),
+				id: await contentFingerprint('requirement-v1', source.id, quote, priority),
 				quote,
 				priority,
 				source: { kind: 'posting', id: source.id, revision },
