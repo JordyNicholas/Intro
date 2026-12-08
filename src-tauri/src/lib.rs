@@ -3,6 +3,7 @@ use std::fs;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::Command as StdCommand;
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_shell::ShellExt;
@@ -14,6 +15,7 @@ const STUDIO_PORT: u16 = 4317;
 const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
 const BUN_SIDECAR: &str = "binaries/intro-bun";
 const BUN_VERSION: &str = "1.2.23";
+static STUDIO_START_LOCK: Mutex<()> = Mutex::new(());
 
 #[tauri::command]
 fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
@@ -328,17 +330,35 @@ fn wait_until_ready() -> bool {
 	false
 }
 
+// Both the Tauri setup hook and the splash window can ask for Studio.
+// One request owns download, launch and readiness; the next rechecks readiness.
+fn start_studio_if_needed(
+	lock: &Mutex<()>,
+	reachable: impl FnOnce() -> bool,
+	start: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+	let _guard = lock.lock().map_err(|_| "Studio startup lock failed.".to_string())?;
+	if reachable() {
+		return Ok("ready".into());
+	}
+	start()
+}
+
 /// Probe :4317; if down, prefer packaged studio + Bun (sidecar → cache → PATH).
 #[tauri::command]
 async fn ensure_studio(app: AppHandle) -> Result<String, String> {
-	if studio_reachable() {
-		return Ok("ready".into());
-	}
+	tauri::async_runtime::spawn_blocking(move || {
+		start_studio_if_needed(&STUDIO_START_LOCK, studio_reachable, || launch_studio(&app))
+	})
+	.await
+	.map_err(|error| format!("Studio startup task failed: {error}"))?
+}
 
-	let status = if let Some(studio) = packaged_studio_dir(&app) {
-		spawn_packaged_studio(&app, &studio)?
+fn launch_studio(app: &AppHandle) -> Result<String, String> {
+	let status = if let Some(studio) = packaged_studio_dir(app) {
+		spawn_packaged_studio(app, &studio)?
 	} else if let Some(root) = find_repo_root() {
-		spawn_repo_studio(&app, &root)?
+		spawn_repo_studio(app, &root)?
 	} else {
 		return Err(
 			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
@@ -361,6 +381,48 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 	Err(format!(
 		"Started studio ({status}) but :4317 never became reachable."
 	))
+}
+
+#[cfg(test)]
+mod studio_start_tests {
+	use super::{start_studio_if_needed, Mutex};
+	use std::sync::{
+		atomic::{AtomicBool, AtomicUsize, Ordering},
+		Barrier,
+	};
+
+	#[test]
+	fn concurrent_start_requests_share_one_launch() {
+		let lock = Mutex::new(());
+		let barrier = Barrier::new(2);
+		let ready = AtomicBool::new(false);
+		let starts = AtomicUsize::new(0);
+		let request = || {
+			barrier.wait();
+			start_studio_if_needed(&lock, || ready.load(Ordering::Relaxed), || {
+				starts.fetch_add(1, Ordering::Relaxed);
+				ready.store(true, Ordering::Relaxed);
+				Ok("started".into())
+			}).unwrap()
+		};
+		std::thread::scope(|scope| {
+			let first = scope.spawn(request);
+			let second = scope.spawn(request);
+			let mut results = [first.join().unwrap(), second.join().unwrap()];
+			results.sort();
+			assert_eq!(results, ["ready", "started"]);
+		});
+		assert_eq!(starts.load(Ordering::Relaxed), 1);
+	}
+
+	#[test]
+	fn a_failed_launch_does_not_block_a_retry() {
+		let lock = Mutex::new(());
+		let failure = start_studio_if_needed(&lock, || false, || Err("test failure".into()));
+		assert_eq!(failure, Err("test failure".into()));
+		let retry = start_studio_if_needed(&lock, || false, || Ok("started".into()));
+		assert_eq!(retry.as_deref(), Ok("started"));
+	}
 }
 
 #[cfg(test)]
