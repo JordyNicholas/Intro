@@ -54,6 +54,15 @@ The staged adapter at [`fffba30`](https://github.com/JordyNicholas/Intro/commit/
 
 Native Ubuntu DEB and AppImage should be verified separately, with an empty Bun cache for a slim build. The staged pass does not verify Tauri path resolution, the first-run download, Windows, or native WebViews.
 
+### Native Ubuntu launcher comparison: 2026-12-08 (UTC)
+
+Locally built unsigned amd64 DEBs were installed on Ubuntu 22.04.5 LTS (kernel 5.15, WebKitGTK 2.50.4) in a disposable VM. Each trial used separate synthetic user data, network disabled for the app, and a preseeded official Bun 1.2.23. To expose overlapping requests, the same test wrapper delayed starting Bun by three seconds and recorded each invocation before executing it.
+
+- Baseline [`3c149fc`](https://github.com/JordyNicholas/Intro/commit/3c149fcc115970b25fd25a474941612c7ec1eeb5), DEB SHA-256 `37db6b7d1a5b19c230935f57329577dc24a26815027f808c1a07ccdba899a07d`: two attempts from one Intro launch. One Studio process opened setup; the other logged that it could not bind the port.
+- With the startup coordination change, DEB SHA-256 `cbfba4e522f25a51fa5c7a205ec017d6021ca6429f5512b9037d4911b1e48b23`: one attempt under the same delay, and native setup opened. Without the wrapper, setup also opened and the app-local SQLite mirror returned a synthetic preference after stopping and restarting both the shell and Studio server.
+
+This isolates duplicate launch requests; it does not certify a pristine install. At [`e289d23`](https://github.com/JordyNicholas/Intro/commit/e289d2387a004ef65fbc6a6709f042a6e29876a3), the native DEB without `unzip` could download Bun but failed to extract its ZIP. The AppImage build failed during dependency collection and produced no installer. Both remain separate checks. No draft exports, native viewers, Windows installers, or live providers were tested in this comparison.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.
