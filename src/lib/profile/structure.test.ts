@@ -167,6 +167,41 @@ Agile
 		expect(profile.skills.some((s) => /^Metodologias:\s*Agile$/i.test(s))).toBe(true);
 	});
 
+	it('keeps each standalone title with its employer, location, dates, and bullets', () => {
+		const profile = structureProfileFromText(
+			`
+Experience
+Software Engineer (Platform)
+River Example | Example City, BR (Hybrid) | Jan 2025 - Present
+- Maintained the release dashboard across
+three internal teams.
+Data Engineer
+Cloud Example Inc. | Example Town, BR (Remote) | Jun 2022 - Sep 2024
+- Built PostgreSQL replication tooling.
+`,
+			{ source: { kind: 'pdf', label: 'sample.pdf' } }
+		);
+
+		expect(profile.experience).toMatchObject([
+			{
+				title: 'Software Engineer (Platform)',
+				company: 'River Example',
+				location: 'Example City, BR (Hybrid)',
+				start: 'Jan 2025',
+				end: 'Present',
+				bullets: ['Maintained the release dashboard across three internal teams.']
+			},
+			{
+				title: 'Data Engineer',
+				company: 'Cloud Example Inc.',
+				location: 'Example Town, BR (Remote)',
+				start: 'Jun 2022',
+				end: 'Sep 2024',
+				bullets: ['Built PostgreSQL replication tooling.']
+			}
+		]);
+	});
+
 	it('rejoins soft-wrapped experience bullets from PDF-style paste', () => {
 		const profile = structureProfileFromText(
 			`
