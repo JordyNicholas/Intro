@@ -116,3 +116,49 @@ test('blocks EN LinkedIn from PT-BR, then imports separately only after confirma
 	await expect(page.getByRole('heading', { name: 'Alex Exemplo' })).toBeVisible();
 	expect(await snapshot(page)).toEqual(after);
 });
+
+for (const source of ['paste', 'pdf'] as const) {
+	test(`blocks a short English accomplishment in a PT-BR CV (${source})`, async ({ page }) => {
+		await page.addInitScript(
+			({ pt, en, archive, old, ptProfile, enProfile }) => {
+				localStorage.setItem('intro-studio-lang-v1', 'pt');
+				localStorage.setItem(
+					'intro-ai-connection-v1',
+					JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+				);
+				localStorage.setItem(pt, JSON.stringify(ptProfile));
+				localStorage.setItem(en, JSON.stringify(enProfile));
+				localStorage.setItem(old, JSON.stringify(archive));
+			},
+			{
+				pt: profileStorageKey('pt'),
+				en: profileStorageKey('en'),
+				old: PROFILE_STORAGE_KEY,
+				archive: legacy,
+				ptProfile: emptyProfile({ id: 'pt-fixture', identity: { fullName: 'PT Fixture' } }),
+				enProfile: emptyProfile({ id: 'en-fixture', identity: { fullName: 'EN Fixture' } })
+			}
+		);
+		await page.goto('/app/profile');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+		await page.getByRole('button', { name: 'Importar', exact: true }).click();
+		const before = await snapshot(page);
+		const lines = [...portuguese];
+		lines.splice(7, 0, '- Reduced delivery lead time.');
+		if (source === 'pdf') {
+			await upload(page, lines, 'cv');
+		} else {
+			await page.getByRole('textbox', { name: 'Texto completo do CV' }).click();
+			for (const [i, line] of lines.entries()) {
+				if (i) await page.keyboard.press('Enter');
+				await page.keyboard.insertText(line);
+			}
+			await page.getByRole('button', { name: 'Adicionar CV colado' }).click();
+		}
+		const blocker = page.locator('#profile-language-blocker');
+		await expect(blocker).toBeFocused();
+		await expect(blocker).toContainText('Este conteúdo mistura inglês e português.');
+		await expect(blocker.getByRole('button', { name: /Mudar/ })).toHaveCount(0);
+		expect(await snapshot(page)).toEqual(before);
+	});
+}
