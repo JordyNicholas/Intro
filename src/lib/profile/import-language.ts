@@ -22,6 +22,25 @@ const headings = {
 	pt: /^(?:experiencia(?: profissional)?|formacao(?: academica)?|educacao|competencias(?: tecnicas)?|principais competencias|habilidades|idiomas|linguas|resumo(?: profissional)?|licencas e certificacoes|certificacoes|projetos pessoais|contato)$/
 };
 
+// Short accomplishments need stronger evidence than the ordinary prose score:
+// a leading action verb and two other cues, not just borrowed nouns.
+const shortActions = {
+	en: /^(?:built|led|managed|designed|maintained|delivered|implemented|developed|improved|reduced|created|supported|wrote|increased|launched|automated)$/,
+	pt: /^(?:desenvolveu|implementou|reduziu|criou|realizou|gerenciou|liderou|entregou|construiu|manteve|melhorou|aumentou|lancou|automatizou)$/
+};
+const shortContext = {
+	en: /^(?:dashboard|delivery|lead|time|wait|waiting|costs|reports|workflows|deployments)$/,
+	pt: /^(?:o|a|os|tempo|espera|custos|painel|relatorios|fluxos|entrega|implantacoes)$/
+};
+
+function isShortProse(tokens: string[], lang: ApplicationLang) {
+	if (tokens.length < 3 || tokens.length > 5 || !shortActions[lang].test(tokens[0])) return false;
+	const cues = new Set(
+		tokens.slice(1).filter((word) => words[lang].has(word) || shortContext[lang].test(word))
+	);
+	return cues.size >= 2;
+}
+
 function normalize(text: string) {
 	return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
@@ -30,8 +49,12 @@ export function detectProfileLanguage(text: string): Verdict {
 	const headingHits = { en: 0, pt: 0 };
 	const distinctive = { en: new Set<string>(), pt: new Set<string>() };
 	const proseHits = { en: 0, pt: 0 };
-	for (const raw of text.slice(0, 120_000).split(/\r?\n/)) {
-		const line = normalize(raw.trim()).replace(/:$/, '');
+	// Cells can hold actual prose as well as metadata. Drop URLs and email
+	// addresses themselves, not the sentences next to them.
+	for (const raw of text.slice(0, 120_000).split(/[\n|]/)) {
+		const line = normalize(
+			raw.replace(/(?:https?:\/\/|(?:linkedin|github)\.com\b)[^\s]*|[^\s@]+@[^\s@]+/g, ' ').trim()
+		).replace(/:$/, '');
 		if (!line) continue;
 		if (headings.en.test(line)) {
 			headingHits.en++;
@@ -41,16 +64,16 @@ export function detectProfileLanguage(text: string): Verdict {
 			headingHits.pt++;
 			continue;
 		}
-		// Contact lines and explicit columns carry names, not prose.
-		if (line.includes('|') || /@|https?:\/\/|linkedin\.com|github\.com/.test(line)) continue;
 		const tokens = line.match(/\p{L}+/gu) ?? [];
-		if (tokens.length < 5) continue;
+		const shortEn = isShortProse(tokens, 'en');
+		const shortPt = isShortProse(tokens, 'pt');
+		if (tokens.length < 5 && !shortEn && !shortPt) continue;
 		const en = new Set(tokens.filter((word) => words.en.has(word)));
 		const pt = new Set(tokens.filter((word) => words.pt.has(word)));
 		en.forEach((word) => distinctive.en.add(word));
 		pt.forEach((word) => distinctive.pt.add(word));
-		if (en.size >= 3 && en.size >= 2 * pt.size) proseHits.en++;
-		if (pt.size >= 3 && pt.size >= 2 * en.size) proseHits.pt++;
+		if ((en.size >= 3 && en.size >= 2 * pt.size) || (shortEn && pt.size < 2)) proseHits.en++;
+		if ((pt.size >= 3 && pt.size >= 2 * en.size) || (shortPt && en.size < 2)) proseHits.pt++;
 	}
 	if (proseHits.en && proseHits.pt) return 'mixed';
 	const en = distinctive.en.size;
@@ -96,4 +119,20 @@ export function profileLanguageBlock(text: string, target: unknown): Response | 
 				? 'profile_language_unknown'
 				: 'profile_language_mismatch';
 	return Response.json({ ok: false, code, detectedLanguage: detected }, { status: 422 });
+}
+
+// The source already matched the selected language. If its mapped prose
+// contradicts that evidence, require a corrected source rather than suggesting
+// a switch which the original, same-language source could never pass.
+export function mappedProfileLanguageBlock(
+	profile: Profile,
+	target: unknown
+): Response | undefined {
+	if (target !== 'en' && target !== 'pt') return;
+	const detected = detectMappedProfileLanguage(profile);
+	if (detected === 'unknown' || detected === target) return;
+	return Response.json(
+		{ ok: false, code: 'profile_language_mixed', detectedLanguage: 'mixed' },
+		{ status: 422 }
+	);
 }

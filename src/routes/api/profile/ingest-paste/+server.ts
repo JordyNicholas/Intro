@@ -1,4 +1,8 @@
-import { detectMappedProfileLanguage, profileLanguageBlock } from '$lib/profile/import-language';
+import {
+	detectMappedProfileLanguage,
+	mappedProfileLanguageBlock,
+	profileLanguageBlock
+} from '$lib/profile/import-language';
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
@@ -45,6 +49,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		},
 		trackCvSectionOrder: body.source === 'cv'
 	});
+
+	const mappedBlock = mappedProfileLanguageBlock(heuristic, body.profileLang);
+	if (mappedBlock) return mappedBlock;
 
 	const provider = body.assist ? providerFromConnection(body.connection) : null;
 	if (provider) {

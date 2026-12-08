@@ -1,4 +1,8 @@
-import { detectMappedProfileLanguage, profileLanguageBlock } from '$lib/profile/import-language';
+import {
+	detectMappedProfileLanguage,
+	mappedProfileLanguageBlock,
+	profileLanguageBlock
+} from '$lib/profile/import-language';
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { cryptoRandomId } from '$lib/domain/profile';
@@ -80,6 +84,9 @@ export const POST: RequestHandler = async ({ request }) => {
 				// Preserve the original deterministic import if the optional read is unavailable.
 			}
 		}
+
+		const mappedBlock = mappedProfileLanguageBlock(heuristic, form.get('profileLang'));
+		if (mappedBlock) return mappedBlock;
 
 		const provider = assist ? providerFromConnection(connection) : null;
 		if (provider) {

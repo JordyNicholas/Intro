@@ -92,3 +92,29 @@ it('blocks a language mismatch before resolving or contacting the provider', asy
 	});
 	expect(resolveProvider).not.toHaveBeenCalled();
 });
+
+it('blocks a short foreign accomplishment in Manual mode before returning the mapped profile', async () => {
+	const lines = [
+		'Alex Exemplo',
+		'Resumo',
+		'Desenvolveu a plataforma para o time de operações e manteve o serviço em produção.',
+		'Experiência',
+		'Engenheiro de plataforma',
+		'Blue Workshop | Curitiba, Brasil | Jan 2020 - Jan 2024',
+		'- Implementou a melhoria para o atendimento e reduziu o tempo de espera.',
+		'- Reduced delivery lead time.',
+		'Competências',
+		'TypeScript'
+	];
+	const request = new Request('http://localhost/api/profile/ingest-paste', {
+		method: 'POST',
+		body: JSON.stringify({ text: lines.join('\n'), source: 'cv', profileLang: 'pt' })
+	});
+	const response = await POST({ request } as Parameters<typeof POST>[0]);
+	expect(response.status).toBe(422);
+	expect(await response.json()).toEqual({
+		ok: false,
+		code: 'profile_language_mixed',
+		detectedLanguage: 'mixed'
+	});
+});
