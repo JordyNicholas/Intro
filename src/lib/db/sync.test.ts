@@ -1,3 +1,4 @@
+import { loadMirroredProfiles, saveMirroredProfiles } from './profile-slots';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -311,4 +312,24 @@ describe('upsertSyncedState / loadSyncedState', () => {
 		expect(loaded.prefs).toBeNull();
 		expect(loaded.updatedAt).toBeNull();
 	});
+});
+
+it('stores both language profiles independently without rewriting a legacy profile', async () => {
+	const deviceId = nextDeviceId();
+	const legacy = emptyProfile({ id: 'unchanged' });
+	const en = emptyProfile({ id: 'english' });
+	const pt = emptyProfile({ id: 'portuguese' });
+	await upsertSyncedState({ deviceId, profile: legacy });
+	await Promise.all([
+		saveMirroredProfiles(deviceId, { en }),
+		saveMirroredProfiles(deviceId, { pt })
+	]);
+	expect(await loadMirroredProfiles(deviceId)).toMatchObject({
+		en: { id: en.id },
+		pt: { id: pt.id }
+	});
+	await saveMirroredProfiles(deviceId, { en: null });
+	expect(await loadMirroredProfiles(deviceId)).toMatchObject({ en: null, pt: { id: pt.id } });
+	expect((await mustLoad(deviceId)).profile?.id).toBe(legacy.id);
+	expect(await loadMirroredProfiles(nextDeviceId())).toEqual({});
 });

@@ -7,6 +7,7 @@ export type IntroDb = LibSQLDatabase<typeof schema>;
 
 let cached: { client: Client; db: IntroDb } | null = null;
 let openError: Error | null = null;
+let schemaReady: Promise<void> | undefined;
 
 /**
  * Optional durable DB. Enabled when INTRO_DATABASE_URL is set
@@ -50,6 +51,14 @@ export function getDb(): IntroDb | null {
 export async function ensureSchema(): Promise<void> {
 	const client = getDbClient();
 	if (!client) return;
+	schemaReady ??= initializeSchema(client).catch((error) => {
+		schemaReady = undefined;
+		throw error;
+	});
+	await schemaReady;
+}
+
+async function initializeSchema(client: Client): Promise<void> {
 	await client.execute(`
 		CREATE TABLE IF NOT EXISTS synced_state (
 			id TEXT PRIMARY KEY NOT NULL,
@@ -60,6 +69,15 @@ export async function ensureSchema(): Promise<void> {
 			updated_at TEXT NOT NULL
 		)
 	`);
+	await client.execute(`
+		CREATE TABLE IF NOT EXISTS synced_profile_slots (
+			device_id TEXT NOT NULL,
+			lang TEXT NOT NULL CHECK (lang IN ('en', 'pt')),
+			profile_json TEXT,
+			PRIMARY KEY (device_id, lang)
+		)
+	`);
+
 	// Older local DBs created before prefs_json — best-effort migrate.
 	try {
 		await client.execute(`ALTER TABLE synced_state ADD COLUMN prefs_json TEXT`);

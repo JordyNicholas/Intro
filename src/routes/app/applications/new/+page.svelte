@@ -41,7 +41,6 @@
 	} from '$lib/letter/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import type { LetterTemplate } from '$lib/domain/letter-template';
-	import type { Profile } from '$lib/domain/profile';
 	import { wizardHasProgress } from '$lib/ux/confirm-interrupt';
 	import { wizardCreateErrorMessage } from '$lib/ux/wizard-create-error';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
@@ -89,7 +88,7 @@
 	let warning = $state<string | null>(null);
 	let actionButton = $state<HTMLButtonElement | null>(null);
 	let hydrated = $state(false);
-	let profile = $state<Profile | null>(null);
+	let profile = $derived(loadProfile(studioLang.current));
 
 	function suggestLangFromModels(
 		cvId: string,
@@ -375,6 +374,12 @@
 
 	function create() {
 		if (!job) return;
+		const active = loadProfile(studioLang.current);
+		if (!profileLooksReady(active)) {
+			void goto(resolve('/app/profile?return=/app/applications/new'));
+			return;
+		}
+		profile = active;
 		if (manualTitle.trim()) job = { ...job, jobTitle: manualTitle.trim() };
 		let app;
 		try {

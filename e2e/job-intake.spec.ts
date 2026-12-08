@@ -36,7 +36,7 @@ async function seedIntake(page: Page, lang: 'en' | 'pt') {
 			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
 		);
 		localStorage.setItem(
-			'intro-profile-v1',
+			`intro-profile-v1:${lang}`,
 			JSON.stringify({
 				id: 'fixture',
 				updatedAt: '2026-12-03T12:00:00.000Z',

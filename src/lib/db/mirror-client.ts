@@ -1,6 +1,13 @@
 import { browser } from '$app/environment';
 import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
 import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
+import {
+	parseStoredProfile,
+	PROFILE_HYDRATED_EVENT,
+	PROFILE_LANGUAGES,
+	profileStorageKey,
+	type ProfileSlots
+} from '$lib/profile/slots';
 import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
 import {
 	CUSTOM_TEMPLATE_STORAGE_KEY,
@@ -32,6 +39,7 @@ export function getOrCreateDeviceId(): string | null {
 /** Best-effort mirror to server SQLite/Turso when enabled. Never sends apiKey. */
 export function mirrorSync(partial: {
 	profile?: unknown;
+	profiles?: ProfileSlots;
 	applications?: unknown;
 	connectionPublic?: unknown;
 	prefs?: SyncPrefs | null;
@@ -58,6 +66,7 @@ export type HydrateResult = {
 type SyncGetResponse = {
 	ok?: boolean;
 	profile?: unknown;
+	profiles?: ProfileSlots;
 	applications?: unknown;
 	connectionPublic?: AiConnection | null;
 	prefs?: SyncPrefs | null;
@@ -90,6 +99,18 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 		if (profileMissing && data.profile && typeof data.profile === 'object') {
 			localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data.profile));
 			fields.push('profile');
+		}
+
+		for (const lang of PROFILE_LANGUAGES) {
+			const key = profileStorageKey(lang);
+			const fromMirror = data.profiles?.[lang];
+			if (localStorage.getItem(key) === null && fromMirror !== undefined) {
+				const raw = JSON.stringify(fromMirror);
+				if (fromMirror === null || parseStoredProfile(raw)) {
+					localStorage.setItem(key, raw);
+					if (!fields.includes('profile')) fields.push('profile');
+				}
+			}
 		}
 
 		const appsRaw = localStorage.getItem(APPLICATIONS_STORAGE_KEY);
@@ -149,5 +170,7 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 		return empty;
 	}
 
+	if (fields.includes('profile') && typeof window !== 'undefined')
+		window.dispatchEvent(new Event(PROFILE_HYDRATED_EVENT));
 	return { hydrated: fields.length > 0, fields };
 }
