@@ -1,3 +1,4 @@
+import { detectMappedProfileLanguage, profileLanguageBlock } from '$lib/profile/import-language';
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
@@ -11,6 +12,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		assist?: boolean;
 		connection?: AiConnection | null;
 		lang?: 'en' | 'pt';
+		profileLang?: 'en' | 'pt';
 	};
 	try {
 		body = (await request.json()) as typeof body;
@@ -33,6 +35,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const blocked = profileLanguageBlock(text, body.profileLang);
+	if (blocked) return blocked;
+
 	const heuristic = structureProfileFromText(text, {
 		source: {
 			kind: 'paste',
@@ -48,7 +53,10 @@ export const POST: RequestHandler = async ({ request }) => {
 			provider,
 			lang: body.lang
 		});
-		return Response.json({ ok: true, profile, via });
+		const mappedLang = detectMappedProfileLanguage(profile);
+		if (body.profileLang == null || mappedLang === 'unknown' || mappedLang === body.profileLang) {
+			return Response.json({ ok: true, profile, via });
+		}
 	}
 
 	return Response.json({ ok: true, profile: heuristic, via: 'deterministic' });

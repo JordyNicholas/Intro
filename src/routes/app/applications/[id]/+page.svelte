@@ -37,7 +37,7 @@
 	} from '$lib/fit/draft-approval';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
-	import { loadProfile } from '$lib/profile/store';
+	import { loadApplicationProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TailorReviseView from '$lib/components/TailorReviseView.svelte';
@@ -246,20 +246,20 @@
 		if (nextApp && nextApp !== loaded) writeToDevice(nextApp);
 		const nextTemplates = listTemplates();
 		const nextLetterTemplates = listLetterTemplates();
-		const nextProfile = loadProfile();
+		const nextProfile = loadApplicationProfile(nextApp);
 		app = nextApp;
 		profile = nextProfile;
 		templates = nextTemplates;
 		letterTemplates = nextLetterTemplates;
 		if (nextApp) {
 			lang = suggestLangFromApp(nextApp);
-			// Persist canonical lang for older apps that only had cvLang/letterLang.
-			if (!nextApp.lang) {
+			// Pin legacy applications on first open so a later output-language change
+			// cannot substitute evidence from a different profile.
+			if (!nextApp.lang || (!nextApp.profileId && nextProfile)) {
 				const migrated = {
 					...nextApp,
-					lang,
-					cvLang: lang,
-					letterLang: lang
+					...(!nextApp.lang ? { lang, cvLang: lang, letterLang: lang } : {}),
+					profileId: nextApp.profileId ?? nextProfile?.id
 				};
 				app = migrated;
 				writeToDevice(migrated);
@@ -357,7 +357,7 @@
 	});
 
 	function refreshProfile() {
-		profile = loadProfile();
+		profile = loadApplicationProfile(app);
 	}
 
 	async function openWorkspace(next: WorkspaceSection, focus?: string) {
@@ -425,7 +425,7 @@
 
 	function finishFitReview() {
 		if (!app) return;
-		const current = loadProfile();
+		const current = loadApplicationProfile(app);
 		const reviewed = completeFitReview(getFitReview(app, current));
 		profile = current;
 		if (!reviewed) return;
@@ -488,20 +488,21 @@
 
 	/** Capture the locally stored state separately from unsaved edits in the desk. */
 	function captureDraftState(appId: string) {
-		return JSON.stringify([getApplication(appId), loadProfile()]);
+		const stored = getApplication(appId);
+		return JSON.stringify([stored, loadApplicationProfile(stored)]);
 	}
 
 	async function generationApprovalIsCurrent(
 		receipt: DraftApprovalReceipt | undefined,
 		current: Application
 	) {
-		const approval = await buildDraftApproval(current, loadProfile());
+		const approval = await buildDraftApproval(current, loadApplicationProfile(current));
 		return sameDraftApproval(receipt, approval);
 	}
 
 	async function generateLetter() {
 		if (!app || busy) return;
-		const profile = loadProfile();
+		const profile = loadApplicationProfile(app);
 		if (!getFitReview(app, profile).complete) {
 			refreshProfile();
 			void openWorkspace('fit', 'fit-map-heading');
@@ -552,7 +553,7 @@
 				sourceLang !== lang ||
 				!app.outputs.includes('letter') ||
 				(data.ok && (!approved || captureDraftState(source.id) !== storedAtStart)) ||
-				!getFitReview(app, loadProfile()).complete
+				!getFitReview(app, loadApplicationProfile(app)).complete
 			) {
 				refreshProfile();
 				letterView = null;
@@ -624,7 +625,7 @@
 
 	async function generateCv() {
 		if (!app || busyCv) return;
-		const profile = loadProfile();
+		const profile = loadApplicationProfile(app);
 		if (!getFitReview(app, profile).complete) {
 			refreshProfile();
 			void openWorkspace('fit', 'fit-map-heading');
@@ -683,7 +684,7 @@
 				sourceLang !== lang ||
 				!app.outputs.includes('cv') ||
 				(data.ok && (!approved || captureDraftState(source.id) !== storedAtStart)) ||
-				!getFitReview(app, loadProfile()).complete
+				!getFitReview(app, loadApplicationProfile(app)).complete
 			) {
 				refreshProfile();
 				cvView = null;
@@ -783,7 +784,7 @@
 		req: ReviseSelectionRequest
 	): Promise<string | null> {
 		if (!app) return null;
-		const profile = loadProfile();
+		const profile = loadApplicationProfile(app);
 		if (!profile) {
 			reportError(kind === 'cv' ? 'revise-cv' : 'revise-letter', copy.importProfile, null);
 			return null;
@@ -813,7 +814,8 @@
 				})
 			});
 			const data = await res.json();
-			if (!app || app.id !== target.id || !getFitReview(app, loadProfile()).complete) return null;
+			if (!app || app.id !== target.id || !getFitReview(app, loadApplicationProfile(app)).complete)
+				return null;
 
 			if (!data.ok) {
 				reportError(

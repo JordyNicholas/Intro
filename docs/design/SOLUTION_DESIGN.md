@@ -28,6 +28,21 @@ See the [implementation plan and final target diagram](../plan/AI_ENGINEERING_PL
 - The existing Fit review gate is authoritative for Manual and assisted Draft. Versioned approvals carry profile evidence and approved employer facts in separate scopes. Relevant changes invalidate approvals and stale writes without deleting saved drafts.
 - Provider suggestions are completion-only and validated by Intro. DeepEval is an advisory dev/CI experiment, not an app or release dependency. Document export remains code-owned.
 
+### Profile language boundaries
+
+The Studio language selects a separate English or Brazilian Portuguese profile.
+Imports check the extracted text locally before mapping or AI assistance. A
+different detected language offers a switch and a separate confirmation; mixed
+or unconfirmed text never writes to either profile. This is a conservative
+heuristic, not translation or proof of language for ambiguous fragments. Names
+and technical labels need not be translated.
+
+Existing single-profile data is preserved as a downloadable legacy record and
+is not copied into either active profile. Existing applications keep their
+original linked evidence; changing Studio language does not rebind an
+application. The optional SQLite mirror stores separate rows for each device
+and profile language without rewriting the legacy record.
+
 ## Architecture
 
 Intro is **ports and adapters** (hexagonal), desktop-first.

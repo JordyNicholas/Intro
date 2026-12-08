@@ -1,3 +1,8 @@
+import * as v from 'valibot';
+import { ProfileSchema } from '$lib/domain/profile';
+import { loadMirroredProfiles, saveMirroredProfiles } from '$lib/db/profile-slots';
+import type { ProfileSlots } from '$lib/profile/slots';
+import { ensureSchema, getDb } from '$lib/db/client';
 import type { RequestHandler } from './$types';
 import { isDbEnabled, loadSyncedState, upsertSyncedState } from '$lib/db/sync';
 import type { SyncPrefs } from '$lib/db/sync-prefs';
@@ -23,7 +28,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (!result.ok) {
 		return Response.json(result, { status: 503 });
 	}
-	return Response.json(result);
+	return Response.json({ ...result, profiles: await loadMirroredProfiles(deviceId) });
 };
 
 export const PUT: RequestHandler = async ({ request }) => {
@@ -37,6 +42,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 	let body: {
 		deviceId?: string;
 		profile?: Profile | null;
+		profiles?: ProfileSlots;
 		applications?: Application[] | null;
 		connectionPublic?: AiConnection | null;
 		prefs?: SyncPrefs | null;
@@ -67,6 +73,33 @@ export const PUT: RequestHandler = async ({ request }) => {
 			},
 			{ status: 400 }
 		);
+	}
+
+	if (body.profiles !== undefined) {
+		const checked = v.safeParse(
+			v.strictObject({
+				en: v.optional(v.nullable(ProfileSchema)),
+				pt: v.optional(v.nullable(ProfileSchema))
+			}),
+			body.profiles
+		);
+		if (!checked.success) {
+			return Response.json({ ok: false, code: 'invalid_profile_slots' }, { status: 400 });
+		}
+		if (!getDb()) {
+			return Response.json({ ok: false, code: 'db_open_failed' }, { status: 503 });
+		}
+		// Ensure the additive table exists without touching the legacy profile.
+		await ensureSchema();
+		await saveMirroredProfiles(deviceId, checked.output);
+		if (
+			body.profile === undefined &&
+			body.applications === undefined &&
+			body.connectionPublic === undefined &&
+			body.prefs === undefined
+		) {
+			return Response.json({ ok: true });
+		}
 	}
 
 	const result = await upsertSyncedState({

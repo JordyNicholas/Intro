@@ -48,7 +48,7 @@ async function seedMapPath(page: Page) {
 				'intro-ai-connection-v1',
 				JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
 			);
-			localStorage.setItem('intro-profile-v1', JSON.stringify(profile));
+			localStorage.setItem('intro-profile-v1:en', JSON.stringify(profile));
 			sessionStorage.setItem(
 				'intro-application-wizard-v1',
 				JSON.stringify({

@@ -1,7 +1,8 @@
+import { profileStorageKey } from '$lib/profile/slots';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { STORAGE_KEY } from '$lib/domain/ai-connection';
 import { APPLICATIONS_STORAGE_KEY } from '$lib/domain/application';
-import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+import { PROFILE_STORAGE_KEY, emptyProfile } from '$lib/domain/profile';
 import { CUSTOM_TEMPLATE_STORAGE_KEY, PREFERRED_TEMPLATE_STORAGE_KEY } from '$lib/domain/template';
 import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
 
@@ -111,5 +112,17 @@ describe('hydrateFromMirrorIfEmpty', () => {
 		expect(memory[PREFERRED_TEMPLATE_STORAGE_KEY]).toBe('europass-inspired');
 		expect(memory[PREFERRED_LETTER_TEMPLATE_STORAGE_KEY]).toBe('classic-us');
 		expect(JSON.parse(memory[CUSTOM_TEMPLATE_STORAGE_KEY]!).id).toBe('blank');
+	});
+
+	it('hydrates each language without replacing a local tombstone or preceding profile', async () => {
+		const pt = emptyProfile({ id: 'pt-mirror' });
+		const en = emptyProfile({ id: 'en-mirror' });
+		memory[profileStorageKey('en')] = 'null';
+		memory[PROFILE_STORAGE_KEY] = '{"id":"legacy"}';
+		vi.mocked(fetch).mockResolvedValue(Response.json({ ok: true, profiles: { pt, en } }));
+		expect(await hydrateFromMirrorIfEmpty()).toMatchObject({ hydrated: true, fields: ['profile'] });
+		expect(JSON.parse(memory[profileStorageKey('pt')]!).id).toBe(pt.id);
+		expect(memory[profileStorageKey('en')]).toBe('null');
+		expect(memory[PROFILE_STORAGE_KEY]).toBe('{"id":"legacy"}');
 	});
 });

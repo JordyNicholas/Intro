@@ -1,6 +1,7 @@
+import { profileStorageKey } from '../src/lib/profile/slots';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { emptyProfile, PROFILE_STORAGE_KEY, type Profile } from '../src/lib/domain/profile';
+import { emptyProfile, type Profile } from '../src/lib/domain/profile';
 import { platformCase } from '../src/lib/eval/held-out/ai-engineering-fixtures';
 import { axeManualStudioState } from '../src/lib/testing/axe-routes';
 
@@ -25,6 +26,23 @@ const reviewed = emptyProfile({
 	]
 });
 
+const labels: Record<string, string> = {
+	Contato: 'Contact',
+	'Principais competências': 'Top Skills',
+	Idiomas: 'Languages',
+	'Português (Nativo ou bilíngue)': 'Portuguese (Native or Bilingual)',
+	Resumo: 'Summary',
+	'Engenharia para ambientes de homologação.': 'Engineering for the staging environment.',
+	Experiência: 'Experience',
+	'4 anos': '4 years',
+	'Formação acadêmica': 'Education',
+	Certificações: 'Certifications',
+	'Automatizei a publicação de versões no ambiente de homologação.':
+		'Automated deployments in the staging environment.',
+	'Criei painéis de manutenção para o atendimento.':
+		'Built maintenance dashboards for the support team.'
+};
+const englishLines = platformCase.linkedin.lines.map((line) => labels[line] ?? line);
 async function openReview(page: Page, lang: 'en' | 'pt') {
 	await page.addInitScript(
 		(data) => {
@@ -35,7 +53,7 @@ async function openReview(page: Page, lang: 'en' | 'pt') {
 		{
 			...axeManualStudioState(lang === 'en' ? 'light' : 'dark'),
 			'intro-studio-lang-v1': lang,
-			[PROFILE_STORAGE_KEY]: JSON.stringify(reviewed)
+			[profileStorageKey(lang)]: JSON.stringify(reviewed)
 		}
 	);
 	await page.goto('/app/profile');
@@ -49,7 +67,7 @@ async function uploadLinkedIn(page: Page, lang: 'en' | 'pt') {
 	const doc = await PDFDocument.create();
 	const font = await doc.embedFont(StandardFonts.Helvetica);
 	const sheet = doc.addPage([612, 792]);
-	platformCase.linkedin.lines.forEach((text, index) =>
+	(lang === 'en' ? englishLines : platformCase.linkedin.lines).forEach((text, index) =>
 		sheet.drawText(text, { x: 54, y: 740 - index * 21, font, size: 12 })
 	);
 	await page
@@ -66,7 +84,15 @@ async function uploadLinkedIn(page: Page, lang: 'en' | 'pt') {
 }
 
 async function stored(page: Page): Promise<Profile> {
-	return page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), PROFILE_STORAGE_KEY);
+	return page.evaluate(
+		(keys) =>
+			JSON.parse(
+				localStorage.getItem(
+					localStorage.getItem('intro-studio-lang-v1') === 'pt' ? keys.pt : keys.en
+				)!
+			),
+		{ en: profileStorageKey('en'), pt: profileStorageKey('pt') }
+	);
 }
 
 test('keeps the saved profile untouched until the user accepts the LinkedIn date', async ({
@@ -130,7 +156,7 @@ test('does not overwrite a newer saved profile while the date review is open', a
 	const newer = { ...reviewed, summary: 'Edited in a different window.' };
 	await page.evaluate(
 		([key, value]) => localStorage.setItem(key, value),
-		[PROFILE_STORAGE_KEY, JSON.stringify(newer)]
+		[profileStorageKey('en'), JSON.stringify(newer)]
 	);
 	await panel.getByRole('radio', { name: /Use LinkedIn date/ }).check();
 	await panel.getByRole('button', { name: 'Apply import' }).click();

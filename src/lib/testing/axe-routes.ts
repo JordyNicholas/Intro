@@ -17,7 +17,7 @@ export const AXE_JOBSPEC_NARROW_VIEWPORT = AXE_WIZARD_NARROW_VIEWPORT;
 export const AXE_STORAGE_KEYS = {
 	theme: 'intro-theme-v1',
 	connection: 'intro-ai-connection-v1',
-	profile: 'intro-profile-v1',
+	profile: 'intro-profile-v1:en',
 	applications: 'intro-applications-v1'
 } as const;
 
@@ -167,6 +167,7 @@ export function axeManualStudioState(theme: AxeTheme): Record<string, string> {
 		[AXE_STORAGE_KEYS.applications]: JSON.stringify([
 			{
 				id: AXE_SAMPLE_APP_ID,
+				profileId: 'axe-profile',
 				createdAt: FIXED_AT,
 				updatedAt: FIXED_AT,
 				label: 'Platform Engineer · Acme Cloud',

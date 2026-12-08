@@ -27,6 +27,7 @@
 	import { getContext, onMount, tick } from 'svelte';
 	import { loadConnection, connectionLabel } from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
+	import { PROFILE_HYDRATED_EVENT } from '$lib/profile/slots';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { applicationListCopy } from '$lib/ux/application-list-copy';
@@ -43,10 +44,8 @@
 		type ApplicationSummary
 	} from '$lib/job/application-list';
 	import type { AiConnection } from '$lib/domain/ai-connection';
-	import type { Profile } from '$lib/domain/profile';
 
 	let connection = $state<AiConnection | null>(null);
-	let profile = $state<Profile | null>(null);
 	let applications = $state.raw<ApplicationSummary[]>([]);
 	let hasDraft = $state(false);
 	let ready = $state(false);
@@ -65,6 +64,7 @@
 	let animation: Animation | undefined;
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	let profile = $derived(loadProfile(studioLang.current));
 	const t = $derived(studioCopy(studioLang.current).home);
 	const ui = $derived(applicationListCopy(studioLang.current));
 	const dateFormat = $derived(
@@ -104,7 +104,14 @@
 		hasDraft = Boolean(loadWizardDraft());
 		ready = true;
 		if (!connection) void goto(resolve('/setup/ai'));
-		return () => animation?.cancel();
+		const onProfileHydrated = () => {
+			profile = loadProfile(studioLang.current);
+		};
+		window.addEventListener(PROFILE_HYDRATED_EVENT, onProfileHydrated);
+		return () => {
+			animation?.cancel();
+			window.removeEventListener(PROFILE_HYDRATED_EVENT, onProfileHydrated);
+		};
 	});
 
 	beforeNavigate(({ to, willUnload }) => {

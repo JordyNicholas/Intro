@@ -16,6 +16,19 @@ Your profile is the source of truth for generation.
 
 ---
 
+### Profile language
+
+Choose **EN** or **PT** in the top bar before importing. Each language has its
+own profile. If Intro detects that your document is in the other language, it
+offers to switch and lets you confirm the import separately. If the document
+mixes both languages or Intro can’t identify it confidently, choose a
+single-language version with readable text. The blocked import does not change
+either profile.
+
+If you already had a profile before language separation, you can download the
+original from the Profile page. It has not been assigned to either language
+automatically.
+
 ## Choose a CV template
 
 Studio → **Templates**.
