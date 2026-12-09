@@ -33,7 +33,7 @@ bun run tauri:build:embedded   # offline (vendored Bun)
 ```
 
 Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources` only.
-The adapter-node build leaves production imports external. Staging installs the corresponding locked dependencies for the target build platform, with lifecycle scripts disabled. The user does not need to install npm dependencies on first launch. This is separate from acquiring Bun for a slim build.
+The adapter-node build leaves production imports external. Staging installs the corresponding locked dependencies for the target build platform, with lifecycle scripts disabled. The user does not need to install npm dependencies on first launch. This is separate from acquiring Bun for a slim build. On x64 glibc Linux, staging excludes unused musl variants of libSQL, Rolldown and Lightning CSS when the corresponding glibc binaries are present. This keeps Linux AppImage bundling from scanning those incompatible binaries.
 `tauri:build:embedded` fetches the sidecar and merges `src-tauri/tauri.embedded.json`.
 
 ### Check the staged payload before native testing
