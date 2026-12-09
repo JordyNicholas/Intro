@@ -185,3 +185,34 @@ Lambda and Step Functions for billing.
 		expect(bullets.filter((b) => /Separate accomplishment/i.test(b)).length).toBe(1);
 	});
 });
+
+describe('CV header geography', () => {
+	it.each([
+		['Backend: TypeScript, Node.js, AWS Serverless, PostgreSQL', 'Serra, ES, Brazil'],
+		['Backend: TypeScript, Node.js, AWS Serverless, PostgreSQL', 'Serra, Espírito Santo, Brasil'],
+		['React, TypeScript, PostgreSQL', 'Lisbon, Portugal']
+	])('selects the contact location rather than a headline stack (%s)', (stack, location) => {
+		const headline = `Software Engineer | ${stack} | Applied AI`;
+		const profile = structureProfileFromText(
+			`Alex Example\n${headline}\nalex@example.com | github.com/example\n${location} · Remote | English C1\nSummary\nBuilds reliable data services.`,
+			{ source: { kind: 'pdf', label: 'synthetic.pdf' } }
+		);
+		expect(profile.identity).toMatchObject({ headline, location });
+	});
+
+	it('does not turn a headline stack into a guessed location without a city', () => {
+		const profile = structureProfileFromText(
+			'Alex Example\nSoftware Engineer | React, TypeScript, PostgreSQL\nalex@example.com\nSummary\nBuilds reliable data services.',
+			{ source: { kind: 'pdf', label: 'synthetic.pdf' } }
+		);
+		expect(profile.identity.location).toBeUndefined();
+	});
+
+	it('keeps a city and state in the second header line without a headline', () => {
+		const profile = structureProfileFromText(
+			'Alex Example\nBoston, MA | alex@example.com\nSummary\nBuilds reliable data services.',
+			{ source: { kind: 'pdf', label: 'synthetic.pdf' } }
+		);
+		expect(profile.identity.location).toBe('Boston, MA');
+	});
+});
