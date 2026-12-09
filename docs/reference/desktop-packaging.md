@@ -23,7 +23,7 @@
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build.
+Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves both dependencies. The Bun-embedded DEB does not require them for offline startup.
 
 ## Unsigned installers
 
