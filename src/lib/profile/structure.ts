@@ -531,28 +531,36 @@ function extractPhone(text: string): string | undefined {
 	)?.m;
 }
 
-function extractLocationFromHeader(header: string[]): string | undefined {
+function extractLocationFromHeader(header: string[], headline?: string): string | undefined {
+	let fallback: string | undefined;
 	for (const line of header.slice(0, 6)) {
-		// Contact lines often mix phone · email · City — split first.
-		const parts = line.split(/\s*[·•|]\s*/).map((p) => p.trim());
-		for (const part of parts) {
+		// Contact lines often mix phone · email · City. A comma list in a
+		// headline is not a location unless it has a clear geographic signal.
+		for (const raw of line.split(/\s*[·•|]\s*/)) {
+			const part = raw.trim().replace(/^(?:location|localiza[cç][aã]o|local):\s*/i, '');
+			const fields = part.split(',').map((field) => field.trim());
 			if (
-				part.length > 3 &&
-				part.length < 80 &&
-				!EMAIL_RE.test(part) &&
-				!BARE_LINK_RE.test(part) &&
-				part.replace(/\D/g, '').length < 8 &&
-				/,/.test(part)
+				part.length < 4 ||
+				part.length > 80 ||
+				fields.length < 2 ||
+				fields.length > 3 ||
+				fields.some((field) => !/^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u.test(field))
+			) {
+				continue;
+			}
+			const region = fields.slice(1);
+			if (
+				region.some((field) => /^[A-Z]{2}$/.test(field)) ||
+				/^(?:Brazil|Brasil|United States(?: of America)?|United Kingdom)$/i.test(region.at(-1)!)
 			) {
 				return part;
 			}
-		}
-		if (EMAIL_RE.test(line) || BARE_LINK_RE.test(line)) continue;
-		if (/,\s*\p{L}/u.test(line) && line.length < 80 && !EMAIL_RE.test(line)) {
-			return line;
+			// Preserve standalone City, Region formats outside the headline
+			// without giving them priority over a clear geographic field.
+			if (line !== headline) fallback ??= part;
 		}
 	}
-	return undefined;
+	return fallback;
 }
 
 export type StructureOptions = {
@@ -606,7 +614,7 @@ export function structureProfileFromText(text: string, options: StructureOptions
 	) {
 		headline = header[1];
 	}
-	const location = extractLocationFromHeader(header);
+	const location = extractLocationFromHeader(header, headline);
 
 	const experience = parseExperienceBlocks(
 		experienceLines.length
