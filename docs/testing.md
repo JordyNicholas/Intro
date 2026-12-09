@@ -39,6 +39,25 @@ Use the [approved implementation plan](./plan/AI_ENGINEERING_PLAN.md#2-implement
 
 Run `bun x vitest --project release-eval --run src/lib/eval/held-out/draft-grounding.eval.ts` (also included in `bun run eval:documents`). The `synthetic-draft-citations` JSON lines record the fixture version, language, numbered reference table, original link, claimed role and requirement, and separate meaning labels and literal-policy outcomes. A bad link stays bad even when another passage would support the text; a missing link has no number. Preserve these inputs when comparing a future DeepEval judge rather than replacing a citation with a nearest match. This baseline uses fictional data only and never calls a provider.
 
+#### Optional local judge
+
+`python scripts/eval/draft-judge.py` prepares the 22 built-in synthetic cases without model dependencies. `python scripts/eval/test-draft-judge.py` checks the adapter. To judge them, install `scripts/eval/draft-judge-requirements.txt` in a separate Python environment and point the runner to an existing local GGUF:
+
+```sh
+python scripts/eval/draft-judge.py --model /path/to/local-model.gguf --paired-only
+```
+
+Omit `--paired-only` for the full set. The runner uses [DeepEval Faithfulness](https://deepeval.com/docs/metrics-faithfulness) and [Citation Faithfulness](https://deepeval.com/docs/metrics-citation-faithfulness) separately, with an in-process [llama.cpp Python model](https://llama-cpp-python.readthedocs.io/en/latest/api-reference/). It passes no labels to the judge, disables telemetry, and rejects Python network calls during scoring. An uncited claim has no citation score; abstentions have neither score. The JSON records the model hash and rubric, disagreements and errors separately. These results are advisory, not a release gate.
+
+**First paired calibration (2026-12-07):** On cloud Linux x86-64 with Python 3.12 and four CPU threads, [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) evaluated the same right-link/wrong-link sentence in EN and PT-BR. The GGUF SHA-256 was `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e`. With DeepEval 4.3.7 and llama-cpp-python 0.3.38, the four claims produced eight scores in about 94 seconds of scoring:
+
+| Metric                | English    | Brazilian Portuguese |
+| --------------------- | ---------- | -------------------- |
+| Faithfulness          | 2/2 agreed | 2/2 agreed           |
+| Citation Faithfulness | 1/2 agreed | 1/2 agreed           |
+
+The citation metric rejected both wrong links, but also falsely rejected both correct links. In Portuguese it said the source omitted 20% even though the source explicitly included it. This model should not be used as a gate. The full 22-case corpus and stronger judges remain unmeasured in this calibration; agreement on these pairs is not a quality claim for real drafts.
+
 ## Profile import attribution
 
 Profile normalization fixtures check that optional AI cleanup preserves parsed work and education entries, including their IDs, dates, and accomplishments. A provider reply cannot create new history when no parser entry supports it or move evidence between similar roles.

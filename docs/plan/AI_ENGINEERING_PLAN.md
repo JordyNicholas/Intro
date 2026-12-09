@@ -71,6 +71,8 @@ Use [DeepEval faithfulness](https://deepeval.com/docs/metrics-faithfulness) and 
 
 **Deterministic baseline:** The [synthetic citation report](../testing.md#draft-citation-report) checks the same sentence against right and wrong references in English and Brazilian Portuguese. It preserves missing citations, keeps partial staging evidence review-only, and reports abstention separately from rejected unsupported text. A faithful paraphrase is labeled semantically supported but rejected by the literal policy; do not count it as a hallucination. The advisory judge comparison remains separate.
 
+**First local calibration:** [The optional DeepEval runner](../testing.md#optional-local-judge) scored eight judgments from a bilingual right-link/wrong-link pair set without a hosted provider. Faithfulness agreed in 4/4 judgments; Citation Faithfulness agreed in 2/4 and incorrectly rejected both correct citations. Keep the deterministic checks as gates. The full corpus and stronger judges are still unmeasured.
+
 **Exit:** A repeatable report makes failures inspectable and shows how the judge agrees or disagrees with labels. Run offline/provider-free deterministic checks independently of DeepEval.
 
 ### 7 · Improve URL retrieval last (R4, R7, R9)
