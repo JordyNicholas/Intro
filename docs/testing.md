@@ -73,6 +73,19 @@ The same test runs the Stanford Career models against the [Stanford reference](.
 
 The Europass-inspired CV and its motivation letter are also downloaded after editing and reopening. The regression checks A4 dimensions and margins, work experience before education, language skills before personal skills, no invented proficiency level, and the letter’s closing blocks. These are Intro's templates, not official Europass documents.
 
+## Core CV workflow by model
+
+`e2e/cv-workflow-by-model.spec.ts` runs twelve independent Manual journeys: one per curated CV model in EN and PT-BR. Each case uploads a synthetic PDF with a real heading/role structure, pastes the same job requirements, reviews Fit, generates, edits and reopens a draft, and downloads both formats. The cases share the same assertions for source ownership, the unsupported requirement, and draft persistence. Paper size and section order follow the selected model. The short fixture should fit one PDF page; this does not certify editing or pagination for longer real CVs.
+
+Run every model or filter just one model by its Playwright group name:
+
+```sh
+bun run test:e2e -- e2e/cv-workflow-by-model.spec.ts
+bun run test:e2e -- e2e/cv-workflow-by-model.spec.ts --grep "Oxford Traditional"
+```
+
+Keep personal acceptance documents out of the repository and test reports.
+
 ## Assisted document artifact baseline
 
 The same spec replays hand-written responses through a loopback Ollama-compatible endpoint. The built app performs company briefing and both generation requests through its normal provider adapter. The English and Brazilian Portuguese cases verify that both downloads retain the candidate’s evidence and the selected page size. A posting-only skill is removed from the CV, and a fabricated metric is removed from the letter. The Playwright report attaches the replay model, language, template IDs, prompt versions and hashes, and warning categories.
