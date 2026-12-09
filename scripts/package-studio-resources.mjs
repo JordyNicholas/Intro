@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { pruneUnusedLinuxPackages } from './studio-glibc-packages.mjs';
 
 const root = resolve(import.meta.dir, '..');
 const buildDir = join(root, 'build');
@@ -53,7 +54,16 @@ try {
 
 	// Not part of module resolution: Bun's install cache and CLI shims can
 	// contain links to build-machine paths, which must not enter the installer.
-	removeInstallMetadata(join(outDir, 'node_modules'));
+	const nodeModules = join(outDir, 'node_modules');
+	removeInstallMetadata(nodeModules);
+	if (process.platform === 'linux' && process.arch === 'x64') {
+		const removed = pruneUnusedLinuxPackages(nodeModules, {
+			platform: process.platform,
+			arch: process.arch,
+			glibc: process.report?.getReport?.().header?.glibcVersionRuntime
+		});
+		if (removed.length) console.log(`Excluded ${removed.length} unused musl packages from Studio.`);
+	}
 	rmSync(join(outDir, 'bun.lock'));
 
 	writeFileSync(
