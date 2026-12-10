@@ -18,6 +18,8 @@ export {
 	normalizeMustHave
 } from '$lib/domain/application';
 
+const DERIVATION_VERSION = 1;
+
 export type JobSpecViewModel = {
 	spec: ApplicationJobSpec;
 	stale: boolean;
@@ -50,7 +52,8 @@ export function deriveApplicationJobSpec(job: JobTarget): ApplicationJobSpec {
 		mustHave: derived.mustHave,
 		excerpt: derived.excerpt,
 		edited: false,
-		sourceHash: jobSourceHash(job.rawText)
+		sourceHash: jobSourceHash(job.rawText),
+		derivationVersion: DERIVATION_VERSION
 	});
 }
 
@@ -78,6 +81,9 @@ export function resolveApplicationJobSpec(
 		if (stored.edited) {
 			return { spec: normalizeApplicationJobSpec(stored), stale: true, silentRederive: false };
 		}
+		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
+	}
+	if (!stored.edited && stored.derivationVersion !== DERIVATION_VERSION) {
 		return { spec: deriveApplicationJobSpec(job), stale: false, silentRederive: true };
 	}
 	if (stored.sourceHash !== hash) {

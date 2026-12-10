@@ -84,6 +84,26 @@ describe('application JobSpec resolve', () => {
 		expect(view.spec.sourceHash).toBe(jobSourceHash(CHANGED));
 	});
 
+	it('refreshes a legacy unedited spec for the same posting but preserves explicit edits', () => {
+		const target = job('Nice to have:\n- Terraform\nRequirements: Advanced English');
+		const legacy = {
+			keywords: ['terraform'],
+			mustHave: ['Terraform'],
+			excerpt: target.rawText,
+			edited: false,
+			sourceHash: jobSourceHash(target.rawText)
+		};
+		const view = resolveApplicationJobSpec(target, legacy);
+		expect(view.silentRederive).toBe(true);
+		expect(view.spec.mustHave).toEqual(['Advanced English']);
+		expect(shouldPersistResolvedJobSpec(view, legacy)).toBe(true);
+		expect(resolveApplicationJobSpec(target, view.spec).silentRederive).toBe(false);
+		const edited = { ...legacy, edited: true };
+		const editedView = resolveApplicationJobSpec(target, edited);
+		expect(editedView.spec).toEqual(edited);
+		expect(shouldPersistResolvedJobSpec(editedView, edited)).toBe(false);
+	});
+
 	it('keeps an edited spec and marks stale when the posting changed', () => {
 		const stored = {
 			...deriveApplicationJobSpec(job(POSTING)),

@@ -1,3 +1,4 @@
+import { FIT_REVIEW_KEYWORD_MAX, JOBSPEC_MUST_HAVE_MAX } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import type { JobSpec } from '$lib/job/job-spec';
 import {
@@ -12,8 +13,8 @@ import { aliasForms, isRestrictedSkillForm } from '$lib/text/synonyms';
 export type { EvidenceRef, EvidenceSection } from '$lib/profile/evidence';
 
 export const FIT_MAP_SCHEMA_VERSION = 1 as const;
-export const FIT_MUST_HAVE_MAX = 8;
-export const FIT_KEYWORD_MAX = 12;
+export const FIT_MUST_HAVE_MAX = JOBSPEC_MUST_HAVE_MAX;
+export const FIT_KEYWORD_MAX = FIT_REVIEW_KEYWORD_MAX;
 export const FIT_EVIDENCE_MAX = 3;
 
 export type FitLang = 'en' | 'pt';
@@ -51,8 +52,8 @@ export type FitMap = {
 	items: FitItem[];
 	summary: Record<FitOrigin, FitBucketSummary>;
 	limits: {
-		mustHaveMax: 8;
-		keywordMax: 12;
+		mustHaveMax: typeof FIT_MUST_HAVE_MAX;
+		keywordMax: typeof FIT_KEYWORD_MAX;
 		specSource: 'derived' | 'edited';
 	};
 };

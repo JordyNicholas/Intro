@@ -62,8 +62,13 @@ export const FitReviewDecisionSchema = v.object({
 	disposition: FitDispositionSchema,
 	note: v.optional(v.pipe(v.string(), v.maxLength(500)))
 });
+export const FIT_REVIEW_KEYWORD_MAX = 12;
+export const JOBSPEC_MUST_HAVE_MAX = 15;
 export const ApplicationFitReviewSchema = v.object({
-	decisions: v.pipe(v.array(FitReviewDecisionSchema), v.maxLength(20)),
+	decisions: v.pipe(
+		v.array(FitReviewDecisionSchema),
+		v.maxLength(JOBSPEC_MUST_HAVE_MAX + FIT_REVIEW_KEYWORD_MAX)
+	),
 	completedFingerprint: v.optional(v.string())
 });
 export type FitReviewDecision = v.InferOutput<typeof FitReviewDecisionSchema>;
@@ -75,7 +80,6 @@ export const NO_OUTPUT_SELECTED = 'no_output_selected' as const;
 /** Edit caps from `ux/jobspec-ui`. Extract (`buildJobSpec`) stays tighter. */
 export const JOBSPEC_KEYWORD_MAX = 30;
 export const JOBSPEC_KEYWORD_CHARS = 60;
-export const JOBSPEC_MUST_HAVE_MAX = 15;
 export const JOBSPEC_MUST_HAVE_CHARS = 120;
 export const JOBSPEC_EXCERPT_CHARS = 2000;
 
@@ -112,6 +116,7 @@ export type ApplicationJobSpec = {
 	excerpt: string;
 	edited: boolean;
 	sourceHash: string;
+	derivationVersion?: number;
 };
 
 export function normalizeApplicationJobSpec(spec: {
@@ -120,13 +125,15 @@ export function normalizeApplicationJobSpec(spec: {
 	excerpt: string;
 	edited: boolean;
 	sourceHash: string;
+	derivationVersion?: number;
 }): ApplicationJobSpec {
 	return {
 		keywords: normalizeKeywords(spec.keywords),
 		mustHave: normalizeMustHave(spec.mustHave),
 		excerpt: normalizeExcerpt(spec.excerpt),
 		edited: spec.edited,
-		sourceHash: spec.sourceHash
+		sourceHash: spec.sourceHash,
+		...(spec.derivationVersion === undefined ? {} : { derivationVersion: spec.derivationVersion })
 	};
 }
 
@@ -160,7 +167,8 @@ export const ApplicationJobSpecInputSchema = v.object({
 	mustHave: v.array(v.string()),
 	excerpt: v.string(),
 	edited: v.boolean(),
-	sourceHash: v.string()
+	sourceHash: v.string(),
+	derivationVersion: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)))
 });
 
 export const ApplicationJobSpecSchema = v.pipe(

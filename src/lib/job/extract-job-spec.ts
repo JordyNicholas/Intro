@@ -25,7 +25,7 @@ import {
 	resolveApplicationJobSpec
 } from './application-job-spec';
 import { parseJobSpecLlm, type JobSpecLlmOutput } from './job-spec-schema';
-import { stripInjectionLines } from './job-spec';
+import { hasExplicitRequirementSections, stripInjectionLines } from './job-spec';
 import { foldToken } from '$lib/text/fold';
 
 export const EXTRACT_JOB_SPEC_TIMEOUT_MS = 45_000;
@@ -207,7 +207,11 @@ function mergeLlmSpec(
 	llm: JobSpecLlmOutput
 ): { spec: ApplicationJobSpec; truncated: boolean } {
 	const keywords = groundedList(llm.keywords, job.rawText);
-	const mustHave = groundedList(llm.mustHave, job.rawText);
+	const assistedRequirements = groundedList(llm.mustHave, job.rawText);
+	const mustHave =
+		hasExplicitRequirementSections(job.rawText) || !assistedRequirements.length
+			? deterministic.mustHave
+			: assistedRequirements;
 	const excerpt = groundedInPosting(llm.excerpt, job.rawText) ?? '';
 	const truncated = Boolean(
 		truncatedIfNeeded({ keywords, mustHave, excerpt }) ||
@@ -219,10 +223,11 @@ function mergeLlmSpec(
 	);
 	const spec = normalizeApplicationJobSpec({
 		keywords: normalizeKeywords(keywords.length ? keywords : deterministic.keywords),
-		mustHave: normalizeMustHave(mustHave.length ? mustHave : deterministic.mustHave),
+		mustHave: normalizeMustHave(mustHave),
 		excerpt: normalizeExcerpt(excerpt) || deterministic.excerpt,
 		edited: false,
-		sourceHash: jobSourceHash(job.rawText)
+		sourceHash: jobSourceHash(job.rawText),
+		derivationVersion: deterministic.derivationVersion
 	});
 	return { spec, truncated };
 }
