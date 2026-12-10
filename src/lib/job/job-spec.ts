@@ -1,4 +1,9 @@
-import type { JobTarget } from '$lib/domain/application';
+import {
+	FIT_REVIEW_KEYWORD_MAX,
+	JOBSPEC_MUST_HAVE_CHARS,
+	JOBSPEC_MUST_HAVE_MAX,
+	type JobTarget
+} from '$lib/domain/application';
 import { looksLikeJsShell } from '$lib/job/job-url';
 import { clipAtWord } from '$lib/text/clip';
 import { foldToken } from '$lib/text/fold';
@@ -14,12 +19,11 @@ export type JobSpec = {
 };
 
 export const JOB_SPEC_EXCERPT_MAX = 1000;
-const KEYWORD_LIMIT = 12;
-const MUST_HAVE_LIMIT = 8;
+const KEYWORD_LIMIT = FIT_REVIEW_KEYWORD_MAX;
 
 /** UI / board chrome that must not become keywords, mustHave, or excerpt. */
 const JUNK_CHROME =
-	/\b(this button|click here|cookie|sign in|log in|javascript|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader|followers|likes|comments|report this post|people reacted|#\w+)\b/i;
+	/\b(this button|click here|cookie|sign in|log in|accessibility|aria-|menu item|dropdown|search type|currently selected|subscribe|newsletter|privacy policy|terms of (use|service)|accept all|reject all|enable cookies|screen reader|followers|likes|comments|report this post|people reacted|#\w+)\b/i;
 
 /** Jailbreak / prompt-injection lines pasted into a posting. */
 const INJECTION_CHROME =
@@ -219,10 +223,15 @@ const KEYWORD_STOP = new Set([
 ]);
 
 const MUST_HAVE_HEADING =
-	/^(requisitos|requirements|voce precisa|voce ira precisar|o que (voce precisa|buscamos|pedimos)|must have|must-have|desejavel|diferenciais|nice to have|nice-to-have|qualificacoes|qualifications|conhecimentos( necessarios| tecnicos)?|required (skills|qualifications)|what (you need|you will need|we (look for|require|want)))\b/;
+	/^(?:(?:minimum|basic|essential|mandatory) (?:requirements|qualifications)|(?:requirements|qualifications)(?: (?:for (?:the role|this role)|required))?|required(?: (?:skills|qualifications|experience))?|also required|(?:skills|qualifications|experience) you (?:will )?need|must have|what (?:you need|you will need|we (?:look for|require|want))|requisitos(?: (?:minimos|obrigatorios|necessarios|e qualificacoes))?|qualificacoes(?: (?:minimas|obrigatorias))?|conhecimentos(?: (?:necessarios|tecnicos))?|voce (?:precisa|ira precisar)(?: (?:ter|saber))?|o que (?:voce precisa(?: (?:ter|saber))?|buscamos|pedimos))$/;
+
+const PREFERRED_HEADING =
+	/^(?:(?:preferred|desired|optional) (?:skills|qualifications|requirements|experience)|preferred|what makes you stand out|nice to have(?:s)?|bonus(?: points)?|desejave(?:l|is)|diferencia(?:l|is)(?: (?:desejaveis|da vaga))?|(?:requisitos|qualificacoes|conhecimentos) desejaveis|sera um diferencial)$/;
 
 const OTHER_SECTION_HEADING =
-	/^(sobre( a (vaga|empresa))?|about( the (job|role|company|team))?|responsabilidades|responsibilities|what you.?ll do|atividades|atribuicoes|beneficios|benefits|oferecemos|informacoes( adicionais)?|additional information|como se candidatar|how to apply|equal opportunity)\b/;
+	/^(?:sobre(?: a (?:vaga|empresa))?|about(?: the (?:job|role|company|team|position))?|(?:principais )?responsabilidades(?: e atribuicoes)?|(?:main |key |primary )?responsibilities|what you.?ll do|atividades|atribuicoes|beneficios|(?:our )?(?:main )?benefits|(?:our )?recruitment process|oferecemos|informacoes(?: adicionais)?|additional information|como se candidatar|how to apply|equal opportunity)$/;
+
+const BULLET_PREFIX = /^(?:[-*•–—]\s+|\d+[.)]\s+)/;
 
 const COMPANY_BLURB =
 	/\b(somos|we are|our company|empresa que|miss[aã]o|mission|atuamos|constru[ií]mos)\b/i;
@@ -242,16 +251,21 @@ function foldedLine(line: string): string {
 		.trim();
 }
 
-function isMustHaveHeading(line: string): boolean {
-	const t = foldedLine(line);
-	if (!t || t.length > 80) return false;
-	return MUST_HAVE_HEADING.test(t);
-}
+type PostingSection = 'required' | 'preferred' | 'other';
 
-function isOtherSectionHeading(line: string): boolean {
-	const t = foldedLine(line);
-	if (!t || t.length > 80) return false;
-	return OTHER_SECTION_HEADING.test(t);
+function heading(line: string): { section: PostingSection; value: string } | undefined {
+	const text = line.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '');
+	const separator = /[:：]|\s+[–—]\s+/.exec(text);
+	const key = foldedLine(separator ? text.slice(0, separator.index) : text);
+	const value = separator ? text.slice(separator.index + separator[0].length) : '';
+	const section = MUST_HAVE_HEADING.test(key)
+		? 'required'
+		: PREFERRED_HEADING.test(key)
+			? 'preferred'
+			: OTHER_SECTION_HEADING.test(key)
+				? 'other'
+				: null;
+	return section ? { section, value: value.trim() } : undefined;
 }
 
 function isChrome(text: string): boolean {
@@ -268,8 +282,8 @@ function stripBullet(line: string): string {
 
 function isUsefulMustHave(text: string): boolean {
 	const t = text.trim();
-	if (t.length < 2 || t.length > 140) return false;
-	if (isChrome(t) || isMustHaveHeading(t) || isOtherSectionHeading(t)) return false;
+	if (t.length < 2) return false;
+	if (isChrome(t) || heading(t)) return false;
 	if (/^https?:\/\//i.test(t)) return false;
 	if (!/[a-z]/i.test(t)) return false;
 	const words = t.split(/\s+/);
@@ -298,32 +312,41 @@ function postingLines(rawText: string): string[] {
 		.filter(Boolean);
 }
 
-function extractMustHave(lines: string[]): string[] {
-	const fromHeadings: string[] = [];
-	let collecting = false;
-	for (const line of lines) {
-		if (isMustHaveHeading(line)) {
-			collecting = true;
-			continue;
-		}
-		if (collecting && isOtherSectionHeading(line)) {
-			collecting = false;
-			continue;
-		}
-		if (!collecting) continue;
-		const cleaned = stripBullet(line);
-		if (isUsefulMustHave(cleaned)) fromHeadings.push(cleaned);
-	}
-	if (fromHeadings.length) return uniquePhrases(fromHeadings, MUST_HAVE_LIMIT);
+// Explicit requirement boundaries are stronger than a model's classification.
+export function hasExplicitRequirementSections(rawText: string): boolean {
+	return postingLines(stripInjectionLines(rawText)).some((line) => {
+		const type = heading(line)?.section;
+		return type === 'required' || type === 'preferred';
+	});
+}
 
+function extractMustHave(lines: string[]): string[] {
+	const required: string[] = [];
 	const fallback: string[] = [];
+	let section: PostingSection | undefined;
+	let sawRequired = false;
 	for (const line of lines) {
-		if (!/^[-*•–—]\s+/.test(line) && !/^\d+[.)]\s+/.test(line)) continue;
+		if (isChrome(line.replace(/^#{1,6}\s+/, ''))) continue;
+		const header = heading(line);
+		if (header) {
+			section = header.section;
+			sawRequired ||= section === 'required';
+			if (section === 'required' && isUsefulMustHave(header.value)) required.push(header.value);
+			continue;
+		}
+		if (/^#{1,6}(?:\s|$)/.test(line)) {
+			section = 'other';
+			continue;
+		}
 		const cleaned = stripBullet(line);
-		if (cleaned.length > 80) continue;
-		if (isUsefulMustHave(cleaned)) fallback.push(cleaned);
+		if (!isUsefulMustHave(cleaned)) continue;
+		if (section === 'required') required.push(cleaned);
+		if (!section && BULLET_PREFIX.test(line) && cleaned.length <= 80) fallback.push(cleaned);
 	}
-	return uniquePhrases(fallback, MUST_HAVE_LIMIT);
+	return uniquePhrases(
+		(sawRequired ? required : fallback).map((text) => clipAtWord(text, JOBSPEC_MUST_HAVE_CHARS)),
+		JOBSPEC_MUST_HAVE_MAX
+	);
 }
 
 function extractKeywords(text: string, boosted: string[]): string[] {
@@ -355,7 +378,10 @@ export function buildJobSpec(job: JobTarget): JobSpec {
 	const raw = stripInjectionLines((job.rawText ?? '').trim());
 	const lines = postingLines(raw);
 	const mustHave = extractMustHave(lines);
-	const keywordSource = [raw, job.jobTitle ?? '', job.companyName ?? ''].filter(Boolean).join('\n');
+	const keywordSource = [...lines, job.jobTitle ?? '', job.companyName ?? '']
+		.map((line) => line.replace(/^#{1,6}\s+/, ''))
+		.filter((line) => !isChrome(line))
+		.join('\n');
 	let keywords = extractKeywords(keywordSource, mustHave);
 	if (!keywords.length && job.keywords?.length) {
 		keywords = extractKeywords(job.keywords.join(' '), []);

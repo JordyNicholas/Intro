@@ -448,7 +448,7 @@ Requirements:
 		if (!result.ok) return;
 		expectQuotesLiteral(result.map, person);
 		expect(result.map.limits).toEqual({
-			mustHaveMax: 8,
+			mustHaveMax: 15,
 			keywordMax: 12,
 			specSource: 'derived'
 		});

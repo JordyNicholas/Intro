@@ -81,7 +81,7 @@ describe('buildJobSpec', () => {
 		expect(spec.keywords.some((k) => k === 'java' || k === 'spring')).toBe(true);
 
 		expect(spec.mustHave.length).toBeGreaterThanOrEqual(1);
-		expect(spec.mustHave.length).toBeLessThanOrEqual(8);
+		expect(spec.mustHave).not.toContain('Open Finance');
 		expect(spec.mustHave.some((item) => /java|spring/i.test(item))).toBe(true);
 
 		expect(spec.excerpt.length).toBeGreaterThan(0);
@@ -100,6 +100,71 @@ describe('buildJobSpec', () => {
 		expect(spec.keywords).toContain('java');
 		expect(spec.mustHave.some((item) => /kubernetes|kafka|spring/i.test(item))).toBe(true);
 		expect(spec.excerpt).not.toMatch(/this button displays/i);
+	});
+
+	it.each([
+		['Nice to have', 'Requirements', 'Preferred qualifications', 'Advanced English'],
+		['Diferenciais', 'Requisitos', 'Requisitos desejáveis', 'Inglês avançado']
+	])('keeps all required rows separate from %s', (preferred, required, later, language) => {
+		const rows = [
+			'JavaScript',
+			'TypeScript',
+			'AWS Lambda',
+			'Amazon API Gateway',
+			'SQL',
+			'Testing',
+			'CI/CD',
+			'Bachelor’s degree',
+			'Experience with JavaScript frameworks'
+		];
+		const rawText = [
+			preferred + ':',
+			'- New Relic',
+			'- Terraform',
+			'## ' + required + ': ' + language,
+			...rows.map((row) => '- ' + row),
+			later + ':',
+			'- Jenkins',
+			'Please enable JavaScript to view this page.'
+		].join('\n');
+		const spec = buildJobSpec(emptyJobTarget({ source: 'paste', rawText }));
+		expect(spec.mustHave).toEqual([language, ...rows]);
+		expect(spec.excerpt).not.toContain('Please enable');
+		expect(spec.keywords).toContain('javascript');
+	});
+
+	it('does not fall back to optional or responsibility bullets as mandatory', () => {
+		const rawText = 'Responsibilities:\n- Run sprint planning\nNice-to-have:\n- Kubernetes';
+		const spec = buildJobSpec(emptyJobTarget({ source: 'paste', rawText }));
+		expect(spec.mustHave).toEqual([]);
+		expect(spec.keywords).toContain('kubernetes');
+	});
+
+	it('uses job board Markdown section boundaries rather than unrelated bullets', () => {
+		const rawText = [
+			'## Main Responsibilities',
+			'- Maintain public APIs',
+			'## Skills You Need',
+			'- Equivalent degree or experience',
+			'- Advanced English',
+			'- Integration testing',
+			'## What Makes You Stand Out',
+			'- Pipeline mentoring',
+			'### Our Main Benefits',
+			'- Health insurance'
+		].join('\n');
+		expect(buildJobSpec(emptyJobTarget({ source: 'paste', rawText })).mustHave).toEqual([
+			'Equivalent degree or experience',
+			'Advanced English',
+			'Integration testing'
+		]);
+	});
+
+	it('keeps the full inline value past the first colon', () => {
+		const rawText = 'Requirements: Testing: unit and integration tests';
+		expect(buildJobSpec(emptyJobTarget({ source: 'paste', rawText })).mustHave).toEqual([
+			'Testing: unit and integration tests'
+		]);
 	});
 
 	it('clips a long excerpt on a word boundary', () => {

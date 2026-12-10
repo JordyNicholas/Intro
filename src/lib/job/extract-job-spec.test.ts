@@ -153,6 +153,31 @@ describe('extractJobSpec', () => {
 		expect(result.trace?.promptHash).toMatch(/^[0-9a-f]+$/);
 	});
 
+	it.each([
+		[
+			'Requirements: Advanced English\n- JavaScript\nNice to have:\n- Terraform',
+			['Advanced English', 'JavaScript']
+		],
+		['Diferenciais:\n- Terraform', []]
+	])(
+		'does not let assisted extraction promote a preference or omit an explicit requirement',
+		async (rawText, mustHave) => {
+			const target = { ...job, rawText };
+			const result = await extractJobSpec(
+				{ job: target },
+				providerReturning({
+					keywords: ['Terraform'],
+					mustHave: ['Terraform'],
+					excerpt: rawText
+				})
+			);
+			expect(result.via).toBe('llm');
+			expect(result.jobSpec.mustHave).toEqual(mustHave);
+			const reused = await extractJobSpec({ job: target, stored: result.jobSpec }, null);
+			expect(reused.jobSpec).toEqual(result.jobSpec);
+		}
+	);
+
 	it('repairs once then returns schema_repaired', async () => {
 		let calls = 0;
 		const provider: LlmProvider = {
