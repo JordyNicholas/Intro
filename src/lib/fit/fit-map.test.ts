@@ -315,6 +315,152 @@ describe('buildFitMap matching', () => {
 		expect(full.ok && full.map.items[0]?.status).toBe('evidenced');
 	});
 
+	it.each([
+		['Did not use Terraform.'],
+		['Nunca usei Terraform.'],
+		['Terraform was not used.'],
+		['Terraform: no practical experience'],
+		['Built a React application without Terraform.']
+	])('does not treat a negated skill as proof: %s', (summary) => {
+		const person = profile({ summary });
+		const result = buildFitMap({ spec: spec(['Terraform']), profile: person, lang: 'en' });
+		expect(result.ok && result.map.items[0]?.status).toBe('not_found');
+	});
+
+	it('distinguishes an affirmative clause and cites role work before introductory text', () => {
+		const person = profile({
+			summary: 'Terraform daily.',
+			experience: [
+				{
+					id: 'job-1',
+					company: 'Terraform',
+					title: 'Engineer',
+					bullets: ['Did not use Terraform on the old stack, but used Terraform for the migration.']
+				}
+			]
+		});
+		const result = buildFitMap({ spec: spec(['Terraform']), profile: person, lang: 'en' });
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.map.items[0]?.evidenceTotal).toBe(2);
+		expect(result.map.items[0]?.evidence[0]?.ref.path).toBe('experience[0].bullets[0]');
+		expectQuotesLiteral(result.map, person);
+	});
+
+	it('does not use new/model/week alone as evidence of a specific tool or schedule', () => {
+		const person = profile({ summary: 'Built a new billing model every week.' });
+		const result = buildFitMap({
+			spec: spec(
+				['New Relic', 'Availability to work in a hybrid model 3 times a week'],
+				['new', 'week']
+			),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok && result.map.items.map((item) => [item.term, item.status])).toEqual([
+			['New Relic', 'not_found'],
+			['Availability to work in a hybrid model 3 times a week', 'not_found']
+		]);
+	});
+
+	it('uses related cloud experience as partial, not as proof of the full requirement', () => {
+		const person = profile({
+			experience: [
+				{
+					id: 'role-aws',
+					title: 'Engineer',
+					company: 'Example',
+					bullets: ['Built production services with AWS Lambda and API Gateway.']
+				}
+			]
+		});
+		const result = buildFitMap({
+			spec: spec(['Hands-on experience with serverless solutions within the AWS ecosystem']),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok && result.map.items[0]?.status).toBe('weak');
+		expect(result.ok && result.map.items[0]?.evidence[0]?.ref.path).toBe(
+			'experience[0].bullets[0]'
+		);
+	});
+
+	it('credits role-owned AWS serverless work but not an unproved compound requirement', () => {
+		const person = profile({
+			experience: [
+				{
+					id: 'role-aws',
+					company: 'Example',
+					title: 'Engineer',
+					bullets: ['Implementei serviços serverless na AWS com integração de pagamentos.']
+				}
+			]
+		});
+		const result = buildFitMap({
+			spec: spec([
+				'Hands-on experience with serverless solutions within the AWS ecosystem',
+				'Experience with AWS serverless and Terraform'
+			]),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok && result.map.items.map((item) => item.status)).toEqual(['evidenced', 'weak']);
+		if (result.ok) expectQuotesLiteral(result.map, person);
+	});
+
+	it('shows Portuguese testing evidence without upgrading a full testing-method requirement', () => {
+		const person = profile({
+			experience: [
+				{
+					id: 'testing',
+					company: 'Example',
+					title: 'Engineer',
+					bullets: ['Automatizei testes de integração no pipeline.']
+				}
+			]
+		});
+		const result = buildFitMap({
+			spec: spec([
+				'Strong knowledge of software testing practices including unit and integration testing'
+			]),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok && result.map.items[0]?.status).toBe('weak');
+		expect(result.ok && result.map.items[0]?.evidence[0]?.quote).toBe(
+			'Automatizei testes de integração no pipeline'
+		);
+	});
+
+	it.each([
+		['Advanced English', 'Spanish — advanced; English — basic', 'not_found'],
+		['Advanced English', 'Spanish — advanced, English — basic', 'not_found'],
+		['Advanced English', 'English — C1', 'weak'],
+		['English B2', 'English — C1', 'evidenced'],
+		['English C1', 'English — B1', 'not_found'],
+		['Inglês avançado', 'Inglês — avançado', 'evidenced']
+	])('uses only the stated level for the named language: %s / %s', (term, language, status) => {
+		const person = profile({ languages: [language], skills: ['Advanced platform engineering'] });
+		const result = buildFitMap({ spec: spec([term]), profile: person, lang: 'en' });
+		expect(result.ok && result.map.items[0]?.status).toBe(status);
+		if (result.ok) expectQuotesLiteral(result.map, person);
+	});
+
+	it('shows a relevant degree for review without asserting the job’s education threshold is met', () => {
+		const person = profile({
+			education: [
+				{ id: 'degree', school: 'Example School', degree: 'Bacharelado em Engenharia', details: [] }
+			]
+		});
+		const result = buildFitMap({
+			spec: spec(['Bachelor’s degree in Computer Science or equivalent experience']),
+			profile: person,
+			lang: 'en'
+		});
+		expect(result.ok && result.map.items[0]?.status).toBe('weak');
+		expect(result.ok && result.map.items[0]?.evidence[0]?.quote).toBe('Bacharelado em Engenharia');
+	});
+
 	it('caps evidence at 3 and reports evidenceTotal when more spans match', () => {
 		const person = profile({
 			skills: ['TypeScript'],
