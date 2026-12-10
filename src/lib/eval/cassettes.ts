@@ -10,15 +10,15 @@ import { buildEvalTailorPrompt } from './prompt';
  * Drift (prompt module, draft, or fixture change) fails the hash-lock test.
  */
 export const RECORDED_PROMPT_HASHES: Record<EvalPairId, string> = {
-	'junior-pt__harbor-backend-en': 'e2a4d49f',
-	'junior-pt__nimbus-produto-pt': '12b6b01d',
-	'junior-pt__cedar-dados-en': '79cf9635',
-	'senior-en__harbor-backend-en': '78cdf55b',
-	'senior-en__nimbus-produto-pt': '5e4611d3',
-	'senior-en__cedar-dados-en': 'c8b6c32b',
-	'career-changer-pt__harbor-backend-en': 'a5afdfac',
-	'career-changer-pt__nimbus-produto-pt': '04c2fbb0',
-	'career-changer-pt__cedar-dados-en': 'a180290e'
+	'junior-pt__harbor-backend-en': '8dbbf5e1',
+	'junior-pt__nimbus-produto-pt': '569458a7',
+	'junior-pt__cedar-dados-en': '566052cf',
+	'senior-en__harbor-backend-en': 'f187182c',
+	'senior-en__nimbus-produto-pt': '5a64245c',
+	'senior-en__cedar-dados-en': '4d7fe428',
+	'career-changer-pt__harbor-backend-en': '31686a0c',
+	'career-changer-pt__nimbus-produto-pt': 'f203cab0',
+	'career-changer-pt__cedar-dados-en': '458c170a'
 };
 
 /** Canonical pair used by failure cassettes (same promptHash, different turns). */

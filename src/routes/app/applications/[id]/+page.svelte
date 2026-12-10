@@ -73,7 +73,8 @@
 		type GenerationViewModel
 	} from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
-	import { cvOnePageWarn } from '$lib/cv/page-warn';
+	import { cvLikelyOverLimit } from '$lib/cv/page-warn';
+	import { CvPageLimitError } from '$lib/cv/length';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 	import {
 		captureCvDraftLayout,
@@ -102,6 +103,7 @@
 	let profile = $state<Profile | null>(null);
 	let ready = $state(false);
 	let notice = $state<string | null>(null);
+	let cvExportIssue = $state<{ id: string; html: string; pages?: number } | null>(null);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let busyCv = $state(false);
@@ -215,7 +217,7 @@
 	const reviewDone = $derived(narrativeProposed === 0);
 	const cvPageWarn = $derived(
 		app?.cvHtml && app.cvDraftLayout
-			? cvOnePageWarn(app.cvHtml, app.cvDraftLayout.density, app.cvDraftLayout.templateId)
+			? cvLikelyOverLimit(app.cvHtml, app.cvDraftLayout.density, app.cvDraftLayout.templateId)
 			: null
 	);
 
@@ -873,32 +875,24 @@
 		await printLetterHtml(app.letterHtml, app.label || d.coverLetter, app.letterDraftLayout);
 	}
 
-	async function exportCvDocx() {
+	async function exportCv(format: 'docx' | 'pdf' | 'print') {
 		if (!app?.cvHtml) return;
-		const { downloadCvDocxWithHeadings } = await import('$lib/cv/export');
-		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
-		await downloadCvDocxWithHeadings({
-			html: app.cvHtml,
-			filename: `${safe}_cv.docx`,
-			layout: app.cvDraftLayout
-		});
-	}
-
-	async function exportCvPdf() {
-		if (!app?.cvHtml) return;
-		const { downloadCvPdf } = await import('$lib/cv/export');
-		const safe = (app.label || 'cv').replace(/[^\w-]+/g, '_');
-		await downloadCvPdf({
-			html: app.cvHtml,
-			filename: `${safe}_cv.pdf`,
-			layout: app.cvDraftLayout
-		});
-	}
-
-	async function printCv() {
-		if (!app?.cvHtml) return;
-		const { printCvHtml } = await import('$lib/cv/export');
-		await printCvHtml(app.cvHtml, app.label || d.cv);
+		const { id, cvHtml: html, label, cvDraftLayout: layout } = app;
+		cvExportIssue = null;
+		try {
+			const { downloadCvDocx, downloadCvPdf, printCvHtml } = await import('$lib/cv/export');
+			const safe = (label || 'cv').replace(/[^\w-]+/g, '_');
+			if (format === 'print') await printCvHtml(html, label || d.cv, layout);
+			else if (format === 'pdf') await downloadCvPdf({ html, filename: `${safe}_cv.pdf`, layout });
+			else await downloadCvDocx({ html, filename: `${safe}_cv.docx`, layout });
+		} catch (error) {
+			if (app?.id !== id || app.cvHtml !== html) return;
+			cvExportIssue = {
+				id,
+				html,
+				pages: error instanceof CvPageLimitError ? error.pages : undefined
+			};
+		}
 	}
 
 	function remove() {
@@ -1372,19 +1366,29 @@
 											</h3>
 											{#if app.cvHtml}
 												<div class="flex flex-wrap gap-2">
-													<button type="button" class="btn-outline text-xs" onclick={exportCvDocx}
-														>DOCX</button
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														onclick={() => exportCv('docx')}>DOCX</button
 													>
-													<button type="button" class="btn-outline text-xs" onclick={exportCvPdf}
-														>PDF</button
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														onclick={() => exportCv('pdf')}>PDF</button
 													>
-													<button type="button" class="btn-outline text-xs" onclick={printCv}
-														>{d.print}</button
+													<button
+														type="button"
+														class="btn-outline text-xs"
+														onclick={() => exportCv('print')}>{d.print}</button
 													>
 												</div>
 											{/if}
 										</div>
 										{#if app.cvHtml}
+											{@const currentIssue =
+												cvExportIssue?.id === app.id && cvExportIssue.html === app.cvHtml
+													? cvExportIssue
+													: null}
 											{#if profile}
 												<DraftEvidenceReview
 													html={app.cvHtml}
@@ -1397,11 +1401,16 @@
 											{#if busyCv}
 												<BusyBar label={d.generatingCv} />
 											{/if}
-											{#if cvPageWarn}
-												<p class="status-note" role="status">
+											{#if cvPageWarn || currentIssue?.pages}
+												<p class="status-note" role={currentIssue?.pages ? 'alert' : 'status'}>
 													<span class="status-note__label">{d.length}</span>
-													{cvPageWarn}
+													{currentIssue?.pages
+														? d.cvExportOverLimit(currentIssue.pages)
+														: d.cvLengthHint}
+													{reviseEnabled ? d.cvLengthAiSuggestion : d.cvLengthManualSuggestion}
 												</p>
+											{:else if currentIssue}
+												<p class="status-note" data-tone="fail" role="alert">{d.cvExportFailed}</p>
 											{/if}
 											{#if LetterEditor}
 												<LetterEditor

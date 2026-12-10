@@ -33,6 +33,12 @@ From Intro’s curated model + public Careers Service pointer (education-led UK 
 
 Airier density than US models. No extra sections, college-specific fonts, or tutorial-style headings unless they already exist in the user’s draft.
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Use fewer, stronger bullets before reducing white space. Keep paid experience distinct from genuine positions of responsibility; keep the supplied languages in the same two-page draft.
+
 ## Cover-letter layout & formatting
 
 Companion letter: `oxford-traditional`. Keep covering-letter “why them / why you” out of the CV.
