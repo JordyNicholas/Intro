@@ -17,6 +17,7 @@ import {
 	type PaperMargins
 } from './paper';
 import { saveBlob } from './save-blob';
+import { enforceCvPageLimit } from '$lib/cv/length';
 import { visibleDocumentLinks } from './visible-links';
 
 const INK = rgb(0.1, 0.14, 0.19);
@@ -432,6 +433,7 @@ export async function downloadCvPdf(options: {
 	layout?: CvDraftLayout;
 }): Promise<void> {
 	const paint = await layoutCvHtml(options.html, options.cvDensity, options.layout);
+	enforceCvPageLimit(paint.pages.length);
 	const filename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
 	await saveBlob(bytesToBlob(await drawPaint(paint), 'application/pdf'), filename);
 }
@@ -496,7 +498,7 @@ export function printShellHtml(paint: PaperPaint, title: string): string {
 	return `<!doctype html><html><head><title>${safeTitle}</title><style>
     @page { size: ${pageName}; margin: 0; }
     html, body { margin: 0; background: #fff; }
-    article { page-break-after: always; }
+    article:not(:last-child) { page-break-after: always; }
   </style></head><body>${paintToHtml(paint)}</body></html>`;
 }
 
@@ -524,13 +526,15 @@ export async function printLaidOutHtml(
 			options.kind === 'cv'
 				? await layoutCvHtml(options.html, undefined, options.layout)
 				: await layoutLetterHtml(options.html, undefined, options.layout);
+		if (options.kind === 'cv') enforceCvPageLimit(paint.pages.length);
 		w.document.open();
 		w.document.write(printShellHtml(paint, options.title));
 		w.document.close();
 		w.addEventListener('load', print, { once: true });
 		setTimeout(print, 50);
 		w.opener = null;
-	} catch {
+	} catch (error) {
 		w.close();
+		if (options.kind === 'cv') throw error;
 	}
 }

@@ -32,6 +32,12 @@ From Intro’s curated model + public OCS pointer:
 
 Education-first only when the draft is clearly early-career. Keep the page scannable.
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Keep the experience-first order and shortlist supported skills. Do not move a paid leadership role into activities. Remove repeated phrasing before losing a measurable result.
+
 ## Cover-letter layout & formatting
 
 No Yale letter model ships in Intro yet. If a letter is generated with another model, do not paste this CV’s bullet wall into that letter. Do not invent a Yale OCS letter recipe here.

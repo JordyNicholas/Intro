@@ -205,3 +205,17 @@ There are no current route waivers. The setup connection choices pass as a nativ
 Harness grid (`HarnessGrid`, U-F0-7b): no current waivers. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).
+
+### CV length and shortening
+
+The shared CV export limit is two pages; a model can still prefer one. PDF and
+Print count the actual rendered Intro pages. DOCX uses that same preflight; an
+editable document can repaginate in Word or LibreOffice, so the release check
+also opens DOCX files in an editor. Keep sample CVs private and run the six-model
+EN/PT-BR matrix before treating the cap as verified for a real profile.
+
+To check the recovery path, extend a saved draft until it exceeds two pages,
+then request an export. Intro should leave the original draft unchanged and
+offer editing guidance. With AI connected, select a long bullet and use
+**Shorten**. The suggestion must keep figures, responsibility and supported job
+terms, and may only change the draft after the user applies it.

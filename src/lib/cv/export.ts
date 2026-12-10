@@ -14,7 +14,8 @@ import { BULLET_HANGING_INDENT_PT, cvDensityStyle, type CvDensity } from '$lib/e
 import { docxTextRuns } from '$lib/export/docx-text';
 import { htmlToCvLines } from '$lib/export/html-lines';
 import { docxPage, ptToTwip, templateIdFromHtml } from '$lib/export/paper';
-import { downloadCvPdf as downloadPdf } from '$lib/export/pdf';
+import { downloadCvPdf as downloadPdf, layoutCvHtml } from '$lib/export/pdf';
+import { enforceCvPageLimit } from './length';
 import { saveBlob } from '$lib/export/save-blob';
 
 const CV_BULLET_LIST = 'cv-bullet-list';
@@ -122,6 +123,10 @@ export async function downloadCvDocxWithHeadings(options: {
 	density?: CvDensity;
 	layout?: CvDraftLayout;
 }): Promise<void> {
+	// An editable DOCX can repaginate in another editor. Use Intro’s exact paper
+	// preview as an export gate, not as a guarantee about third-party rendering.
+	const paint = await layoutCvHtml(options.html, options.density, options.layout);
+	enforceCvPageLimit(paint.pages.length);
 	const doc = createCvDocument(options.html, options.density, options.layout);
 	const blob = await Packer.toBlob(doc);
 	const filename = options.filename.endsWith('.docx')

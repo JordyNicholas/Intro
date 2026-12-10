@@ -291,6 +291,40 @@ for (const model of models) {
 						verifyOrder(text, [employer, c.proof]);
 					}
 				});
+
+				if (model.id === 'harvard-college' && c.lang === 'en') {
+					await test.step('Block an edited overflow without replacing or truncating the draft', async () => {
+						const before = await currentApplication(page);
+						await page.evaluate(
+							({ key, longHtml }) => {
+								const [record, ...others] = JSON.parse(localStorage.getItem(key) ?? '[]');
+								localStorage.setItem(
+									key,
+									JSON.stringify([{ ...record, cvHtml: longHtml }, ...others])
+								);
+							},
+							{
+								key: appsKey,
+								longHtml:
+									before.cvHtml.replace(/<\/div>\s*$/, '') +
+									'<p>Follow-up notes for the existing experience in this CV.</p>'.repeat(110) +
+									'</div>'
+							}
+						);
+						await page.reload({ waitUntil: 'networkidle' });
+						const oversized = (await currentApplication(page)).cvHtml;
+						let downloaded = false;
+						page.on('download', () => {
+							downloaded = true;
+						});
+						await page.getByRole('button', { name: 'PDF', exact: true }).click();
+						await expect(
+							page.getByRole('alert').filter({ hasText: 'Export requires two or fewer' })
+						).toBeVisible();
+						expect((await currentApplication(page)).cvHtml).toBe(oversized);
+						expect(downloaded).toBe(false);
+					});
+				}
 			});
 		}
 	});

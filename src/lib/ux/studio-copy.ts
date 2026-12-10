@@ -535,6 +535,14 @@ const en = {
 		cvDraft: 'CV draft',
 		letterDraft: 'Letter draft',
 		print: 'Print',
+		cvLengthHint: 'This draft may exceed the two-page CV limit.',
+		cvExportOverLimit: (pages: number) =>
+			`This CV uses ${pages} pages. Export requires two or fewer.`,
+		cvLengthAiSuggestion:
+			'Select a long passage and use Shorten to review a suggestion, or edit lower-priority details yourself.',
+		cvLengthManualSuggestion:
+			'Shorten long bullets or remove repeated and less relevant details. Your draft is unchanged.',
+		cvExportFailed: 'Intro couldn’t export this CV. Your draft is unchanged.',
 		length: 'Length',
 		loadingEditor: 'Loading editor…',
 		cvWait: 'This stays here until the CV draft is ready.',
@@ -1118,6 +1126,14 @@ const pt: typeof en = {
 		cvDraft: 'Rascunho do CV',
 		letterDraft: 'Rascunho da carta',
 		print: 'Imprimir',
+		cvLengthHint: 'Este rascunho pode ultrapassar o limite de duas páginas.',
+		cvExportOverLimit: (pages: number) =>
+			`Este currículo tem ${pages} páginas. Para exportar, o máximo é duas.`,
+		cvLengthAiSuggestion:
+			'Selecione um trecho longo e use Encurtar para revisar uma sugestão ou ajuste os detalhes menos relevantes.',
+		cvLengthManualSuggestion:
+			'Encurte os tópicos longos ou remova detalhes repetidos e menos relevantes. Seu rascunho não foi alterado.',
+		cvExportFailed: 'Não foi possível exportar o currículo. Seu rascunho não foi alterado.',
 		length: 'Extensão',
 		loadingEditor: 'Carregando o editor…',
 		cvWait: 'Isto fica aqui até o rascunho do CV ficar pronto.',

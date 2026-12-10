@@ -14,13 +14,13 @@ import {
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
 import type { DraftApprovalSnapshot } from '$lib/fit/draft-approval';
 import { applyCvExperiencePlan, cvExperienceOptions } from './experience-plan';
+import { fitCvDraft } from './fit-length';
 import { composePrompt } from '$lib/ai/prompts/builder';
 import { groundedTailorCvPrompt, tailorCvPrompt } from '$lib/ai/prompts/tailor_cv';
 import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
-	buildCvHtml,
 	canonicalCvExperience,
 	prepareCvProfile,
 	type BuildCvInput,
@@ -119,8 +119,9 @@ export async function tailorCv(
 ): Promise<TailorCvResult> {
 	const template = input.template;
 	const sanitized = { ...input, profile: sanitizeProfileForGenerate(input.profile) };
-	const deterministic = buildCvHtml(sanitized);
-	const draft = buildCvDraftForPrompt(sanitized);
+	const fitted = await fitCvDraft(sanitized);
+	const deterministic = fitted.html;
+	const draft = buildCvDraftForPrompt(fitted.input);
 	const lang = draft.lang;
 	const draftSections = sectionsFromDraft(draft.sections);
 
@@ -251,7 +252,7 @@ export async function tailorCv(
 			approval && showExperience
 				? planned?.accepted
 					? sanitizeProfileForGenerate(planned.profile)
-					: prepareCvProfile(sanitized)
+					: prepareCvProfile(fitted.input)
 				: undefined;
 		const canonical = canonicalProfile
 			? canonicalCvExperience(canonicalProfile, template, lang)

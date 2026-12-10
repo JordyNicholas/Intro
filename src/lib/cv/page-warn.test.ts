@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvOnePageWarn, estimateCvPageCount } from './page-warn';
+import { cvLikelyOverLimit, estimateCvPageCount } from './page-warn';
 
 function longCvHtml(bulletCount: number): string {
 	const bullets = Array.from({ length: bulletCount }, (_, i) => {
@@ -12,13 +12,15 @@ describe('cv page warn', () => {
 	it('short CV estimates one page', () => {
 		const html = '<div><h1>Jane Doe</h1><h2>Skills</h2><p>TypeScript · SvelteKit</p></div>';
 		expect(estimateCvPageCount(html, 'balanced')).toBe(1);
-		expect(cvOnePageWarn(html, 'balanced')).toBeNull();
+		expect(cvLikelyOverLimit(html, 'balanced')).toBe(false);
 	});
 
-	it('very long CV warns past one page', () => {
-		const html = longCvHtml(40);
+	it('distinguishes the two-page cap from the one-page preference', () => {
+		const html = longCvHtml(90);
 		expect(estimateCvPageCount(html, 'air')).toBeGreaterThan(1);
-		expect(cvOnePageWarn(html, 'air')).toMatch(/one page/i);
+		expect(cvLikelyOverLimit(html, 'air')).toBe(true);
+		expect(estimateCvPageCount(longCvHtml(28), 'air')).toBe(2);
+		expect(cvLikelyOverLimit(longCvHtml(28), 'air', 'harvard-college')).toBe(false);
 	});
 
 	it('compact density fits more before warning', () => {
@@ -29,7 +31,7 @@ describe('cv page warn', () => {
 	});
 
 	it('empty html does not warn', () => {
-		expect(cvOnePageWarn('', 'balanced')).toBeNull();
-		expect(cvOnePageWarn(undefined, 'balanced')).toBeNull();
+		expect(cvLikelyOverLimit('', 'balanced')).toBe(false);
+		expect(cvLikelyOverLimit(undefined, 'balanced')).toBe(false);
 	});
 });

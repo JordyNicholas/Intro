@@ -34,6 +34,12 @@ Editorial rules (not CSS). Honor the BR-strategic role order already used in the
 5. **Habilidades** — categorized lines (`Linguagens: …`, `Frameworks: …`, `Cloud & Infra: …`). Align emphasis to job keywords; do not dump an unsorted bag. Languages as a category only at intermediate+ if present.
 6. Omit empty sections. Do not add Objective, References, or photo blocks.
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Use a short pitch with the strongest supported achievement, not a biography. Keep employer → location → title → dates, prioritize sourced outcomes, and omit low-proficiency languages when not relevant.
+
 ## Cover-letter layout & formatting
 
 Companion letter: `br-formal`. This contract is CV-primary. Do not paste letter paragraphs into the CV. If both artifacts are generated, keep the CV scannable and save the reason for applying and the call to action for the letter.
