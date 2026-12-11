@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Route } from '@playwright/test';
-import { STUDIO_LANG_STORAGE_KEY } from '../src/lib/ux/studio-lang';
 import {
 	AXE_SAMPLE_APP_ID,
 	AXE_STORAGE_KEYS,
@@ -7,6 +6,7 @@ import {
 } from '../src/lib/testing/axe-routes';
 
 test.use({ baseURL: 'http://127.0.0.1:4318' });
+const STUDIO_LANG_STORAGE_KEY = 'intro-studio-lang-v1';
 
 async function replyWithRewrite(route: Route, text: string, held?: Promise<void>) {
 	// Use the real route to create the approval receipt, without a live provider.
