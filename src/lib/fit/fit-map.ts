@@ -254,10 +254,18 @@ function* clauses(text: string) {
 
 function isAffirmative(text: string, hit: { start: number; end: number }): boolean {
 	const prefix = foldLower(text.slice(0, hit.start));
+	const suffix = foldLower(text.slice(hit.end));
+	const bareNo = /\bno\s*$/.exec(prefix);
+	if (NEGATED_PREFIX.test(prefix) || NEGATED_SUFFIX.test(suffix)) return false;
+	if (!bareNo) return true;
+	// PT-BR “no Tableau” can mean “in Tableau”. Infer from the source clause,
+	// not the UI/draft language or the tool name, and leave bare labels ambiguous.
+	const context = `${prefix.slice(0, bareNo.index)} ${suffix}`;
 	return (
-		!NEGATED_PREFIX.test(prefix) &&
-		!/\bno\s*$/.test(prefix) &&
-		!NEGATED_SUFFIX.test(foldLower(text.slice(hit.end)))
+		/\b(?:usou|usava|montou|criou|trabalhou|implementou|desenvolveu|atualizou|automatizou|usei|trabalhei)\b/.test(
+			context
+		) ||
+		new Set(context.match(/\b(?:um|uma|para|com|na|nas|nos|pelo|pela|das|dos|porem)\b/g)).size >= 2
 	);
 }
 

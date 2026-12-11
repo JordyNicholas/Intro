@@ -139,6 +139,32 @@ describe('fit review gate', () => {
 		expect(getFitReview(application, profile).complete).toBe(true);
 	});
 
+	it('recognizes Portuguese source evidence independent of the draft language', () => {
+		const candidate = emptyProfile({
+			experience: [
+				{
+					id: 'ops',
+					company: 'Example',
+					bullets: ['Montou um painel no Tableau para acompanhar atrasos.']
+				}
+			]
+		});
+		const app = createApplication({
+			job: { ...posting, rawText: 'Requisitos: Tableau', jobTitle: 'Analista' },
+			outputs: ['cv'],
+			fit: true,
+			lang: 'pt'
+		});
+		const reviewed = withReviewedFit(app, candidate);
+		const translated = { ...reviewed, lang: 'en' as const };
+		const review = getFitReview(translated, candidate);
+		expect(review.complete).toBe(true);
+		expect(review.rows.find(({ item }) => item.term === 'Tableau')).toMatchObject({
+			item: { status: 'evidenced', evidence: [{ ref: { path: 'experience[0].bullets[0]' } }] },
+			decision: { disposition: 'supported' }
+		});
+	});
+
 	it('ignores presentation and contact changes that are not candidate evidence', () => {
 		const application = withReviewedFit(fixture(), profile);
 		const translated = { ...application, lang: 'pt' as const };
