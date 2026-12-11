@@ -63,6 +63,15 @@ Locally built unsigned amd64 DEBs were installed on Ubuntu 22.04.5 LTS (kernel 5
 
 This isolates duplicate launch requests; it does not certify a pristine install. At [`e289d23`](https://github.com/JordyNicholas/Intro/commit/e289d2387a004ef65fbc6a6709f042a6e29876a3), the native DEB without `unzip` could download Bun but failed to extract its ZIP. The AppImage build failed during dependency collection and produced no installer. Both remain separate checks. No draft exports, native viewers, Windows installers, or live providers were tested in this comparison.
 
+### Ubuntu WebView export checkpoint: 2026-12-11 (UTC)
+
+The staged Studio payload from [`27191a8`](https://github.com/JordyNicholas/Intro/commit/27191a8f1dab6c1bf16768e75cfbf1cd961e665a) ran with Bun 1.2.23 inside an offline Ubuntu 22.04.5 LTS x64 VM (WebKitGTK 2.50.4). An older unsigned Tauri launcher attached to the separately started Studio server. A synthetic saved application was loaded to isolate the download path from onboarding and launcher behavior.
+
+- **Native download path:** The CV and cover letter each saved a PDF and DOCX from the WebView. Both PDFs rendered as one US Letter page with selectable text. Both DOCX packages contained valid document XML, US Letter page settings, and the expected editable text. The document-specific markers in all four files matched their source drafts. No live provider or personal data was used.
+- **Packaged Studio comparison:** The same staged payload passed three Chromium tests on the host: edited English US Letter and Brazilian Portuguese A4 documents survived reopening and exported, and an unsupported Go requirement did not become a claim in either Manual export. The pinned-Bun startup, Manual paste and SQLite restart smoke also passed on the host.
+
+This is a pass for the isolated Ubuntu WebView download path, not for a clean installation of the current candidate. It does not certify the current DEB or AppImage launcher, an end-to-end native import-to-draft journey, Word or LibreOffice rendering, or live-provider output.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.
