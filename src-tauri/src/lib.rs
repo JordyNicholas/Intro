@@ -8,6 +8,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_shell::ShellExt;
 
+mod runtime_download;
+
 const DEFAULT_SERVICE: &str = "intro.ai";
 const DEFAULT_ACCOUNT: &str = "api-key";
 const STUDIO_HOST: &str = "127.0.0.1";
@@ -142,16 +144,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 		format!("Downloading Bun {BUN_VERSION} runtime…")
 	);
 
-	// Prefer curl (available on macOS/Linux and modern Windows).
-	let curl_status = StdCommand::new("curl")
-		.args(["-fsSL", "-o"])
-		.arg(&zip_path)
-		.arg(&url)
-		.status()
-		.map_err(|e| format!("curl not available for Bun download: {e}"))?;
-	if !curl_status.success() {
-		return Err(format!("curl failed to download {url}"));
-	}
+	runtime_download::download_runtime_archive(&url, &zip_path)?;
 
 	let _ = app.emit("studio-progress", "Extracting Bun runtime…");
 
@@ -289,23 +282,20 @@ fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, S
 			return Ok("started-packaged-cached".into());
 		}
 	}
-	if let Ok(cached) = download_bun_to_cache(app) {
-		if spawn_std_bun(&cached, studio_dir, &db_url).is_ok() {
-			return Ok("started-packaged-downloaded".into());
-		}
-	}
+	let runtime_error = match download_bun_to_cache(app) {
+		Ok(cached) => match spawn_std_bun(&cached, studio_dir, &db_url) {
+			Ok(()) => return Ok("started-packaged-downloaded".into()),
+			Err(error) => error,
+		},
+		Err(error) => error,
+	};
 	// 3) System Bun / Node
 	if spawn_with_runner(app, "bun", studio_dir, &db_url).is_ok() {
 		return Ok("started-packaged-bun".into());
 	}
 	spawn_with_runner(app, "node", studio_dir, &db_url)
 		.map(|_| "started-packaged-node".into())
-		.map_err(|e| {
-			format!(
-				"Packaged studio at {} could not start (sidecar/cache/bun/node failed). {e}",
-				studio_dir.display()
-			)
-		})
+		.map_err(|_| runtime_error)
 }
 
 fn spawn_repo_studio(app: &AppHandle, root: &Path) -> Result<String, String> {
