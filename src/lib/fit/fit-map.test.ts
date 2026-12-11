@@ -327,6 +327,28 @@ describe('buildFitMap matching', () => {
 		expect(result.ok && result.map.items[0]?.status).toBe('not_found');
 	});
 
+	it.each([
+		['pt', 'Montou um painel no Tableau para acompanhar atrasos.', 'evidenced'],
+		['pt', 'No Tableau, montou um painel de incidentes.', 'evidenced'],
+		['pt', 'Montou um painel sem usar Tableau.', 'not_found'],
+		['pt', 'Não trabalhou no Tableau.', 'not_found'],
+		['pt', 'No Tableau.', 'not_found'],
+		['pt', 'No Tableau was used.', 'not_found'],
+		['en', 'Montou um painel no Tableau para acompanhar atrasos.', 'evidenced'],
+		['en', 'No Tableau was used.', 'not_found'],
+		['en', 'Built dashboards with no Tableau.', 'not_found']
+	] as const)('interprets bare no using the source clause (%s): %s', (lang, bullet, status) => {
+		const person = profile({
+			experience: [{ id: 'analytics', company: 'Example', bullets: [bullet] }]
+		});
+		const result = buildFitMap({ spec: spec(['Tableau']), profile: person, lang });
+		expect(result.ok && result.map.items[0]?.status).toBe(status);
+		if (result.ok && status === 'evidenced') {
+			expect(result.map.items[0]?.evidence[0]?.ref.path).toBe('experience[0].bullets[0]');
+			expectQuotesLiteral(result.map, person);
+		}
+	});
+
 	it('distinguishes an affirmative clause and cites role work before introductory text', () => {
 		const person = profile({
 			summary: 'Terraform daily.',

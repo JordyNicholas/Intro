@@ -95,8 +95,11 @@ jobs:
             console.log(`inventory ok: ${files} files, ${tests} tests, ${skipped} skipped`);
           '
 
-      - name: CV template import regression
-        run: bunx vitest --project release-eval --run src/lib/eval/held-out/cv-template-roundtrip.eval.ts
+      - name: CV template import and Fit retrieval regressions
+        run: >-
+          bunx vitest --project release-eval --run
+          src/lib/eval/held-out/cv-template-roundtrip.eval.ts
+          src/lib/eval/held-out/retrieval.eval.ts
 
       - name: Playwright version
         id: playwright
