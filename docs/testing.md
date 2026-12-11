@@ -35,13 +35,17 @@ Assisted-intake route tests reject malformed or oversized provider responses. De
 
 Use the [approved implementation plan](./plan/AI_ENGINEERING_PLAN.md#2-implementation-sequence). Record the commit and runtime for intake, retrieval, and delivered-artifact comparisons. Keep the existing three-span lexical baseline for comparison and split-field/role attribution from evidence ranking and emitted claims. Verify installed OCR separately from source tests. DeepEval is an optional advisory check on fictional drafts, using their original claim links; it does not replace deterministic checks.
 
+### Draft citation report
+
+Run `bun x vitest --project release-eval --run src/lib/eval/held-out/draft-grounding.eval.ts` (also included in `bun run eval:documents`). The `synthetic-draft-citations` JSON lines record the fixture version, language, numbered reference table, original link, claimed role and requirement, and separate meaning labels and literal-policy outcomes. A bad link stays bad even when another passage would support the text; a missing link has no number. Preserve these inputs when comparing a future DeepEval judge rather than replacing a citation with a nearest match. This baseline uses fictional data only and never calls a provider.
+
 ## Profile import attribution
 
 Profile normalization fixtures check that optional AI cleanup preserves parsed work and education entries, including their IDs, dates, and accomplishments. A provider reply cannot create new history when no parser entry supports it or move evidence between similar roles.
 
 ## Manual document artifact baseline
 
-`e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. It checks the same geometry and edited text after changing the selected models and reopening the application. The fixture has no live provider or personal data.
+`e2e/generate-export.spec.ts` uses the real Manual generation and download controls with synthetic English (Harvard, US Letter) and Brazilian Portuguese (Brazilian templates, A4) applications. The test opens the downloaded PDF to check page dimensions, page count, and extractable text. It checks the downloaded DOCX package for the same document facts and the expected page settings in `word/document.xml`. It checks the same geometry and edited text after changing the selected models and reopening the application. The fixture has no live provider or personal data. An English regression checks a required Go gap alongside supported TypeScript: Fit accepts only a gap decision for Go, and the downloaded Manual CV and letter preserve the candidate's actual experience without claiming Go in either PDF or DOCX.
 
 The English CV's DOCX test checks that its role date uses a right-aligned tab at the text margin, including after edits and reopening. For a native renderer check, open the exported file in Word or LibreOffice with two employer names of different lengths. Their dates should meet the same right margin.
 
@@ -68,6 +72,19 @@ The Oxford regression (`e2e/reference-layouts.spec.ts`) exports both edited and 
 The same test runs the Stanford Career models against the [Stanford reference](./models/Stanford-Resume-and-Cover-Letter-Examples.pdf). It checks the pair’s US Letter page size, wider margins, education before experience, and a letter with an opening, work evidence, a request to discuss the role, and the typed signature. No sample text is reused.
 
 The Europass-inspired CV and its motivation letter are also downloaded after editing and reopening. The regression checks A4 dimensions and margins, work experience before education, language skills before personal skills, no invented proficiency level, and the letter’s closing blocks. These are Intro's templates, not official Europass documents.
+
+## Core CV workflow by model
+
+`e2e/cv-workflow-by-model.spec.ts` runs twelve independent Manual journeys: one per curated CV model in EN and PT-BR. Each case uploads a synthetic PDF with a real heading/role structure, pastes the same job requirements, reviews Fit, generates, edits and reopens a draft, and downloads both formats. The cases share the same assertions for source ownership, the unsupported requirement, and draft persistence. Paper size and section order follow the selected model. The short fixture should fit one PDF page; this does not certify editing or pagination for longer real CVs.
+
+Run every model or filter just one model by its Playwright group name:
+
+```sh
+bun run test:e2e -- e2e/cv-workflow-by-model.spec.ts
+bun run test:e2e -- e2e/cv-workflow-by-model.spec.ts --grep "Oxford Traditional"
+```
+
+Keep personal acceptance documents out of the repository and test reports.
 
 ## Assisted document artifact baseline
 
@@ -102,6 +119,20 @@ Run `bun run eval:performance:intake` separately on a quiet machine. It uses the
 Each JSON row records fixture and environment identifiers, input bytes, the first invocation, and p50/p95 from 20 subsequent invocations. Text input bytes are UTF-8; File input bytes are the archive or PDF size, not multipart wire size. PDF rows also report page count. Timings include handler body decoding, extraction, and response creation. Request construction, generating synthetic files, and checking the response are outside the timing window. Successful runs log no personal data, response text, or prompts.
 
 In two Linux x64 / Node 24.22.3 runs on the `7b5ab8f` runtime, warm p95 was about 3–6 ms for PDF and 4–7 ms for DOCX. The first PDF import in a fresh worker was about 69–74 ms; repeat before judging a regression, because fixture order and parser initialization affect first readings. Both the one-page English PDF and the two-page Brazilian Portuguese PDF retained their source roles and accomplishments. This is an offline baseline, not a user-facing target. Scanned or multi-column PDFs, real network and provider latency, browser upload, and native performance are not measured. The timeout case excludes waiting on a page.
+
+### Synthetic job URL comparison
+
+Install the project's Playwright Chromium with `bun x playwright install chromium`, then run:
+
+```sh
+bun x vitest --project document-perf --run src/lib/eval/held-out/job-url.perf.ts
+```
+
+Set `INTRO_JOB_BENCH_CHROMIUM` only to use an existing Chromium executable. The opt-in benchmark uses a loopback server with fixed synthetic pages and assets. It is not a crawler and accepts no job URLs. The existing HTTP reader and a rendered-text Chromium comparator feed the same deterministic description check, role mapper, and JobSpec requirement mapper. The browser gets a fresh context per sample; only fixed fixture paths are allowed, and readiness uses a fixture-specific marker, not a general site selector.
+
+On Linux x64 (Node 24.22.3, Chromium 153.0.8010.12), both readers recovered the exact title and required lines for visible Portuguese text, a page with conflicting structured records but valid visible text, and a page with posting prose in a JavaScript bundle. HTTP alone recovered a metadata-only posting with a full structured description; Chromium alone recovered the fixture that fetched its description and rendered it after load. Neither counted the title-only page, the 403, or the page that never rendered as a usable posting. The actual ingest handler's paste fallback recovered all four cases supplied with pasted copy, retained the URL and failure reason, and returned the exact role and requirements. Without pasted copy, the title-only control returned no description.
+
+The HTTP reader's successful loopback cases took about 1–3 ms at warm p95; Chromium's successful cases took about 60–90 ms at warm p95, plus a separate ~0.33 s launch. The missing render marker exhausted the 300 ms wait. Each p95 is from 20 readings of a single fixture after its first reading; timings include deterministic mapping and, for Chromium, context setup and disposal. Paste recovery reports one local handler round trip per case, not the time a person takes to paste. These timings do not measure public sites, anti-bot behavior, or installed desktop performance. Keep HTTP first and paste available. This result does not justify shipping a browser reader or changing LinkedIn URL intake.
 
 ### Offline evidence selection
 
@@ -174,3 +205,17 @@ There are no current route waivers. The setup connection choices pass as a nativ
 Harness grid (`HarnessGrid`, U-F0-7b): no current waivers. `QA-AXE-004` (LetterEditor name) and `QA-AXE-005` (BusyBar name) were fixed in U-F0-8; M3 tokens + Uno cleared the dark-theme contrast waiver (QA-AXE-006). Selectors are `[data-harness-cell]` (no `.svelte-xxxx`). Remaining follow-up U-F0-8 — see [`reference/visual-harness.md`](./reference/visual-harness.md#grid-accessibility-u-f0-8).
 
 `/dev/harness` is excluded (`dev-harness` in `AXE_EXCLUDED_SURFACES`). Usage: [`reference/visual-harness.md`](./reference/visual-harness.md).
+
+### CV length and shortening
+
+The shared CV export limit is two pages; a model can still prefer one. PDF and
+Print count the actual rendered Intro pages. DOCX uses that same preflight; an
+editable document can repaginate in Word or LibreOffice, so the release check
+also opens DOCX files in an editor. Keep sample CVs private and run the six-model
+EN/PT-BR matrix before treating the cap as verified for a real profile.
+
+To check the recovery path, extend a saved draft until it exceeds two pages,
+then request an export. Intro should leave the original draft unchanged and
+offer editing guidance. With AI connected, select a long bullet and use
+**Shorten**. The suggestion must keep figures, responsibility and supported job
+terms, and may only change the draft after the user applies it.

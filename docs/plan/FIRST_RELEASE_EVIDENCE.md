@@ -40,6 +40,29 @@ Verified [`b440c19`](https://github.com/JordyNicholas/Intro/commit/b440c19d46c5f
 - Browser journey: all 40 targeted browser tests passed. They exercised Manual setup, fit-only and combined applications, job-paste recovery, reviewable rewrites, and actual PDF and Word downloads after edit and reopen, including an uploaded Word model.
 - [Repository checks for #211](https://github.com/JordyNicholas/Intro/actions/runs/47258196364) passed on the same source tree. The [offline intake benchmark](../testing.md#synthetic-intake-timings) includes synthetic DOCX and PDF uploads. Neither result represents a native install, native document-viewer check, live provider, or real application.
 
+## Staged desktop startup checkpoint: 2026-12-07
+
+The unchanged [`9040070` source](https://github.com/JordyNicholas/Intro/commit/90400704a90b95903ff9dbd888ce4b2470406325) built its desktop resources and bound a loopback port on Debian 13 (x64, Bun 1.4.3), but `GET /setup/ai` returned HTTP 500 outside the checkout: adapter-node needed `valibot` and the staged files contained no production dependencies. Port readiness did not establish usable startup.
+
+With the packaging fix staged and copied outside the checkout, the [payload smoke](../reference/desktop-packaging.md#check-the-staged-payload-before-native-testing) passed setup and synthetic Manual job intake. Seven Chromium checks against that same staged adapter passed: timeout and oversized-posting paste recovery in both languages, and edited Oxford, Stanford, and Europass-inspired PDF/DOCX exports. The dependency-inclusive staging directory was about 246 MiB on that machine (~66 MiB as a tar.gz), versus ~7 MiB before the fix. Neither size is a Tauri installer measurement.
+
+Native Ubuntu and Windows remain open. The source test host was Debian without an Ubuntu desktop session, Rust/Cargo, GTK or WebKitGTK development libraries, or display; the tested commit had no existing Desktop build artifact. The smoke did not exercise first-run Bun download, native data reopen, native document viewers, or private/live-provider acceptance.
+
+### Desktop mirror restart check: 2026-12-07
+
+The staged adapter at [`fffba30`](https://github.com/JordyNicholas/Intro/commit/fffba300dafaea6580cf7d622d18475961d1f1ec), started on Debian 13 x64 as an unprivileged user with the packaged Bun version (1.2.23), returned `503 db_open_failed` when its relative SQLite path resolved under non-writable resources. An absolute file URL under a writable sibling app-data directory preserved synthetic preferences across a complete server restart, including spaces and accented characters in the path. The extended [staged smoke check](../reference/desktop-packaging.md#check-the-staged-payload-before-native-testing) verifies that recovery directly through the database API rather than relying on WebView storage.
+
+Native Ubuntu DEB and AppImage should be verified separately, with an empty Bun cache for a slim build. The staged pass does not verify Tauri path resolution, the first-run download, Windows, or native WebViews.
+
+### Native Ubuntu launcher comparison: 2026-12-08 (UTC)
+
+Locally built unsigned amd64 DEBs were installed on Ubuntu 22.04.5 LTS (kernel 5.15, WebKitGTK 2.50.4) in a disposable VM. Each trial used separate synthetic user data, network disabled for the app, and a preseeded official Bun 1.2.23. To expose overlapping requests, the same test wrapper delayed starting Bun by three seconds and recorded each invocation before executing it.
+
+- Baseline [`3c149fc`](https://github.com/JordyNicholas/Intro/commit/3c149fcc115970b25fd25a474941612c7ec1eeb5), DEB SHA-256 `37db6b7d1a5b19c230935f57329577dc24a26815027f808c1a07ccdba899a07d`: two attempts from one Intro launch. One Studio process opened setup; the other logged that it could not bind the port.
+- With the startup coordination change, DEB SHA-256 `cbfba4e522f25a51fa5c7a205ec017d6021ca6429f5512b9037d4911b1e48b23`: one attempt under the same delay, and native setup opened. Without the wrapper, setup also opened and the app-local SQLite mirror returned a synthetic preference after stopping and restarting both the shell and Studio server.
+
+This isolates duplicate launch requests; it does not certify a pristine install. At [`e289d23`](https://github.com/JordyNicholas/Intro/commit/e289d2387a004ef65fbc6a6709f042a6e29876a3), the native DEB without `unzip` could download Bun but failed to extract its ZIP. The AppImage build failed during dependency collection and produced no installer. Both remain separate checks. No draft exports, native viewers, Windows installers, or live providers were tested in this comparison.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.

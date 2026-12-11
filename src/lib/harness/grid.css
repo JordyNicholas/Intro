@@ -83,7 +83,8 @@
 }
 
 .harness-cell[data-harness-component='sample-cv-dialog'][data-harness-state='default'] {
-	height: 964px;
+	/* The sample includes contact links and language levels. */
+	height: 1024px;
 	isolation: isolate;
 	min-height: 0;
 	overflow: visible;

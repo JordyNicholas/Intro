@@ -14,7 +14,13 @@
 		ProfileEntryKind,
 		ProfileReviewSection
 	} from '$lib/domain/profile';
-	import { loadProfile, saveProfile, clearProfile } from '$lib/profile/store';
+	import {
+		loadProfile,
+		saveProfile,
+		clearProfile,
+		loadLegacyProfile,
+		profileSnapshot
+	} from '$lib/profile/store';
 	import { mergeProfiles } from '$lib/profile/merge';
 	import {
 		previewLinkedInDateReview,
@@ -34,15 +40,81 @@
 	import CertificationEditor from '$lib/components/profile/CertificationEditor.svelte';
 	import CvPasteEditor from '$lib/components/profile/CvPasteEditor.svelte';
 	import ExperienceBullets from '$lib/components/profile/ExperienceBullets.svelte';
-	import { loadStudioLang } from '$lib/ux/studio-lang';
+	import type { ApplicationLang } from '$lib/domain/application';
+	import { PROFILE_HYDRATED_EVENT } from '$lib/profile/slots';
+	import { detectMappedProfileLanguage } from '$lib/profile/import-language';
 	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
-	import { cryptoRandomId, PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+	import { cryptoRandomId } from '$lib/domain/profile';
 
 	type BusyAction = 'file' | 'file-li' | 'url' | 'paste-cv' | 'paste-li' | null;
 	type Panel = 'import' | 'review' | 'date-review';
 
 	let profile = $state<Profile | null>(null);
+	let legacyProfile = $state<Profile | null>(null);
+	type ImportIssue = {
+		action: NonNullable<BusyAction>;
+		detected: ApplicationLang | 'mixed' | 'unknown';
+		retry: () => Promise<void>;
+	};
+	let languageIssue = $state.raw<ImportIssue | null>(null);
+	let queuedImport = $state.raw<ImportIssue | null>(null);
+	let activeLang: ApplicationLang | undefined;
+
+	function languageName(lang: ApplicationLang, localized: ApplicationLang = studioLang.current) {
+		return lang === 'pt'
+			? localized === 'pt'
+				? 'Português (Brasil)'
+				: 'Portuguese (Brazil)'
+			: localized === 'pt'
+				? 'Inglês'
+				: 'English';
+	}
+
+	function handleLanguageIssue(
+		action: NonNullable<BusyAction>,
+		result: { code?: string; detectedLanguage?: string },
+		retry: () => Promise<void>
+	) {
+		const detected = result.detectedLanguage;
+		if (
+			!result.code?.startsWith('profile_language_') ||
+			(detected !== 'en' && detected !== 'pt' && detected !== 'mixed' && detected !== 'unknown')
+		)
+			return false;
+		languageIssue = { action, detected, retry };
+		void tick().then(() => document.getElementById('profile-language-blocker')?.focus());
+		return true;
+	}
+
+	async function switchForImport(issue: ImportIssue) {
+		if (issue.detected !== 'en' && issue.detected !== 'pt') return;
+		queuedImport = issue;
+		studioLang.current = issue.detected;
+		await tick();
+		document.getElementById('profile-language-ready')?.focus();
+	}
+
+	function dismissLanguageIssue(issue: ImportIssue, reselect = false) {
+		languageIssue = null;
+		queuedImport = null;
+		const input =
+			issue.action === 'file' ? fileInput : issue.action === 'file-li' ? liFileInput : null;
+		if (reselect && input) input.click();
+		else focusImportControl(issue.action);
+	}
+
+	function downloadLegacyProfile() {
+		if (!legacyProfile) return;
+		const link = document.createElement('a');
+		const objectUrl = URL.createObjectURL(
+			new Blob([JSON.stringify(legacyProfile, null, 2)], { type: 'application/json' })
+		);
+		link.href = objectUrl;
+		link.download = 'intro-previous-profile.json';
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+	}
 	let invalidLink = $state(false);
 	let busyAction = $state<BusyAction>(null);
 	let error = $state<string | null>(null);
@@ -94,6 +166,7 @@
 	let canAssist = $state(false);
 	let panel = $state<Panel>('import');
 	let pendingDateReview = $state.raw<LinkedInDateReview | null>(null);
+	let dateReviewLang: ApplicationLang | undefined;
 	let dateChoices = $state<Array<LinkedInDateChoice | undefined>>([]);
 	let staleDateReview = $state(false);
 	let savedProfileSnapshot: string | null;
@@ -149,6 +222,8 @@
 	}
 
 	function dismissImportError(next: BusyAction) {
+		languageIssue = null;
+		queuedImport = null;
 		const previous = errorOn;
 		const hadError = Boolean(error);
 		error = null;
@@ -156,25 +231,57 @@
 		if (hadError && previous && previous === next) focusImportControl(previous);
 	}
 
+	function openLanguageProfile(lang: ApplicationLang, forceImport = false) {
+		profile = loadProfile(lang);
+		savedProfileSnapshot = profileSnapshot(lang);
+		legacyProfile = loadLegacyProfile();
+		panel = profile && !forceImport ? 'review' : 'import';
+	}
+
 	$effect(() => {
 		if (!browser) return;
-		profile = loadProfile();
+		const lang = studioLang.current;
+		if (activeLang !== lang) {
+			activeLang = lang;
+			importWait?.cancel();
+			const pending = queuedImport?.detected === lang;
+			if (!pending) queuedImport = null;
+			languageIssue = null;
+			pendingDateReview = null;
+			dateChoices = [];
+			staleDateReview = false;
+			error = null;
+			errorOn = null;
+			fileName = null;
+			liFileName = null;
+			pasteCvText = '';
+			pasteCvHtml = '';
+			pasteLiText = '';
+			url = '';
+			invalidLink = false;
+			openLanguageProfile(lang, pending);
+		}
 		const connection = loadConnection();
-		const nextCanAssist = Boolean(
+		canAssist = Boolean(
 			connection && connection.status === 'ready' && !connectionMissingApiKey(connection)
 		);
-		canAssist = nextCanAssist;
-		if (!nextCanAssist) assist = false;
+		if (!canAssist) assist = false;
 	});
 
 	onMount(() => {
-		savedProfileSnapshot = localStorage.getItem(PROFILE_STORAGE_KEY);
-		panel = loadProfile() ? 'review' : 'import';
+		const hydrate = () => {
+			const lang = studioLang.current;
+			legacyProfile = loadLegacyProfile();
+			if (!profile && !busy) openLanguageProfile(lang, queuedImport !== null);
+		};
+		window.addEventListener(PROFILE_HYDRATED_EVENT, hydrate);
+		return () => window.removeEventListener(PROFILE_HYDRATED_EVENT, hydrate);
 	});
 
 	function persistProfile(next: Profile) {
-		saveProfile(next);
-		savedProfileSnapshot = localStorage.getItem(PROFILE_STORAGE_KEY);
+		const lang = studioLang.current;
+		saveProfile(next, lang);
+		savedProfileSnapshot = profileSnapshot(lang);
 	}
 
 	function applyIncoming(incoming: Profile, message: string, tone: 'ok' | 'caution' = 'ok') {
@@ -195,6 +302,7 @@
 	}
 
 	async function beginDateReview(preview: LinkedInDateReview) {
+		dateReviewLang = studioLang.current;
 		dateChoices = preview.conflicts.map(() => undefined);
 		staleDateReview = false;
 		pendingDateReview = preview;
@@ -214,9 +322,15 @@
 
 	async function applyDateReview(event: SubmitEvent) {
 		event.preventDefault();
-		if (!pendingDateReview || !allDatesChosen || staleDateReview) return;
+		if (
+			!pendingDateReview ||
+			!allDatesChosen ||
+			staleDateReview ||
+			dateReviewLang !== studioLang.current
+		)
+			return;
 		const resolved = resolveLinkedInDateReview(pendingDateReview, dateChoices);
-		if (!resolved || localStorage.getItem(PROFILE_STORAGE_KEY) !== savedProfileSnapshot) {
+		if (!resolved || profileSnapshot(studioLang.current) !== savedProfileSnapshot) {
 			staleDateReview = true;
 			return;
 		}
@@ -246,6 +360,8 @@
 
 	async function ingestFile(file: File, source: 'cv' | 'linkedin') {
 		const action = source === 'linkedin' ? 'file-li' : 'file';
+		const targetLang = studioLang.current;
+		const startingProfile = profileSnapshot(targetLang);
 		busyAction = action;
 		dismissImportError(action);
 		if (source === 'linkedin') liFileName = file.name;
@@ -255,15 +371,18 @@
 			const body = new FormData();
 			body.set('file', file);
 			body.set('source', source);
+			body.set('profileLang', targetLang);
+			body.set('lang', targetLang);
 			if (assist) {
 				body.set('assist', 'true');
-				body.set('lang', loadStudioLang());
 				const connection = loadConnection();
 				if (connection) body.set('connection', JSON.stringify(connection));
 			}
 			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body, signal });
 			const data = await res.json();
+			if (signal.aborted || studioLang.current !== targetLang) return;
 			if (!data.ok) {
+				if (handleLanguageIssue(action, data, () => ingestFile(file, source))) return;
 				failImport(action, data.message ?? t.uploadFailed);
 				return;
 			}
@@ -275,6 +394,7 @@
 				: source === 'linkedin'
 					? t.mergedGeneralOnLinkedIn(file.name, had)
 					: t.mergedCv(file.name, had);
+			if (!canApplyImport(action, targetLang, startingProfile)) return;
 			const incoming = data.profile as Profile;
 			// Only offer dates from the dedicated reader, not AI-normalized suggestions.
 			if (linkedInPdf && data.via === 'deterministic') {
@@ -299,8 +419,28 @@
 		input.value = '';
 	}
 
-	async function ingestPaste(kind: 'cv' | 'linkedin') {
-		const text = kind === 'cv' ? pasteCvText : pasteLiText;
+	function canApplyImport(
+		action: NonNullable<BusyAction>,
+		lang: ApplicationLang,
+		expected: string | null
+	) {
+		if (profileSnapshot(lang) === expected) return true;
+		openLanguageProfile(lang, true);
+		failImport(
+			action,
+			lang === 'pt'
+				? 'O perfil mudou durante a importação. Tente novamente.'
+				: 'The profile changed during import. Please try again.'
+		);
+		return false;
+	}
+
+	async function ingestPaste(
+		kind: 'cv' | 'linkedin',
+		text = kind === 'cv' ? pasteCvText : pasteLiText
+	) {
+		const targetLang = studioLang.current;
+		const startingProfile = profileSnapshot(targetLang);
 		const action = kind === 'cv' ? 'paste-cv' : 'paste-li';
 		busyAction = action;
 		dismissImportError(action);
@@ -314,16 +454,20 @@
 					text,
 					source: kind,
 					assist,
-					lang: loadStudioLang(),
+					lang: targetLang,
+					profileLang: targetLang,
 					connection: assist ? loadConnection() : null
 				})
 			});
 			const data = await res.json();
+			if (signal.aborted || studioLang.current !== targetLang) return;
 			if (!data.ok) {
+				if (handleLanguageIssue(action, data, () => ingestPaste(kind, text))) return;
 				failImport(action, data.message ?? t.pasteFailed);
 				return;
 			}
 			const viaNote = data.via === 'llm' ? t.aiRefined : '';
+			if (!canApplyImport(action, targetLang, startingProfile)) return;
 			const label = kind === 'cv' ? t.cvPaste : t.liPaste;
 			applyIncoming(data.profile as Profile, `${t.mergedPaste(label, Boolean(profile))}${viaNote}`);
 		} catch (err) {
@@ -334,7 +478,9 @@
 		}
 	}
 
-	async function ingestUrl() {
+	async function ingestUrl(sourceUrl = url) {
+		const targetLang = studioLang.current;
+		const startingProfile = profileSnapshot(targetLang);
 		busyAction = 'url';
 		dismissImportError('url');
 		const signal = beginImport();
@@ -344,18 +490,22 @@
 				headers: { 'content-type': 'application/json' },
 				signal,
 				body: JSON.stringify({
-					url,
+					url: sourceUrl,
 					assist,
-					lang: loadStudioLang(),
+					lang: targetLang,
+					profileLang: targetLang,
 					connection: assist ? loadConnection() : null
 				})
 			});
 			const data = await res.json();
+			if (signal.aborted || studioLang.current !== targetLang) return;
 			if (!data.ok) {
+				if (handleLanguageIssue('url', data, () => ingestUrl(sourceUrl))) return;
 				failImport('url', data.message ?? t.urlFailed);
 				return;
 			}
 			const viaNote = data.via === 'llm' ? t.aiRefined : '';
+			if (!canApplyImport('url', targetLang, startingProfile)) return;
 			const bestEffort = data.warning === 'url_best_effort';
 			applyIncoming(
 				data.profile as Profile,
@@ -378,6 +528,18 @@
 
 	function persistEdits() {
 		if (!profile || invalidLink) return;
+		const detected = detectMappedProfileLanguage(profile);
+		if (detected !== 'unknown' && detected !== studioLang.current) {
+			showNotice({
+				tone: 'fail',
+				label: t.importIssue,
+				message: pt
+					? 'Use apenas português nos textos deste perfil. Nada foi salvo.'
+					: 'Use only English in this profile’s prose. Nothing was saved.',
+				persist: true
+			});
+			return;
+		}
 		persistProfile(profile);
 		if (returnTo === '/app/applications/new') {
 			void goto(resolve('/app/applications/new'));
@@ -393,8 +555,8 @@
 
 	function resetProfile() {
 		if (!confirmInterrupt(t.clearReason)) return;
-		clearProfile();
-		savedProfileSnapshot = null;
+		clearProfile(studioLang.current);
+		savedProfileSnapshot = profileSnapshot(studioLang.current);
 		profile = null;
 		invalidLink = false;
 		fileName = null;
@@ -411,7 +573,7 @@
 
 	function loadSampleProfile() {
 		if (profile && !confirmInterrupt(t.sampleReason)) return;
-		const sample = johnDoeSampleProfile();
+		const sample = johnDoeSampleProfile(studioLang.current);
 		profile = { ...sample, id: cryptoRandomId(), updatedAt: new Date().toISOString() };
 		persistProfile(profile);
 		panel = 'review';
@@ -446,7 +608,9 @@
 
 <div class="studio-entry flex max-w-[88rem] flex-1 flex-col gap-8">
 	<div class="space-y-2">
-		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t.eyebrow}</p>
+		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+			{t.eyebrow} · {languageName(studioLang.current)}
+		</p>
 		<h1 class="font-display text-3xl font-semibold tracking-tight" data-notice-focus>
 			{profile?.identity.fullName?.trim() || (profile ? copy.home.unnamed : copy.home.noProfile)}
 		</h1>
@@ -457,6 +621,19 @@
 				{t.reviewLead}
 			{/if}
 		</p>
+		{#if legacyProfile}
+			<div class="status-note" data-tone="caution">
+				<p>
+					{pt
+						? 'Seu perfil anterior foi preservado e não é combinado com os perfis por idioma.'
+						: 'Your previous profile was preserved and is not merged into either language profile.'}
+				</p>
+				<button type="button" class="btn-outline mt-2" onclick={downloadLegacyProfile}>
+					{pt ? 'Baixar perfil anterior' : 'Download previous profile'}
+				</button>
+			</div>
+		{/if}
+
 		{#if returnTo === '/app/applications/new'}
 			<p class="status-note" data-tone="ok" role="status">
 				<span class="status-note__label">{t.neededLabel}</span>
@@ -499,6 +676,93 @@
 
 	<div id="profile-content" class="space-y-6" bind:this={paneSurface}>
 		{#if panel === 'import'}
+			{#if languageIssue}
+				{@const issue = languageIssue}
+				<div
+					id="profile-language-blocker"
+					class="status-note"
+					data-tone="fail"
+					tabindex="-1"
+					role="alert"
+				>
+					<p class="font-semibold">
+						{#if issue.detected === 'en' || issue.detected === 'pt'}
+							{pt
+								? `Este conteúdo está em ${languageName(issue.detected)}.`
+								: `This content is in ${languageName(issue.detected)}.`}
+						{:else if issue.detected === 'mixed'}
+							{pt
+								? 'Este conteúdo mistura inglês e português.'
+								: 'This content mixes English and Portuguese.'}
+						{:else}
+							{pt ? 'Não foi possível confirmar o idioma.' : 'Intro couldn’t confirm the language.'}
+						{/if}
+					</p>
+					<p>
+						{pt ? 'Nada foi salvo.' : 'Nothing was saved.'}
+						{#if issue.detected === 'en' || issue.detected === 'pt'}
+							{pt
+								? `O perfil ativo está em ${languageName(studioLang.current)}.`
+								: `Your active profile is in ${languageName(studioLang.current)}.`}
+						{:else}
+							{pt
+								? 'Escolha uma versão em um só idioma, com texto suficiente para identificá-lo.'
+								: 'Choose a single-language version with enough readable text to identify its language.'}
+						{/if}
+					</p>
+					<div class="mt-2 flex flex-wrap gap-2">
+						{#if issue.detected === 'en' || issue.detected === 'pt'}
+							<button
+								type="button"
+								class="btn-primary"
+								disabled={busy}
+								onclick={() => switchForImport(issue)}
+							>
+								{pt
+									? `Mudar para ${languageName(issue.detected)} e revisar`
+									: `Switch to ${languageName(issue.detected)} and review`}
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="btn-outline"
+							onclick={() => dismissLanguageIssue(issue, true)}
+						>
+							{issue.action === 'file' || issue.action === 'file-li'
+								? pt
+									? 'Escolher outro arquivo'
+									: 'Choose another file'
+								: pt
+									? 'Editar fonte'
+									: 'Edit source'}
+						</button>
+					</div>
+				</div>
+			{:else if queuedImport}
+				{@const issue = queuedImport}
+				<div
+					id="profile-language-ready"
+					class="status-note"
+					data-tone="ok"
+					tabindex="-1"
+					role="status"
+				>
+					<p>
+						{pt
+							? 'A fonte está pronta para importar neste perfil. Nada foi salvo.'
+							: 'The source is ready to import into this profile. Nothing was saved.'}
+					</p>
+					<div class="mt-2 flex flex-wrap gap-2">
+						<button type="button" class="btn-primary" disabled={busy} onclick={() => issue.retry()}>
+							{pt ? 'Importar neste perfil' : 'Import into this profile'}
+						</button>
+						<button type="button" class="btn-outline" onclick={() => dismissLanguageIssue(issue)}
+							>{copy.cancel}</button
+						>
+					</div>
+				</div>
+			{/if}
+
 			<section class="space-y-6">
 				<label class="flex items-start gap-3 text-sm text-ink">
 					<input type="checkbox" class="mt-1" bind:checked={assist} disabled={!canAssist || busy} />
@@ -658,7 +922,7 @@
 								class="btn-primary action-add self-start"
 								bind:this={urlButton}
 								disabled={busy || !url.trim()}
-								onclick={ingestUrl}
+								onclick={() => ingestUrl()}
 							>
 								<ActionIcon kind="add" />{busyAction === 'url' ? t.fetching : t.addFromUrl}
 							</button>

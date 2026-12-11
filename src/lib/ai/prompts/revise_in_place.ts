@@ -14,6 +14,8 @@ export type ReviseInPlaceContext = {
 	jobTitle?: string;
 	companyName?: string;
 	jobKeywords?: string[];
+	/** Supported terms already present in the selected CV passage. */
+	retainTerms?: string[];
 	/** Derived posting overlap — beside templateInstruction; not a candidate allowlist. */
 	jobSpec?: JobSpec;
 	companyBriefing?: {
@@ -30,7 +32,7 @@ export type ReviseInPlaceContext = {
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	step: 'revise_in_place',
-	version: '3',
+	version: '4',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
@@ -41,6 +43,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
 		'Match lang (en or pt). Clarify makes the selection easier to read without adding any details.',
 		'Shorten removes redundant wording, must return fewer characters, and must retain factual details, quantities, and attribution.',
+		'For CV Shorten, keep every retainTerms phrase verbatim, with its original role, scope and outcome. Remove filler, not evidence. Do not add missing ATS keywords, new technologies or claims from the posting or surrounding text.',
 		'With the legacy rewrite action, keep roughly the same length (±30%).',
 		`Return one plain-text passage on one line, at most ${MAX_REWRITE_LENGTH} characters (no Markdown fences, no salutation or sign-off unless already in the selection).`,
 		'Return JSON: { "text": string }.'
@@ -68,6 +71,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		companyBriefing: input.companyBriefing ?? null,
 		allowlist: input.allowlist,
 		selectedText: input.selectedText,
+		retainTerms: input.retainTerms ?? [],
 		surroundingText: input.surroundingText ?? null,
 		templateGuidance: input.templateGuidance ?? [],
 		templateInstruction: input.templateInstruction ?? null,

@@ -12,12 +12,17 @@ import {
 	keepDraftSectionsWhenUngrounded
 } from '$lib/ai/allowlist';
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
-import { buildPrompt } from '$lib/ai/prompts';
+import type { DraftApprovalSnapshot } from '$lib/fit/draft-approval';
+import { applyCvExperiencePlan, cvExperienceOptions } from './experience-plan';
+import { fitCvDraft } from './fit-length';
+import { composePrompt } from '$lib/ai/prompts/builder';
+import { groundedTailorCvPrompt, tailorCvPrompt } from '$lib/ai/prompts/tailor_cv';
 import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
 	buildCvDraftForPrompt,
-	buildCvHtml,
+	canonicalCvExperience,
+	prepareCvProfile,
 	type BuildCvInput,
 	type CvDraftSection
 } from './build';
@@ -53,6 +58,11 @@ export type TailorCvInput = BuildCvInput & {
 	briefingConnection?: BriefingConnection | null;
 	userNotes?: string;
 	signal?: AbortSignal;
+	/** Server-owned context; never parsed directly from a provider or HTTP request field. */
+	experienceApproval?: {
+		application: Parameters<typeof applyCvExperiencePlan>[0];
+		snapshot: DraftApprovalSnapshot;
+	};
 };
 
 export type TailorCvResult = {
@@ -109,8 +119,9 @@ export async function tailorCv(
 ): Promise<TailorCvResult> {
 	const template = input.template;
 	const sanitized = { ...input, profile: sanitizeProfileForGenerate(input.profile) };
-	const deterministic = buildCvHtml(sanitized);
-	const draft = buildCvDraftForPrompt(sanitized);
+	const fitted = await fitCvDraft(sanitized);
+	const deterministic = fitted.html;
+	const draft = buildCvDraftForPrompt(fitted.input);
 	const lang = draft.lang;
 	const draftSections = sectionsFromDraft(draft.sections);
 
@@ -159,6 +170,11 @@ export async function tailorCv(
 		);
 	}
 
+	const approval = input.experienceApproval;
+	const showExperience = draft.sections.some(({ id }) => id === 'experience');
+	const experienceChoices =
+		approval && showExperience ? cvExperienceOptions(approval.snapshot) : [];
+
 	const claims = allowlistFromProfileJobFacts({
 		profile: sanitized.profile,
 		job,
@@ -172,7 +188,7 @@ export async function tailorCv(
 	let promptHash: string | undefined;
 	try {
 		const instruction = resolveInstruction('cv', template.id);
-		const built = buildPrompt('tailor_cv', {
+		const built = composePrompt(approval ? groundedTailorCvPrompt : tailorCvPrompt, {
 			lang,
 			templateId: template.id,
 			templateName: template.name,
@@ -191,7 +207,12 @@ export async function tailorCv(
 				toneNotes: companyBriefing.toneNotes
 			},
 			allowlist: claims,
-			draftSections: draft.sections,
+			draftSections: approval
+				? draft.sections.filter(({ id }) => id !== 'experience')
+				: draft.sections,
+			experienceChoices: approval
+				? experienceChoices.map(({ text }, index) => ({ number: index + 1, text }))
+				: undefined,
 			headerLines: draft.headerLines
 		});
 		promptVersion = built.version;
@@ -208,16 +229,48 @@ export async function tailorCv(
 			parseTailorCvLlm
 		);
 
+		const requestedOrder = value.experienceOrder;
+		// These numbers are local to this exact prompt. A malformed plan cannot substitute text.
+		const selected =
+			Array.isArray(requestedOrder) &&
+			requestedOrder.length <= experienceChoices.length &&
+			requestedOrder.every(
+				(number) => Number.isInteger(number) && number >= 1 && number <= experienceChoices.length
+			)
+				? requestedOrder.map((number) => experienceChoices[number - 1].pick)
+				: [];
+		const planned =
+			approval && selected.length
+				? await applyCvExperiencePlan(
+						approval.application,
+						input.profile,
+						approval.snapshot.receipt,
+						selected
+					)
+				: null;
+		const canonicalProfile =
+			approval && showExperience
+				? planned?.accepted
+					? sanitizeProfileForGenerate(planned.profile)
+					: prepareCvProfile(fitted.input)
+				: undefined;
+		const canonical = canonicalProfile
+			? canonicalCvExperience(canonicalProfile, template, lang)
+			: undefined;
+		const deliveryDraft = canonical
+			? draft.sections.map((section) => (section.id === 'experience' ? canonical : section))
+			: draft.sections;
+
 		const headerLines = value.headerLines.slice(0, 6);
-		const llmSections = value.sections
-			.filter((s) => s.content.length > 8)
-			.slice(0, 12)
-			.map((s) => ({
-				id: s.id,
-				title: s.title,
-				body: s.content,
-				claims: s.claims
-			}));
+		const providerSections = value.sections.filter(
+			(s) => s.content.length > 8 && (!approval || s.id.toLowerCase() !== 'experience')
+		);
+		const llmSections = providerSections.slice(0, 12).map((s) => ({
+			id: s.id,
+			title: s.title,
+			body: s.content,
+			claims: s.claims
+		}));
 
 		const latencyMs = Math.max(0, Date.now() - startedAt);
 		const traceBase = {
@@ -235,17 +288,14 @@ export async function tailorCv(
 				message: 'LLM output was repaired once to match the tailor_cv schema.'
 			});
 		}
-		if (
-			value.headerLines.length > 6 ||
-			value.sections.filter((s) => s.content.length > 8).length > 12
-		) {
+		if (value.headerLines.length > 6 || providerSections.length > 12) {
 			warnings.push({
 				kind: 'truncated',
 				message: 'Tailor output was truncated to the section and header limits.'
 			});
 		}
 
-		if (headerLines.length < 1 || llmSections.length < 1) {
+		if (headerLines.length < 1 || (llmSections.length < 1 && !planned?.accepted)) {
 			return envelope(
 				{
 					...fallbackBase,
@@ -273,7 +323,7 @@ export async function tailorCv(
 		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
 		warnings.push(...headerAudit.warnings);
 		const llmById = new Map(llmSections.map((s) => [s.id, s]));
-		const draftById = new Map<string, CvDraftSection>(draft.sections.map((s) => [s.id, s]));
+		const draftById = new Map<string, CvDraftSection>(deliveryDraft.map((s) => [s.id, s]));
 		const llmAudit = auditTailorSections({
 			sections: llmSections.map((section) => ({
 				id: section.id,
@@ -292,7 +342,7 @@ export async function tailorCv(
 		if (companyBriefing.summary) profileClaims.push(companyBriefing.summary);
 		profileClaims.push(...companyBriefing.themes);
 		const merged = keepDraftSectionsWhenUngrounded(
-			draft.sections,
+			deliveryDraft,
 			llmSections.map((s) => ({ id: s.id, body: s.body })),
 			profileClaims,
 			[]
@@ -326,7 +376,10 @@ export async function tailorCv(
 			);
 		}
 
-		const usedLlm = headerGrounded || merged.some((section) => section.source === 'llm');
+		const usedLlm =
+			Boolean(planned?.accepted) ||
+			headerGrounded ||
+			merged.some((section) => section.source === 'llm');
 		if (!usedLlm) {
 			return envelope(
 				{
@@ -360,11 +413,11 @@ export async function tailorCv(
 		const preLang = languageMismatchWarning(sectionsTextBlob(preNeutralize), lang);
 		if (preLang) warnings.push(preLang);
 		const delivered = neutralizeDeliveredSections({
-			sections: preNeutralize,
+			sections: canonical ? preNeutralize.filter(({ id }) => id !== 'experience') : preNeutralize,
 			profile: sanitized.profile,
 			jobSpec,
 			repaired,
-			draftById: new Map(draft.sections.map((section) => [section.id, section.body]))
+			draftById: new Map(deliveryDraft.map((section) => [section.id, section.body]))
 		});
 		for (const id of delivered.revertedIds) revertedIds.add(id);
 		const extraReverted = unsupportedFromRevertedLlm(llmAudit, delivered.revertedIds);
@@ -374,13 +427,22 @@ export async function tailorCv(
 			template,
 			lang,
 			headerLines: safeHeader,
+			canonicalExperienceProfile: canonicalProfile,
 			sections: merged.map((section) => {
 				const neutralized = delivered.sections.find((item) => item.id === section.id);
 				return { ...section, body: neutralized?.content ?? section.body };
 			})
 		});
 
-		let structuredSections = delivered.sections.map((section) =>
+		const canonicalSection = canonical ? sectionsFromDraft([canonical])[0] : undefined;
+		const deliveredById = new Map(delivered.sections.map((section) => [section.id, section]));
+		let structuredSections = canonicalSection
+			? merged.flatMap(({ id }) => {
+					const section = id === 'experience' ? canonicalSection : deliveredById.get(id);
+					return section ? [section] : [];
+				})
+			: delivered.sections;
+		structuredSections = structuredSections.map((section) =>
 			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
 		);
 		structuredSections = structuredSections.map((section) =>

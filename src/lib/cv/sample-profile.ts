@@ -1,8 +1,46 @@
+import type { ApplicationLang } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import { emptyProfile, cryptoRandomId } from '$lib/domain/profile';
 
 /** Deterministic sample profile for template previews — not a real person. */
-export function johnDoeSampleProfile(): Profile {
+export function johnDoeSampleProfile(lang: ApplicationLang = 'en'): Profile {
+	if (lang === 'pt')
+		return emptyProfile({
+			id: 'sample-joana',
+			identity: {
+				fullName: 'Joana Exemplo',
+				email: 'joana@example.com',
+				location: 'Campinas, Brasil',
+				headline: 'Engenheira de software'
+			},
+			summary:
+				'Engenheira de software com experiência em produtos web e trabalho com equipes de atendimento.',
+			experience: [
+				{
+					id: cryptoRandomId(),
+					company: 'Estúdio Exemplo',
+					title: 'Engenheira de software',
+					start: '2021',
+					end: 'Atual',
+					location: 'Remoto',
+					bullets: [
+						'Implementou melhorias no fluxo de cadastro e reduziu o tempo de espera em 28%.'
+					]
+				}
+			],
+			education: [
+				{
+					id: cryptoRandomId(),
+					school: 'Universidade Exemplo',
+					degree: 'Ciência da Computação',
+					start: '2014',
+					end: '2018',
+					details: []
+				}
+			],
+			skills: ['TypeScript', 'SvelteKit', 'PostgreSQL', 'Redação técnica'],
+			languages: ['Português (nativo)', 'Inglês (intermediário)']
+		});
 	return emptyProfile({
 		id: 'sample-john-doe',
 		identity: {

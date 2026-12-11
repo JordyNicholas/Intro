@@ -13,7 +13,7 @@ test('formats edited profile numbers locally without rewriting untouched or unve
 		({ fixture, untouched }) => {
 			for (const [key, value] of Object.entries(fixture)) {
 				if (localStorage.getItem(key)) continue;
-				if (key !== 'intro-profile-v1') localStorage.setItem(key, value);
+				if (key !== 'intro-profile-v1:en') localStorage.setItem(key, value);
 				else {
 					const profile = JSON.parse(value);
 					profile.identity.phone = untouched;
@@ -30,7 +30,7 @@ test('formats edited profile numbers locally without rewriting untouched or unve
 	const save = page.getByRole('button', { name: 'Save profile' });
 	const stored = () =>
 		page.evaluate(
-			() => JSON.parse(localStorage.getItem('intro-profile-v1') ?? '{}').identity.phone
+			() => JSON.parse(localStorage.getItem('intro-profile-v1:en') ?? '{}').identity.phone
 		);
 
 	await expect(number).toHaveValue(imported);

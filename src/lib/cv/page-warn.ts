@@ -1,17 +1,13 @@
 /**
- * Soft one-page guidance for CV drafts.
+ * Advisory two-page guidance for CV drafts.
  * Estimates PDF page count from HTML + model density — never truncates content.
  * Geometry follows the model page size and margins in `export/paper.ts` (approx char widths).
  */
 
 import { cvDensityStyle, type CvDensity } from '$lib/export/doc-chrome';
 import { htmlToCvLines } from '$lib/export/html-lines';
-import {
-	marginsFor,
-	pageBudgetForTemplate,
-	paperForTemplate,
-	templateIdFromHtml
-} from '$lib/export/paper';
+import { marginsFor, paperForTemplate, templateIdFromHtml } from '$lib/export/paper';
+import { MAX_CV_PAGES } from './length';
 
 /** Heading size used by the CV PDF preset (see `export/pdf.ts` PRESETS.cv). */
 const HEADING_SIZE = 11.5;
@@ -42,16 +38,11 @@ export function estimateCvPageCount(html: string, density: CvDensity, templateId
 	return Math.max(1, Math.ceil(used / usable));
 }
 
-/** Null when the draft likely fits the model's page budget. Does not delete content. */
-export function cvOnePageWarn(
+/** Fast hint while typing. Export enforces the limit using actual pagination. */
+export function cvLikelyOverLimit(
 	html: string | undefined | null,
 	density: CvDensity,
 	templateId?: string
-): string | null {
-	if (!html?.trim()) return null;
-	const id = templateId ?? templateIdFromHtml(html);
-	const budget = pageBudgetForTemplate(id);
-	if (estimateCvPageCount(html, density, id) <= budget) return null;
-	const sheets = budget === 1 ? 'one page' : `${budget} pages`;
-	return `Draft may run past ${sheets} — shorten bullets or switch to a denser model.`;
+): boolean {
+	return Boolean(html?.trim() && estimateCvPageCount(html, density, templateId) > MAX_CV_PAGES);
 }

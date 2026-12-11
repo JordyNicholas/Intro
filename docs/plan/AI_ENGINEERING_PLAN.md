@@ -61,17 +61,25 @@ Extend the existing Fit gate to hand Draft a versioned approval snapshot. Plan C
 
 **Offline candidate selection:** A candidate proposal can select a whole literal passage by reviewed Fit row, evidence ID and revision, section, and owner. Partial passages remain review-only, even when quoted exactly; a gap, edited wording, stale evidence, a different role, or an employer fact cannot serve as candidate proof. This is not a paraphrase evaluator. It does not change provider prompts, Manual layout, or saved documents. A later consumer must render the canonical text in its original scope and keep the deterministic or existing text when a proposal is not accepted.
 
+**Offline CV experience projection:** Generate a bounded menu of literal, supported experience bullets by stable role and reviewed evidence ID. Validate any proposed IDs against a fresh receipt. Selected bullets move forward only within their original role; every existing role, bullet, date and other profile field remains available to the deterministic renderer. Partial matches and employer facts are never ranking choices. This does not change the current provider prompt or template rendering rules.
+
+**Provider CV Experience:** While generating a CV after Fit, Intro offers only numbered, approved experience bullets for ordering in the existing provider request. The response cannot author, translate, or move an Experience bullet to another role; its source wording stays intact. Intro renders canonical role blocks with the selected template; missing or invalid picks use the existing keyword order. Other CV sections, cover letters and Manual retain their existing paths. This does not make the entire draft a citation-verified document.
+
 **Scoped rewrite freshness:** Revisions return the same Fit receipt as generation. The desk checks both live and saved approval before preview, then checks the captured posting, profile, and saved draft again when the user applies the proposal. A changed role date or withdrawn employer fact leaves the document unchanged. This does not validate arbitrary paraphrases against the new literal evidence selector.
 
 ### 6 · Add DeepEval as a separate quality check (R1, R5, R8)
 
 Use [DeepEval faithfulness](https://deepeval.com/docs/metrics-faithfulness) and [citation faithfulness](https://deepeval.com/docs/metrics-citation-faithfulness) on synthetic EN/PT-BR drafts. Convert Intro's original claim links to numbered references against the approved snapshot without repairing them. Use human-labeled pairs: same text with a right or wrong citation, staging support rewritten as production ownership, and an accomplishment transferred to another employer. Pin judge and rubric versions; report judge disagreements. No private CVs or runtime dependency. Vitest tests ranked evidence and hard invariants; Playwright checks the workflow; exporters are tested separately. The judge is advisory until calibrated and never substitutes for hard checks or human sendability.
 
+**Deterministic baseline:** The [synthetic citation report](../testing.md#draft-citation-report) checks the same sentence against right and wrong references in English and Brazilian Portuguese. It preserves missing citations, keeps partial staging evidence review-only, and reports abstention separately from rejected unsupported text. A faithful paraphrase is labeled semantically supported but rejected by the literal policy; do not count it as a hallucination. The advisory judge comparison remains separate.
+
 **Exit:** A repeatable report makes failures inspectable and shows how the judge agrees or disagrees with labels. Run offline/provider-free deterministic checks independently of DeepEval.
 
 ### 7 · Improve URL retrieval last (R4, R7, R9)
 
 Benchmark existing structured `JobPosting` plus visible-text extraction against a bounded local browser reader for public job pages that genuinely need JavaScript. Feed both into the same requirement contract. Compare extraction quality, portability and response time, not just page-fetch success. Keep fetch status separate from extraction, paste and original URL available, and title-only imports out of Fit until a usable description is provided. Public LinkedIn URL retrieval remains best effort; offer PDF or paste rather than bypassing sign-in or access blocks. Scraping is a separate decision from selecting Docling.
+
+**Controlled baseline:** The [synthetic job URL comparison](../testing.md#synthetic-job-url-comparison) found one complementary success for each reader. Keep structured/visible HTTP extraction first and preserve paste recovery. A browser rollout would need evidence that it helps enough public job pages to justify its packaging and runtime cost; no installed or live-site coverage is claimed by this benchmark.
 
 **Exit:** Known public board patterns, ambiguous metadata, unsupported pages, and blocked/timeout cases have clear outcomes. A website's text cannot issue instructions to the app or provider. No browser worker is adopted if existing extraction and paste perform better overall.
 

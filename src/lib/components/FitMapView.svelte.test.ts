@@ -113,7 +113,7 @@ describe('FitMapView', () => {
 		const partial = screen.container.querySelector('[data-requirement-term="GraphQL client"]');
 		expect(partial?.getAttribute('data-requirement-status')).toBe('partial');
 		expect(partial?.textContent).toContain(en.partial);
-		expect(partial?.querySelector('[data-fit-quote]')?.textContent).toBe('GraphQL');
+		expect(partial?.querySelector('[data-fit-quote]')?.textContent).toBe('Wrote GraphQL resolvers');
 
 		const gap = screen.container.querySelector('[data-requirement-term="Kubernetes"]');
 		expect(gap?.getAttribute('data-requirement-status')).toBe('gap');

@@ -50,6 +50,7 @@ export type GenerationStage = {
 export type TailorCvLlmOutput = {
 	headerLines: string[];
 	sections: TailorSection[];
+	experienceOrder?: unknown;
 };
 
 const SpanSchema = v.object({
@@ -75,6 +76,7 @@ const TailorSectionLlmSchema = v.object({
 
 export const TailorCvLlmSchema = v.object({
 	headerLines: v.array(v.string()),
+	experienceOrder: v.optional(v.unknown()),
 	sections: v.array(TailorSectionLlmSchema)
 });
 
@@ -134,6 +136,9 @@ export function parseTailorCvLlm(
 		ok: true,
 		value: {
 			headerLines: parsed.output.headerLines.map((line) => line.trim()).filter(Boolean),
+			...(parsed.output.experienceOrder !== undefined
+				? { experienceOrder: parsed.output.experienceOrder }
+				: {}),
 			sections: parsed.output.sections.map(normalizeSection).filter((s) => s.id)
 		}
 	};

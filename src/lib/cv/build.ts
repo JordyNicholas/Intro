@@ -1,5 +1,5 @@
 import type { ApplicationJobSpec, JobTarget } from '$lib/domain/application';
-import type { Profile } from '$lib/domain/profile';
+import { certificationName, type Profile } from '$lib/domain/profile';
 import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 import { ALL_SECTIONS } from '$lib/domain/template';
 import { cvDensityStyle, cvHeadingHtml } from '$lib/export/doc-chrome';
@@ -12,7 +12,7 @@ import { rejoinSoftWrappedLines } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
 import { foldToken } from '$lib/text/fold';
 import { unglueSkillCategories } from '$lib/text/skills';
-import { repairSplitSummary, splitSentences } from '$lib/text/summary';
+import { repairSplitSummary } from '$lib/text/summary';
 
 function clean(s: string | undefined): string {
 	return (s ?? '').trim();
@@ -194,6 +194,38 @@ function resolveLabels(template: CvTemplate, lang: 'en' | 'pt'): Record<CvSectio
 	return base;
 }
 
+function summaryForModel(summary: string | undefined, template: CvTemplate, lang: 'en' | 'pt') {
+	const text = repairSplitSummary(clean(summary));
+	if (!text) return '';
+	// Never label a biography as a Stanford objective.
+	if (template.id === 'stanford-career') return text.length <= 115 ? text : '';
+	if (template.layout !== 'br-strategic') return text;
+	const sentences = Array.from(
+		new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(text),
+		({ segment }) => segment.trim()
+	).filter(Boolean);
+	const lead = sentences[0] ?? text;
+	const outcome = sentences.slice(1).find((line) => /[0-9]/.test(line) && line.length <= 230);
+	return outcome && lead.length + outcome.length <= 475
+		? `${lead} ${outcome}`
+		: clipAtWord(sentences.slice(0, 2).join(' ') || text, 320);
+}
+
+function headerLink(profile: Profile, template: CvTemplate): string {
+	return template.id === 'harvard-college' || template.id === 'stanford-career'
+		? clean(profile.links.find((link) => /^https?:\/\//i.test(link)))
+		: '';
+}
+
+function linkAndCredentialLines(profile: Profile, template: CvTemplate, lang: 'en' | 'pt') {
+	const links = profileEntryLines(profile, 'links', lang);
+	if (template.id !== 'europass') return links;
+	const credentials = (profile.certifications ?? [])
+		.map((cert) => certificationName(cert).trim())
+		.filter(Boolean);
+	return [...links, ...credentials];
+}
+
 function sectionHtml(
 	id: CvSectionId,
 	profile: Profile,
@@ -206,14 +238,8 @@ function sectionHtml(
 
 	switch (id) {
 		case 'summary': {
-			let summary = repairSplitSummary(clean(profile.summary));
-			if (!summary) return '';
-			if (layout === 'br-strategic') {
-				const sentences = splitSentences(summary);
-				const pitch = sentences.length ? sentences.slice(0, 2).join(' ') : summary;
-				summary = clipAtWord(pitch, 320);
-			}
-			return `${h(labels.summary)}<p>${escapeHtml(summary)}</p>`;
+			const summary = summaryForModel(profile.summary, template, lang);
+			return summary ? `${h(labels.summary)}<p>${escapeHtml(summary)}</p>` : '';
 		}
 		case 'experience': {
 			if (!profile.experience.length) return '';
@@ -259,19 +285,22 @@ function sectionHtml(
 			return `${h(labels.education)}${blocks}`;
 		}
 		case 'skills': {
-			if (!profile.skills.length) return '';
+			const languageLines =
+				template.id === 'stanford-career' || template.id === 'harvard-college'
+					? profileEntryLines(profile, 'languages', lang)
+					: [];
+			if (!profile.skills.length && !languageLines.length) return '';
 			const categorized = layout === 'br-strategic' || layout === 'europass';
-			return `${h(labels.skills)}${renderSkillsHtml(profileEntryLines(profile, 'skills', lang), categorized)}`;
+			return `${h(labels.skills)}${renderSkillsHtml([...profileEntryLines(profile, 'skills', lang), ...languageLines], categorized)}`;
 		}
 		case 'languages': {
 			if (!profile.languages.length) return '';
 			return `${h(labels.languages)}<p>${escapeHtml(profileEntryLines(profile, 'languages', lang).join(' · '))}</p>`;
 		}
 		case 'links': {
-			if (!profile.links.length) return '';
-			return `${h(labels.links)}<p>${profileEntryLines(profile, 'links', lang)
-				.map((l) => escapeHtml(l))
-				.join('<br>')}</p>`;
+			const lines = linkAndCredentialLines(profile, template, lang);
+			if (!lines.length) return '';
+			return `${h(labels.links)}<p>${lines.map((l) => escapeHtml(l)).join('<br>')}</p>`;
 		}
 	}
 }
@@ -319,7 +348,7 @@ function sectionPlain(
 	const layout = template.layout ?? 'us-classic';
 	switch (id) {
 		case 'summary':
-			return clean(profile.summary);
+			return summaryForModel(profile.summary, template, lang);
 		case 'experience':
 			return profile.experience.map((e) => experiencePlain(e, layout)).join('\n\n');
 		case 'leadership':
@@ -334,12 +363,39 @@ function sectionPlain(
 				})
 				.join('\n\n');
 		case 'skills':
-			return profileEntryLines(profile, 'skills', lang).join('\n');
+			return [
+				...profileEntryLines(profile, 'skills', lang),
+				...(template.id === 'stanford-career' || template.id === 'harvard-college'
+					? profileEntryLines(profile, 'languages', lang)
+					: [])
+			].join('\n');
 		case 'languages':
 			return profileEntryLines(profile, 'languages', lang).join(' · ');
 		case 'links':
-			return profileEntryLines(profile, 'links', lang).join('\n');
+			return linkAndCredentialLines(profile, template, lang).join('\n');
 	}
+}
+
+export function prepareCvProfile(input: BuildCvInput): Profile {
+	const job = input.job ? jobWithUrlHints(input.job) : null;
+	return emphasizeProfileForJob(sanitizeProfileForGenerate(input.profile), job, input.jobSpec);
+}
+
+/** Represent the same role bullets that the template actually renders. */
+export function canonicalCvExperience(
+	profile: Profile,
+	template: CvTemplate,
+	lang: 'en' | 'pt'
+): CvDraftSection {
+	const layout = template.layout ?? 'us-classic';
+	return {
+		id: 'experience',
+		heading: resolveLabels(template, lang).experience,
+		body: profile.experience
+			.map((role) => experiencePlain({ ...role, bullets: roleBullets(role, layout) }, layout))
+			.join('\n\n')
+			.trim()
+	};
 }
 
 /** Plain-text draft for LLM tailor prompts (facts only, no invented content). */
@@ -349,14 +405,9 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 	sectionOrder: CvSectionId[];
 	lang: 'en' | 'pt';
 } {
-	const { template, job = null } = input;
+	const { template } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(
-		sanitizeProfileForGenerate(input.profile),
-		hintedJob,
-		input.jobSpec
-	);
+	const profile = prepareCvProfile(input);
 	const sectionOrder =
 		template.kind === 'curated' && template.sections.length
 			? template.sections
@@ -372,7 +423,9 @@ export function buildCvDraftForPrompt(input: BuildCvInput): {
 	const headerLines = [
 		clean(id.fullName) || (lang === 'pt' ? 'Candidato' : 'Candidate'),
 		clean(id.headline),
-		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(contactSep)
+		[clean(id.email), clean(id.phone), clean(id.location), headerLink(profile, template)]
+			.filter(Boolean)
+			.join(contactSep)
 	].filter(Boolean);
 
 	const sections: CvDraftSection[] = [];
@@ -431,6 +484,7 @@ export function assembleCvHtmlFromTailored(input: {
 	headerLines: string[];
 	sections: { id: string; body: string }[];
 	labels?: Record<CvSectionId, string>;
+	canonicalExperienceProfile?: Profile;
 }): string {
 	const labels = input.labels ?? resolveLabels(input.template, input.lang);
 	const parts: string[] = [];
@@ -446,6 +500,12 @@ export function assembleCvHtmlFromTailored(input: {
 		const body = section.body.trim();
 		if (!body) continue;
 		const id = section.id as CvSectionId;
+		if (id === 'experience' && input.canonicalExperienceProfile) {
+			parts.push(
+				sectionHtml(id, input.canonicalExperienceProfile, input.template, labels, input.lang)
+			);
+			continue;
+		}
 		const label = labels[id] ?? section.id;
 		const prose = id === 'summary' || id === 'skills' ? repairSplitSummary(body) : body;
 		parts.push(heading(label, input.template.headingStyle));
@@ -463,14 +523,9 @@ export function assembleCvHtmlFromTailored(input: {
  * Never invents employers, dates, metrics, or leadership entries.
  */
 export function buildCvHtml(input: BuildCvInput): string {
-	const { template, job = null } = input;
+	const { template } = input;
 	const lang: 'en' | 'pt' = input.lang ?? template.defaultLang ?? 'en';
-	const hintedJob = job ? jobWithUrlHints(job) : job;
-	const profile = emphasizeProfileForJob(
-		sanitizeProfileForGenerate(input.profile),
-		hintedJob,
-		input.jobSpec
-	);
+	const profile = prepareCvProfile(input);
 	const order =
 		template.kind === 'curated' && template.sections.length
 			? template.sections
@@ -488,7 +543,9 @@ export function buildCvHtml(input: BuildCvInput): string {
 	const headerBits = [
 		clean(id.fullName) || (lang === 'pt' ? 'Candidato' : 'Candidate'),
 		clean(id.headline),
-		[clean(id.email), clean(id.phone), clean(id.location)].filter(Boolean).join(contactSep)
+		[clean(id.email), clean(id.phone), clean(id.location), headerLink(profile, template)]
+			.filter(Boolean)
+			.join(contactSep)
 	].filter(Boolean);
 
 	const name = headerBits[0] ?? '';

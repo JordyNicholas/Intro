@@ -19,11 +19,22 @@ const root = resolve(import.meta.dirname, '../../..');
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
 	scripts: Record<string, string>;
 };
+type LinuxDebBundle = { linux: { deb: { depends: string[] } } };
 const tauri = JSON.parse(readFileSync(resolve(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
 	build: { beforeDevCommand: string; beforeBuildCommand: string };
+	bundle: LinuxDebBundle;
 };
 
 describe('desktop-env', () => {
+	it('declares Bun bootstrap tools only for the slim Ubuntu DEB', () => {
+		const embedded = JSON.parse(
+			readFileSync(resolve(root, 'src-tauri/tauri.embedded.json'), 'utf8')
+		) as { bundle: LinuxDebBundle & { externalBin: string[] } };
+		expect(tauri.bundle.linux.deb.depends).toEqual(['curl', 'unzip']);
+		expect(embedded.bundle.externalBin).toContain('binaries/intro-bun');
+		expect(embedded.bundle.linux.deb.depends).toEqual([]);
+	});
+
 	it('maps dev and build to the same flags the Unix prefixes used', () => {
 		expect(desktopModeFromArgs([])).toBe('dev');
 		expect(desktopModeFromArgs(['dev'])).toBe('dev');

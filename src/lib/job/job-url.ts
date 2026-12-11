@@ -95,14 +95,9 @@ export function companyFromJobUrl(url: string | undefined): string | undefined {
 export function looksLikeJsShell(text: string): boolean {
 	const t = text.replace(/\s+/g, ' ').trim();
 	if (!t) return false;
-	if (
-		/this website need(?:s)? javascript|enable javascript|javascript is required|please enable javascript|noscript/i.test(
-			t
-		)
-	) {
-		return true;
-	}
-	return t.length < 80 && /javascript/i.test(t);
+	return /\b(?:(?:this (?:website|site|app|page) (?:needs?|requires?)|(?:please\s+)?enable) javascript\b|javascript is required (?:to (?:view|load|access|run|use)|for (?:this|the) (?:site|website|page|app))\b|you need to enable javascript\b)|^noscript$/i.test(
+		t
+	);
 }
 
 function looksLikePlace(value: string): boolean {

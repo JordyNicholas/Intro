@@ -36,6 +36,12 @@ Editorial rules (not CSS). Logical order:
 
 Two pages are usually enough; do not pad to three. If work experience is still limited, education may lead — only when the draft is clearly early-career. Do not split one role across invented extra jobs. Chrome (boxes, left-column labels) stays in code, not in this file.
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Keep verified CEFR levels. Include relevant links and certifications in Additional Information and omit empty competence groups. Keep related education or work details together when practical.
+
 ## Cover-letter layout & formatting
 
 Companion: `europass-motivation`. Keep motivation-letter “why this role” out of the CV. Skills proof on the CV should stay factual lists/bullets, not letter prose.

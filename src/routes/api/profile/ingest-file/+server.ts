@@ -1,3 +1,8 @@
+import {
+	detectMappedProfileLanguage,
+	mappedProfileLanguageBlock,
+	profileLanguageBlock
+} from '$lib/profile/import-language';
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { cryptoRandomId } from '$lib/domain/profile';
@@ -52,6 +57,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
+		const blocked = profileLanguageBlock(text, form.get('profileLang'));
+		if (blocked) return blocked;
+
 		const { profile: heuristic, parser } = structureUploadedProfile(text, {
 			filename: file.name,
 			kind,
@@ -77,6 +85,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		}
 
+		const mappedBlock = mappedProfileLanguageBlock(heuristic, form.get('profileLang'));
+		if (mappedBlock) return mappedBlock;
+
 		const provider = assist ? providerFromConnection(connection) : null;
 		if (provider) {
 			const { profile, via } = await normalizeProfileWithLlm(heuristic, {
@@ -84,7 +95,14 @@ export const POST: RequestHandler = async ({ request }) => {
 				provider,
 				lang
 			});
-			return Response.json({ ok: true, profile, textLength: text.length, via, parser });
+			const mappedLang = detectMappedProfileLanguage(profile);
+			if (
+				form.get('profileLang') == null ||
+				mappedLang === 'unknown' ||
+				mappedLang === form.get('profileLang')
+			) {
+				return Response.json({ ok: true, profile, textLength: text.length, via, parser });
+			}
 		}
 
 		return Response.json({

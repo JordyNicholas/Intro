@@ -289,3 +289,45 @@ describe('reviseInPlace', () => {
 		}
 	});
 });
+
+describe('CV Shorten retention', () => {
+	it.each([
+		['Improved billing reliability by 20%.', 'unchanged'],
+		['Improved billing reliability by 20% using TypeScript and PostgreSQL.', 'unchanged'],
+		['Improved billing reliability by 20% with TypeScript.', 'llm']
+	])('checks candidate terms before offering %s', async (text, via) => {
+		const original =
+			'Used TypeScript in the billing system to improve the reliability of the service by 20%, in coordination with the billing team.';
+		let prompt: Record<string, unknown> = {};
+		const provider: LlmProvider = {
+			id: 'retention-test',
+			async completeJson<T>(req: CompleteJsonInput) {
+				prompt = JSON.parse(req.messages.find((m) => m.role === 'user')!.content);
+				return { text } as T;
+			}
+		};
+		const result = await reviseInPlace(
+			{
+				profile: {
+					...profile,
+					skills: ['TypeScript', 'PostgreSQL', 'Java'],
+					experience: [{ id: 'role', bullets: [original] }]
+				},
+				job: {
+					...job,
+					rawText: 'Requirements: TypeScript and Java',
+					keywords: ['TypeScript', 'Java']
+				},
+				approvedFacts: [],
+				lang: 'en',
+				action: 'shorten',
+				documentKind: 'cv',
+				selectedText: original
+			},
+			provider
+		);
+		expect(prompt.retainTerms).toEqual(['TypeScript']);
+		expect(result.via).toBe(via);
+		expect(result.text).toBe(via === 'llm' ? text : original);
+	});
+});

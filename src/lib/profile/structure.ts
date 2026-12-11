@@ -13,6 +13,10 @@ const TEMPLATE_SECTION_ALIASES = new Map([
 	['language skills', 'languages'],
 	['personal skills', 'skills'],
 	['skills and interests', 'skills'],
+	['personal projects', 'projects'],
+	['projetos pessoais', 'projetos'],
+	['licenses and certifications', 'certifications'],
+	['licencas e certificacoes', 'certifications'],
 	['positions of responsibility', 'leadership'],
 	['leadership & involvement', 'leadership'],
 	['leadership & activities', 'leadership']
@@ -33,6 +37,27 @@ const DATE_RANGE_RE = new RegExp(
 );
 const PAREN_YEAR_RANGE_RE = /\((\d{4})\s*[–—-]\s*(\d{4}|present|current|agora|atual)\)\s*$/i;
 const PAREN_SINGLE_YEAR_RE = /\((\d{4})\)\s*$/;
+
+// A trailing range on a dedicated pipe row is metadata, not part of the label.
+const PIPE_DATE_RANGE = new RegExp(`^${DATE_RANGE_RE.source}$`, 'i');
+
+function datedPipeRow(line: string | undefined) {
+	const cells = line?.split('|').map((cell) => cell.trim());
+	if (!cells || cells.length < 2 || cells.length > 3 || cells.some((cell) => !cell)) return;
+	const date = cells.at(-1)?.match(PIPE_DATE_RANGE);
+	if (date) return { labels: cells.slice(0, -1), start: date[1], end: date[2] };
+}
+
+function isStandaloneLabel(line: string) {
+	return (
+		line.length > 2 &&
+		line.length <= 120 &&
+		!/^[-•*·–—]/.test(line) &&
+		!/[|.!?:]$/.test(line) &&
+		!line.includes('|') &&
+		!DATE_RANGE_RE.test(line)
+	);
+}
 
 function splitDegreeSchool(before: string): { degree?: string; school?: string } {
 	const parts = before
@@ -67,7 +92,22 @@ function parseEducationBlocks(lines: string[]) {
 		current = null;
 	};
 
-	for (const line of lines) {
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
+		const next = datedPipeRow(lines[index + 1]);
+		if (next?.labels.length === 1 && isStandaloneLabel(line)) {
+			flush();
+			current = {
+				id: cryptoRandomId(),
+				degree: line,
+				school: next.labels[0],
+				start: next.start,
+				end: next.end,
+				details: []
+			};
+			index++;
+			continue;
+		}
 		const parenYears = line.match(PAREN_YEAR_RANGE_RE);
 		if (parenYears) {
 			const before = line
@@ -178,7 +218,17 @@ function splitSections(lines: string[]): Map<string, string[]> {
 		const key = line.length < 80 ? normalizeSectionKey(line) : '';
 		const alias = TEMPLATE_SECTION_ALIASES.get(key);
 		if (alias || (key && SECTION_HEADERS.test(line))) {
-			current = alias ?? key;
+			const target = alias ?? key;
+			// A named project block can repeat its heading as the entry's title.
+			if (
+				target === current &&
+				(target === 'projects' || target === 'projetos') &&
+				map.get(target)?.length === 0
+			) {
+				map.get(target)!.push(line);
+				continue;
+			}
+			current = target;
 			if (!map.has(current)) map.set(current, []);
 			continue;
 		}
@@ -207,8 +257,37 @@ function splitTitleCompany(before: string): { title?: string; company?: string }
 function parseExperienceBlocks(lines: string[]) {
 	const items: Profile['experience'] = [];
 	let current: Profile['experience'][number] | null = null;
+	let explicitPipeHeader = false;
 
-	for (const line of lines) {
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
+		const row = datedPipeRow(line);
+		const next = datedPipeRow(lines[index + 1]);
+		const paired =
+			next?.labels.length === 2 &&
+			/,|\b(?:remote|remoto|hybrid|h[ií]brido|on[- ]?site|presencial)\b/i.test(
+				next.labels[1] ?? ''
+			) &&
+			isStandaloneLabel(line)
+				? next
+				: undefined;
+		const explicit = paired ?? (row?.labels.length === 2 ? row : undefined);
+		if (explicit) {
+			if (current) items.push(current);
+			current = {
+				id: cryptoRandomId(),
+				title: paired ? line : explicit.labels[0],
+				company: explicit.labels[paired ? 0 : 1],
+				location: paired ? explicit.labels[1] : undefined,
+				start: explicit.start,
+				end: explicit.end,
+				bullets: []
+			};
+			explicitPipeHeader = true;
+			if (paired) index++;
+			continue;
+		}
+
 		const range = line.match(DATE_RANGE_RE);
 		const isBullet = /^[-•*·]/.test(line) || /^[–—]/.test(line);
 
@@ -217,7 +296,17 @@ function parseExperienceBlocks(lines: string[]) {
 			continue;
 		}
 
+		if (explicitPipeHeader && current && !range) {
+			// This layout has explicit record and bullet boundaries. A comma in a
+			// wrapped accomplishment isn't a location, and a wrap isn't another bullet.
+			const last = current.bullets.length - 1;
+			if (last < 0) current.bullets.push(line);
+			else current.bullets[last] += ` ${line}`;
+			continue;
+		}
+
 		if (range) {
+			explicitPipeHeader = false;
 			const before = line
 				.slice(0, range.index)
 				.trim()
@@ -354,13 +443,60 @@ function splitCsvSkills(lines: string[]): string[] {
 	return unglueSkillCategories(out);
 }
 
-function parseCertifications(lines: string[]): string[] {
-	const out: string[] = [];
+const STANDALONE_SKILL_GROUP =
+	/^(?:frontend|backend|cloud|data|dados|testing|testes|devops and delivery|devops e entrega|ai tools|ferramentas de ia)$/i;
+
+function splitGroupedSkillLists(lines: string[]): string[] | undefined {
+	if (!STANDALONE_SKILL_GROUP.test(lines[0] ?? '')) return;
+	let groups = 0;
+	const items: string[] = [];
+	let block: string[] = [];
+	function flush() {
+		items.push(...splitSkillDelimiters(block.join(' ').replace(/\.$/, '')));
+		block = [];
+	}
 	for (const line of lines) {
-		if (/^concluiu|^foundational:|^technical:|^applied:/i.test(line)) continue;
-		if (line.length < 8) continue;
-		// Prefer title lines with issuer / year cues
-		if (/[–—-]|\(\d{4}\)|AWS|Google|Coursera|Certified/i.test(line) || out.length === 0) {
+		if (STANDALONE_SKILL_GROUP.test(line)) {
+			flush();
+			groups++;
+		} else {
+			block.push(line);
+		}
+	}
+	flush();
+	// One short label can be a real skill. Require a repeated grouping pattern.
+	if (groups >= 2 && items.length >= groups && items.every((item) => item.length < 120)) {
+		return [...new Set(items)];
+	}
+}
+
+const CERTIFICATION_DATE = new RegExp(
+	`^(${DATE_TOKEN})(?:\\s*\\((?:valid through|v[aá]lido at[eé])\\s+(${DATE_TOKEN})\\))?$`,
+	'i'
+);
+
+function parseCertifications(lines: string[]): NonNullable<Profile['certifications']> {
+	const out: NonNullable<Profile['certifications']> = [];
+	const rows: string[] = [];
+	for (const line of lines) {
+		const last = rows.length - 1;
+		// Join only explicit wrap cues. A capitalized issuer on the following
+		// line may start a different record even without a leading bullet.
+		if (last >= 0 && (/^[(&]/.test(line) || /[&,]$/.test(rows[last]!))) {
+			rows[last] += ` ${line}`;
+		} else {
+			rows.push(line);
+		}
+	}
+	for (const line of rows) {
+		if (/^concluiu|^foundational:|^technical:|^applied:/i.test(line) || line.length < 8) continue;
+		const cells = line.split('|').map((part) => part.trim());
+		const [name, issuer, dated] = cells;
+		const date = dated?.match(CERTIFICATION_DATE);
+		if (cells.length === 3 && name && issuer && date) {
+			out.push({ id: cryptoRandomId(), name, issuer, issued: date[1], expires: date[2] });
+		} else {
+			// Keep grouped or ambiguous credentials verbatim rather than inventing fields.
 			out.push(line);
 		}
 	}
@@ -395,28 +531,36 @@ function extractPhone(text: string): string | undefined {
 	)?.m;
 }
 
-function extractLocationFromHeader(header: string[]): string | undefined {
+function extractLocationFromHeader(header: string[], headline?: string): string | undefined {
+	let fallback: string | undefined;
 	for (const line of header.slice(0, 6)) {
-		// Contact lines often mix phone · email · City — split first.
-		const parts = line.split(/\s*[·•|]\s*/).map((p) => p.trim());
-		for (const part of parts) {
+		// Contact lines often mix phone · email · City. A comma list in a
+		// headline is not a location unless it has a clear geographic signal.
+		for (const raw of line.split(/\s*[·•|]\s*/)) {
+			const part = raw.trim().replace(/^(?:location|localiza[cç][aã]o|local):\s*/i, '');
+			const fields = part.split(',').map((field) => field.trim());
 			if (
-				part.length > 3 &&
-				part.length < 80 &&
-				!EMAIL_RE.test(part) &&
-				!BARE_LINK_RE.test(part) &&
-				part.replace(/\D/g, '').length < 8 &&
-				/,/.test(part)
+				part.length < 4 ||
+				part.length > 80 ||
+				fields.length < 2 ||
+				fields.length > 3 ||
+				fields.some((field) => !/^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u.test(field))
+			) {
+				continue;
+			}
+			const region = fields.slice(1);
+			if (
+				region.some((field) => /^[A-Z]{2}$/.test(field)) ||
+				/^(?:Brazil|Brasil|United States(?: of America)?|United Kingdom)$/i.test(region.at(-1)!)
 			) {
 				return part;
 			}
-		}
-		if (EMAIL_RE.test(line) || BARE_LINK_RE.test(line)) continue;
-		if (/,\s*\p{L}/u.test(line) && line.length < 80 && !EMAIL_RE.test(line)) {
-			return line;
+			// Preserve standalone City, Region formats outside the headline
+			// without giving them priority over a clear geographic field.
+			if (line !== headline) fallback ??= part;
 		}
 	}
-	return undefined;
+	return fallback;
 }
 
 export type StructureOptions = {
@@ -470,7 +614,7 @@ export function structureProfileFromText(text: string, options: StructureOptions
 	) {
 		headline = header[1];
 	}
-	const location = extractLocationFromHeader(header);
+	const location = extractLocationFromHeader(header, headline);
 
 	const experience = parseExperienceBlocks(
 		experienceLines.length
@@ -479,9 +623,15 @@ export function structureProfileFromText(text: string, options: StructureOptions
 				? lines
 				: []
 	);
+	// Projects have no separate field yet. Keep explicitly dated project rows
+	// under their own title, without letting the section run into an employer.
+	const projectLines = pickSection(sections, ['projects', 'projetos']);
+	if (experienceLines.length && projectLines.some((line) => datedPipeRow(line))) {
+		experience.push(...parseExperienceBlocks(projectLines));
+	}
 	const education = parseEducationBlocks(educationLines);
-	const skills = splitCsvSkills(skillLines);
-	const languages = splitCsvSkills(languageLines);
+	const skills = splitGroupedSkillLists(skillLines) ?? splitCsvSkills(skillLines);
+	const languages = languageLines.flatMap(splitSkillDelimiters);
 	const certifications = parseCertifications(certLines);
 
 	const needsUserInput: string[] = [];

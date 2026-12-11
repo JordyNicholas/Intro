@@ -9,8 +9,8 @@ import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { currentCompanyBriefingFallback } from '$lib/job/brief-company';
 
 /**
- * Rebuild the tailor_cv prompt the same way `tailorCv` does, so cassette keys
- * (`step` + `promptHash`) stay aligned with production’s deterministic briefing in the offline fixtures. Does not call the LLM.
+ * Rebuild the legacy v2 tailor_cv prompt so historical cassette keys
+ * (`step` + `promptHash`) remain reproducible. This does not exercise the production role-bound v3 variant or call the LLM.
  */
 export function buildEvalTailorPrompt(input: TailorCvInput): BuiltPrompt {
 	const sanitized = { ...input, profile: sanitizeProfileForGenerate(input.profile) };

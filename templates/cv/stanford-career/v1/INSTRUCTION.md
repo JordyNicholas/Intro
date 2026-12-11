@@ -35,6 +35,12 @@ Editorial rules (not CSS). Typical order:
 
 Keep the resume brief enough for one page (two only if experience is extensive **and** already in the draft — Intro still prefers scannable). Do not add “References available upon request”. Do not tell the model to shrink fonts or margins — chrome is in code (Stanford uses ≥1 in margins).
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Omit the optional objective if no role-specific one- or two-line version is supported. Preserve the supplied relevant URL and language skills where relevant. Keep the one-inch margins.
+
 ## Cover-letter layout & formatting
 
 Companion letter: `stanford-career`. CDC expects a letter with the resume in most cases. Keep “why this organization” and the plan of action in the letter, not as an Objective essay on the CV.

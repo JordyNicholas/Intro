@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Route } from '@playwright/test';
+import { STUDIO_LANG_STORAGE_KEY } from '../src/lib/ux/studio-lang';
 import {
 	AXE_SAMPLE_APP_ID,
 	AXE_STORAGE_KEYS,
@@ -82,7 +83,10 @@ test('scoped editor actions review a shorter proposal and discard a stale clarif
 	await expect.poll(() => requests.length).toBe(1);
 	await expect(letter.getByRole('heading', { name: 'Review rewrite' })).toBeVisible();
 	await expect(editor).not.toContainText(shorter);
+	// Another tab can change the persisted studio language without changing this draft's pin.
+	await page.evaluate((key) => localStorage.setItem(key, 'pt'), STUDIO_LANG_STORAGE_KEY);
 	await letter.getByRole('button', { name: 'Apply rewrite' }).press('Enter');
+	await page.evaluate((key) => localStorage.setItem(key, 'en'), STUDIO_LANG_STORAGE_KEY);
 	await expect(first.locator('strong')).toHaveText(shorter);
 	await expect(editor.locator('p').last()).toHaveText(adjacent);
 	await editor.press('Control+z');

@@ -118,3 +118,31 @@ export const tailorCvPrompt: PromptModule<TailorCvContext> = {
 		draftSections: input.draftSections
 	})
 };
+
+type GroundedCvContext = TailorCvContext & {
+	experienceChoices?: ReadonlyArray<{ number: number; text: string }>;
+};
+
+/** Keep v2 reproducible for recorded evaluations; the live route uses the grounded variant. */
+export const groundedTailorCvPrompt: PromptModule<GroundedCvContext> = {
+	...tailorCvPrompt,
+	version: '4',
+	instructions: [
+		tailorCvPrompt.instructions,
+		'Intro renders the Experience section separately. Do not return that section or rewrite its entries.',
+		'The finished CV has a hard maximum of two pages. Compress wording before removing relevant evidence. Preserve supported job terms, the exact ownership of work, dates, qualifications, figures and the selected model’s section order. Do not shrink fonts, copy keywords not supported by the candidate, or claim that a draft fits based on character count alone.',
+		'Keep summaries short, use a targeted shortlist of skills, and retain relevant language levels, credentials or links when the chosen model calls for them.',
+		'Return experienceOrder as an array of the offered numbers in preferred order, or [] for no preference.'
+	].join(' '),
+	schema: {
+		...tailorCvPrompt.schema,
+		properties: {
+			...(tailorCvPrompt.schema.properties as Record<string, unknown>),
+			experienceOrder: { type: 'array', items: { type: 'integer' }, maxItems: 24 }
+		}
+	},
+	buildContext: (input) => ({
+		...(tailorCvPrompt.buildContext(input) as Record<string, unknown>),
+		experienceChoices: input.experienceChoices ?? []
+	})
+};

@@ -31,6 +31,7 @@ import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
 import { candidateHistory } from '$lib/cv/tailor-schema';
 import type { JobSpec } from '$lib/job/job-spec';
+import { containsCvTerm, skillsInText } from '$lib/cv/keywords';
 
 const RewriteProposalSchema = v.strictObject({
 	text: v.pipe(v.string(), v.trim(), v.check(isSingleRewritePassage))
@@ -109,11 +110,19 @@ export async function reviseInPlace(
 			input.documentKind === 'letter'
 				? skillVocabFromJobSpec(jobSpec, vacancyTerms)
 				: vocabAllowlistFromJobSpec(jobSpec);
+		const retainTerms =
+			input.documentKind === 'cv' && action === 'shorten'
+				? skillsInText(
+						input.profile.skills,
+						[input.job.rawText, ...jobSpec.keywords, ...jobSpec.mustHave].join(' ')
+					).filter((term) => containsCvTerm(selected, term))
+				: [];
 		const built = buildPrompt('revise_in_place', {
 			lang: input.lang,
 			documentKind: input.documentKind,
 			action,
 			selectedText: selected,
+			retainTerms,
 			surroundingText: input.surroundingText?.trim() || undefined,
 			templateGuidance: guidanceFromInstruction(instructionKind, instructionId),
 			templateInstruction: instruction?.body,
@@ -166,6 +175,12 @@ export async function reviseInPlace(
 		}
 		if (
 			!preservesScopedNumbers(action, selected, rewritten) ||
+			retainTerms.some((term) => !containsCvTerm(rewritten, term)) ||
+			(input.documentKind === 'cv' &&
+				action === 'shorten' &&
+				skillsInText(input.profile.skills, rewritten).some(
+					(term) => !containsCvTerm(selected, term)
+				)) ||
 			!textLooksGrounded(
 				rewritten,
 				claims,

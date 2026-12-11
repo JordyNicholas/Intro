@@ -5,16 +5,16 @@
 
 ## Dev vs package
 
-| Mode                   | Command                            | What loads                                                     |
-| ---------------------- | ---------------------------------- | -------------------------------------------------------------- |
-| Env flags only         | `bun run desktop:dev`              | Vite on `:4317`                                                |
-| Studio script          | `bun run studio:serve`             | Packaged resources → `build/` → Vite `dev`                     |
-| Desktop Node build     | `bun run build:desktop`            | adapter-node → `build/`                                        |
-| Stage studio           | `bun run package:studio-resources` | → `src-tauri/resources/studio/`                                |
-| Fetch Bun sidecar      | `bun run fetch:bun-sidecar`        | → `src-tauri/binaries/intro-bun-<triple>` (~100MB, gitignored) |
-| Tauri + Vite           | `bun run tauri:dev`                | Shell + `devUrl` `:4317`                                       |
-| Packaged app (default) | `bun run tauri:build`              | Studio only; Bun downloads to app data on first run            |
-| Offline installer      | `bun run tauri:build:embedded`     | Studio + vendored Bun `externalBin`                            |
+| Mode                   | Command                            | What loads                                                       |
+| ---------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| Env flags only         | `bun run desktop:dev`              | Vite on `:4317`                                                  |
+| Studio script          | `bun run studio:serve`             | Packaged resources → `build/` → Vite `dev`                       |
+| Desktop Node build     | `bun run build:desktop`            | adapter-node → `build/`                                          |
+| Stage studio           | `bun run package:studio-resources` | → `src-tauri/resources/studio/` with locked runtime dependencies |
+| Fetch Bun sidecar      | `bun run fetch:bun-sidecar`        | → `src-tauri/binaries/intro-bun-<triple>` (~100MB, gitignored)   |
+| Tauri + Vite           | `bun run tauri:dev`                | Shell + `devUrl` `:4317`                                         |
+| Packaged app (default) | `bun run tauri:build`              | Studio only; Bun downloads to app data on first run              |
+| Offline installer      | `bun run tauri:build:embedded`     | Studio + vendored Bun `externalBin`                              |
 
 ### `ensure_studio` order
 
@@ -23,7 +23,7 @@
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build.
+Default installers stay small; first launch needs network (or system Bun/Node) unless you shipped an embedded build. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves both dependencies. The Bun-embedded DEB does not require them for offline startup.
 
 ## Unsigned installers
 
@@ -33,7 +33,22 @@ bun run tauri:build:embedded   # offline (vendored Bun)
 ```
 
 Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources` only.
+The adapter-node build leaves production imports external. Staging installs the corresponding locked dependencies for the target build platform, with lifecycle scripts disabled. The user does not need to install npm dependencies on first launch. This is separate from acquiring Bun for a slim build. On x64 glibc Linux, staging excludes unused musl variants of libSQL, Rolldown and Lightning CSS when the corresponding glibc binaries are present. This keeps Linux AppImage bundling from scanning those incompatible binaries.
 `tauri:build:embedded` fetches the sidecar and merges `src-tauri/tauri.embedded.json`.
+
+### Check the staged payload before native testing
+
+```sh
+bun run build:desktop
+bun run package:studio-resources
+bun scripts/smoke-studio-resources.mjs
+```
+
+The smoke test launches the staged files outside the checkout, checks setup and synthetic Manual job intake, and writes and reads synthetic mirror data across a full server restart. On Unix, the staged resource directory is made non-writable. Running inside the repository can hide missing dependencies because the server can resolve packages from the checkout. The test supplies the separate database URL directly and does not exercise Tauri's launcher or WebView.
+
+### Local SQLite mirror
+
+For a fresh packaged install, Studio keeps its optional SQLite mirror at `data/intro.db` under the user's [Tauri app-local data directory](https://docs.rs/tauri/2.11.6/tauri/path/struct.PathResolver.html#method.app_local_data_dir), not under the installed resources. The embedded, cached, downloaded and system runtimes use the same location. A pre-existing mirror beside the packaged server remains in use unless a mirror already exists in app-local data; neither file is automatically copied or deleted. Repo development still uses its existing relative database. Browser storage and the OS keychain are unchanged.
 
 ## Signing (secrets in GitHub only)
 

@@ -5,7 +5,7 @@ import { stubReducedMotion } from '$lib/testing/reduced-motion';
 import { STORAGE_KEY as CONNECTION_STORAGE_KEY } from '$lib/domain/ai-connection';
 import { emptyJobTarget } from '$lib/domain/application';
 import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
-import { PROFILE_STORAGE_KEY } from '$lib/domain/profile';
+import { profileStorageKey } from '$lib/profile/slots';
 import {
 	saveWizardDraft,
 	WIZARD_DRAFT_STORAGE_KEY,
@@ -21,7 +21,7 @@ function seedStudio() {
 		CONNECTION_STORAGE_KEY,
 		JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
 	);
-	localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(johnDoeSampleProfile()));
+	localStorage.setItem(profileStorageKey('en'), JSON.stringify(johnDoeSampleProfile()));
 }
 
 const job = emptyJobTarget({

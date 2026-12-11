@@ -35,6 +35,12 @@ Editorial rules (not CSS). Target a **tight one-page** feel:
 
 Omit empty sections. Do not add Objective, References available upon request, photos, or high-school blocks unless the draft is clearly early-career **and** those facts are present.
 
+### Intro length and evidence
+
+Two pages maximum in Intro. Select the most relevant verified content rather than shrinking type or margins. Preserve supported job terms and the original ownership, dates, scale and outcomes of work; never import job-post keywords as candidate claims. If the draft still overflows, suggest a shorter phrasing or lower-priority content for the candidate to review.
+
+Prefer one page; use page two only for relevant evidence. Keep one relevant link and concise accomplishment bullets. Distinguish projects from employment.
+
 ## Cover-letter layout & formatting
 
 Companion letter: `harvard-mcs`. Keep letter narrative out of the CV. Proofs that need a sentence of “why this employer” belong in the letter, not under Experience.

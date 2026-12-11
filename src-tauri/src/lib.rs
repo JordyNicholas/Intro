@@ -3,8 +3,9 @@ use std::fs;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::Command as StdCommand;
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_shell::ShellExt;
 
 const DEFAULT_SERVICE: &str = "intro.ai";
@@ -14,6 +15,7 @@ const STUDIO_PORT: u16 = 4317;
 const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
 const BUN_SIDECAR: &str = "binaries/intro-bun";
 const BUN_VERSION: &str = "1.2.23";
+static STUDIO_START_LOCK: Mutex<()> = Mutex::new(());
 
 #[tauri::command]
 fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
@@ -207,19 +209,34 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	Ok(dest)
 }
 
+// The bundled resources can be read-only. Retain an existing legacy mirror
+// until it can be migrated deliberately; never copy a live SQLite file.
+fn packaged_database_url(studio_dir: &Path, app_local_data: Option<&Path>) -> Option<String> {
+	let legacy = studio_dir.join("data").join("intro.db");
+	let local = app_local_data.map(|dir| dir.join("data").join("intro.db"));
+	let selected = match local {
+		Some(local) if local.is_file() => local,
+		_ if legacy.is_file() => legacy,
+		Some(local) => local,
+		None => return None,
+	};
+	Url::from_file_path(selected).ok().map(|url| url.to_string())
+}
+
 fn apply_studio_env_shell(
-	mut cmd: tauri_plugin_shell::process::Command
+	mut cmd: tauri_plugin_shell::process::Command,
+	db_url: &str,
 ) -> tauri_plugin_shell::process::Command {
 	cmd = cmd
 		.env("HOST", STUDIO_HOST)
 		.env("PORT", STUDIO_PORT.to_string())
 		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
 		.env("INTRO_DESKTOP", "1")
-		.env("INTRO_DATABASE_URL", "file:./data/intro.db");
+		.env("INTRO_DATABASE_URL", db_url);
 	cmd
 }
 
-fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path) -> Result<(), String> {
+fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path, db_url: &str) -> Result<(), String> {
 	StdCommand::new(bun_bin)
 		.arg("index.js")
 		.current_dir(studio_dir)
@@ -227,54 +244,61 @@ fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path) -> Result<(), String> {
 		.env("PORT", STUDIO_PORT.to_string())
 		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
 		.env("INTRO_DESKTOP", "1")
-		.env("INTRO_DATABASE_URL", "file:./data/intro.db")
+		.env("INTRO_DATABASE_URL", db_url)
 		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn {}: {e}", bun_bin.display()))
 }
 
-fn spawn_with_runner(app: &AppHandle, runner: &str, studio_dir: &Path) -> Result<(), String> {
+fn spawn_with_runner(
+	app: &AppHandle,
+	runner: &str,
+	studio_dir: &Path,
+	db_url: &str,
+) -> Result<(), String> {
 	let cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
-	apply_studio_env_shell(cmd)
+	apply_studio_env_shell(cmd, db_url)
 		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn {runner}: {e}"))
 }
 
-fn spawn_with_sidecar(app: &AppHandle, studio_dir: &Path) -> Result<(), String> {
+fn spawn_with_sidecar(app: &AppHandle, studio_dir: &Path, db_url: &str) -> Result<(), String> {
 	let cmd = app
 		.shell()
 		.sidecar(BUN_SIDECAR)
 		.map_err(|e| format!("Sidecar {BUN_SIDECAR} unavailable: {e}"))?
 		.args(["index.js"])
 		.current_dir(studio_dir);
-	apply_studio_env_shell(cmd)
+	apply_studio_env_shell(cmd, db_url)
 		.spawn()
 		.map(|_| ())
 		.map_err(|e| format!("Failed to spawn vendored Bun sidecar: {e}"))
 }
 
 fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, String> {
+	let data_dir = app.path().app_local_data_dir().ok();
+	let db_url = packaged_database_url(studio_dir, data_dir.as_deref()).unwrap_or_default();
 	// 1) Bundled sidecar (optional offline installers)
-	if spawn_with_sidecar(app, studio_dir).is_ok() {
+	if spawn_with_sidecar(app, studio_dir, &db_url).is_ok() {
 		return Ok("started-packaged-sidecar".into());
 	}
 	// 2) App-data cache (lazy download)
 	if let Ok(cached) = cached_bun_path(app) {
-		if cached.is_file() && spawn_std_bun(&cached, studio_dir).is_ok() {
+		if cached.is_file() && spawn_std_bun(&cached, studio_dir, &db_url).is_ok() {
 			return Ok("started-packaged-cached".into());
 		}
 	}
 	if let Ok(cached) = download_bun_to_cache(app) {
-		if spawn_std_bun(&cached, studio_dir).is_ok() {
+		if spawn_std_bun(&cached, studio_dir, &db_url).is_ok() {
 			return Ok("started-packaged-downloaded".into());
 		}
 	}
 	// 3) System Bun / Node
-	if spawn_with_runner(app, "bun", studio_dir).is_ok() {
+	if spawn_with_runner(app, "bun", studio_dir, &db_url).is_ok() {
 		return Ok("started-packaged-bun".into());
 	}
-	spawn_with_runner(app, "node", studio_dir)
+	spawn_with_runner(app, "node", studio_dir, &db_url)
 		.map(|_| "started-packaged-node".into())
 		.map_err(|e| {
 			format!(
@@ -306,17 +330,35 @@ fn wait_until_ready() -> bool {
 	false
 }
 
+// Both the Tauri setup hook and the splash window can ask for Studio.
+// One request owns download, launch and readiness; the next rechecks readiness.
+fn start_studio_if_needed(
+	lock: &Mutex<()>,
+	reachable: impl FnOnce() -> bool,
+	start: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+	let _guard = lock.lock().map_err(|_| "Studio startup lock failed.".to_string())?;
+	if reachable() {
+		return Ok("ready".into());
+	}
+	start()
+}
+
 /// Probe :4317; if down, prefer packaged studio + Bun (sidecar → cache → PATH).
 #[tauri::command]
 async fn ensure_studio(app: AppHandle) -> Result<String, String> {
-	if studio_reachable() {
-		return Ok("ready".into());
-	}
+	tauri::async_runtime::spawn_blocking(move || {
+		start_studio_if_needed(&STUDIO_START_LOCK, studio_reachable, || launch_studio(&app))
+	})
+	.await
+	.map_err(|error| format!("Studio startup task failed: {error}"))?
+}
 
-	let status = if let Some(studio) = packaged_studio_dir(&app) {
-		spawn_packaged_studio(&app, &studio)?
+fn launch_studio(app: &AppHandle) -> Result<String, String> {
+	let status = if let Some(studio) = packaged_studio_dir(app) {
+		spawn_packaged_studio(app, &studio)?
 	} else if let Some(root) = find_repo_root() {
-		spawn_repo_studio(&app, &root)?
+		spawn_repo_studio(app, &root)?
 	} else {
 		return Err(
 			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
@@ -342,8 +384,79 @@ async fn ensure_studio(app: AppHandle) -> Result<String, String> {
 }
 
 #[cfg(test)]
+mod studio_start_tests {
+	use super::{start_studio_if_needed, Mutex};
+	use std::sync::{
+		atomic::{AtomicBool, AtomicUsize, Ordering},
+		Barrier,
+	};
+
+	#[test]
+	fn concurrent_start_requests_share_one_launch() {
+		let lock = Mutex::new(());
+		let barrier = Barrier::new(2);
+		let ready = AtomicBool::new(false);
+		let starts = AtomicUsize::new(0);
+		let request = || {
+			barrier.wait();
+			start_studio_if_needed(&lock, || ready.load(Ordering::Relaxed), || {
+				starts.fetch_add(1, Ordering::Relaxed);
+				ready.store(true, Ordering::Relaxed);
+				Ok("started".into())
+			}).unwrap()
+		};
+		std::thread::scope(|scope| {
+			let first = scope.spawn(request);
+			let second = scope.spawn(request);
+			let mut results = [first.join().unwrap(), second.join().unwrap()];
+			results.sort();
+			assert_eq!(results, ["ready", "started"]);
+		});
+		assert_eq!(starts.load(Ordering::Relaxed), 1);
+	}
+
+	#[test]
+	fn a_failed_launch_does_not_block_a_retry() {
+		let lock = Mutex::new(());
+		let failure = start_studio_if_needed(&lock, || false, || Err("test failure".into()));
+		assert_eq!(failure, Err("test failure".into()));
+		let retry = start_studio_if_needed(&lock, || false, || Ok("started".into()));
+		assert_eq!(retry.as_deref(), Ok("started"));
+	}
+}
+
+#[cfg(test)]
 mod packaged_studio_tests {
-	use super::PACKAGED_STUDIO_RESOURCE_DIR;
+	use super::{fs, packaged_database_url, PACKAGED_STUDIO_RESOURCE_DIR, Url};
+
+	#[test]
+	fn packaged_mirror_prefers_app_data_without_losing_an_existing_legacy_mirror() {
+		let unique = std::time::SystemTime::now()
+			.duration_since(std::time::UNIX_EPOCH)
+			.unwrap()
+			.as_nanos();
+		let root = std::env::temp_dir().join(format!("intro-db-test-{}-{unique}", std::process::id()));
+		let studio = root.join("studio");
+		let data_dir = root.join("App Data # café");
+		let local = data_dir.join("data").join("intro.db");
+		let legacy = studio.join("data").join("intro.db");
+		let selected = || {
+			let url = packaged_database_url(&studio, Some(&data_dir)).unwrap();
+			Url::parse(&url).unwrap().to_file_path().unwrap()
+		};
+
+		assert_eq!(selected(), local);
+		assert!(packaged_database_url(&studio, None).is_none());
+		fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+		fs::write(&legacy, b"legacy fixture").unwrap();
+		assert_eq!(selected(), legacy);
+		fs::create_dir_all(local.parent().unwrap()).unwrap();
+		fs::write(&local, b"current fixture").unwrap();
+		assert_eq!(selected(), local);
+		assert_eq!(fs::read(&legacy).unwrap(), b"legacy fixture");
+		fs::remove_dir_all(root).unwrap();
+	}
+
 
 	#[test]
 	fn studio_lookup_matches_tauri_bundle_resource() {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { APPLICATIONS_STORAGE_KEY, type Application } from '../src/lib/domain/application';
-import { PROFILE_STORAGE_KEY, type Profile } from '../src/lib/domain/profile';
+import type { Profile } from '../src/lib/domain/profile';
+import { profileStorageKey } from '../src/lib/profile/slots';
 import { AXE_SAMPLE_APP_ID, axeManualStudioState } from '../src/lib/testing/axe-routes';
 import { tailorReviseCopy } from '../src/lib/ui/tailor-revise-view';
 
@@ -50,7 +51,7 @@ for (const kind of ['cv', 'letter'] as const) {
 					const record = JSON.parse(localStorage.getItem(key)!) as Profile;
 					record.experience[0]!.start = '2020';
 					localStorage.setItem(key, JSON.stringify(record));
-				}, PROFILE_STORAGE_KEY);
+				}, profileStorageKey('en'));
 			} else {
 				await page.evaluate((key) => {
 					const [record] = JSON.parse(localStorage.getItem(key)!) as Application[];
