@@ -35,6 +35,7 @@
 		sameDraftApproval,
 		type DraftApprovalReceipt
 	} from '$lib/fit/draft-approval';
+	import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
 	import { loadApplicationProfile } from '$lib/profile/store';
@@ -83,7 +84,10 @@
 	} from '$lib/export/draft-layout';
 	import type { Component } from 'svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import type { ReviseSelectionRequest } from '$lib/components/LetterEditor.svelte';
+	import type {
+		ReviseSelectionRequest,
+		ReviseSelectionResult
+	} from '$lib/components/LetterEditor.svelte';
 
 	type EditorProps = {
 		html: string;
@@ -92,7 +96,7 @@
 		lang?: 'en' | 'pt';
 		reviseFieldId?: string;
 		onChange?: (html: string) => void;
-		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
+		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<ReviseSelectionResult | null>;
 		reviseEnabled?: boolean;
 	};
 
@@ -784,7 +788,7 @@
 	async function reviseSelection(
 		kind: 'letter' | 'cv',
 		req: ReviseSelectionRequest
-	): Promise<string | null> {
+	): Promise<ReviseSelectionResult | null> {
 		if (!app) return null;
 		const profile = loadApplicationProfile(app);
 		if (!profile) {
@@ -797,6 +801,41 @@
 			return null;
 		}
 		const target = app;
+		const sourceLang = lang;
+		const savedAtStart = getApplication(target.id);
+		const field = kind === 'cv' ? 'cvHtml' : 'letterHtml';
+		// Ignore the app's own pending save, but not another edit to this document.
+		const savedInput = (record: Application | null | undefined) =>
+			JSON.stringify(
+				record && [
+					record.job,
+					record.jobSpec,
+					record.fitReview,
+					record.companyFacts,
+					record.companyBriefing,
+					record.lang,
+					record.templateId,
+					record.letterTemplateId,
+					record.outputs
+				]
+			);
+		const liveInputAtStart = savedInput(target);
+		const savedInputAtStart = savedInput(savedAtStart);
+		const profileAtStart = JSON.stringify(profile);
+		function isCurrent() {
+			const current = app;
+			if (!current || current.id !== target.id) return false;
+			const saved = getApplication(target.id);
+			const currentProfile = loadApplicationProfile(current);
+			return (
+				lang === sourceLang &&
+				savedInput(current) === liveInputAtStart &&
+				savedInput(saved) === savedInputAtStart &&
+				(saved?.[field] === savedAtStart?.[field] || saved?.[field] === target[field]) &&
+				JSON.stringify(currentProfile) === profileAtStart &&
+				getFitReview(current, currentProfile).complete
+			);
+		}
 
 		clearError();
 		try {
@@ -805,7 +844,7 @@
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					application: app,
+					application: target,
 					profile,
 					connection,
 					lang,
@@ -816,8 +855,10 @@
 				})
 			});
 			const data = await res.json();
-			if (!app || app.id !== target.id || !getFitReview(app, loadApplicationProfile(app)).complete)
+			if (!isCurrent()) {
+				notice = tailorReviseCopy(sourceLang).rewriteTargetChanged;
 				return null;
+			}
 
 			if (!data.ok) {
 				reportError(
@@ -827,12 +868,28 @@
 				);
 				return null;
 			}
+			if (data.via === 'llm') {
+				const liveApproval = await buildDraftApproval(target, profile);
+				const savedApproval = savedAtStart
+					? await buildDraftApproval(savedAtStart, profile)
+					: liveApproval;
+				if (
+					!sameDraftApproval(data.draftApproval, liveApproval) ||
+					!sameDraftApproval(data.draftApproval, savedApproval) ||
+					!isCurrent()
+				) {
+					notice = tailorReviseCopy(sourceLang).rewriteTargetChanged;
+					return null;
+				}
+			}
 			reviseNotice(
 				data.via,
 				data.fallbackReason as TailorFallbackReason | undefined,
 				typeof data.latencyMs === 'number' ? data.latencyMs : undefined
 			);
-			return data.via === 'llm' ? String(data.text ?? '') : null;
+			return data.via === 'llm' && typeof data.text === 'string'
+				? { text: data.text, isCurrent }
+				: null;
 		} catch {
 			reportError(kind === 'cv' ? 'revise-cv' : 'revise-letter', copy.rewriteUnreachable, null);
 			return null;

@@ -23,6 +23,8 @@
 		surroundingText: string;
 	};
 
+	export type ReviseSelectionResult = { text: string; isCurrent: () => boolean };
+
 	type Props = {
 		html: string;
 		draftLayout?: CvDraftLayout | LetterDraftLayout;
@@ -32,7 +34,7 @@
 		reviseFieldId?: string;
 		onChange?: (html: string) => void;
 		/** When set, show scoped revision controls for selections (Phase 4 A1). */
-		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<string | null>;
+		onReviseSelection?: (req: ReviseSelectionRequest) => Promise<ReviseSelectionResult | null>;
 		reviseEnabled?: boolean;
 	};
 
@@ -90,7 +92,11 @@
 		original: string;
 	};
 	let revisionEpoch = 0;
-	let proposal = $state.raw<{ target: RewriteTarget; rewritten: string } | null>(null);
+	let proposal = $state.raw<{
+		target: RewriteTarget;
+		rewritten: string;
+		isCurrent: () => boolean;
+	} | null>(null);
 
 	function invalidateRewrite() {
 		revisionEpoch += 1;
@@ -234,11 +240,11 @@
 				action
 			});
 			if (!result || !editor) return;
-			if (!targetIsCurrent(target)) {
+			if (!result.isCurrent() || !targetIsCurrent(target)) {
 				revisionNotice = copy.rewriteTargetChanged;
 				return;
 			}
-			const rewritten = result.trim();
+			const rewritten = result.text.trim();
 			if (
 				!rewritten ||
 				rewritten === original.trim() ||
@@ -249,7 +255,7 @@
 				revisionNotice = copy.rewriteNoProposal;
 				return;
 			}
-			proposal = { target, rewritten };
+			proposal = { target, rewritten, isCurrent: result.isCurrent };
 			revisionNotice = copy.rewriteProposalReady;
 		} finally {
 			revising = null;
@@ -269,7 +275,7 @@
 		const active = proposal;
 		if (!active) return;
 		proposal = null;
-		if (!targetIsCurrent(active.target)) {
+		if (!active.isCurrent() || !targetIsCurrent(active.target)) {
 			revisionNotice = copy.rewriteTargetChanged;
 			return;
 		}

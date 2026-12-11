@@ -10,6 +10,8 @@ import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 
 // These tests exercise how TipTap proposals follow a real DOM selection, not
 // OS-dependent Home/End line movement or click-to-caret geometry.
+const rewriteResult = (text: string) => ({ text, isCurrent: () => true });
+
 function selectPassage(editor: HTMLElement, paragraph = 0) {
 	const target = editor.querySelectorAll('p')[paragraph];
 	if (!target) throw new Error('Expected an editable paragraph');
@@ -48,8 +50,10 @@ describe('LetterEditor', () => {
 	it('does not apply a rewrite after the selection moves to another passage', async () => {
 		const original = 'I built tooling for reliable deployments.';
 		const other = 'I documented recovery procedures for the support team.';
-		let fulfill!: (text: string) => void;
-		const onReviseSelection = vi.fn(() => new Promise<string>((resolve) => (fulfill = resolve)));
+		let fulfill!: (response: ReturnType<typeof rewriteResult>) => void;
+		const onReviseSelection = vi.fn(
+			() => new Promise<ReturnType<typeof rewriteResult>>((resolve) => (fulfill = resolve))
+		);
 		const onChange = vi.fn();
 		const name = studioCopy('en').desk.letterDraft;
 		const screen = await render(LetterEditor, {
@@ -73,7 +77,7 @@ describe('LetterEditor', () => {
 		await expect
 			.element(screen.getByRole('textbox', { name: tailorReviseCopy('en').selectionLabel }))
 			.toHaveValue(other);
-		fulfill('I built deployment tooling.');
+		fulfill(rewriteResult('I built deployment tooling.'));
 		await expect.element(draft).not.toHaveTextContent('I built deployment tooling.');
 		await expect.element(draft).toHaveTextContent(original);
 		await expect.element(draft).toHaveTextContent(other);
@@ -95,7 +99,7 @@ describe('LetterEditor', () => {
 				html: `<p><strong>${original}</strong></p><p>Adjacent passage remains intact.</p>`,
 				ariaLabel: name,
 				reviseEnabled: true,
-				onReviseSelection: vi.fn().mockResolvedValue(rewritten),
+				onReviseSelection: vi.fn().mockResolvedValue(rewriteResult(rewritten)),
 				onChange
 			});
 			const draft = screen.getByRole('textbox', { name });
@@ -150,7 +154,9 @@ describe('LetterEditor', () => {
 			html: `<p>${original}</p>`,
 			ariaLabel: name,
 			reviseEnabled: true,
-			onReviseSelection: vi.fn().mockResolvedValue('First paragraph.\nSecond paragraph.'),
+			onReviseSelection: vi
+				.fn()
+				.mockResolvedValue(rewriteResult('First paragraph.\nSecond paragraph.')),
 			onChange
 		});
 		const draft = screen.getByRole('textbox', { name });
@@ -171,7 +177,7 @@ describe('LetterEditor', () => {
 		const name = studioCopy('pt').desk.letterDraft;
 		const copy = tailorReviseCopy('pt');
 		const onChange = vi.fn();
-		const onReviseSelection = vi.fn().mockResolvedValue(original + ' It worked.');
+		const onReviseSelection = vi.fn().mockResolvedValue(rewriteResult(original + ' It worked.'));
 		const screen = await render(LetterEditor, {
 			html: `<p>${original}</p>`,
 			ariaLabel: name,

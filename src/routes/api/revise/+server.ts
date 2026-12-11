@@ -2,10 +2,10 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
-import { ApplicationSchema, approvedFacts, resolveApplicationLang } from '$lib/domain/application';
+import { ApplicationSchema, resolveApplicationLang } from '$lib/domain/application';
 import { ProfileSchema } from '$lib/domain/profile';
 import { safeParse } from 'valibot';
-import { getFitReview } from '$lib/fit/review';
+import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { resolveProvider } from '$lib/ai/registry';
 import { reviseInPlace } from '$lib/ai/revise';
 import { isRewriteAction } from '$lib/domain/rewrite';
@@ -47,7 +47,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	const profile = profileInput.output;
 	const selectedText = typeof body.selectedText === 'string' ? body.selectedText.trim() : '';
 	const documentKind = body.documentKind === 'cv' ? 'cv' : 'letter';
-	if (!getFitReview(application, profile).complete) {
+	const approval = await buildDraftApproval(application, profile);
+	if (!approval.ok) {
 		return Response.json(
 			{ ok: false, code: 'fit_review_required', message: 'Complete Fit review before revising.' },
 			{ status: 409 }
@@ -87,7 +88,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			profile,
 			job: application.job,
 			jobSpec: application.jobSpec,
-			approvedFacts: approvedFacts(application),
+			approvedFacts: draftEmployerFacts(approval.snapshot),
 			companyBriefing: application.companyBriefing,
 			lang,
 			documentKind,
@@ -104,6 +105,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	return Response.json({
 		ok: true,
 		text: result.text,
+		draftApproval: approval.snapshot.receipt,
 		via: result.via,
 		fallbackReason: result.fallbackReason,
 		latencyMs: Date.now() - started,
