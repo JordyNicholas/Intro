@@ -5,7 +5,8 @@ import {
 	profileEvidenceSpans,
 	profileHasEvidence,
 	type EvidenceRef,
-	type EvidenceSection
+	type EvidenceSection,
+	type ProfileEvidenceSpan
 } from '$lib/profile/evidence';
 import { foldLower, foldToken } from '$lib/text/fold';
 import { aliasForms, isRestrictedSkillForm } from '$lib/text/synonyms';
@@ -133,6 +134,183 @@ const FIT_STOP = new Set([
 	'experiencia'
 ]);
 
+/** Generic fragments may be valid standalone terms, but do not prove a larger requirement. */
+const PARTIAL_STOP = new Set([
+	'ability',
+	'advanced',
+	'basic',
+	'strong',
+	'solid',
+	'proven',
+	'proficiency',
+	'knowledge',
+	'familiarity',
+	'hands-on',
+	'using',
+	'including',
+	'such',
+	'multiple',
+	'new',
+	'relic',
+	'model',
+	'week',
+	'times',
+	'work',
+	'tools',
+	'skills',
+	'solutions',
+	'technical',
+	'software',
+	'practices',
+	'code',
+	'codigo',
+	'praticas',
+	'capacidade',
+	'avancado',
+	'avancada',
+	'basico',
+	'basica',
+	'solido',
+	'solida',
+	'conhecimento',
+	'familiaridade',
+	'novo',
+	'nova',
+	'modelo',
+	'semana',
+	'vezes',
+	'trabalho',
+	'ferramentas',
+	'solucoes',
+	'tecnico',
+	'tecnica'
+]);
+
+const CLAUSE_BREAK = /[;!?\r\n]+|\.(?=\s|$)|\b(?:but|however|mas|por[eé]m)\b/gi;
+const NEGATED_PREFIX =
+	/\b(?:no (?:direct |prior |practical |professional |hands-on )?(?:experience|exposure|knowledge|use)\b|never|without|not(?!\s+only\b)|didn['’]t|haven['’]t|don['’]t|nunca|sem|nao(?!\s+(?:so|apenas)\b))\b/;
+const NEGATED_SUFFIX =
+	/^\s*(?:[:–—-]\s*)?(?:no (?:practical )?experience\b|sem experiencia\b|(?:(?:is|was|were|are|foi|era|eram|e)\s+)?(?:not|never|nao|nunca)\s+(?:used|included|supported|developed|installed|usad[oa]s?|utilizad[oa]s?|incluid[oa]s?|adotad[oa]s?)\b)/;
+const LANGUAGE =
+	/\b(?:english|ingles|portuguese|portugues|spanish|espanhol|french|frances|german|alemao|italian|italiano|japanese|japones|chinese|chines|mandarin|mandarim)\b/g;
+const LANGUAGE_GROUPS = [
+	['english', 'ingles'],
+	['portuguese', 'portugues'],
+	['spanish', 'espanhol'],
+	['french', 'frances'],
+	['german', 'alemao'],
+	['italian', 'italiano'],
+	['japanese', 'japones'],
+	['chinese', 'chines'],
+	['mandarin', 'mandarim']
+];
+const CEFR_LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
+const LANGUAGE_LEVEL =
+	/\b(?:[abc][12]|advanced|avancad[oa]|fluent|fluente|native|nativ[oa]|professional|profissional|intermediate|intermediari[oa]|basic|basic[oa]|beginner|iniciante)\b/;
+const LOW_LANGUAGE_LEVEL =
+	/^(?:a[12]|b[12]|basic|basic[oa]|beginner|iniciante|intermediate|intermediari[oa])$/;
+const HIGH_LANGUAGE_LEVEL = /^(?:advanced|avancad[oa]|fluent|fluente|native|nativ[oa])$/;
+const DEGREE_REQUIREMENT =
+	/\b(?:bachelor(?:['’]s)?(?: degree)?|university degree|college degree|bacharelado|graduacao|ensino superior)\b/;
+const DEGREE_LABEL =
+	/\b(?:bachelor(?:['’]s)?|bacharel(?:ado)?|graduacao|licenciatura|b\.?(?:sc|s|a)\.?)(?=\s|$|[,:])/;
+
+// Domain translations are used only to locate literal partial evidence, not as proof.
+const PARTIAL_EQUIVALENTS: Record<string, string[]> = {
+	testing: ['tests', 'testes', 'teste', 'testagem'],
+	tests: ['testing', 'testes', 'teste', 'testagem'],
+	testes: ['testing', 'tests', 'teste', 'testagem'],
+	integration: ['integracao'],
+	integracao: ['integration']
+};
+const AWS_ONLY_REQUIREMENT =
+	/^(?:(?:(?:demonstrated|hands-on|practical) )?experience (?:with|in)|experiencia (?:pratica )?(?:com|em))?\s*(?:aws serverless(?: (?:solutions|architecture|architectures))?|serverless (?:solutions|architectures?) (?:within|in|on) (?:the )?aws(?: ecosystem)?|(?:solucoes|arquiteturas?) serverless (?:na|no ecossistema) aws)[.!;]?$/;
+const WORK_ACTION =
+	/\b(?:built|designed|architected|implemented|developed|delivered|deployed|maintained|operated|migrated|construi|desenhei|projetei|implementei|desenvolvi|entreguei|operei|migrei|desenvolvimento|implementacao|migracao|manutencao)\b/;
+
+function scopedAwsWork(text: string, term: string, ref: EvidenceRef): boolean {
+	const clause = foldLower(text);
+	return (
+		ref.section === 'experience' &&
+		ref.subIndex !== undefined &&
+		AWS_ONLY_REQUIREMENT.test(term) &&
+		WORK_ACTION.test(clause) &&
+		/\b(?:aws serverless|serverless (?:(?:solutions|services|architectures?|solucoes|servicos|arquiteturas?) )?(?:on|in|with|na|em) aws)\b/.test(
+			clause
+		) &&
+		!NEGATED_PREFIX.test(clause) &&
+		!/\bno\s+(?:aws|serverless)\b/.test(clause)
+	);
+}
+
+function* clauses(text: string) {
+	let start = 0;
+	for (const match of text.matchAll(CLAUSE_BREAK)) {
+		yield { text: text.slice(start, match.index), start };
+		start = match.index + match[0].length;
+	}
+	yield { text: text.slice(start), start };
+}
+
+function isAffirmative(text: string, hit: { start: number; end: number }): boolean {
+	const prefix = foldLower(text.slice(0, hit.start));
+	return (
+		!NEGATED_PREFIX.test(prefix) &&
+		!/\bno\s*$/.test(prefix) &&
+		!NEGATED_SUFFIX.test(foldLower(text.slice(hit.end)))
+	);
+}
+
+function languageGroup(word: string): number {
+	return LANGUAGE_GROUPS.findIndex((aliases) => aliases.includes(word));
+}
+
+function languageMatch(span: string, term: string): SpanHit | null {
+	const wanted = [...foldLower(term).matchAll(LANGUAGE)];
+	if (wanted.length !== 1) return null;
+	const desiredLevel = LANGUAGE_LEVEL.exec(foldLower(term))?.[0];
+	const desiredGroup = languageGroup(wanted[0]![0]);
+	let partial: SpanHit | null = null;
+
+	// Levels belong to a named entry. A neighboring language's level never transfers.
+	for (const entry of clauses(span)) {
+		const names = [...foldLower(entry.text).matchAll(LANGUAGE)];
+		// A comma, slash or conjunction may put two languages together. Without an
+		// unambiguous boundary, this profile field is not level evidence.
+		if (names.length !== 1 || languageGroup(names[0]![0]) !== desiredGroup) continue;
+		const start = entry.start + (entry.text.match(/^\s*/)?.[0].length ?? 0);
+		const end = entry.start + entry.text.trimEnd().length;
+		if (
+			!isAffirmative(entry.text, {
+				start: names[0]!.index,
+				end: names[0]!.index + names[0]![0].length
+			})
+		)
+			continue;
+		const foundLevel = LANGUAGE_LEVEL.exec(foldLower(entry.text))?.[0];
+		const desiredCefr = CEFR_LEVELS.indexOf(desiredLevel ?? '');
+		const observedCefr = CEFR_LEVELS.indexOf(foundLevel ?? '');
+		if (desiredCefr >= 0 && observedCefr >= 0 && observedCefr < desiredCefr) continue;
+		if (
+			desiredLevel &&
+			HIGH_LANGUAGE_LEVEL.test(desiredLevel) &&
+			foundLevel &&
+			LOW_LANGUAGE_LEVEL.test(foundLevel)
+		)
+			continue;
+		const full =
+			!desiredLevel ||
+			desiredLevel === foundLevel ||
+			(desiredCefr >= 0 && observedCefr >= desiredCefr) ||
+			(/^(?:advanced|avancad[oa])$/.test(desiredLevel ?? '') &&
+				/^(?:advanced|avancad[oa]|fluent|fluente|native|nativ[oa])$/.test(foundLevel ?? ''));
+		const hit: SpanHit = { matchedBy: 'folded', start, end, coverage: full ? 'full' : 'partial' };
+		if (full) return hit;
+		partial ??= hit;
+	}
+	return partial;
+}
+
 function isStopFolded(folded: string): boolean {
 	return FIT_STOP.has(folded);
 }
@@ -231,6 +409,7 @@ type SpanHit = {
 	start: number;
 	end: number;
 	coverage: 'full' | 'partial';
+	strength?: number;
 };
 
 function findNeedle(
@@ -243,7 +422,7 @@ function findNeedle(
 	if (exact) return exact;
 	const folded = hay.find((token) => token.folded === needle.folded);
 	if (folded) return folded;
-	for (const form of aliasForms(needle.raw)) {
+	for (const form of [...aliasForms(needle.raw), ...(PARTIAL_EQUIVALENTS[needle.folded] ?? [])]) {
 		if (!formAllowed(form, section)) continue;
 		const aliasTokens = tokenize(form);
 		if (aliasTokens.length === 1) {
@@ -258,13 +437,17 @@ function findNeedle(
 	return null;
 }
 
-function matchSpan(spanText: string, term: string, section: EvidenceSection): SpanHit | null {
+function matchClause(spanText: string, term: string, section: EvidenceSection): SpanHit | null {
 	const hay = tokenize(spanText);
 	if (!hay.length) return null;
 
 	if (formAllowed(term, section)) {
 		const full = phraseHit(hay, term);
-		if (full && !quoteIsStop(spanText, full.start, full.end, term)) {
+		if (
+			full &&
+			isAffirmative(spanText, full) &&
+			!quoteIsStop(spanText, full.start, full.end, term)
+		) {
 			return { ...full, coverage: 'full' };
 		}
 	}
@@ -272,7 +455,11 @@ function matchSpan(spanText: string, term: string, section: EvidenceSection): Sp
 	for (const form of aliasForms(term)) {
 		if (!formAllowed(form, section)) continue;
 		const aliased = phraseHit(hay, form);
-		if (aliased && !quoteIsStop(spanText, aliased.start, aliased.end, term)) {
+		if (
+			aliased &&
+			isAffirmative(spanText, aliased) &&
+			!quoteIsStop(spanText, aliased.start, aliased.end, term)
+		) {
 			return {
 				matchedBy: 'alias',
 				matchedForm: form,
@@ -285,16 +472,67 @@ function matchSpan(spanText: string, term: string, section: EvidenceSection): Sp
 
 	const needed = significantTokens(tokenize(term));
 	if (needed.length <= 1) return null;
-	const located = needed.map((token) => findNeedle(hay, token, section));
-	const hits = located.filter((token): token is TextToken => token !== null);
+	const hits = needed
+		.filter((token) => !PARTIAL_STOP.has(token.folded))
+		.map((token) => findNeedle(hay, token, section))
+		.filter((token): token is TextToken => token !== null && isAffirmative(spanText, token));
 	if (!hits.length) return null;
 	const start = Math.min(...hits.map((token) => token.start));
 	const end = Math.max(...hits.map((token) => token.end));
 	if (quoteIsStop(spanText, start, end, term)) return null;
-	if (hits.length === needed.length) {
-		return { matchedBy: 'folded', start, end, coverage: 'full' };
+	return { matchedBy: 'folded', start, end, coverage: 'partial', strength: hits.length };
+}
+
+function matchSpan(span: ProfileEvidenceSpan, term: string): SpanHit | null {
+	const { text, ref } = span;
+	// An employer, school or issuer name is useful citation context, not a skill assertion.
+	if (/\.(?:company|school|issuer)$/.test(ref.path)) return null;
+	const normalizedTerm = foldLower(term);
+	if (LANGUAGE_LEVEL.test(normalizedTerm) && [...normalizedTerm.matchAll(LANGUAGE)].length) {
+		return ref.section === 'languages' ? languageMatch(text, term) : null;
 	}
-	return { matchedBy: 'folded', start, end, coverage: 'partial' };
+	if (DEGREE_REQUIREMENT.test(normalizedTerm)) {
+		return ref.section === 'education' &&
+			ref.path.endsWith('.degree') &&
+			DEGREE_LABEL.test(foldLower(text))
+			? { matchedBy: 'folded', start: 0, end: text.length, coverage: 'partial' }
+			: null;
+	}
+	let partial: SpanHit | null = null;
+	for (const entry of clauses(text)) {
+		if (scopedAwsWork(entry.text, normalizedTerm, ref)) {
+			const start = entry.start + (entry.text.match(/^\s*/)?.[0].length ?? 0);
+			return {
+				matchedBy: 'folded',
+				start,
+				end: entry.start + entry.text.trimEnd().length,
+				coverage: 'full'
+			};
+		}
+		const found = matchClause(entry.text, term, ref.section);
+		if (!found) continue;
+		const hit = { ...found, start: entry.start + found.start, end: entry.start + found.end };
+		if (hit.coverage === 'full') return hit;
+		const context = entry.text.trim();
+		// Keep role-owned receipts useful without importing neighboring negated claims.
+		if (
+			ref.subIndex !== undefined &&
+			context.length <= 220 &&
+			!NEGATED_PREFIX.test(foldLower(context))
+		) {
+			hit.start = entry.start + (entry.text.match(/^\s*/)?.[0].length ?? 0);
+			hit.end = hit.start + context.length;
+		}
+		if (!partial || (hit.strength ?? 0) > (partial.strength ?? 0)) partial = hit;
+	}
+	return partial;
+}
+
+function evidenceRank(evidence: FitEvidence): number {
+	if (evidence.ref.section === 'experience' || evidence.ref.section === 'leadership') {
+		return evidence.ref.subIndex === undefined ? 1 : 0;
+	}
+	return evidence.ref.section === 'headline' || evidence.ref.section === 'summary' ? 2 : 1;
 }
 
 function uniqueTerms(terms: readonly string[], limit: number, skip: Set<string>): string[] {
@@ -335,15 +573,20 @@ function toEvidence(spanText: string, ref: EvidenceRef, hit: SpanHit): FitEviden
 	};
 }
 
-function buildItem(term: string, origin: FitOrigin, index: number, profile: Profile): FitItem {
+function buildItem(
+	term: string,
+	origin: FitOrigin,
+	index: number,
+	spans: ProfileEvidenceSpan[]
+): FitItem {
 	const fullHits: FitEvidence[] = [];
-	const partialHits: FitEvidence[] = [];
-	for (const span of profileEvidenceSpans(profile)) {
-		const hit = matchSpan(span.text, term, span.ref.section);
+	const partialHits: Array<{ evidence: FitEvidence; strength: number }> = [];
+	for (const span of spans) {
+		const hit = matchSpan(span, term);
 		if (!hit) continue;
 		const evidence = toEvidence(span.text, span.ref, hit);
 		if (hit.coverage === 'full') fullHits.push(evidence);
-		else partialHits.push(evidence);
+		else partialHits.push({ evidence, strength: hit.strength ?? 0 });
 	}
 
 	if (fullHits.length) {
@@ -352,7 +595,9 @@ function buildItem(term: string, origin: FitOrigin, index: number, profile: Prof
 			term,
 			origin,
 			status: 'evidenced',
-			evidence: fullHits.slice(0, FIT_EVIDENCE_MAX),
+			evidence: fullHits
+				.sort((a, b) => evidenceRank(a) - evidenceRank(b))
+				.slice(0, FIT_EVIDENCE_MAX),
 			evidenceTotal: fullHits.length
 		};
 	}
@@ -362,7 +607,12 @@ function buildItem(term: string, origin: FitOrigin, index: number, profile: Prof
 			term,
 			origin,
 			status: 'weak',
-			evidence: partialHits.slice(0, FIT_EVIDENCE_MAX),
+			evidence: partialHits
+				.sort(
+					(a, b) => b.strength - a.strength || evidenceRank(a.evidence) - evidenceRank(b.evidence)
+				)
+				.slice(0, FIT_EVIDENCE_MAX)
+				.map(({ evidence }) => evidence),
 			evidenceTotal: partialHits.length
 		};
 	}
@@ -379,12 +629,9 @@ function buildItem(term: string, origin: FitOrigin, index: number, profile: Prof
 /**
  * Deterministic fit map. No LLM, no network, no clock.
  *
- * Weak: a multi-token term where at least one significant token (not a stop word)
- * appears as a whole token in a profile span, but not every significant token
- * appears in that same span. Single-token terms are never weak. Stopwords are
- * never quotes. Ambiguous aliases (Node, Go, C, …) match only in `skills`.
- * Evidenced requires every significant token in the same span (consecutive
- * phrase first; exact, then folded, then alias).
+ * A contiguous affirmative phrase or an explicit language level can provide evidence.
+ * Related tokens alone can suggest a partial match, not prove the whole requirement.
+ * The strongest literal receipts are ranked ahead of repeated summary mentions.
  */
 export function buildFitMap(input: {
 	spec: Pick<JobSpec, 'keywords' | 'mustHave'>;
@@ -395,7 +642,7 @@ export function buildFitMap(input: {
 }): FitMapResult {
 	const mustHave = uniqueTerms(input.spec.mustHave, FIT_MUST_HAVE_MAX, new Set());
 	const keywords = uniqueTerms(
-		input.spec.keywords,
+		input.spec.keywords.filter((term) => !PARTIAL_STOP.has(foldLower(term.trim()))),
 		FIT_KEYWORD_MAX,
 		new Set(mustHave.map((term) => foldLower(term)))
 	);
@@ -408,8 +655,9 @@ export function buildFitMap(input: {
 	}
 
 	const items: FitItem[] = [];
-	mustHave.forEach((term, index) => items.push(buildItem(term, 'mustHave', index, input.profile!)));
-	keywords.forEach((term, index) => items.push(buildItem(term, 'keyword', index, input.profile!)));
+	const spans = profileEvidenceSpans(input.profile);
+	mustHave.forEach((term, index) => items.push(buildItem(term, 'mustHave', index, spans)));
+	keywords.forEach((term, index) => items.push(buildItem(term, 'keyword', index, spans)));
 
 	return {
 		ok: true,

@@ -109,7 +109,7 @@ describe('Draft approval snapshot', () => {
 				term: 'production deployment',
 				disposition: 'partial',
 				note: 'Only for staging.',
-				supports: [expect.objectContaining({ quote: 'deployment' })]
+				supports: [expect.objectContaining({ quote: 'Automated staging deployment' })]
 			}),
 			expect.objectContaining({ term: 'Kubernetes', disposition: 'gap', supports: [] })
 		]);
