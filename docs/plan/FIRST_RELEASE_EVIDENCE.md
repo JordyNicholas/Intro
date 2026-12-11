@@ -72,6 +72,15 @@ The staged Studio payload from [`27191a8`](https://github.com/JordyNicholas/Intr
 
 This is a pass for the isolated Ubuntu WebView download path, not for a clean installation of the current candidate. It does not certify the current DEB or AppImage launcher, an end-to-end native import-to-draft journey, Word or LibreOffice rendering, or live-provider output.
 
+### Ubuntu native package checkpoint: 2026-12-11 (UTC)
+
+Built unsigned Intro 0.0.1 from [`49575df`](https://github.com/JordyNicholas/Intro/commit/49575dfce8b22a087e0aab7c3a21bc9bfef99ea3) locally on a Jammy x64 build root, with Bun 1.4.3, Rust 1.100.1, and locked dependencies. Tested in disposable, offline Ubuntu 22.04.5 x64 VMs using WebKitGTK 2.50.4 and fresh app-data directories. The VM preseeded Bun 1.2.23 with bytes matching its official release binary; this did not exercise the first-run download.
+
+- **DEB:** `Intro_0.0.1_amd64.deb` (SHA-256 `4d6f3b8aaab4e2cb75b26251714a03e8f385b0c3f205c10416b4f9a7292c0a65`). Installed after purging the older package. The offline guest supplied the declared Ubuntu `unzip` dependency, and `apt-get check` passed. The bundled launcher started Studio and rendered the landing page and opened Applications in Manual mode. The test could not reliably select the Profile link through the WebView's accessibility interface, so import, Draft, export, and restart were not verified in this run.
+- **AppImage:** `Intro_0.0.1_amd64.AppImage` (SHA-256 `758b538d01929063ce39093f12fc314dcaa1c56fb981936bb35b776b0262b63c`). Launched through FUSE, started the packaged Studio, and reached the landing page. No draft or export was attempted on this package.
+
+The packages were not signed, tagged, published, or built through release automation. This does not establish live-provider quality, a clean online runtime download or Windows acceptance.
+
 ## Release-candidate checklist
 
 For unsigned installers, follow the [manual unsigned path](../reference/release-checklist.md#demo-without-signing) and verify that signing jobs were skipped. This checkpoint did not use native installers, live providers, signing, tags, releases, or private materials.
