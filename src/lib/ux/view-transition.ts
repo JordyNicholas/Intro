@@ -45,8 +45,17 @@ export function wizardAxisDirection(from: WizardStepId, to: WizardStepId): AxisD
 	return 'none';
 }
 
+function isLinuxDesktopWebView(doc: Document): boolean {
+	const view = doc.defaultView;
+	return Boolean(
+		view &&
+		/^Linux/i.test(view.navigator.platform) &&
+		('__TAURI_INTERNALS__' in view || '__TAURI__' in view)
+	);
+}
+
 export function canStartViewTransition(doc: Document = document): boolean {
-	if (prefersReducedMotion()) return false;
+	if (prefersReducedMotion() || isLinuxDesktopWebView(doc)) return false;
 	return typeof (doc as ViewTransitionDocument).startViewTransition === 'function';
 }
 
@@ -60,13 +69,30 @@ export function workspaceTransitionSettled(): Promise<void> {
 /** SvelteKit `onNavigate` helper. Resolves inside `startViewTransition` so the DOM swap is captured. */
 export function applyNavTransition(
 	navigation: NavLike,
-	doc: Document = document
+	doc: Document = document,
+	onLinuxEnter?: (direction: Exclude<AxisDirection, 'none'>) => void
 ): void | Promise<void> {
 	if (!navigation.to) return;
 	const from = navigation.from?.url.pathname ?? null;
 	const to = navigation.to.url.pathname;
 	const dir = navDirection(from, to);
-	if (dir === 'none' || !canStartViewTransition(doc)) return;
+	if (dir === 'none' || prefersReducedMotion()) return;
+
+	// WebKitGTK can crash while taking route snapshots with software rendering
+	// (WebKit bug 324730). Keep directional motion without capturing the old page.
+	if (isLinuxDesktopWebView(doc)) {
+		if (onLinuxEnter) {
+			const token = ++navDirGeneration;
+			void navigation.complete.then(
+				() => {
+					if (token === navDirGeneration && !prefersReducedMotion()) onLinuxEnter(dir);
+				},
+				() => {}
+			);
+		}
+		return;
+	}
+	if (!canStartViewTransition(doc)) return;
 
 	const vtDoc = doc as ViewTransitionDocument;
 	const token = ++navDirGeneration;

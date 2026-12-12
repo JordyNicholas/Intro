@@ -81,6 +81,51 @@ describe('view transition fallbacks', () => {
 		).toBeUndefined();
 	});
 
+	it('uses lightweight directional entry instead of snapshots in the Linux Tauri WebView', async () => {
+		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		const startViewTransition = vi.fn();
+		const enter = vi.fn();
+		let finish!: () => void;
+		const complete = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		const doc = {
+			defaultView: { navigator: { platform: 'Linux x86_64' }, __TAURI_INTERNALS__: {} },
+			startViewTransition
+		} as unknown as Document;
+		expect(canStartViewTransition(doc)).toBe(false);
+		expect(
+			applyNavTransition(
+				{
+					from: { url: { pathname: '/setup/ai' } },
+					to: { url: { pathname: '/app' } },
+					complete
+				},
+				doc,
+				enter
+			)
+		).toBeUndefined();
+		expect(enter).not.toHaveBeenCalled();
+		finish();
+		await complete;
+		expect(enter).toHaveBeenCalledOnce();
+		expect(enter).toHaveBeenCalledWith('back');
+		expect(startViewTransition).not.toHaveBeenCalled();
+	});
+
+	it('preserves snapshots in a Linux browser and on other Tauri platforms', () => {
+		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		for (const defaultView of [
+			{ navigator: { platform: 'Linux x86_64' } },
+			{ navigator: { platform: 'Win32' }, __TAURI_INTERNALS__: {} },
+			{ navigator: { platform: 'MacIntel' }, __TAURI_INTERNALS__: {} }
+		]) {
+			expect(
+				canStartViewTransition({ defaultView, startViewTransition: vi.fn() } as unknown as Document)
+			).toBe(true);
+		}
+	});
+
 	it('runs startViewTransition and sets the nav direction', async () => {
 		vi.stubGlobal('window', {
 			matchMedia: () => ({ matches: false })
