@@ -81,9 +81,9 @@ jobs:
         env:
           INTRO_DESKTOP: '1'
 
-      - name: Build standalone AppImage (unsigned)
+      - name: Build AppImage with ZIP extractor (unsigned)
         # AppImages cannot install a system unzip dependency on first run.
-        run: bun run tauri:build:embedded --bundles appimage
+        run: bun run tauri:build --config src-tauri/tauri.appimage.json --bundles appimage
         env:
           INTRO_DESKTOP: '1'
 

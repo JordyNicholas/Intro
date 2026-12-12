@@ -23,13 +23,13 @@
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Slim installers need network (or system Bun/Node) on first launch. The standalone AppImage from the Linux build includes Bun so that first launch does not need network access or a host ZIP extractor. The AppImage is larger as a result. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves both dependencies. The Bun-embedded DEB does not require them for offline startup.
+Slim installers need network (or system Bun/Node) on first launch. The AppImage from the Linux build includes Ubuntu’s Info-ZIP extractor and license, so a host `unzip` package is not needed. It still downloads Bun on the first launch. Install Ubuntu’s `unzip` package on the build machine to use the AppImage configuration below. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves both dependencies. The Bun-embedded DEB does not require them for offline startup.
 
 ## Unsigned installers
 
 ```bash
-bun run tauri:build --bundles deb                  # Linux DEB: slim (lazy Bun)
-bun run tauri:build:embedded --bundles appimage    # Linux AppImage: offline (vendored Bun)
+bun run tauri:build --bundles deb                                          # Linux DEB: system unzip
+bun run tauri:build --config src-tauri/tauri.appimage.json --bundles appimage # Linux AppImage: bundled unzip
 ```
 
 Default `beforeBuildCommand` runs `build:desktop` and `package:studio-resources` only.
