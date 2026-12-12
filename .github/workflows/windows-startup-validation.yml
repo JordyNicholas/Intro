@@ -112,10 +112,22 @@ jobs:
           if (!(Test-Path "$app/resources/studio/index.js")) { throw 'Packaged Studio resources missing.' }
           if (Test-Path $runtime) { throw 'Cold start was not clean.' }
 
-          function Start-Intro {
-            if (Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue) {
-              throw 'Studio port was already occupied.'
+          function Wait-ForFreeStudioPort {
+            for ($i = 0; $i -lt 16; $i++) {
+              $busy = @(Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue)
+              if (!$busy.Count) { return }
+              Start-Sleep -Milliseconds 750
             }
+            $busy | Format-List LocalAddress, LocalPort, OwningProcess
+            foreach ($owner in ($busy.OwningProcess | Select-Object -Unique)) {
+              Get-Process -Id $owner -ErrorAction SilentlyContinue | Format-List Id, ProcessName, Path
+            }
+            throw 'Studio port stayed occupied after clean-up.'
+          }
+
+          function Start-Intro([string]$phase) {
+            Write-Host "Starting $phase"
+            Wait-ForFreeStudioPort
             # Test without system Bun or Node so fallback cannot mask missing cached Bun.
             $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
             $script:gui = Start-Process $bin -WorkingDirectory $app -PassThru
@@ -130,27 +142,98 @@ jobs:
             if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1') { throw 'Expected only a loopback listener.' }
             $script:studio = Get-Process -Id $listeners[0].OwningProcess
             if ($studio.Path -ne $runtime) { throw "Unexpected runtime: $($studio.Path)" }
+            Write-Host "$phase reached the packaged Bun at native PID $($studio.Id), bound to loopback."
           }
 
           function Stop-Intro {
-            if ($script:gui -and !$script:gui.HasExited) { Stop-Process -Id $gui.Id -Force; Wait-Process -Id $gui.Id -ErrorAction SilentlyContinue }
-            if ($script:studio -and !$script:studio.HasExited) { Stop-Process -Id $studio.Id -Force; Wait-Process -Id $studio.Id -ErrorAction SilentlyContinue }
+            if ($script:gui) {
+              Stop-Process -Id $script:gui.Id -Force -ErrorAction SilentlyContinue
+              $script:gui.WaitForExit(5000) | Out-Null
+            }
+            # Stop only the exact per-run cached Bun executable, including
+            # races where the first launcher exited before returning its PID.
+            $cachedProcesses = @(Get-Process -Name 'bun' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime })
+            foreach ($process in $cachedProcesses) {
+              Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+              $process.WaitForExit(5000) | Out-Null
+            }
             $script:gui = $null
             $script:studio = $null
           }
 
           try {
-            Start-Intro
+            Start-Intro 'cold start'
             $firstHash = (Get-FileHash $runtime).Hash
             $firstStamp = (Get-Item $runtime).LastWriteTimeUtc
             Stop-Intro
-            Start-Intro
+            Start-Intro 'cached restart'
             if ((Get-FileHash $runtime).Hash -ne $firstHash -or (Get-Item $runtime).LastWriteTimeUtc -ne $firstStamp) {
               throw 'Cached restart replaced its runtime.'
             }
             Write-Host 'Exact candidate installer: cold runtime download and cached restart reached loopback Studio.'
           } finally {
             Stop-Intro
+          }
+
+      - name: Verify the splash Retry from a controlled download failure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path $env:RUNNER_TEMP 'intro-installed/intro.exe'
+          $runtimeDir = Join-Path $env:APPDATA 'app.intro.desktop/runtime/bun'
+          $blocker = Join-Path $runtimeDir 'bun-download.zip'
+          $buildBun = (Get-Command bun -CommandType Application).Source
+          $testFile = Join-Path $env:GITHUB_WORKSPACE 'intro-retry-probe.mjs'
+          if (Get-NetTCPConnection -State Listen -LocalPort 4317, 48627 -ErrorAction SilentlyContinue) { throw 'A probe port is in use.' }
+          Remove-Item (Join-Path $runtimeDir 'bun.exe')
+          # A directory at the archive destination makes only the first curl
+          # attempt fail. The probe removes it after observing the actual error.
+          New-Item -ItemType Directory -Path $blocker | Out-Null
+          $env:INTRO_TEST_BLOCKER = $blocker
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=48627 --remote-debugging-address=127.0.0.1'
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          @'
+          import { rmdir } from 'node:fs/promises';
+          import { chromium } from '@playwright/test';
+          let browser;
+          const deadline = Date.now() + 40_000;
+          while (!browser && Date.now() < deadline) {
+            try {
+              browser = await chromium.connectOverCDP('http://127.0.0.1:48627', { timeout: 1_000 });
+            } catch {
+              await new Promise((resolve) => setTimeout(resolve, 300));
+            }
+          }
+          if (!browser) throw new Error('Could not reach the native test WebView.');
+          try {
+            let page;
+            while (!page && Date.now() < deadline) {
+              page = browser.contexts().flatMap((context) => context.pages()).find((p) => p.url().includes('tauri.localhost'));
+              if (!page) await new Promise((resolve) => setTimeout(resolve, 300));
+            }
+            if (!page) throw new Error('Intro splash was not available in the native test WebView.');
+            const status = page.locator('#status');
+            await status.filter({ hasText: 'The Bun runtime download failed' }).waitFor({ timeout: 20000 });
+            console.log('Observed native splash: ' + (await status.innerText()));
+            await rmdir(process.env.INTRO_TEST_BLOCKER);
+            await page.getByRole('button', { name: 'Retry', exact: true }).click();
+            await page.waitForURL('http://127.0.0.1:4317/**', { timeout: 220000 });
+            console.log('Retry reached Studio within the same running desktop app.');
+          } finally {
+            await browser.close();
+          }
+          '@ | Set-Content $testFile
+          try {
+            $gui = Start-Process $bin -WorkingDirectory (Split-Path $bin) -PassThru
+            & $buildBun $testFile
+            if ($LASTEXITCODE -ne 0) { throw 'Retry probe failed.' }
+          } finally {
+            if ($gui -and !$gui.HasExited) { Stop-Process -Id $gui.Id -Force }
+            $owners = @(Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+            foreach ($owner in $owners) {
+              $studio = Get-Process -Id $owner -ErrorAction SilentlyContinue
+              if ($studio -and $studio.Path -eq (Join-Path $runtimeDir 'bun.exe')) { Stop-Process -Id $owner -Force }
+            }
           }
 
       - name: Require a conclusive visible-console comparison
