@@ -1,9 +1,10 @@
+use super::runtime_command::runtime_command;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 fn download_command(url: &str, destination: &Path) -> Command {
-	let mut command = Command::new("curl");
+	let mut command = runtime_command("curl");
 	// A dead connection should give the startup screen back to the user. Allow
 	// slow downloads that are still making progress, but cap the whole transfer.
 	command

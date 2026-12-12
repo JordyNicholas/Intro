@@ -2,12 +2,12 @@ use keyring::Entry;
 use std::fs;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::Command as StdCommand;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_shell::ShellExt;
 
+mod runtime_command;
 mod runtime_download;
 
 const DEFAULT_SERVICE: &str = "intro.ai";
@@ -151,7 +151,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	let _ = fs::remove_dir_all(&extract_dir);
 	fs::create_dir_all(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
 
-	let unzip_status = StdCommand::new("unzip")
+	let unzip_status = runtime_command::runtime_command("unzip")
 		.args(["-o", "-q"])
 		.arg(&zip_path)
 		.arg("-d")
@@ -162,7 +162,7 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 		Ok(status) if status.success() => true,
 		_ => {
 			// Windows / some Linux images: try `tar -xf` on zip (bsdtar).
-			StdCommand::new("tar")
+			runtime_command::runtime_command("tar")
 				.args(["-xf"])
 				.arg(&zip_path)
 				.arg("-C")
@@ -230,7 +230,7 @@ fn apply_studio_env_shell(
 }
 
 fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path, db_url: &str) -> Result<(), String> {
-	StdCommand::new(bun_bin)
+	runtime_command::runtime_command(bun_bin)
 		.arg("index.js")
 		.current_dir(studio_dir)
 		.env("HOST", STUDIO_HOST)
