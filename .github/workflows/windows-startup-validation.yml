@@ -176,57 +176,52 @@ jobs:
           }
 
       - name: Verify the splash Retry from a controlled download failure
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
           $bin = Join-Path $env:RUNNER_TEMP 'intro-installed/intro.exe'
           $runtimeDir = Join-Path $env:APPDATA 'app.intro.desktop/runtime/bun'
           $blocker = Join-Path $runtimeDir 'bun-download.zip'
-          $buildBun = (Get-Command bun -CommandType Application).Source
-          $testFile = Join-Path $env:GITHUB_WORKSPACE 'intro-retry-probe.mjs'
-          if (Get-NetTCPConnection -State Listen -LocalPort 4317, 48627 -ErrorAction SilentlyContinue) { throw 'A probe port is in use.' }
+          if (Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue) { throw 'Studio port is in use.' }
           Remove-Item (Join-Path $runtimeDir 'bun.exe')
-          # A directory at the archive destination makes only the first curl
-          # attempt fail. The probe removes it after observing the actual error.
+          # An obstructed archive path fails the first download. Clear it only
+          # after observing the actual error in the native splash.
           New-Item -ItemType Directory -Path $blocker | Out-Null
-          $env:INTRO_TEST_BLOCKER = $blocker
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=48627 --remote-debugging-address=127.0.0.1'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          @'
-          import { rmdir } from 'node:fs/promises';
-          import { chromium } from '@playwright/test';
-          let browser;
-          const deadline = Date.now() + 40_000;
-          while (!browser && Date.now() < deadline) {
-            try {
-              browser = await chromium.connectOverCDP('http://127.0.0.1:48627', { timeout: 1_000 });
-            } catch {
-              await new Promise((resolve) => setTimeout(resolve, 300));
-            }
-          }
-          if (!browser) throw new Error('Could not reach the native test WebView.');
-          try {
-            let page;
-            while (!page && Date.now() < deadline) {
-              page = browser.contexts().flatMap((context) => context.pages()).find((p) => p.url().includes('tauri.localhost'));
-              if (!page) await new Promise((resolve) => setTimeout(resolve, 300));
-            }
-            if (!page) throw new Error('Intro splash was not available in the native test WebView.');
-            const status = page.locator('#status');
-            await status.filter({ hasText: 'The Bun runtime download failed' }).waitFor({ timeout: 20000 });
-            console.log('Observed native splash: ' + (await status.innerText()));
-            await rmdir(process.env.INTRO_TEST_BLOCKER);
-            await page.getByRole('button', { name: 'Retry', exact: true }).click();
-            await page.waitForURL('http://127.0.0.1:4317/**', { timeout: 220000 });
-            console.log('Retry reached Studio within the same running desktop app.');
-          } finally {
-            await browser.close();
-          }
-          '@ | Set-Content $testFile
+          $condition = [System.Windows.Automation.Condition]::TrueCondition
+          $invoke = [System.Windows.Automation.InvokePattern]::Pattern
+
           try {
             $gui = Start-Process $bin -WorkingDirectory (Split-Path $bin) -PassThru
-            & $buildBun $testFile
-            if ($LASTEXITCODE -ne 0) { throw 'Retry probe failed.' }
+            $observed = @()
+            for ($i = 0; $i -lt 35; $i++) {
+              $gui.Refresh()
+              if ($gui.HasExited) { throw "Intro exited before Retry: $($gui.ExitCode)" }
+              if ($gui.MainWindowHandle -ne 0) {
+                $root = [System.Windows.Automation.AutomationElement]::FromHandle($gui.MainWindowHandle)
+                $nodes = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                $observed = @($nodes | ForEach-Object { $_.Current.Name })
+                $failure = $observed | Where-Object { $_ -like '*The Bun runtime download failed*' } | Select-Object -First 1
+                $retry = $nodes | Where-Object { $_.Current.Name -eq 'Retry' -and $_.Current.IsEnabled } | Select-Object -First 1
+                if ($failure -and $retry) { break }
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (!$failure -or !$retry) { throw "Native splash error and Retry were not both observable: $($observed -join ' | ')" }
+            Write-Host "Native splash showed: $failure"
+            Remove-Item -LiteralPath $blocker
+            $retry.GetCurrentPattern($invoke).Invoke()
+            $health = $null
+            for ($i = 0; $i -lt 100; $i++) {
+              try { $health = Invoke-WebRequest 'http://127.0.0.1:4317/' -UseBasicParsing -TimeoutSec 2 } catch { }
+              if ($health -and $health.StatusCode -eq 200) { break }
+              Start-Sleep -Seconds 2
+            }
+            $gui.Refresh()
+            if (!$health -or $health.StatusCode -ne 200 -or $gui.HasExited) { throw 'Retry did not restore the installed app.' }
+            Write-Host "Retry reached Studio in the same running desktop app (PID $($gui.Id))."
           } finally {
             if ($gui -and !$gui.HasExited) { Stop-Process -Id $gui.Id -Force }
             $owners = @(Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
