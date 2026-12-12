@@ -14,7 +14,7 @@ For the first release, verify the [MVP acceptance plan](../plan/MVP_PLAN.md) and
 1. Sync versions with `bun run bump-version -- <semver>` (updates `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`).
 2. Fill [`../../.github/RELEASE_NOTES_TEMPLATE.md`](../../.github/RELEASE_NOTES_TEMPLATE.md) into the GitHub release description.
 3. Confirm `bun run lint`, `bun run check`, `bun run test`, and `bun run test:e2e` are green on `main`.
-4. Decide slim vs embedded Bun: default CI uses slim (`tauri:build`). Offline installers need a separate embedded workflow or local `tauri:build:embedded`.
+4. Confirm the Bun packaging for each target: the Linux workflow builds a slim DEB and a standalone AppImage with embedded Bun. Other default installers are slim. To build an offline installer locally, use `tauri:build:embedded`.
 
 ---
 
