@@ -1,0 +1,136 @@
+name: Windows startup validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-startup-validation.yml'
+      - 'src-tauri/src/runtime_command.rs'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-startup:
+    name: Windows startup probe
+    # This is an isolated validation job for the current Windows startup fix.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/windows-packaged-runtime-console'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9052827515fe04cc6b2d8ea11f50bd8097ab0ea8
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify native console behavior
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scratch = Join-Path $env:RUNNER_TEMP 'intro-console-check'
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          Copy-Item src-tauri/src/runtime_command.rs $scratch
+          @'
+          #[link(name = "kernel32")]
+          extern "system" {
+              fn GetConsoleProcessList(processes: *mut u32, len: u32) -> u32;
+          }
+
+          fn main() {
+              let mut process = 0;
+              let count = unsafe { GetConsoleProcessList(&mut process, 1) };
+              std::process::exit(if count == 0 { 0 } else { 13 });
+          }
+          '@ | Set-Content "$scratch/probe.rs"
+          @'
+          #![windows_subsystem = "windows"]
+          mod runtime_command;
+
+          fn main() {
+              let probe = std::env::current_exe().unwrap().with_file_name("probe.exe");
+              let original = std::process::Command::new(&probe).status().unwrap();
+              let candidate = runtime_command::runtime_command(&probe).status().unwrap();
+              std::process::exit(match (original.code(), candidate.code()) {
+                  (Some(13), Some(0)) => 0,
+                  (Some(13), _) => 22,
+                  _ => 21,
+              });
+          }
+          '@ | Set-Content "$scratch/launch.rs"
+          rustc --edition=2021 "$scratch/probe.rs" -o "$scratch/probe.exe"
+          rustc --edition=2021 "$scratch/launch.rs" -o "$scratch/launch.exe"
+          $run = Start-Process "$scratch/launch.exe" -Wait -PassThru
+          if ($run.ExitCode -eq 21) { throw 'Control did not receive a console; test is inconclusive on this runner.' }
+          if ($run.ExitCode -ne 0) { throw "Helper unexpectedly got a console or failed: $($run.ExitCode)" }
+          Write-Host 'Native Windows control acquired a console. Candidate helper did not.'
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+
+      - name: Build exact unsigned Windows test installer
+        shell: pwsh
+        run: |
+          bun install --frozen-lockfile
+          bun run tauri:build --bundles nsis -- --locked
+        env:
+          INTRO_DESKTOP: '1'
+
+      - name: Smoke-test installed first run and cached restart
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($installer.Count -ne 1) { throw "Expected one installer; got $($installer.Count)." }
+          Get-FileHash $installer[0].FullName -Algorithm SHA256 | Format-List
+          $app = Join-Path $env:RUNNER_TEMP 'intro-installed'
+          $run = Start-Process $installer[0].FullName -ArgumentList '/S', "/D=$app" -PassThru -Wait
+          if ($run.ExitCode -ne 0) { throw "Installer failed: $($run.ExitCode)" }
+          $bin = Join-Path $app 'intro.exe'
+          $runtime = Join-Path $env:APPDATA 'app.intro.desktop/runtime/bun/bun.exe'
+          if (!(Test-Path $bin)) { throw "App missing in install location: $app" }
+          if (!(Test-Path "$app/resources/studio/index.js")) { throw 'Packaged Studio resources missing.' }
+          if (Test-Path $runtime) { throw 'Cold start was not clean.' }
+
+          function Start-Intro {
+            if (Get-NetTCPConnection -State Listen -LocalPort 4317 -ErrorAction SilentlyContinue) {
+              throw 'Studio port was already occupied.'
+            }
+            # Test without system Bun or Node so fallback cannot mask missing cached Bun.
+            $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+            $script:gui = Start-Process $bin -WorkingDirectory $app -PassThru
+            for ($i = 0; $i -lt 125; $i++) {
+              try { $health = Invoke-WebRequest 'http://127.0.0.1:4317/' -TimeoutSec 2 -SkipHttpErrorCheck } catch { $health = $null }
+              if ($health -and $health.StatusCode -eq 200) { break }
+              if ($gui.HasExited) { throw "Intro exited prematurely: $($gui.ExitCode)" }
+              Start-Sleep -Seconds 2
+            }
+            if (!$health -or $health.StatusCode -ne 200) { throw 'Intro did not serve its landing page.' }
+            $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 4317)
+            if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1') { throw 'Expected only a loopback listener.' }
+            $script:studio = Get-Process -Id $listeners[0].OwningProcess
+            if ($studio.Path -ne $runtime) { throw "Unexpected runtime: $($studio.Path)" }
+          }
+
+          function Stop-Intro {
+            if ($script:gui -and !$script:gui.HasExited) { Stop-Process -Id $gui.Id -Force; Wait-Process -Id $gui.Id -ErrorAction SilentlyContinue }
+            if ($script:studio -and !$script:studio.HasExited) { Stop-Process -Id $studio.Id -Force; Wait-Process -Id $studio.Id -ErrorAction SilentlyContinue }
+            $script:gui = $null
+            $script:studio = $null
+          }
+
+          try {
+            Start-Intro
+            $firstHash = (Get-FileHash $runtime).Hash
+            $firstStamp = (Get-Item $runtime).LastWriteTimeUtc
+            Stop-Intro
+            Start-Intro
+            if ((Get-FileHash $runtime).Hash -ne $firstHash -or (Get-Item $runtime).LastWriteTimeUtc -ne $firstStamp) {
+              throw 'Cached restart replaced its runtime.'
+            }
+            Write-Host 'Exact candidate installer: cold runtime download and cached restart reached loopback Studio.'
+          } finally {
+            Stop-Intro
+          }
