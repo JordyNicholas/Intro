@@ -409,7 +409,10 @@ describe('motion on the screens', () => {
 		expect(how).not.toContain('motion-fade');
 		expect(how).not.toContain('animation-delay');
 		expect(read('src/lib/components/brand/BrandMark.svelte')).not.toContain('motion-mark');
-		expect(layout).toContain('onNavigate((navigation) => applyNavTransition(navigation))');
+		expect(layout).toMatch(
+			/onNavigate\(\(navigation\) =>\s+applyNavTransition\(navigation, document,/
+		);
+		expect(layout).toContain('enterWorkspaceSurface(workspace,');
 		expect(layout).not.toContain('class:route-fade');
 		expect(css).not.toContain('.route-fade');
 		expect(layout).toContain('<BrandLockup size="sm" />');

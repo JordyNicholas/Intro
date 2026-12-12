@@ -44,6 +44,7 @@
 	let chrome: HTMLElement | undefined = $state();
 	let localeAnimations: (Animation | undefined)[] = [];
 	let localeRequest = 0;
+	let routeAnimation: Animation | undefined;
 
 	function applyLanguage(value: ApplicationLang) {
 		lang = value;
@@ -94,7 +95,13 @@
 		page.url.pathname.startsWith('/app') || page.url.pathname.startsWith('/setup')
 	);
 
-	onNavigate((navigation) => applyNavTransition(navigation));
+	onNavigate((navigation) =>
+		applyNavTransition(navigation, document, (direction) => {
+			routeAnimation?.cancel();
+			if (workspace)
+				routeAnimation = enterWorkspaceSurface(workspace, direction === 'back' ? -1 : 1);
+		})
+	);
 
 	const brandHref = $derived(studioHomeHref(connection));
 	const connected = $derived(hasConfiguredConnection(connection));
