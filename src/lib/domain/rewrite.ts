@@ -16,20 +16,46 @@ export function fitsRewriteAction(
 	);
 }
 
+const durationUnits = [
+	/^[ \t\u00a0\u202f-]*(?:ms|milliseconds?|milissegundos?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:s|secs?|seconds?|segundos?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:mins?|minutes?|minutos?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:h|hrs?|hours?|horas?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:days?|dias?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:weeks?|semanas?)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:months?|mês|meses)(?![\p{L}\p{N}_])/iu,
+	/^[ \t\u00a0\u202f-]*(?:years?|anos?)(?![\p{L}\p{N}_])/iu
+];
+
 /**
- * Recognize digit-form dates, quantities, and common attached symbols. Keep order and precision;
- * do not try to infer equivalence between differently formatted values or number words.
+ * Keep digit-form figures in order, with their duration units when present.
+ * A range may share its final unit ("12 to 4 minutes"), but unit conversions
+ * and differently written numbers aren't assumed to be equivalent.
  */
-function numericAnchors(text: string): string[] {
-	return Array.from(
+function numericAnchors(text: string) {
+	const matches = Array.from(
 		text.matchAll(
 			/[+−-]?(?:(?:US\$|R\$|[$€£])[ \u00a0\u202f]*[+−-]?)?\d+(?:[.,]\d+)*(?:[ \u00a0\u202f]*[/–-][ \u00a0\u202f]*\d+(?:[.,]\d+)*)*(?:[ \u00a0\u202f]*%)?/gu
 		),
-		([anchor]) => anchor.replace(/[ \u00a0\u202f]/gu, '').replaceAll('−', '-')
+		(match) => {
+			const end = match.index + match[0].length;
+			return {
+				start: match.index,
+				end,
+				number: match[0].replace(/[ \u00a0\u202f]/gu, '').replaceAll('−', '-'),
+				unit: durationUnits.findIndex((pattern) => pattern.test(text.slice(end)))
+			};
+		}
 	);
+	return matches.map(({ end, number, unit }, i) => {
+		const next = matches[i + 1];
+		const sharedUnit =
+			unit === -1 && next && /^\s+(?:to|a|até|para)\s+$/iu.test(text.slice(end, next.start));
+		return { number, unit: sharedUnit ? next.unit : unit };
+	});
 }
 
-/** Scoped edits may trim wording, not substitute, drop, or reorder written figures. */
+/** Scoped edits may trim wording, not change figures or their recognized duration units. */
 export function preservesScopedNumbers(
 	action: RewriteAction,
 	original: string,
@@ -38,7 +64,10 @@ export function preservesScopedNumbers(
 	if (action === 'rewrite') return true;
 	const before = numericAnchors(original);
 	const after = numericAnchors(proposal);
-	return before.length === after.length && before.every((anchor, i) => anchor === after[i]);
+	return (
+		before.length === after.length &&
+		before.every(({ number, unit }, i) => number === after[i]?.number && unit === after[i]?.unit)
+	);
 }
 
 /** Maximum UTF-16 length for one selected passage or rewrite suggestion. */
