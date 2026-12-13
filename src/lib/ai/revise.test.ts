@@ -292,6 +292,53 @@ describe('reviseInPlace', () => {
 
 describe('CV Shorten retention', () => {
 	it.each([
+		{
+			lang: 'en' as const,
+			original:
+				'Used TypeScript to bring the nightly billing reconciliation time down from 12 minutes to 4 minutes.',
+			good: 'Cut nightly billing reconciliation from 12 to 4 minutes with TypeScript.',
+			bad: 'Cut nightly billing reconciliation from 12 to 4 seconds with TypeScript.'
+		},
+		{
+			lang: 'pt' as const,
+			original:
+				'Usou TypeScript para reduzir o tempo da conciliação noturna de faturamento de 12 minutos para 4 minutos.',
+			good: 'Reduziu a conciliação noturna de faturamento de 12 para 4 minutos com TypeScript.',
+			bad: 'Reduziu a conciliação noturna de faturamento de 12 para 4 segundos com TypeScript.'
+		}
+	])(
+		'keeps the unit when shortening a duration range ($lang)',
+		async ({ lang, original, good, bad }) => {
+			const input = {
+				profile: {
+					...profile,
+					skills: ['TypeScript'],
+					experience: [{ id: 'role', bullets: [original] }]
+				},
+				job: { ...job, rawText: 'TypeScript', keywords: ['TypeScript'] },
+				approvedFacts: [],
+				lang,
+				action: 'shorten' as const,
+				documentKind: 'cv' as const,
+				selectedText: original
+			};
+			const offer = (text: string) =>
+				reviseInPlace(input, {
+					id: 'duration-test',
+					async completeJson<T>() {
+						return { text } as T;
+					}
+				});
+			expect(await offer(good)).toMatchObject({ text: good, via: 'llm' });
+			expect(await offer(bad)).toMatchObject({
+				text: original,
+				via: 'unchanged',
+				fallbackReason: 'ungrounded'
+			});
+		}
+	);
+
+	it.each([
 		['Improved billing reliability by 20%.', 'unchanged'],
 		['Improved billing reliability by 20% using TypeScript and PostgreSQL.', 'unchanged'],
 		['Improved billing reliability by 20% with TypeScript.', 'llm']
