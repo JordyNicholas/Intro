@@ -163,14 +163,29 @@ try {
    for ($i=0;$i -lt 22 -and !$open;$i++) { $open = Find-FileDialog; Start-Sleep -Milliseconds 200 }
  }
  if ($open) {
-   Write-Host "Native file-picker window: $($open.Current.Name)"
-   $fileName = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' -and ($_.Current.Name -match 'File name' -or $_.Current.AutomationId -eq '1148') }) | Select-Object -First 1
-   if (!$fileName) { throw 'Native file-name field missing.' }
-   $value = [System.Windows.Automation.ValuePattern]::Pattern
-   $fileName.GetCurrentPattern($value).SetValue($Fixture)
+   Write-Host "Native file-picker window: $($open.Current.Name); class $($open.Current.ClassName); PID $($open.Current.ProcessId)"
+   $edits = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' })
+   $fileName = $edits | Where-Object { $_.Current.Name -match 'File name' -or $_.Current.AutomationId -in @('1148','1001') } | Select-Object -First 1
    $openButton = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.Name -match '^&?Open$' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
-   if (!$openButton) { throw 'Native file picker has no Open button.' }
-   $openButton.GetCurrentPattern($invoke).Invoke()
+   $sent = $false
+   if ($fileName -and $openButton) {
+     try {
+       $fileName.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Fixture)
+       $openButton.GetCurrentPattern($invoke).Invoke()
+       $sent = $true
+     } catch { Write-Host "Picker Value/Invoke not available: $_" }
+   }
+   if (!$sent) {
+     $null = $keys.AppActivate($open.Current.ProcessId)
+     $null = [NativeClick]::SetForegroundWindow([IntPtr]$open.Current.NativeWindowHandle)
+     if ($edits.Count -eq 1) { try { $edits[0].SetFocus() } catch {} }
+     [System.Windows.Forms.Clipboard]::SetText($Fixture)
+     $keys.SendKeys('%n')
+     Start-Sleep -Milliseconds 250
+     $keys.SendKeys('^a^v')
+     Start-Sleep -Milliseconds 250
+     $keys.SendKeys('{ENTER}')
+   }
    $lane = 'PDF'
  } else {
    Write-Host 'No inspectable file picker; continuing a separate paste-only coverage lane.'
