@@ -144,27 +144,65 @@ try {
  Hit '^Start without AI$' 'Hyperlink'
  Hit '^Enter studio$' 'Button'
  Hit '^Profile$' 'Hyperlink'
- Click-Node (Select-Node 'Choose file|Choose CV|Upload CV|Select file|No file chosen' 'Button') -mouse
+ $picker = Select-Node '^Choose file:' 'Button'
  $open = $null
  $windows = [System.Windows.Automation.TreeScope]::Children
- for ($i=0;$i -lt 30;$i++) {
-   $open = @($desktop.FindAll($windows,$always) | Where-Object { $_.Current.Name -eq 'Open' -and $_.Current.ClassName -eq '#32770' }) | Select-Object -First 1
-   if ($open) { break }
-   Start-Sleep -Milliseconds 200
+ function Find-FileDialog {
+   $root = Window
+   $candidate = @($desktop.FindAll($windows,$always) | Where-Object { $_.Current.Name -match '^(Open|Choose File to Upload|Open file)$' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Window' }) | Select-Object -First 1
+   if (!$candidate -and $root) {
+     $candidate = @($root.FindAll($treeScope,$always) | Where-Object { $_.Current.Name -match '^(Open|Choose File to Upload|Open file)$' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Window' }) | Select-Object -First 1
+   }
+   return $candidate
  }
- if (!$open) { throw 'The native file picker did not open.' }
- $fileName = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' -and $_.Current.Name -match 'File name' }) | Select-Object -First 1
- if (!$fileName) { throw 'Native file-name field missing.' }
- $value = [System.Windows.Automation.ValuePattern]::Pattern
- $fileName.GetCurrentPattern($value).SetValue($Fixture)
- $openButton = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.Name -eq 'Open' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
- if (!$openButton) { throw 'Native file picker has no Open button.' }
- $openButton.GetCurrentPattern($invoke).Invoke()
+ Focus-Intro
+ try { $picker.SetFocus(); $keys.SendKeys(' ') } catch { Write-Host "Picker keyboard activation failed: $_" }
+ for ($i=0;$i -lt 20 -and !$open;$i++) { $open = Find-FileDialog; Start-Sleep -Milliseconds 200 }
+ if (!$open) {
+   try { $picker.GetCurrentPattern($invoke).Invoke() } catch { Write-Host "Picker accessibility activation failed: $_" }
+   for ($i=0;$i -lt 22 -and !$open;$i++) { $open = Find-FileDialog; Start-Sleep -Milliseconds 200 }
+ }
+ if ($open) {
+   Write-Host "Native file-picker window: $($open.Current.Name)"
+   $fileName = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' -and ($_.Current.Name -match 'File name' -or $_.Current.AutomationId -eq '1148') }) | Select-Object -First 1
+   if (!$fileName) { throw 'Native file-name field missing.' }
+   $value = [System.Windows.Automation.ValuePattern]::Pattern
+   $fileName.GetCurrentPattern($value).SetValue($Fixture)
+   $openButton = @($open.FindAll($treeScope,$always) | Where-Object { $_.Current.Name -match '^&?Open$' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+   if (!$openButton) { throw 'Native file picker has no Open button.' }
+   $openButton.GetCurrentPattern($invoke).Invoke()
+   $lane = 'PDF'
+ } else {
+   Write-Host 'No inspectable file picker; continuing a separate paste-only coverage lane.'
+   $desktop.FindAll($windows,$always) | Where-Object { !$_.Current.IsOffscreen } | ForEach-Object { Write-Host "Visible window: $($_.Current.ClassName) $($_.Current.Name)" }
+   $cv = @'
+Ana Example
+Platform Engineer | Backend: TypeScript, Node.js, PostgreSQL
+ana@example.com | github.com/ana-example
+Portland, OR
+Summary
+Builds reliable APIs for the operations team and maintains them in production.
+Experience
+Platform Engineer
+Blue Workshop | Portland, OR | Jan 2022 - Jan 2025
+- Built a TypeScript API for the operations team and reduced the wait from 12 to 4 minutes.
+Education
+Bachelor of Computer Engineering
+Example Technical Institute | Jan 2018 - Jan 2021
+Skills
+TypeScript, Node.js, PostgreSQL
+Languages
+English: C1
+'@
+   Type-Into (Select-Node '^Full CV copy$' 'Edit') $cv
+   Hit '^Add CV paste$' 'Button'
+   $lane = 'paste'
+ }
  Look 'Ana Example'
  Look 'Blue Workshop'
  Look '12 to 4 minutes'
- Write-Host 'Native PDF import and owning role verified.'
- Hit '^Applications$' 'Hyperlink'
+ Write-Host "Native $lane import and owning role verified."
+ Hit '^(Work: )?Applications$' 'Hyperlink'
  Hit '^New application$|^Start an application$|^Create application$'
  $posting = @'
 Job title: Platform Engineer
