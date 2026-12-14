@@ -1,0 +1,57 @@
+name: Windows installed workflow rehearsal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-workflow-rehearsal.yml'
+      - 'qa/windows/journey.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/windows-installed-workflow-dec14'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e6e350d097d1162ffb2971a43657a8d7a7855d2b
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build exact unsigned NSIS installer
+        working-directory: app
+        shell: pwsh
+        env:
+          INTRO_DESKTOP: '1'
+        run: |
+          git rev-parse HEAD
+          bun install --frozen-lockfile
+          bun run tauri:build --no-sign --bundles nsis -- --locked
+      - name: Install and test the actual WebView2 workflow
+        working-directory: app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host "$($os.Caption) $($os.Version) $($os.OSArchitecture)"
+          $install = Join-Path $env:RUNNER_TEMP 'intro-installed'
+          $installer = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($installer.Count -ne 1) { throw 'Expected exactly one unsigned NSIS installer.' }
+          Get-FileHash $installer[0].FullName -Algorithm SHA256 | Format-List
+          $proc = Start-Process $installer[0].FullName -ArgumentList '/S', "/D=$install" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer failed: $($proc.ExitCode)" }
+          if (!(Test-Path "$install/resources/studio/index.js")) { throw 'Installed resources are missing.' }
+          if (Test-Path "$env:APPDATA/app.intro.desktop/runtime/bun/bun.exe") { throw 'Runtime cache was not empty.' }
+          Copy-Item ../harness/qa/windows/journey.mjs ./windows-journey.mjs
+          node ./windows-journey.mjs
