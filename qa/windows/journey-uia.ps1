@@ -125,7 +125,11 @@ function Save-Native([string]$kind,[string]$fmt) {
  if (!$all.Count) { $all = @((Select-Node "^$fmt$" 'Button')) }
  $index = 0
  if ($kind -eq 'letter' -and $all.Count -gt 1) { $index = $all.Count - 1 }
- Click-Node $all[$index] -mouse
+ $control = $all[$index]
+ try { $control.GetCurrentPattern($scroll).ScrollIntoView() } catch {}
+ Focus-Intro
+ $control.SetFocus()
+ $keys.SendKeys('{ENTER}')
  for($i=0;$i -lt 55;$i++){
    $new=@(Get-ChildItem $downloads -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq ('.'+$fmt.ToLower()) -and $_.FullName -notin $known })
    if($new.Count -eq 1){
@@ -144,6 +148,7 @@ function Edit-Draft([string]$label, [string]$marker) {
  $keys.SendKeys('^{END}{ENTER}^v')
  Look $marker
  Look 'Saved on this device'
+ Write-Host "Saved edit: $marker"
 }
 try {
  Start-Intro
@@ -277,15 +282,18 @@ Kubernetes
  Edit-Draft '^Letter draft$' 'Application reviewed.'
  Stop-Intro
  Start-Intro
+ Hit '^Open studio$' 'Hyperlink'
  Hit 'Platform Engineer' 'Hyperlink'
  $draft = @(Nodes | Where-Object { $_.Current.Name -eq 'Draft' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
  if ($draft) { Click-Node $draft }
  Look 'Experience reviewed.'
+ Write-Host 'CV edit restored after full Windows restart.'
  Save-Native 'cv' 'PDF'
  Save-Native 'cv' 'DOCX'
  $letterChooser = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover letter' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
  if ($letterChooser) { Click-Node $letterChooser }
  Look 'Application reviewed.'
+ Write-Host 'Letter edit restored after full Windows restart.'
  Save-Native 'letter' 'PDF'
  Save-Native 'letter' 'DOCX'
 } catch {
