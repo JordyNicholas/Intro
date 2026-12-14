@@ -265,11 +265,35 @@ Kubernetes
    Click-Node $confirm
    Write-Host "Reviewed $item (supported=$supported)"
  }
- Look 'Confirm support'
- Look 'Acknowledge evidence gap'
+ if (@(Nodes | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.ComboBox' -and $_.Current.Name -match '^Review decision: ' }).Count) {
+   throw 'Unexpected pending Fit decisions after confirmation.'
+ }
  Hit '^Complete Fit review$' 'Button'
  Write-Host 'Native Fit gate and reviewed decisions verified.'
- Hit '^Generate CV$' 'Button'
+ Hit '^Generate CV '^CV draft$' 'Experience reviewed.'
+ Hit '^Generate letter$' 'Button'
+ Edit-Draft '^Letter draft$' 'Application reviewed.'
+ Stop-Intro
+ Start-Intro
+ Hit 'Platform Engineer' 'Hyperlink'
+ $draft = @(Nodes | Where-Object { $_.Current.Name -eq 'Draft' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+ if ($draft) { Click-Node $draft }
+ Look 'Experience reviewed.'
+ Save-Native 'cv' 'PDF'
+ Save-Native 'cv' 'DOCX'
+ $letterChooser = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover letter' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+ if ($letterChooser) { Click-Node $letterChooser }
+ Look 'Application reviewed.'
+ Save-Native 'letter' 'PDF'
+ Save-Native 'letter' 'DOCX'
+} catch {
+ Dump
+ throw
+} finally {
+ Stop-Intro
+}
+ 'Button'
+ Look '12 to 4 minutes'
  Edit-Draft '^CV draft$' 'Experience reviewed.'
  Hit '^Generate letter$' 'Button'
  Edit-Draft '^Letter draft$' 'Application reviewed.'
