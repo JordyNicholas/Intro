@@ -645,3 +645,60 @@ describe('fitMapToText', () => {
 		expect(text).not.toMatch(/reprov|reject|unqualified/i);
 	});
 });
+
+describe('working-hours requirements', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			language: 'English B2',
+			entry: 'English: C1',
+			schedule: 'Availability during U.S. business hours',
+			combined: 'English B2 and availability during U.S. business hours',
+			metric: 'Cut setup time from 5 days to under 4 hours',
+			available: 'Available to work U.S. business hours',
+			historical: 'Previously worked U.S. business hours',
+			negated: 'Not available to work U.S. business hours'
+		},
+		{
+			lang: 'pt' as const,
+			language: 'Inglês B2',
+			entry: 'Inglês: C1',
+			schedule: 'Disponibilidade no horário comercial dos EUA',
+			combined: 'Inglês B2 e disponibilidade no horário comercial dos EUA',
+			metric: 'Reduzi o tempo de configuração de 5 dias para menos de 4 horas',
+			available: 'Disponível para trabalhar no horário comercial dos EUA',
+			historical: 'Trabalhei anteriormente no horário comercial dos EUA',
+			negated: 'Não estou disponível para trabalhar no horário comercial dos EUA'
+		}
+	])('requires explicit current availability in $lang', (c) => {
+		const check = (summary: string) => {
+			const person = profile({
+				summary,
+				languages: [c.entry],
+				experience: [
+					{ id: 'platform', title: 'Engineer', company: 'Workshop', bullets: [c.metric] }
+				]
+			});
+			const result = buildFitMap({
+				spec: spec([c.language, c.schedule, c.combined]),
+				profile: person,
+				lang: c.lang
+			});
+			expect(result.ok).toBe(true);
+			if (!result.ok) throw new Error('Fit not available');
+			expectQuotesLiteral(result.map, person);
+			return result.map.items;
+		};
+
+		for (const summary of ['', c.historical, c.negated]) {
+			const [language, schedule, combined] = check(summary);
+			expect(language?.status).toBe('evidenced');
+			expect(schedule).toMatchObject({ status: 'not_found', evidence: [] });
+			expect(combined).toMatchObject({ status: 'weak', evidence: [{ quote: c.entry }] });
+		}
+		expect(check(c.available)[1]).toMatchObject({
+			status: 'evidenced',
+			evidence: [{ quote: c.available }]
+		});
+	});
+});
