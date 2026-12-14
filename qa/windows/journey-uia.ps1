@@ -270,29 +270,7 @@ Kubernetes
  }
  Hit '^Complete Fit review$' 'Button'
  Write-Host 'Native Fit gate and reviewed decisions verified.'
- Hit '^Generate CV '^CV draft$' 'Experience reviewed.'
- Hit '^Generate letter$' 'Button'
- Edit-Draft '^Letter draft$' 'Application reviewed.'
- Stop-Intro
- Start-Intro
- Hit 'Platform Engineer' 'Hyperlink'
- $draft = @(Nodes | Where-Object { $_.Current.Name -eq 'Draft' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
- if ($draft) { Click-Node $draft }
- Look 'Experience reviewed.'
- Save-Native 'cv' 'PDF'
- Save-Native 'cv' 'DOCX'
- $letterChooser = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover letter' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
- if ($letterChooser) { Click-Node $letterChooser }
- Look 'Application reviewed.'
- Save-Native 'letter' 'PDF'
- Save-Native 'letter' 'DOCX'
-} catch {
- Dump
- throw
-} finally {
- Stop-Intro
-}
- 'Button'
+ Hit '^Generate CV$' 'Button'
  Look '12 to 4 minutes'
  Edit-Draft '^CV draft$' 'Experience reviewed.'
  Hit '^Generate letter$' 'Button'

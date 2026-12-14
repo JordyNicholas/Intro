@@ -30,6 +30,14 @@ jobs:
         with:
           bun-version: '1.4.3'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Parse the native accessibility harness
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errs = $null
+          $scriptFile = (Resolve-Path harness/qa/windows/journey-uia.ps1).Path
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptFile, [ref]$tokens, [ref]$errs)
+          if ($errs.Count) { $errs | Format-List; throw 'Accessibility harness syntax check failed.' }
       - name: Build exact unsigned NSIS installer
         working-directory: app
         shell: pwsh
