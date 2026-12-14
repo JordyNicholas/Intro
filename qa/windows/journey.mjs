@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import JSZip from 'jszip';
@@ -134,6 +134,19 @@ async function verifyFile(file, marker) {
 	for (const required of ['Ana Example', 'Blue Workshop', 'TypeScript', '12 to 4 minutes', marker]) assert(text.includes(required), 'missing ' + required + ' in ' + file);
 	assert(!/Kubernetes/i.test(text));
 	console.log('Verified ' + file + ': ' + bytes.length + ' bytes, SHA-256 ' + createHash('sha256').update(bytes).digest('hex'));
+}
+
+if (process.argv[2] === '--fixture') {
+	await writeFile(process.argv[3], await fixturePdf());
+	process.exit(0);
+}
+if (process.argv[2] === '--verify') {
+	assert.equal((await readdir(downloadDir)).length, 4);
+	for (const kind of ['cv', 'letter'])
+		for (const fmt of ['pdf', 'docx'])
+			await verifyFile(join(downloadDir, kind + '.' + fmt), markers[kind]);
+	console.log('Four native installed Windows downloads verified.');
+	process.exit(0);
 }
 
 try {

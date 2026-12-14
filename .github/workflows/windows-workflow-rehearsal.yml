@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/windows-workflow-rehearsal.yml'
       - 'qa/windows/journey.mjs'
+      - 'qa/windows/journey-uia.ps1'
 
 permissions:
   contents: read
@@ -40,7 +41,7 @@ jobs:
           bun run tauri:build --no-sign --bundles nsis -- --locked
       - name: Install and test the actual WebView2 workflow
         working-directory: app
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
@@ -54,4 +55,10 @@ jobs:
           if (!(Test-Path "$install/resources/studio/index.js")) { throw 'Installed resources are missing.' }
           if (Test-Path "$env:APPDATA/app.intro.desktop/runtime/bun/bun.exe") { throw 'Runtime cache was not empty.' }
           Copy-Item ../harness/qa/windows/journey.mjs ./windows-journey.mjs
-          node ./windows-journey.mjs
+          $fixture = Join-Path $env:RUNNER_TEMP 'synthetic-cv.pdf'
+          $node = (Get-Command node -CommandType Application).Source
+          & $node ./windows-journey.mjs --fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the synthetic fixture.' }
+          & ../harness/qa/windows/journey-uia.ps1 -Fixture $fixture
+          & $node ./windows-journey.mjs --verify
+          if ($LASTEXITCODE -ne 0) { throw 'Native export verification failed.' }
