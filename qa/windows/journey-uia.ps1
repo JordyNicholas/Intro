@@ -100,7 +100,9 @@ function Hit([string]$text,[string]$type='', [int]$index=0) {
 function Type-Into($node,[string]$value) {
  Click-Node $node -mouse
  [System.Windows.Forms.Clipboard]::SetText($value)
- $keys.SendKeys('^a^v')
+ $keys.SendKeys('^a')
+ Start-Sleep -Milliseconds 150
+ $keys.SendKeys('^v')
  Start-Sleep -Milliseconds 250
 }
 function Look([string]$needle) {
@@ -119,7 +121,11 @@ function Dump {
 }
 function Save-Native([string]$kind,[string]$fmt) {
  $known=@(Get-ChildItem $downloads -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
- Click-Node (Select-Node "^$fmt$" 'Button') -mouse
+ $all = @(Nodes | Where-Object { $_.Current.Name -eq $fmt -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and !$_.Current.IsOffscreen })
+ if (!$all.Count) { $all = @((Select-Node "^$fmt$" 'Button')) }
+ $index = 0
+ if ($kind -eq 'letter' -and $all.Count -gt 1) { $index = $all.Count - 1 }
+ Click-Node $all[$index] -mouse
  for($i=0;$i -lt 55;$i++){
    $new=@(Get-ChildItem $downloads -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq ('.'+$fmt.ToLower()) -and $_.FullName -notin $known })
    if($new.Count -eq 1){
@@ -233,19 +239,31 @@ Kubernetes
  Hit '^Continue$' 'Button'
  Hit '^English$' 'Button'
  Hit '^Create application$' 'Button'
- Hit '^Review Fit$' 'Button'
- Look 'TypeScript'
- Look 'Kubernetes'
- if (@(Nodes | Where-Object { $_.Current.Name -eq 'Generate CV' }).Count) { throw 'Draft not gated.' }
- foreach($item in @('TypeScript','Kubernetes')) {
-   $choice = Select-Node ("^Review decision: "+$item+"$") 'ComboBox'
-   Click-Node $choice -mouse
-   if($item -eq 'Kubernetes'){ $keys.SendKeys('{END}{ENTER}') }
-   else { $keys.SendKeys('{HOME}{DOWN}{ENTER}') }
+ $review = @(Nodes | Where-Object { $_.Current.Name -eq 'Review Fit' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+ if ($review) { Click-Node $review }
+ Look 'TypeScript: Supported'
+ Look 'Kubernetes: Not found in profile'
+ Look 'Complete the Fit review before opening Draft.'
+ $generate = @(Nodes | Where-Object { $_.Current.Name -eq 'Generate CV' -and $_.Current.IsEnabled })
+ if ($generate.Count) { throw 'Draft not gated.' }
+ $combos = @(Nodes | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.ComboBox' -and $_.Current.Name -match '^Review decision: ' } | ForEach-Object { $_.Current.Name })
+ if ($combos.Count -lt 2) { throw 'Expected at least two Fit decisions.' }
+ foreach($label in $combos) {
+   $item = $label.Substring('Review decision: '.Length)
+   $supported = @(Nodes | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.ListItem' -and $_.Current.Name -eq ($item+': Supported') }).Count -gt 0
+   $choice = Select-Node ("^"+[Regex]::Escape($label)+"$") 'ComboBox'
+   try { $choice.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView() } catch {}
+   Focus-Intro
+   $choice.SetFocus()
+   if ($supported) { $keys.SendKeys('{HOME}{DOWN}') }
+   else { $keys.SendKeys('{END}') }
+   Start-Sleep -Milliseconds 160
+   $keys.SendKeys('{TAB}')
    Start-Sleep -Milliseconds 350
    $confirm = @(Nodes | Where-Object { $_.Current.Name -eq 'Confirm decision' -and $_.Current.IsEnabled }) | Select-Object -First 1
-   if (!$confirm) { throw "Could not select a decision for $item" }
+   if (!$confirm) { throw "Could not select a decision for $item (supported=$supported)" }
    Click-Node $confirm
+   Write-Host "Reviewed $item (supported=$supported)"
  }
  Look 'Confirm support'
  Look 'Acknowledge evidence gap'
@@ -263,7 +281,8 @@ Kubernetes
  Look 'Experience reviewed.'
  Save-Native 'cv' 'PDF'
  Save-Native 'cv' 'DOCX'
- Hit '^Cover letter$' 'Button'
+ $letterChooser = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover letter' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+ if ($letterChooser) { Click-Node $letterChooser }
  Look 'Application reviewed.'
  Save-Native 'letter' 'PDF'
  Save-Native 'letter' 'DOCX'
