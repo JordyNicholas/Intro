@@ -269,6 +269,43 @@ function isAffirmative(text: string, hit: { start: number; end: number }): boole
 	);
 }
 
+// Schedules are commitments, not skills inferred from a token like "hours".
+const WORK_WINDOW = /\b(?:(?:us )?business hours|horario comercial(?: dos eua)?)\b/;
+const WORK_WINDOW_REQUIREMENT =
+	/^(?:(?:availability (?:during|for)|disponibilidade (?:no|em)) )?(?:(?:us )?business hours|horario comercial(?: dos eua)?)$/;
+const CURRENT_WORK_WINDOW =
+	/^(?:(?:i am |currently )?available (?:to work |during |for )|(?:estou )?disponivel (?:para trabalhar )?(?:no |em ))((?:us )?business hours|horario comercial(?: dos eua)?)$/;
+
+function normalizeWorkWindow(text: string) {
+	return foldLower(text)
+		.replace(/\bu\.s\.(?=\s|$)/g, 'us')
+		.replace(/[.!?]+$/, '')
+		.trim()
+		.replace(/\s+/g, ' ');
+}
+
+function workWindowMatch(
+	span: ProfileEvidenceSpan,
+	requirement: string,
+	window: string
+): SpanHit | null {
+	if (span.ref.section === 'languages') {
+		const language = languageMatch(span.text, requirement);
+		// Proficiency alone cannot confirm a schedule in a combined requirement.
+		return language && { ...language, coverage: 'partial' };
+	}
+	// Only a current, affirmative statement for the same window is evidence.
+	if (span.ref.section !== 'summary') return null;
+	const current = CURRENT_WORK_WINDOW.exec(normalizeWorkWindow(span.text));
+	if (current?.[1] !== window) return null;
+	return {
+		matchedBy: 'folded',
+		start: 0,
+		end: span.text.length,
+		coverage: WORK_WINDOW_REQUIREMENT.test(requirement) ? 'full' : 'partial'
+	};
+}
+
 function languageGroup(word: string): number {
 	return LANGUAGE_GROUPS.findIndex((aliases) => aliases.includes(word));
 }
@@ -491,11 +528,16 @@ function matchClause(spanText: string, term: string, section: EvidenceSection): 
 	return { matchedBy: 'folded', start, end, coverage: 'partial', strength: hits.length };
 }
 
-function matchSpan(span: ProfileEvidenceSpan, term: string): SpanHit | null {
+function matchSpan(
+	span: ProfileEvidenceSpan,
+	term: string,
+	normalizedTerm: string,
+	scheduling: { requirement: string; window: string } | undefined
+): SpanHit | null {
 	const { text, ref } = span;
 	// An employer, school or issuer name is useful citation context, not a skill assertion.
 	if (/\.(?:company|school|issuer)$/.test(ref.path)) return null;
-	const normalizedTerm = foldLower(term);
+	if (scheduling) return workWindowMatch(span, scheduling.requirement, scheduling.window);
 	if (LANGUAGE_LEVEL.test(normalizedTerm) && [...normalizedTerm.matchAll(LANGUAGE)].length) {
 		return ref.section === 'languages' ? languageMatch(text, term) : null;
 	}
@@ -587,10 +629,14 @@ function buildItem(
 	index: number,
 	spans: ProfileEvidenceSpan[]
 ): FitItem {
+	const normalizedTerm = foldLower(term);
+	const requirement = normalizeWorkWindow(term);
+	const window = WORK_WINDOW.exec(requirement)?.[0];
+	const scheduling = window ? { requirement, window } : undefined;
 	const fullHits: FitEvidence[] = [];
 	const partialHits: Array<{ evidence: FitEvidence; strength: number }> = [];
 	for (const span of spans) {
-		const hit = matchSpan(span, term);
+		const hit = matchSpan(span, term, normalizedTerm, scheduling);
 		if (!hit) continue;
 		const evidence = toEvidence(span.text, span.ref, hit);
 		if (hit.coverage === 'full') fullHits.push(evidence);
