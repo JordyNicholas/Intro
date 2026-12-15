@@ -49,6 +49,8 @@ Profile normalization fixtures check that optional AI cleanup preserves parsed w
 
 The Fit unit suite also checks working-hours requirements in English and Brazilian Portuguese. An elapsed-time achievement or past schedule does not prove current availability. A language level alone leaves a combined language-and-schedule requirement partial; an explicit current statement can support a standalone matching schedule.
 
+The Manual letter endpoint test holds the profile, company, title, and template fixed, and changes only the reviewed requirements. It checks the matching role and original metric in both downloads, and that Partial or Gap evidence cannot supply a proof paragraph.
+
 The English CV's DOCX test checks that its role date uses a right-aligned tab at the text margin, including after edits and reopening. For a native renderer check, open the exported file in Word or LibreOffice with two employer names of different lengths. Their dates should meet the same right margin.
 
 The English and Brazilian Portuguese CV downloads also check native DOCX list items before and after editing. `src/lib/cv/export.test.ts` verifies that those items reference a bullet definition with a hanging indent and that a glyph typed in a plain paragraph stays part of the text.

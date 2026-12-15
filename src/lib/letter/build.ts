@@ -12,6 +12,8 @@ import { sanitizeProfileForGenerate } from '$lib/profile/sanitize-for-generate';
 import { sanitizeBullets } from '$lib/text/bullets';
 import { clipAtWord } from '$lib/text/clip';
 import { narrativeClaims } from '$lib/text/claims';
+import type { DraftApprovalSnapshot } from '$lib/fit/draft-approval';
+import { cvExperienceOptions } from '$lib/cv/experience-plan';
 
 export type LetterLang = 'en' | 'pt';
 
@@ -20,6 +22,8 @@ export type LetterBuildInput = {
 	job: JobTarget;
 	approvedFacts: CompanyFact[];
 	jobSpec?: ApplicationJobSpec | JobSpec | null;
+	/** The server's fresh Fit approval, never a client-supplied list of claims. */
+	reviewedProof?: DraftApprovalSnapshot;
 	lang: LetterLang;
 	/** Cover-letter model — defaults to US Classic. */
 	template?: LetterTemplate | null;
@@ -196,6 +200,77 @@ function conciseProof(profile: Profile, jobSpec: JobSpec, lang: LetterLang): str
 	return matches[0]?.text ?? '';
 }
 
+/** Scope the proof paragraph, not the underlying profile or its exported identity. */
+function selectReviewedProof(
+	profile: Profile,
+	approval: DraftApprovalSnapshot,
+	template: LetterTemplate,
+	lang: LetterLang
+): string {
+	const required = new Set(
+		approval.decisions
+			.filter((decision) => decision.origin === 'mustHave')
+			.map((d) => d.fingerprint)
+	);
+	const roles = new Map(profile.experience.map((role) => [role.id, role]));
+	const choices = cvExperienceOptions(approval).sort(
+		(a, b) =>
+			Number(required.has(b.pick.decisionFingerprint)) -
+			Number(required.has(a.pick.decisionFingerprint))
+	);
+	const seen = new Map<string, Set<string>>();
+	const ranked = choices.flatMap(({ pick, text }) => {
+		const role = roles.get(pick.roleId);
+		if (
+			!role ||
+			!role.company?.trim() ||
+			!role.bullets.some((value) => clean(value) === clean(text))
+		) {
+			return [];
+		}
+		const bullets = seen.get(role.id) ?? new Set<string>();
+		if (bullets.has(text)) return [];
+		bullets.add(text);
+		seen.set(role.id, bullets);
+		return [{ role, text: clean(text) }];
+	});
+	if (template.id === 'br-formal' && lang === 'pt') {
+		return ranked
+			.flatMap(({ role, text }) => {
+				const sentence = ptAccomplishment(text, clean(role.company));
+				return sentence ? [sentence] : [];
+			})
+			.slice(0, 2)
+			.join(' ');
+	}
+	if (template.id === 'stanford-email') {
+		for (const { role, text } of ranked) {
+			const verb = lang === 'en' ? EN_PROOF_VERBS.exec(text) : null;
+			const sentence =
+				lang === 'pt'
+					? ptAccomplishment(text, clean(role.company))
+					: verb
+						? asSentence(
+								'At ' + clean(role.company) + ', I ' + verb[1]!.toLowerCase() + ' ' + verb[2]
+							)
+						: '';
+			if (sentence && sentence.length <= 210) return sentence;
+		}
+		return '';
+	}
+	const limit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
+	const selected = ranked.filter(({ text }) => !isThirdPersonBullet(text)).slice(0, limit);
+	const grouped = new Map<string, Profile['experience'][number]>();
+	for (const { role, text } of selected) {
+		const existing = grouped.get(role.id);
+		if (existing) existing.bullets.push(text);
+		else grouped.set(role.id, { ...role, bullets: [text] });
+	}
+	return grouped.size
+		? proofParagraph({ ...profile, experience: [...grouped.values()] }, lang, limit)
+		: '';
+}
+
 /**
  * Letter summary must not dump a third-person résumé blurb.
  * Keep only short, first-person-friendly lines; otherwise omit (CV holds the pitch).
@@ -338,13 +413,14 @@ function paragraphsForModel(ctx: {
 	role: string;
 	brProof?: string;
 	emailProof?: string;
+	reviewedProof?: string;
 }): string[] {
 	const { profile, lang, template, company, role, approvedFacts } = ctx;
 	const bulletLimit = template.length === 'brief' ? 0 : template.length === 'concise' ? 1 : 2;
 	const opening = openingLine(company, role, lang, template);
 	const why = whyCompany(approvedFacts, company, lang);
 	const lead = experienceLine(profile.experience[0], lang);
-	const proof = proofParagraph(profile, lang, bulletLimit);
+	const proof = ctx.reviewedProof ?? proofParagraph(profile, lang, bulletLimit);
 	const edu = educationProse(profile, lang);
 	const evidence = proof || edu;
 	const close = closeOffer(company, lang);
@@ -362,7 +438,11 @@ function paragraphsForModel(ctx: {
 				? [joinParts(opening, lead), ctx.brProof, why, close]
 				: [opening, evidence, why, close];
 		case 'stanford-email':
-			return [opening, ctx.emailProof || lead || edu, joinParts(why, close)];
+			return [
+				opening,
+				ctx.reviewedProof !== undefined ? evidence : ctx.emailProof || lead || edu,
+				joinParts(why, close)
+			];
 		case 'europass-motivation':
 			return [opening, evidence, joinParts(why, close)];
 		default:
@@ -493,12 +573,15 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		template,
 		company,
 		role,
+		reviewedProof: input.reviewedProof
+			? selectReviewedProof(profile, input.reviewedProof, template, lang)
+			: undefined,
 		emailProof:
-			template.id === 'stanford-email'
+			!input.reviewedProof && template.id === 'stanford-email'
 				? conciseProof(input.profile, resolvePromptJobSpec(job, input.jobSpec), lang)
 				: undefined,
 		brProof:
-			template.id === 'br-formal' && lang === 'pt'
+			!input.reviewedProof && template.id === 'br-formal' && lang === 'pt'
 				? brazilianProof(input.profile, resolvePromptJobSpec(job, input.jobSpec))
 				: undefined
 	}).filter(Boolean);
