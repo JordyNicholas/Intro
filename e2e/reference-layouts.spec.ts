@@ -744,10 +744,19 @@ test('the CV warns with its exact page count before export and clears after a sh
 
 	const lastParagraph = cv.locator('.tiptap p').last();
 	await expect(lastParagraph).toHaveText('Revisado.');
-	await lastParagraph.click();
-	await page.keyboard.press('End');
-	await page.keyboard.press('Shift+Home');
+	await lastParagraph.evaluate((node) => {
+		const editor = node.closest<HTMLElement>('[contenteditable="true"]')!;
+		editor.focus();
+		const selection = window.getSelection()!;
+		const range = document.createRange();
+		range.selectNodeContents(node);
+		selection.removeAllRanges();
+		selection.addRange(range);
+	});
+	const readSelection = () => page.evaluate(() => window.getSelection()?.toString());
+	await expect.poll(readSelection).toBe('Revisado.');
 	await page.keyboard.press('Backspace');
+	await expect(cv.locator('.tiptap')).not.toContainText('Revisado.');
 	await expect(warning).toHaveCount(0);
 
 	const saved = await bytesFrom(blockedPdf);
