@@ -707,3 +707,50 @@ for (const lang of ['en', 'pt'] as const) {
 		}
 	});
 }
+
+test('the CV warns with its exact page count before export and clears after a shorter edit', async ({
+	page
+}) => {
+	const state = axeManualStudioState('light');
+	const profile = JSON.parse(state[AXE_STORAGE_KEYS.profile]!);
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]!);
+	app.outputs = ['cv'];
+	app.templateId = 'br-estrategico';
+	app.cvDraftLayout = {
+		templateId: 'br-estrategico',
+		density: 'balanced',
+		headingStyle: 'plain',
+		layout: 'br-strategic'
+	};
+	// The fitted draft is exactly two pages. One final paragraph tips it onto a third.
+	app.cvHtml =
+		'<h1>Alex Exemplo</h1><h2>Experiência</h2>' +
+		'<p>Coordenou a manutenção e a revisão do planejamento de desenvolvimento de</p>'.repeat(75) +
+		'<p>Revisado.</p>';
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) {
+			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+		}
+	}, state);
+
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	const cv = page.locator('#cv-draft-pane');
+	const warning = cv.getByText('This CV uses 3 pages.', { exact: false });
+	await expect(warning).toBeVisible();
+	const blockedPdf = cv.getByRole('button', { name: 'PDF', exact: true });
+	await blockedPdf.click();
+	await expect(cv.getByRole('alert')).toContainText('This CV uses 3 pages.');
+
+	const lastParagraph = cv.locator('.tiptap p').last();
+	await expect(lastParagraph).toHaveText('Revisado.');
+	await lastParagraph.click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Shift+Home');
+	await page.keyboard.press('Backspace');
+	await expect(warning).toHaveCount(0);
+
+	const saved = await bytesFrom(blockedPdf);
+	const pdf = await getDocumentProxy(saved);
+	expect(pdf.numPages).toBe(2);
+});
