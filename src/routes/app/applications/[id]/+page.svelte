@@ -75,7 +75,7 @@
 	} from '$lib/ui/generation-view';
 	import { isAbortError, openWait } from '$lib/ux/wait-signal';
 	import { cvLikelyOverLimit } from '$lib/cv/page-warn';
-	import { CvPageLimitError } from '$lib/cv/length';
+	import { CvPageLimitError, MAX_CV_PAGES } from '$lib/cv/length';
 	import type { CvDraftLayout, LetterDraftLayout } from '$lib/domain/draft-layout';
 	import {
 		captureCvDraftLayout,
@@ -219,11 +219,49 @@
 	);
 	const narrativeGroups = $derived(groupNarrativeBySource(factPartitions.narrative));
 	const reviewDone = $derived(narrativeProposed === 0);
-	const cvPageWarn = $derived(
-		app?.cvHtml && app.cvDraftLayout
-			? cvLikelyOverLimit(app.cvHtml, app.cvDraftLayout.density, app.cvDraftLayout.templateId)
+	const cvPageInput = $derived(
+		app?.cvHtml &&
+			app.cvDraftLayout &&
+			workspaceSection === 'draft' &&
+			showCv &&
+			(!dualOutputs || activeDraft === 'cv')
+			? { id: app.id, html: app.cvHtml, layout: app.cvDraftLayout }
 			: null
 	);
+	type CvPageInput = NonNullable<typeof cvPageInput>;
+	let cvPageCheck = $state.raw<{
+		input: CvPageInput;
+		pages: number | null;
+		fallback: boolean;
+	} | null>(null);
+	const currentCvPageCheck = $derived(cvPageCheck?.input === cvPageInput ? cvPageCheck : null);
+
+	$effect(() => {
+		const input = cvPageInput;
+		if (!input) return;
+		let current = true;
+		// Match export pagination after typing stops rather than guessing from character counts.
+		const timer = setTimeout(async () => {
+			try {
+				const { layoutCvHtml } = await import('$lib/export/pdf');
+				if (!current) return;
+				const paint = await layoutCvHtml(input.html, undefined, input.layout);
+				if (current) cvPageCheck = { input, pages: paint.pages.length, fallback: false };
+			} catch {
+				if (!current) return;
+				const { html, layout } = input;
+				cvPageCheck = {
+					input,
+					pages: null,
+					fallback: cvLikelyOverLimit(html, layout.density, layout.templateId)
+				};
+			}
+		}, 350);
+		return () => {
+			current = false;
+			clearTimeout(timer);
+		};
+	});
 
 	function suggestLangFromApp(nextApp: Application): ApplicationLang {
 		const resolved = resolveApplicationLang(nextApp, 'en');
@@ -1446,6 +1484,8 @@
 												cvExportIssue?.id === app.id && cvExportIssue.html === app.cvHtml
 													? cvExportIssue
 													: null}
+											{@const measuredPages = currentIssue?.pages ?? currentCvPageCheck?.pages}
+											{@const overPageLimit = measuredPages != null && measuredPages > MAX_CV_PAGES}
 											{#if profile}
 												<DraftEvidenceReview
 													html={app.cvHtml}
@@ -1458,12 +1498,10 @@
 											{#if busyCv}
 												<BusyBar label={d.generatingCv} />
 											{/if}
-											{#if cvPageWarn || currentIssue?.pages}
+											{#if overPageLimit || currentCvPageCheck?.fallback}
 												<p class="status-note" role={currentIssue?.pages ? 'alert' : 'status'}>
 													<span class="status-note__label">{d.length}</span>
-													{currentIssue?.pages
-														? d.cvExportOverLimit(currentIssue.pages)
-														: d.cvLengthHint}
+													{overPageLimit ? d.cvExportOverLimit(measuredPages) : d.cvLengthHint}
 													{reviseEnabled ? d.cvLengthAiSuggestion : d.cvLengthManualSuggestion}
 												</p>
 											{:else if currentIssue}
