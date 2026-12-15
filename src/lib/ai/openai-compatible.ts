@@ -59,6 +59,12 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 								model: options.model,
 								messages,
 								temperature: 0,
+								// Luna defaults to reasoning, which rejects a custom temperature.
+								...(options.id === 'openai' &&
+								base === DEFAULT_BASE.openai &&
+								options.model === 'gpt-6-luna'
+									? { reasoning_effort: 'none' }
+									: {}),
 								response_format: { type: 'json_object' }
 							})
 						});
