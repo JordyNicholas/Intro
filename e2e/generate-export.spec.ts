@@ -748,19 +748,18 @@ for (const fixture of cases) {
 				fixture.lang === 'en'
 					? `I am writing to apply for the ${fixture.title} role at Acme Cloud.`
 					: `Candidato-me à vaga de ${fixture.title} em Acme Cloud.`;
-			const evidence =
-				fixture.lang === 'en' ? fixture.bullet : `Trabalhei como ${fixture.title} em Example Works`;
+			// Fit can match the skill label, but the billing bullet never ties it to this employer.
 			const { letter } = draftPanels(page);
 			const files = await inspectDraft(
 				letter,
 				fixture,
-				[opening, evidence, fixture.signoff],
-				[first, fixture.assistedLetter[0], unsupportedMetric]
+				[opening, fixture.companyFact, fixture.signoff],
+				[first, fixture.assistedLetter[0], unsupportedMetric, fixture.bullet, 'Example Works']
 			);
 			for (const text of [files.xml, files.pdfText]) {
-				const proofAt = text.indexOf(evidence);
-				expect(text.indexOf(opening)).toBeLessThan(proofAt);
-				expect(proofAt).toBeLessThan(text.indexOf(fixture.signoff));
+				const companyFactAt = text.indexOf(fixture.companyFact);
+				expect(text.indexOf(opening)).toBeLessThan(companyFactAt);
+				expect(companyFactAt).toBeLessThan(text.indexOf(fixture.signoff));
 			}
 		} finally {
 			replay.close();
