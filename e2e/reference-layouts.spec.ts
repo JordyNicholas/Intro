@@ -753,7 +753,9 @@ test('the CV warns with its exact page count before export and clears after a sh
 		selection.removeAllRanges();
 		selection.addRange(range);
 	});
-	await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Revisado.');
+	await expect
+		.poll(() => page.evaluate(() => window.getSelection()?.toString()))
+		.toBe('Revisado.');
 	await page.keyboard.press('Backspace');
 	await expect(cv.locator('.tiptap')).not.toContainText('Revisado.');
 	await expect(warning).toHaveCount(0);
