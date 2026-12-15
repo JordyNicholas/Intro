@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import { Document, Packer, Paragraph } from 'docx';
 import { getDocumentProxy } from 'unpdf';
 import type { Application } from '../src/lib/domain/application';
+import { deriveApplicationJobSpec } from '../src/lib/job/application-job-spec';
+import type { Profile } from '../src/lib/domain/profile';
 import { withReviewedFit } from '../src/lib/testing/fit-review';
 import { CUSTOM_TEMPLATE_STORAGE_KEY, type CvTemplate } from '../src/lib/domain/template';
 import {
@@ -70,6 +72,23 @@ const pairs = [
 ] as const;
 
 type Pair = (typeof pairs)[number];
+
+function withReviewedTypeScriptProof(app: Application, profile: Profile) {
+	const job = { ...app.job, rawText: 'Platform Engineer\nRequired: TypeScript', keywords: [] };
+	return withReviewedFit(
+		{
+			...app,
+			job,
+			jobSpec: {
+				...deriveApplicationJobSpec(job),
+				mustHave: ['TypeScript'],
+				keywords: [],
+				edited: true
+			}
+		},
+		profile
+	);
+}
 
 async function bytesFrom(button: Locator) {
 	const [download] = await Promise.all([button.page().waitForEvent('download'), button.click()]);
@@ -157,7 +176,7 @@ for (const pair of pairs) {
 		applications[0].templateId = pair.id;
 		applications[0].letterTemplateId = 'letterId' in pair ? pair.letterId : pair.id;
 		state[AXE_STORAGE_KEYS.applications] = JSON.stringify(
-			applications.map((app: Application) => withReviewedFit(app, profile))
+			applications.map((app: Application) => withReviewedTypeScriptProof(app, profile))
 		);
 		await page.addInitScript((entries) => {
 			for (const [key, value] of Object.entries(entries)) {
@@ -401,7 +420,9 @@ test('Stanford Email keeps its concise layout through an older template ID, edit
 	app.outputs = ['letter'];
 	app.letterTemplateId = 'concise';
 	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
-	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([withReviewedFit(app, profile)]);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([
+		withReviewedTypeScriptProof(app, profile)
+	]);
 	await page.addInitScript((entries) => {
 		for (const [key, value] of Object.entries(entries)) {
 			if (localStorage.getItem(key) === null) localStorage.setItem(key, value);

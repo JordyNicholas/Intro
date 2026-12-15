@@ -83,6 +83,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const letter = await tailorLetter(
 		{
 			profile,
+			reviewedProof: approval.snapshot,
 			job: application.job,
 			jobSpec: application.jobSpec,
 			approvedFacts: facts,
