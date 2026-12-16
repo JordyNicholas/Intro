@@ -20,6 +20,7 @@
 		"eval:retrieval": "vitest --project release-eval --run src/lib/eval/held-out/retrieval.eval.ts",
 		"eval:performance": "vitest --project document-perf --run src/lib/eval/held-out/documents-perf.perf.ts",
 		"eval:performance:intake": "vitest --project document-perf --run src/lib/eval/held-out/intake-perf.perf.ts",
+		"eval:draft-citations": "vitest --project release-eval --run src/lib/eval/held-out/draft-grounding.eval.ts",
 		"eval:documents": "vitest --project release-eval --run",
 		"test:e2e": "playwright test",
 		"test:e2e:visual": "playwright test e2e/harness-visual.spec.ts",
