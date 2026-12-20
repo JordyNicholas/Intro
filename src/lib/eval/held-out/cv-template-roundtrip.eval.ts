@@ -10,85 +10,19 @@ import { readCvLayout } from '$lib/profile/cv-layout';
 import { mapCvLayoutRoles } from '$lib/profile/cv-layout-roles';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { POST as ingestFile } from '../../../routes/api/profile/ingest-file/+server';
+import {
+	normalizeCvField as normalize,
+	scoreCvRoles,
+	sortedCvBullets as sortedBullets,
+	type ScoredCvRole
+} from './cv-role-score';
 import { releaseCases } from './fixtures';
 import { round, summarize } from './performance-metrics';
 
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
 const templates = CURATED_TEMPLATES.filter((template) => template.kind === 'curated');
-const version = 'cv-template-roundtrip-v4';
-type Role = Pick<Profile['experience'][number], 'company' | 'title' | 'start' | 'end' | 'bullets'>;
-type GoldRole = Role & { titleInArtifact: boolean };
-
-function normalize(value = '') {
-	return value.normalize('NFC').replace(/\s+/g, ' ').trim();
-}
-
-function sortedBullets(bullets: readonly string[]) {
-	return bullets.map(normalize).sort();
-}
-
-function score(expected: readonly GoldRole[], actual: readonly Role[]) {
-	const metrics = {
-		rolesMatched: 0,
-		duplicateRoles: 0,
-		unexpectedRoles: 0,
-		titlesMatched: 0,
-		titlesWrong: 0,
-		dateRangesMatched: 0,
-		dateRangesWrong: 0,
-		bulletsMatched: 0,
-		rolesWithExactBullets: 0,
-		bulletsAssignedElsewhere: 0
-	};
-	const byCompany = (role: Role) => normalize(role.company);
-	metrics.unexpectedRoles = actual.filter(
-		(role) => !expected.some((gold) => byCompany(gold) === byCompany(role))
-	).length;
-	for (const gold of expected) {
-		// These fixtures use unique employers. A duplicate is not an unambiguous match.
-		const owners = actual.filter((role) => byCompany(role) === byCompany(gold));
-		const owner = owners.length === 1 ? owners[0] : undefined;
-		if (owners.length > 1) metrics.duplicateRoles += owners.length - 1;
-		if (owner) {
-			metrics.rolesMatched++;
-			if (gold.titleInArtifact && normalize(owner.title) === normalize(gold.title)) {
-				metrics.titlesMatched++;
-			} else if (normalize(owner.title)) {
-				metrics.titlesWrong++;
-			}
-			const start = normalize(owner.start);
-			const end = normalize(owner.end);
-			if (start === normalize(gold.start) && end === normalize(gold.end)) {
-				metrics.dateRangesMatched++;
-			} else if (
-				(start && start !== normalize(gold.start)) ||
-				(end && end !== normalize(gold.end))
-			) {
-				metrics.dateRangesWrong++;
-			}
-		}
-		if (owner && owner.bullets.length === gold.bullets.length) {
-			const expectedBullets = sortedBullets(gold.bullets);
-			if (sortedBullets(owner.bullets).every((bullet, i) => bullet === expectedBullets[i])) {
-				metrics.rolesWithExactBullets++;
-			}
-		}
-		for (const bullet of gold.bullets.map(normalize)) {
-			if (owner?.bullets.some((text) => normalize(text) === bullet)) metrics.bulletsMatched++;
-			if (
-				actual.some(
-					(role) =>
-						byCompany(role) !== byCompany(gold) &&
-						role.bullets.some((text) => normalize(text) === bullet)
-				)
-			) {
-				metrics.bulletsAssignedElsewhere++;
-			}
-		}
-	}
-	return metrics;
-}
+const version = 'cv-template-roundtrip-v5';
 
 function profileFor(lang: 'en' | 'pt') {
 	const fixture = releaseCases.find((fixture) => fixture.lang === lang)!;
@@ -153,7 +87,7 @@ it('separates misattribution, missing fields, and an intentional abstention', ()
 		}
 	];
 	expect(
-		score(expected, [
+		scoreCvRoles(expected, [
 			{ company: 'A', title: 'Engineer', start: '2020', end: '2024', bullets: ['Wrote a report'] },
 			{ company: 'B', start: '2023', bullets: ['Built a tool'] }
 		])
@@ -166,7 +100,7 @@ it('separates misattribution, missing fields, and an intentional abstention', ()
 		bulletsMatched: 0,
 		bulletsAssignedElsewhere: 2
 	});
-	expect(score(expected, []).rolesMatched).toBe(0);
+	expect(scoreCvRoles(expected, []).rolesMatched).toBe(0);
 });
 
 it.each(templates)(
@@ -231,8 +165,8 @@ it.each(templates)(
 				});
 				const { output: parsed, ...uploadTiming } = upload;
 				const { output: structural, ...candidateTiming } = candidate;
-				const uploadScore = score(expected, parsed.experience);
-				const structuralScore = score(expected, structural.roles ?? []);
+				const uploadScore = scoreCvRoles(expected, parsed.experience);
+				const structuralScore = scoreCvRoles(expected, structural.roles ?? []);
 
 				const bulletCount = expected.reduce((total, role) => total + role.bullets.length, 0);
 				if (template.id === 'br-estrategico') expect(html.match(/<li>/g)).toHaveLength(bulletCount);
@@ -243,7 +177,7 @@ it.each(templates)(
 				);
 				// Verify every role's own exact fields. Manual tailoring can reorder bullets but
 				// cannot turn unrelated sections into new roles or replace one bullet with another.
-				const reportFields = ({ company, title, start, end, bullets }: Role) => ({
+				const reportFields = ({ company, title, start, end, bullets }: ScoredCvRole) => ({
 					company,
 					title,
 					start,
