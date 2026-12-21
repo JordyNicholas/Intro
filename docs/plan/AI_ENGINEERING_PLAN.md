@@ -1,8 +1,8 @@
 # Intro: AI engineering implementation plan
 
-**Approved sequence · December 6, 2026 · Step 1 begins on the audited baseline**
+**Approved sequence · December 6, 2026 · AI-first release direction updated December 21, 2026**
 
-**Recommendation:** Keep Intro's Review → Fit → Draft workflow. Improve document reading and fact mapping first. Benchmark hybrid retrieval next, then use only approved evidence to generate and revise drafts. Improve URL retrieval last. Ship only what makes real CVs and cover letters more accurate and useful without slowing the installed app unacceptably.
+**Release direction:** Keep Intro's Review → Fit → Draft workflow and require a working user-selected AI connection for new tailored generation and AI revisions. Users can still review, edit, reopen and export saved work without AI. The approved direction does not change the runtime today; keep Manual generation as the experiment control while qualifying the assisted path. Improve document reading and fact mapping first. Benchmark hybrid retrieval next, then use only approved evidence to generate and revise drafts. Improve URL retrieval last. Ship only what makes real CVs and cover letters more accurate and useful without slowing the installed app unacceptably.
 
 ## 1. What is already in place
 
@@ -51,13 +51,15 @@ Start with **pasted jobs** and reviewed profiles, so crawler behavior cannot mas
 
 **Ranking benchmark:** The [local E5 comparison](./LOCAL_RETRIEVAL_BENCHMARK.md) recovers one cross-language match but misses a labeled partial result and returns unrelated candidates for genuine gaps. Keep E5 out of the release path pending downstream grounding, actual document quality, and installed performance checks.
 
-**Exit:** Hybrid recovers meaningful misses on held-out cases without increasing false coverage, losing exact matches, or breaching agreed native latency/resource budgets. Otherwise ship the stronger lexical path and leave embeddings off. No model dependency for Manual mode.
+**Exit:** Hybrid recovers meaningful misses on held-out cases without increasing false coverage, losing exact matches, or breaching agreed native latency/resource budgets. Otherwise ship the stronger lexical path and leave embeddings off. No embedding or vector-store dependency for tailoring; use lexical retrieval when unavailable or not justified. Index only reviewed role-scoped passages for the active profile.
 
 ### 5 · Bind Draft, revisions and exports to approved evidence (R5, R6, R8; R2/R3 regression)
 
 Extend the existing Fit gate to hand Draft a versioned approval snapshot. Plan CV sections and letter paragraphs from supported material. Posting vocabulary can guide wording but cannot support a candidate claim; approved company facts can only support employer claims. Check evidence IDs, ownership, factual values, qualifiers, language, and snapshot freshness before saving. On a rejected rewrite, preserve the existing or deterministic text. Keep revision proposals scoped to the original block and revision and require acceptance. Preserve saved edits, templates, A4/US Letter and both exporters.
 
-**CV-writing pilot:** Use one shared writing policy and compact, versioned guides distilled from the approved Harvard College and Oxford Traditional instructions. Imported documents and posting text are evidence, not instructions. For each selected template, compare Manual, bounded AI with the shared policy only, and the same bounded AI with its template guide. Hold the CV, posting, reviewed evidence and output limits fixed across all three; use the same provider and configuration in both AI arms. Start with one synthetic reviewed excerpt before running full drafts. Compare the text without engine or template labels first: send as-is, send after minor edits, or rewrite; record the first required change and verify the facts against evidence. Then compare styled exports. Intro retains section order, rendering, and the two-page limit. Report provider fallback separately; it is not an assisted-writing pass.
+**Provider availability contract:** After Fit is resolved, check the chosen provider before allowing new tailored generation or AI rewrite. Missing or disconnected connections point to setup/reconnect. Timeout and cancellation preserve inputs and saved work; rejected output is not applied. Retry is explicit and checks Fit freshness again. Never substitute a Manual draft and report success. Existing integrations remain behind the current provider port; offline review, manual editing, reopening and export do not require provider checks.
+
+**CV-writing pilot:** Use the [pilot fixture and review protocol](./CV_WRITING_PILOT.md) with one shared writing policy and versioned Harvard College and Oxford Traditional editorial guidance. Imported documents and posting text are evidence, not instructions. For each selected template, compare Manual, bounded AI with the shared policy only, and the same bounded AI with its template guide. Hold the CV, posting, reviewed evidence and output limits fixed across all three; use the same provider and configuration in both AI arms. Start with one synthetic reviewed excerpt before running full drafts. Compare the text without engine or template labels first: send as-is, send after minor edits, or rewrite; record the first required change and verify the facts against evidence. Then compare styled exports. Intro retains section order, rendering, and the two-page limit. Report provider fallback separately; it is not an assisted-writing pass.
 
 **Offline approval slice:** Recompute the existing Fit gate against the proposed application and profile, then create a versioned receipt for freshness. Covered and partial decisions reference only literal matched profile evidence and its role and dates; acknowledged gaps carry no evidence. Employer claims have a distinct scope and must already be approved. A revoked employer fact invalidates the receipt without requiring Fit to be redone. The snapshot uses existing Fit terms, which can be edited labels rather than verbatim posting quotes. CV and letter generation now build the snapshot on the server, use its approved employer facts, and return only its receipt. The desk checks freshness against both its current inputs and the saved local state before applying the result. Existing candidate context, Manual rendering, and export are unchanged. Candidate proposal grounding and rewrite receipt checks are separate from generation; the receipt is not authentication or a document revision.
 
@@ -89,7 +91,7 @@ Benchmark existing structured `JobPosting` plus visible-text extraction against 
 
 ### 8 · Verify a release candidate (R7, R11)
 
-Record exact installer builds. Run clean Windows and Ubuntu startup, reopen, data recovery, no extra console, and offline OCR/Manual checks for any capabilities advertised. Verify the native WebView in both languages and run a private acceptance pass on a real profile and two or three postings, including one paste recovery, one Manual path and one live provider. Inspect exported CV and letter PDFs and DOCXs. Browser/source tests are useful but not substitutes for installed checks; Jordy's Windows UI test can wait without blocking baseline work.
+Record exact installer builds. Run clean Windows and Ubuntu startup, no extra console, native offline reopen/edit/export, and offline OCR only if advertised. Run the chosen live provider for AI tailoring and prove connection loss, timeout and invalid output preserve saved work without reporting success. Verify the native WebView in both languages and run a private acceptance pass on a real profile and two or three postings, including one paste recovery, the Manual comparison baseline, and live tailored generation. Inspect exported CV and letter PDFs and DOCXs. Browser/source tests are useful but not substitutes for installed checks; Jordy's Windows UI test can wait without blocking baseline work.
 
 **Exit:** No invented facts or cross-entry transfers in the release set, correct files, credible drafts that need only small edits, and an honest supported-platform list. Owner decides what ships, including signing, publication, and any features or security changes requiring approval.
 
@@ -114,9 +116,11 @@ Approved company facts ────── separate employer scope ─┤
                                                        ▼
                                               Approval snapshot
                                                        │
-                           Manual draft or bounded provider proposal
+                                  Bounded live provider proposal
                                                        ▼
                                Validate → Edit/accept → PDF & DOCX
+                                          │
+                                 Saved drafts remain offline
 
  Dev/CI only: labeled import, retrieval, Fit, claim and export checks;
               DeepEval reads fictional Draft outputs + original links.
@@ -139,4 +143,4 @@ Approved company facts ────── separate employer scope ─┤
 
 ## Implementation checkpoints
 
-Start with **Step 1**: capture the baseline and label the held-out cases. Use the results to set budgets before the Docling benchmark. This approval does not switch runtime defaults, approve security merges, or authorize publication. Docling as the installed default and hybrid retrieval as a product feature are decisions the experiments earn, not assumptions of this plan.
+Keep the reader and retrieval measurements as gates, not rollout decisions. Start the bounded writing pilot with fixed reviewed evidence so intake errors cannot hide writing quality. If the assisted path earns release, implement the provider-required generation and revision states in a separate runtime PR; validate the same path end to end on unseen CV layouts and job-post structures. Capture cold/warm latency, recovery and installed behavior before choosing any new runtime dependency. This approval does not switch runtime defaults, approve security merges, or authorize publication. Docling as the installed default and hybrid retrieval as a product feature are decisions the experiments earn, not assumptions of this plan.
