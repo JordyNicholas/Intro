@@ -88,7 +88,7 @@ bun run test -- src/lib/eval/held-out/cv-recovery-ownership.test.ts
 For an actual local OCR check, use Poppler `pdftoppm`, Tesseract and the same English and Portuguese language files as the bounded probe above:
 
 ```sh
-INTRO_TESSERACT_OWNERSHIP=1 OMP_THREAD_LIMIT=1 bun run test -- src/lib/eval/held-out/cv-recovery-ownership.test.ts
+INTRO_TESSERACT_OWNERSHIP=1 OMP_THREAD_LIMIT=1 bun x vitest --project release-eval --run src/lib/eval/held-out/cv-recovery-ownership.eval.ts
 ```
 
 The opt-in check renders four short strips at 216 dpi, embeds their pixels where the missing bullets belong, and recognizes the supplied strips with Tesseract. On Linux (Poppler 26.05.0, Tesseract 5.5.0, tessdata_fast 4.1.0), it recovered all four passages with boxes in the correct role regions. The harness replays the blocks through Intro’s existing review-only envelope. This measures recovery and the ownership check on known positioned crops, not page discovery, Docling inference, user review or a general ownership algorithm. No recovered bullet enters the mapped roles. Keep production import and routing unchanged.
