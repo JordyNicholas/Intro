@@ -702,3 +702,57 @@ describe('working-hours requirements', () => {
 		});
 	});
 });
+
+describe('hybrid work availability', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			term: 'Hybrid work in Example City three days per week',
+			bullet: 'Cut environment setup from 5 days to under 4 hours by automating a workflow.',
+			available: 'I am available for hybrid work in Example City three days per week.',
+			mismatch: 'I am available for hybrid work in Example City two days per week.',
+			otherPlace: 'I am available for hybrid work in Other City three days per week.',
+			previous: 'Previously did hybrid work in Example City three days per week.',
+			negative: 'I am not available for hybrid work in Example City three days per week.',
+			location: 'Example City'
+		},
+		{
+			lang: 'pt' as const,
+			term: 'Trabalho híbrido em Cidade Exemplo três dias por semana',
+			bullet: 'Reduzi a preparação do ambiente de 5 dias para menos de 4 horas.',
+			available: 'Estou disponível para trabalho híbrido em Cidade Exemplo três dias por semana.',
+			mismatch: 'Estou disponível para trabalho híbrido em Cidade Exemplo dois dias por semana.',
+			otherPlace: 'Estou disponível para trabalho híbrido em Outra Cidade três dias por semana.',
+			previous: 'Antes fiz trabalho híbrido em Cidade Exemplo três dias por semana.',
+			negative:
+				'Não estou disponível para trabalho híbrido em Cidade Exemplo três dias por semana.',
+			location: 'Cidade Exemplo'
+		}
+	])('does not reuse delivery time as availability ($lang)', (c) => {
+		const check = (summary: string) => {
+			const person = profile({
+				summary,
+				identity: { fullName: 'Example Candidate', location: c.location },
+				experience: [
+					{
+						id: 'role',
+						company: 'Example Company',
+						location: c.location,
+						bullets: [c.bullet]
+					}
+				]
+			});
+			const result = buildFitMap({ spec: spec([c.term]), profile: person, lang: c.lang });
+			if (!result.ok) throw new Error('Fit not available');
+			expectQuotesLiteral(result.map, person);
+			return result.map.items[0];
+		};
+		for (const summary of ['', c.location, c.mismatch, c.otherPlace, c.previous, c.negative]) {
+			expect(check(summary)).toMatchObject({ status: 'not_found', evidence: [] });
+		}
+		expect(check(c.available)).toMatchObject({
+			status: 'evidenced',
+			evidence: [{ quote: c.available, ref: { section: 'summary' } }]
+		});
+	});
+});
