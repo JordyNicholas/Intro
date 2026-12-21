@@ -10,7 +10,22 @@ const limits = [
 	{ recent: 1, older: 1, skills: 8, educationDetails: 0 }
 ] as const;
 
-function compactCopy(input: BuildCvInput, limit: (typeof limits)[number]): Profile {
+type Limit = (typeof limits)[number];
+
+function quantifiedOutcome(line: string): boolean {
+	return (
+		/\d/u.test(line) &&
+		/\b(?:cut|redu[cz]\w*|improv\w*|aument\w*|melhor\w*|zero-downtime)\b/iu.test(line)
+	);
+}
+
+function compactCopy(
+	input: BuildCvInput,
+	limit: Limit
+): {
+	profile: Profile;
+	extraOutcomes: { roleIndex: number; bullet: string; priority: number }[];
+} {
 	const p = input.profile;
 	const jobText = [
 		input.job?.rawText,
@@ -21,34 +36,50 @@ function compactCopy(input: BuildCvInput, limit: (typeof limits)[number]): Profi
 	const terms = skillsInText(p.skills, jobText);
 	const score = (text: string) =>
 		terms.reduce((count, term) => count + Number(containsCvTerm(text, term)), 0);
-	const selectBullets = (bullets: string[], max: number) =>
+	const priority = (line: string) =>
+		Math.min(4, score(line)) * 2 + (quantifiedOutcome(line) ? 7 : /\d/u.test(line) ? 1 : 0);
+	const rankBullets = (bullets: string[]) =>
 		bullets
 			.filter(
 				(bullet) => bullet.trim() && !/^\s*(?:stack|tecnologias|technologies)\s*:/iu.test(bullet)
 			)
-			.sort((a, b) => {
-				const priority = (line: string) => {
-					const hasOutcome =
-						/\b(?:cut|redu[cz]\w*|improv\w*|aument\w*|melhor\w*|zero-downtime)\b/iu.test(line);
-					return Math.min(4, score(line)) * 2 + (/\d/.test(line) ? (hasOutcome ? 7 : 1) : 0);
-				};
-				return priority(b) - priority(a) || a.length - b.length;
-			})
-			.slice(0, max);
+			.map((bullet) => ({ bullet, priority: priority(bullet) }))
+			.sort((a, b) => b.priority - a.priority || a.bullet.length - b.bullet.length);
+	const extraOutcomes: { roleIndex: number; bullet: string; priority: number }[] = [];
+	const experience = p.experience.map((role, i) => {
+		const max = i < 3 ? limit.recent : limit.older;
+		const ranked = rankBullets(role.bullets);
+		const bullets = ranked.slice(0, max).map(({ bullet }) => bullet);
+		const additional = ranked
+			.slice(max)
+			.find(({ bullet }) => quantifiedOutcome(bullet) && !bullets.includes(bullet));
+		// Try at most one additional original outcome per recent role, only at the tightest tier.
+		if (i < 3 && limit.recent === 1 && additional) {
+			extraOutcomes.push({ roleIndex: i, ...additional });
+		}
+		return { ...role, bullets };
+	});
 	// Select whole source lines and preserve their role association, employment timeline,
 	// education rows, language levels, and all lookup/storage inputs.
 	return {
-		...p,
-		experience: p.experience.map((role, i) => ({
-			...role,
-			bullets: selectBullets(role.bullets, i < 3 ? limit.recent : limit.older)
-		})),
-		leadership: p.leadership?.map((role) => ({ ...role, bullets: selectBullets(role.bullets, 1) })),
-		education: p.education.map((education) => ({
-			...education,
-			details: education.details.slice(0, limit.educationDetails)
-		})),
-		skills: [...p.skills].sort((a, b) => score(b) - score(a)).slice(0, limit.skills)
+		profile: {
+			...p,
+			experience,
+			leadership: p.leadership?.map((role) => ({
+				...role,
+				bullets: rankBullets(role.bullets)
+					.slice(0, 1)
+					.map(({ bullet }) => bullet)
+			})),
+			education: p.education.map((education) => ({
+				...education,
+				details: education.details.slice(0, limit.educationDetails)
+			})),
+			skills: [...p.skills].sort((a, b) => score(b) - score(a)).slice(0, limit.skills)
+		},
+		extraOutcomes: extraOutcomes.sort(
+			(a, b) => b.priority - a.priority || a.roleIndex - b.roleIndex
+		)
 	};
 }
 
@@ -60,9 +91,25 @@ export async function fitCvDraft(
 	if (input.template.kind !== 'curated') return original;
 	if ((await layoutCvHtml(original.html)).pages.length <= MAX_CV_PAGES) return original;
 	for (const limit of limits) {
-		const candidate = { ...input, profile: compactCopy(input, limit) };
+		const { profile, extraOutcomes } = compactCopy(input, limit);
+		const candidate = { ...input, profile };
 		const html = buildCvHtml(candidate);
-		if ((await layoutCvHtml(html)).pages.length <= MAX_CV_PAGES) return { input: candidate, html };
+		if ((await layoutCvHtml(html)).pages.length > MAX_CV_PAGES) continue;
+		for (const { roleIndex, bullet } of extraOutcomes) {
+			const expanded = {
+				...candidate,
+				profile: {
+					...profile,
+					experience: profile.experience.map((role, i) =>
+						i === roleIndex ? { ...role, bullets: [...role.bullets, bullet] } : role
+					)
+				}
+			};
+			const expandedHtml = buildCvHtml(expanded);
+			if ((await layoutCvHtml(expandedHtml)).pages.length <= MAX_CV_PAGES)
+				return { input: expanded, html: expandedHtml };
+		}
+		return { input: candidate, html };
 	}
 	return original;
 }
