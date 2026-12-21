@@ -46,3 +46,33 @@ Run `python scripts/eval/cv-ocr-routing.py` in a separate Python environment wit
 | Large image without overlapping text  |                        4 |                                        2 |
 
 The last rule misses a small scanned certification. Two scan/decorative pairs have identical text counts and image geometry, so these signals alone cannot identify what the raster contains. This is a synthetic comparison, not a threshold calibration, OCR-quality measurement, or installed latency result. Keep the current default. Next compare a bounded image-content check with explicit page selection on independent examples, and keep any recovered evidence review-only.
+
+### Bounded image-content check
+
+Run the opt-in benchmark with PyMuPDF 1.26.6, Tesseract 5.5.0, and
+`eng` and `por` from the [tessdata_fast 4.1.0 release](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0):
+
+```sh
+OMP_THREAD_LIMIT=1 python scripts/eval/cv-ocr-content.py
+```
+
+Use `TESSDATA_PREFIX` if the language files are outside the default directory.
+The benchmark creates eight fictional pages; no user data, app runtime, or cloud models are used.
+The probe tries one image region per page, up to 350,000 square PDF points, at 144 dpi with a five-second OCR subprocess timeout.
+A detected line needs at least two tokens. Lines already present in the selectable text are removed using normalized exact matching.
+The explicit-selection arm uses 216 dpi over the whole page and receives the correct page from fixture labels, not from an observed user selection.
+The blank-text control uses the same full-page recovery but only when there is no selectable text.
+
+| Approach              | Missing passages recovered (of 4) | Unnecessary review requests (of 4 controls) |
+| --------------------- | --------------------------------: | ------------------------------------------: |
+| Blank-text rule       |                                 1 |                                           0 |
+| Bounded image probe   |                                 3 |                                           1 |
+| Correct page supplied |                                 4 |                                Not measured |
+
+The probe recovered the small Portuguese certification and the missing English achievement; it correctly withheld a duplicate text layer.
+It also proposed a readable Portuguese decorative badge at exactly the certification's placement and size. It skipped an oversized scan rather than treating it as clean, and whole-page OCR recovered that passage when the page was supplied.
+Matched text means normalized exact word sequence, not confidence in field or role ownership. No recovered material is written or accepted.
+The results were stable over three local runs: crop/render plus probe took 79–178 ms per attempted region, and full-page OCR took 161–237 ms per attempted page. These are synthetic Linux timings, not desktop performance guarantees.
+
+Leave the default unchanged. Use explicit page selection as a recovery control in the next holdout, not as evidence of usability.
+A content probe may nominate a page for review, but finding new text is not enough to infer useful CV evidence.
