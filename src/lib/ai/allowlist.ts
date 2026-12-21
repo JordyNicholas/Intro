@@ -231,19 +231,50 @@ function metricKeys(text: string): string[] {
 const CANDIDATE_ACHIEVEMENT =
 	/\b(?:(?:i|we|my team) (?:have |had )?(?:built|created|led|reduced|cut|increased|improved|saved|delivered|developed|launched|implemented|achieved|managed|supported|grew)|construi|criei|liderei|reduzi|aumentei|melhorei|economizei|entreguei|desenvolvi|lancei|implementei|alcancei|gerenciei|apoiei)\b/;
 
+function literalAchievementKey(text: string): string {
+	return text
+		.normalize('NFC')
+		.toLowerCase()
+		.trim()
+		.replace(/[.!?]+$/u, '')
+		.replace(/\s+/gu, ' ');
+}
+
 export function candidateQuantityCheck(
 	profilePhrases: readonly string[],
-	approvedMetricPhrases: readonly string[] = profilePhrases
+	approvedMetricPhrases?: readonly string[]
 ): (text: string) => boolean {
-	const metrics = new Set(approvedMetricPhrases.flatMap(metricKeys));
+	const metrics = new Set(profilePhrases.flatMap(metricKeys));
 	const years = new Set(profilePhrases.flatMap(yearsIn));
+	const reviewed = approvedMetricPhrases
+		? new Set(
+				approvedMetricPhrases
+					.filter((source) => metricKeys(source).length)
+					.flatMap((source) => {
+						const key = literalAchievementKey(source);
+						// English résumé bullets often start with a past-tense verb.
+						// Allow that literal sentence in first person, not a new action,
+						// changed qualifier, or combination of independently approved results.
+						const firstPerson = `i ${key}`;
+						return !CANDIDATE_ACHIEVEMENT.test(foldLower(key)) &&
+							CANDIDATE_ACHIEVEMENT.test(foldLower(firstPerson))
+							? [key, firstPerson]
+							: [key];
+					})
+			)
+		: null;
 	return (text) =>
-		splitContentUnits(text).units.every(
-			(unit) =>
-				!CANDIDATE_ACHIEVEMENT.test(foldLower(unit)) ||
-				(metricKeys(unit).every((metric) => metrics.has(metric)) &&
-					yearsIn(unit).every((year) => years.has(year)))
-		);
+		splitContentUnits(text).units.every((unit) => {
+			if (!CANDIDATE_ACHIEVEMENT.test(foldLower(unit))) return true;
+			if (!yearsIn(unit).every((year) => years.has(year))) return false;
+			const figures = metricKeys(unit);
+			if (!figures.length) return true;
+			// A matching set of numbers is not proof that the result belongs to
+			// the same accomplishment. Until approved rewrites can be verified,
+			// abstain on nonliteral quantified proof and retain the drafted source.
+			if (reviewed) return reviewed.has(literalAchievementKey(unit));
+			return figures.every((metric) => metrics.has(metric));
+		});
 }
 
 const ORG_STOP = new Set([

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	allowlistFromProfileFacts,
 	allowlistFromProfileJobFacts,
+	candidateQuantityCheck,
 	keepDraftParagraphsWhenUngrounded,
 	keepDraftSectionsWhenUngrounded,
 	skillVocabFromJobSpec,
@@ -736,3 +737,34 @@ describe('stripUnsupportedJobSpecSentences', () => {
 		expect(dropped.dropped).toEqual([usedC]);
 	});
 });
+
+it.each([
+	{
+		first: 'Reduced deployment wait by 12% in staging.',
+		second: 'Reduced billing latency by 35%.',
+		proof: 'I reduced deployment wait by 12% in staging.',
+		wrong: 'I reduced deployment wait by 35% in staging.',
+		link: 'I reduced deployment wait by 12% in staging, which reduced billing latency by 35%.',
+		broadened: 'I reduced deployment wait by 12%.'
+	},
+	{
+		first: 'Reduzi o tempo de implantação em 12% em homologação.',
+		second: 'Reduzi a latência de cobrança em 35%.',
+		proof: 'Reduzi o tempo de implantação em 12% em homologação.',
+		wrong: 'Reduzi o tempo de implantação em 35% em homologação.',
+		link: 'Reduzi o tempo de implantação em 12% em homologação, o que reduziu a latência de cobrança em 35%.',
+		broadened: 'Reduzi o tempo de implantação em 12%.'
+	}
+])(
+	'keeps each approved metric in its source statement: $first',
+	({ first, second, proof, wrong, link, broadened }) => {
+		const sources = [first, second];
+		const check = candidateQuantityCheck(sources, sources);
+		expect(check(proof)).toBe(true);
+		expect(check(wrong)).toBe(false);
+		expect(check(link)).toBe(false);
+		expect(check(broadened)).toBe(false);
+		// Calls without reviewed context retain the old membership behavior.
+		expect(candidateQuantityCheck(sources)(wrong)).toBe(true);
+	}
+);
