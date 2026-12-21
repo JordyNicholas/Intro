@@ -116,6 +116,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		html: letter.html,
 		plainText: letter.plainText,
 		via: letter.via,
+		proofSelection: letter.proofSelection,
 		fallbackReason: letter.fallbackReason,
 		latencyMs: Date.now() - started,
 		lang,

@@ -24,6 +24,8 @@ export type LetterBuildInput = {
 	jobSpec?: ApplicationJobSpec | JobSpec | null;
 	/** The server's fresh Fit approval, never a client-supplied list of claims. */
 	reviewedProof?: DraftApprovalSnapshot;
+	/** Server-selected evidence IDs from this request's reviewed proof menu. */
+	reviewedProofSelection?: readonly string[];
 	lang: LetterLang;
 	/** Cover-letter model — defaults to US Classic. */
 	template?: LetterTemplate | null;
@@ -201,12 +203,7 @@ function conciseProof(profile: Profile, jobSpec: JobSpec, lang: LetterLang): str
 }
 
 /** Scope the proof paragraph, not the underlying profile or its exported identity. */
-function selectReviewedProof(
-	profile: Profile,
-	approval: DraftApprovalSnapshot,
-	template: LetterTemplate,
-	lang: LetterLang
-): string {
+function reviewedLetterCandidates(profile: Profile, approval: DraftApprovalSnapshot) {
 	const required = new Set(
 		approval.decisions
 			.filter((decision) => decision.origin === 'mustHave')
@@ -219,7 +216,7 @@ function selectReviewedProof(
 			Number(required.has(a.pick.decisionFingerprint))
 	);
 	const seen = new Map<string, Set<string>>();
-	const ranked = choices.flatMap(({ pick, text }) => {
+	return choices.flatMap(({ pick, text }) => {
 		const role = roles.get(pick.roleId);
 		if (
 			!role ||
@@ -232,8 +229,16 @@ function selectReviewedProof(
 		if (bullets.has(text)) return [];
 		bullets.add(text);
 		seen.set(role.id, bullets);
-		return [{ role, text: clean(text) }];
+		return [{ role, text: clean(text), id: pick.evidenceId }];
 	});
+}
+
+function renderReviewedProof(
+	profile: Profile,
+	ranked: ReturnType<typeof reviewedLetterCandidates>,
+	template: LetterTemplate,
+	lang: LetterLang
+): string {
 	if (template.id === 'br-formal' && lang === 'pt') {
 		return ranked
 			.flatMap(({ role, text }) => {
@@ -269,6 +274,40 @@ function selectReviewedProof(
 	return grouped.size
 		? proofParagraph({ ...profile, experience: [...grouped.values()] }, lang, limit)
 		: '';
+}
+
+/** Offer only passages this exact template knows how to render under the owning role. */
+export function letterProofMenu(input: LetterBuildInput, template: LetterTemplate) {
+	const limit =
+		template.id === 'stanford-email'
+			? 1
+			: template.id === 'br-formal' && input.lang === 'pt'
+				? 2
+				: template.length === 'brief'
+					? 0
+					: template.length === 'concise'
+						? 1
+						: 2;
+	if (!input.reviewedProof || !limit) return { limit: 0, options: [] };
+	const profile = sanitizeProfileForGenerate(input.profile);
+	const options = reviewedLetterCandidates(profile, input.reviewedProof)
+		.filter((row) => renderReviewedProof(profile, [row], template, input.lang))
+		.map(({ id, text, role }) => ({ id, text, title: role.title, company: role.company }));
+	return { limit, options };
+}
+
+function selectReviewedProof(
+	profile: Profile,
+	approval: DraftApprovalSnapshot,
+	template: LetterTemplate,
+	lang: LetterLang,
+	selectedIds?: readonly string[]
+): string {
+	const choices = reviewedLetterCandidates(profile, approval);
+	const ranked = selectedIds
+		? selectedIds.flatMap((id) => choices.filter((choice) => choice.id === id).slice(0, 1))
+		: choices;
+	return renderReviewedProof(profile, ranked, template, lang);
 }
 
 /**
@@ -574,7 +613,13 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		company,
 		role,
 		reviewedProof: input.reviewedProof
-			? selectReviewedProof(profile, input.reviewedProof, template, lang)
+			? selectReviewedProof(
+					profile,
+					input.reviewedProof,
+					template,
+					lang,
+					input.reviewedProofSelection
+				)
 			: undefined,
 		emailProof:
 			!input.reviewedProof && template.id === 'stanford-email'
