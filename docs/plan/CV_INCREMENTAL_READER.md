@@ -34,3 +34,15 @@ The [built-in template round-trip benchmark](./CV_TEMPLATE_ROUNDTRIP.md) now cov
 The EN and PT-BR synthetic fixtures each include a native role, a selectable header above a scanned role, and two negative controls: a small logo-sized raster and a large image alongside readable text. The current blank-page rule still finds no recovery candidate in either mixed file; it does select the raster-only positive controls. The test explicitly selects original page 2 to measure recovery independently of routing. It rejects proposals from the decorative pages and maps Docling's one-page slice back to the original page. Native lines and the original role stay unchanged; recovered blocks are review-only.
 
 Run the provider-free controls with `bun run test -- src/lib/eval/held-out/cv-mixed-page.test.ts`. With the pinned offline [Docling setup](./DOCLING_READER_SPIKE.md#run-the-comparison), run `bun x vitest --project release-eval --run src/lib/eval/held-out/cv-mixed-page.eval.ts`. The report separates matching words, phrase order, and an exact passage inside one anchored block. In the measured English case, all achievement words were found, but one was in a detached block and the phrase was not intact. The Portuguese phrase survived intact. Neither is an automatic role-ownership decision. The fixtures do not validate a routing threshold or justify changing the current reader default.
+
+### Page-selection comparison
+
+Run `python scripts/eval/cv-ocr-routing.py` in a separate Python environment with PyMuPDF 1.26.6. It creates ten fictional PDF pages in memory and measures selectable lines and placed image rectangles. The blank-text rule is a baseline computed on the same PyMuPDF signals as the two candidates, not a second run of Intro's production importer.
+
+| Rule                                  | Scan pages caught (of 5) | Unnecessary OCR requests (of 5 controls) |
+| ------------------------------------- | -----------------------: | ---------------------------------------: |
+| Blank text only                       |                        1 |                                        0 |
+| Large image and at most one text line |                        2 |                                        1 |
+| Large image without overlapping text  |                        4 |                                        2 |
+
+The last rule misses a small scanned certification. Two scan/decorative pairs have identical text counts and image geometry, so these signals alone cannot identify what the raster contains. This is a synthetic comparison, not a threshold calibration, OCR-quality measurement, or installed latency result. Keep the current default. Next compare a bounded image-content check with explicit page selection on independent examples, and keep any recovered evidence review-only.
