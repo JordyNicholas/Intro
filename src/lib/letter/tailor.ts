@@ -79,12 +79,16 @@ function hasMisplacedOpening(paragraphs: string[], role: string): boolean {
 		);
 }
 
-function paragraphsAsSections(paragraphs: string[]): TailorSection[] {
+function paragraphsAsSections(
+	paragraphs: string[],
+	origins?: readonly NonNullable<TailorSection['paragraphOrigin']>[]
+): TailorSection[] {
 	return paragraphs.map((content, index) => ({
 		id: `p${index}`,
 		title: index === 0 ? 'Letter' : '',
 		content,
-		claims: []
+		claims: [],
+		paragraphOrigin: origins?.[index] ?? 'deterministic'
 	}));
 }
 
@@ -98,9 +102,10 @@ function letterGrounding(
 		state: GenerationStage['state'];
 		warnings?: GenerationWarning[];
 		errorCode?: GenerationErrorCode;
+		origins?: readonly NonNullable<TailorSection['paragraphOrigin']>[];
 	}
 ): Pick<TailorLetterResult, 'sections' | 'status' | 'stages'> {
-	const sections = paragraphsAsSections(paragraphs);
+	const sections = paragraphsAsSections(paragraphs, opts.origins);
 	const warnings = [...(opts.warnings ?? [])];
 	const langWarning = languageMismatchWarning(sectionsTextBlob(sections), opts.lang);
 	if (langWarning && !warnings.some((warning) => warning.kind === 'lang_mismatch')) {
@@ -277,6 +282,17 @@ export async function tailorLetter(
 			profile: input.profile,
 			approvedFacts: []
 		});
+		// A known résumé metric is not automatically available to this tailored letter.
+		// Keep partial, gap, and employer evidence out of the candidate metric set.
+		const approval = input.reviewedProof;
+		const supportedIds = new Set(
+			approval?.decisions
+				.filter(({ disposition }) => disposition === 'supported')
+				.flatMap(({ supports }) => supports.map(({ evidenceId }) => evidenceId))
+		);
+		const approvedMetrics = approval?.candidate
+			.filter(({ id }) => supportedIds.has(id))
+			.map(({ text }) => text);
 		const openingAlias = openingRoleWithoutBadge(paragraphs, role);
 		const stripped = stripUnsupportedJobSpecSentences(
 			paragraphs,
@@ -295,7 +311,7 @@ export async function tailorLetter(
 			vacancyTerms,
 			historyPhrases,
 			candidateHistory(input.profile),
-			candidateQuantityCheck(historyPhrases),
+			candidateQuantityCheck(historyPhrases, approvedMetrics),
 			retainedOpeningAlias ? [...vacancyTerms, retainedOpeningAlias] : undefined
 		);
 		const usedLlm = mixed.some((p) => p.source === 'llm');
@@ -374,6 +390,7 @@ export async function tailorLetter(
 				lang: input.lang,
 				source: 'llm',
 				state: 'ok',
+				origins: mixed.map(({ source }) => (source === 'llm' ? 'provider' : 'deterministic')),
 				warnings: [...revertWarnings, ...(llmLang ? [llmLang] : [])]
 			})
 		};

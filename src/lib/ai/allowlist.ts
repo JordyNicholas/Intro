@@ -232,16 +232,17 @@ const CANDIDATE_ACHIEVEMENT =
 	/\b(?:(?:i|we|my team) (?:have |had )?(?:built|created|led|reduced|cut|increased|improved|saved|delivered|developed|launched|implemented|achieved|managed|supported|grew)|construi|criei|liderei|reduzi|aumentei|melhorei|economizei|entreguei|desenvolvi|lancei|implementei|alcancei|gerenciei|apoiei)\b/;
 
 export function candidateQuantityCheck(
-	profilePhrases: readonly string[]
+	profilePhrases: readonly string[],
+	approvedMetricPhrases: readonly string[] = profilePhrases
 ): (text: string) => boolean {
-	const quantities = new Set(
-		profilePhrases.flatMap((phrase) => [...metricKeys(phrase), ...yearsIn(phrase)])
-	);
+	const metrics = new Set(approvedMetricPhrases.flatMap(metricKeys));
+	const years = new Set(profilePhrases.flatMap(yearsIn));
 	return (text) =>
 		splitContentUnits(text).units.every(
 			(unit) =>
 				!CANDIDATE_ACHIEVEMENT.test(foldLower(unit)) ||
-				[...metricKeys(unit), ...yearsIn(unit)].every((quantity) => quantities.has(quantity))
+				(metricKeys(unit).every((metric) => metrics.has(metric)) &&
+					yearsIn(unit).every((year) => years.has(year)))
 		);
 }
 
