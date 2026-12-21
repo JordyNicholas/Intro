@@ -1,0 +1,55 @@
+{
+	"version": "cv-writing-pilot.v1",
+	"language": "en",
+	"posting": {
+		"id": "job-1",
+		"text": "Improve staging release automation and document repeatable checks. Production Kubernetes ownership is preferred."
+	},
+	"requirements": [
+		{
+			"id": "req-release",
+			"quote": "Improve staging release automation",
+			"classification": "required",
+			"fit": "supported",
+			"evidenceIds": ["ev-release"]
+		},
+		{
+			"id": "req-checks",
+			"quote": "document repeatable checks",
+			"classification": "required",
+			"fit": "supported",
+			"evidenceIds": ["ev-guide"]
+		},
+		{
+			"id": "req-kube",
+			"quote": "Production Kubernetes ownership is preferred.",
+			"classification": "preferred",
+			"fit": "acknowledged-gap",
+			"evidenceIds": []
+		}
+	],
+	"evidence": [
+		{
+			"id": "ev-release",
+			"roleId": "role-release",
+			"title": "Release Engineer",
+			"company": "Alder Transit Lab",
+			"dates": "2023–2024",
+			"source": "fixture:cv/experience/role-release/1",
+			"text": "Automated staging smoke checks and reduced the release checklist from 18 to 7 minutes."
+		},
+		{
+			"id": "ev-guide",
+			"roleId": "role-quality",
+			"title": "Quality Analyst",
+			"company": "Alder Transit Lab",
+			"dates": "2021–2022",
+			"source": "fixture:cv/experience/role-quality/1",
+			"text": "Wrote a release guide covering 9 manual verification checks."
+		}
+	],
+	"guides": {
+		"harvard-college-v1": "Use a compact, action-first accomplishment bullet. Show the concrete impact early when verified; omit self-praise and first-person wording.",
+		"oxford-traditional-v1": "Use a concise, measured bullet that makes the responsibility and contribution clear. Keep factual scope and quantified impact; avoid jargon and promotional wording."
+	}
+}
