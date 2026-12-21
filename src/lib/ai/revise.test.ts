@@ -432,3 +432,58 @@ describe('scoped CV edits preserve work qualifiers', () => {
 		}
 	);
 });
+
+describe('scoped CV edits keep figures and credit with the original action', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			source: 'In staging, co-developed automation for 12 checks and wrote 4 runbooks.',
+			good: 'In staging, jointly developed automation for 12 checks and drafted 4 runbooks.',
+			bad: 'In staging, developed automation for 12 checks and co-authored 4 runbooks.'
+		},
+		{
+			lang: 'en' as const,
+			source: 'Co-developed automation for 12 checks and authored 4 runbooks.',
+			good: 'Jointly developed automation for 12 checks and wrote 4 runbooks.',
+			bad: 'Co-developed automation for 12 runbooks and authored 4 checks.'
+		},
+		{
+			lang: 'pt' as const,
+			source: 'Em homologação, codesenvolvi a automação de 12 verificações e redigi 4 guias.',
+			good: 'Em homologação, codesenvolvi a automação de 12 verificações e escrevi 4 guias.',
+			bad: 'Em homologação, codesenvolvi a automação de 12 guias e redigi 4 verificações.'
+		},
+		{
+			lang: 'pt' as const,
+			source: 'Preparei 18 relatórios semanais e revisei 7 painéis de monitoramento.',
+			good: 'Preparei 18 relatórios e revisei 7 painéis.',
+			bad: 'Preparei 18 painéis e revisei 7 relatórios.'
+		}
+	])(
+		'accepts a faithful edit and rejects reassigned figures or credit ($lang)',
+		async ({ lang, source, good, bad }) => {
+			const input = {
+				profile: emptyProfile({ experience: [{ id: 'scoped-role', bullets: [source] }] }),
+				approvedFacts: [],
+				lang,
+				job: { source: 'paste' as const, rawText: '', keywords: [] },
+				documentKind: 'cv' as const,
+				action: 'clarify' as const,
+				selectedText: source
+			};
+			const offer = (text: string) =>
+				reviseInPlace(input, {
+					id: 'count-binding-test',
+					async completeJson<T>() {
+						return { text } as T;
+					}
+				});
+			expect(await offer(good)).toMatchObject({ text: good, via: 'llm' });
+			expect(await offer(bad)).toMatchObject({
+				text: source,
+				via: 'unchanged',
+				fallbackReason: 'ungrounded'
+			});
+		}
+	);
+});
