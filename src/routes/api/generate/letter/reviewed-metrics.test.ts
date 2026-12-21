@@ -131,6 +131,28 @@ it.each(['en', 'pt'] as const)(
 			});
 			expect(valid.plainText).not.toContain('35%');
 
+			expect(approval.snapshot.candidate.some(({ text }) => text === second)).toBe(true);
+			const secondProof = en ? 'I reduced TypeScript billing latency by 35%.' : second;
+			const both = await offer(`${validProof} ${secondProof}`);
+			expect(both.sections[1]).toMatchObject({
+				content: `${validProof} ${secondProof}`,
+				paragraphOrigin: 'provider'
+			});
+
+			const wrongMetric = validProof.replace('12%', '35%');
+			const swapped = await offer(wrongMetric);
+			expect(swapped.plainText).not.toContain(wrongMetric);
+			expect(swapped.sections[1]).toMatchObject({
+				content: draft.paragraphs[1],
+				paragraphOrigin: 'deterministic'
+			});
+			const causal = en
+				? 'I reduced TypeScript deployment wait time by 12%, which reduced TypeScript billing latency by 35%.'
+				: 'Reduzi o tempo de implantação do TypeScript em 12%, o que reduziu a latência de cobrança do TypeScript em 35%.';
+			const linked = await offer(causal);
+			expect(linked.plainText).not.toContain(causal);
+			expect(linked.sections[1]).toMatchObject({ paragraphOrigin: 'deterministic' });
+
 			const outsideProof = en ? 'I improved Ruby queue latency by 27%.' : outside;
 			const attempted = await offer(outsideProof);
 			expect(attempted.plainText).not.toContain('27%');
