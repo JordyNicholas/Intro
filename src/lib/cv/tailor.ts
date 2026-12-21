@@ -13,8 +13,14 @@ import {
 } from '$lib/ai/allowlist';
 import { completeWithSchemaRepair } from '$lib/ai/schema-repair';
 import type { DraftApprovalSnapshot } from '$lib/fit/draft-approval';
-import { applyCvExperiencePlan, cvExperienceOptions } from './experience-plan';
+import {
+	applyCvExperiencePlan,
+	cvExperienceOptions,
+	orderWithinFittedExperience
+} from './experience-plan';
 import { fitCvDraft } from './fit-length';
+import { MAX_CV_PAGES } from './length';
+import { layoutCvHtml } from '$lib/export/pdf';
 import { composePrompt } from '$lib/ai/prompts/builder';
 import { groundedTailorCvPrompt, tailorCvPrompt } from '$lib/ai/prompts/tailor_cv';
 import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
@@ -172,8 +178,17 @@ export async function tailorCv(
 
 	const approval = input.experienceApproval;
 	const showExperience = draft.sections.some(({ id }) => id === 'experience');
+	const fittedExperienceProfile =
+		approval && showExperience ? prepareCvProfile(fitted.input) : undefined;
+	const fittedBullets = new Map(
+		fittedExperienceProfile?.experience.map(({ id, bullets }) => [id, new Set(bullets)])
+	);
 	const experienceChoices =
-		approval && showExperience ? cvExperienceOptions(approval.snapshot) : [];
+		approval && fittedExperienceProfile
+			? cvExperienceOptions(approval.snapshot).filter(({ pick, text }) =>
+					fittedBullets.get(pick.roleId)?.has(text)
+				)
+			: [];
 
 	const claims = allowlistFromProfileJobFacts({
 		profile: sanitized.profile,
@@ -249,11 +264,12 @@ export async function tailorCv(
 					)
 				: null;
 		const canonicalProfile =
-			approval && showExperience
-				? planned?.accepted
-					? sanitizeProfileForGenerate(planned.profile)
-					: prepareCvProfile(fitted.input)
-				: undefined;
+			fittedExperienceProfile && planned?.accepted
+				? orderWithinFittedExperience(
+						fittedExperienceProfile,
+						sanitizeProfileForGenerate(planned.profile)
+					)
+				: fittedExperienceProfile;
 		const canonical = canonicalProfile
 			? canonicalCvExperience(canonicalProfile, template, lang)
 			: undefined;
@@ -433,6 +449,23 @@ export async function tailorCv(
 				return { ...section, body: neutralized?.content ?? section.body };
 			})
 		});
+
+		// Use the export renderer's own budget. Don't ship a provider edit
+		// that made a usable draft unexportable or clip rendered pages.
+		if (
+			template.kind === 'curated' &&
+			html !== deterministic &&
+			(await layoutCvHtml(html)).pages.length > MAX_CV_PAGES
+		) {
+			return envelope(
+				{
+					...fallbackBase,
+					fallbackReason: 'page_limit',
+					trace: { ...traceBase, via: 'deterministic', fallbackReason: 'page_limit' }
+				},
+				{ sections: draftSections, source: 'fallback', state: 'fallback', warnings, coverage, lang }
+			);
+		}
 
 		const canonicalSection = canonical ? sectionsFromDraft([canonical])[0] : undefined;
 		const deliveredById = new Map(delivered.sections.map((section) => [section.id, section]));

@@ -92,3 +92,22 @@ export async function applyCvExperiencePlan(
 	});
 	return accepted ? { profile: { ...profile, experience }, accepted } : fallback;
 }
+
+/** Apply the validated order to laid-out source bullets without restoring omitted content. */
+export function orderWithinFittedExperience(fitted: Profile, ranked: Profile): Profile {
+	const ordered = new Map(
+		ranked.experience.map(({ id, bullets }) => [
+			id,
+			new Map(bullets.map((text, index) => [text, index]))
+		])
+	);
+	return {
+		...fitted,
+		experience: fitted.experience.map((role) => {
+			const ranks = ordered.get(role.id);
+			if (!ranks) return role;
+			const rank = (text: string) => ranks.get(text) ?? Number.MAX_SAFE_INTEGER;
+			return { ...role, bullets: [...role.bullets].sort((a, b) => rank(a) - rank(b)) };
+		})
+	};
+}

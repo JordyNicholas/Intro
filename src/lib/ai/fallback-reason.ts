@@ -2,7 +2,8 @@ import type { ApplicationLang } from '$lib/domain/application';
 import { studioCopy } from '$lib/ux/studio-copy';
 
 /** Why generate fell back to the deterministic builder. */
-export type TailorFallbackReason = 'no_provider' | 'incomplete' | 'ungrounded' | 'error';
+export type TailorFallbackReason =
+	'no_provider' | 'incomplete' | 'ungrounded' | 'error' | 'page_limit';
 
 export function tailorFallbackNotice(
 	kind: 'CV' | 'Letter',
@@ -27,6 +28,8 @@ export function tailorFallbackNotice(
 				: d.fallbackLetterNoProvider(templateName, latency);
 		case 'incomplete':
 			return d.fallbackIncomplete(kindLabel, templateName, latency);
+		case 'page_limit':
+			return d.fallbackCvPageLimit(templateName, latency);
 		case 'ungrounded':
 			return d.fallbackUngrounded(kindLabel, templateName, latency);
 		case 'error':

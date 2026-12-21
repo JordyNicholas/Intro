@@ -584,6 +584,8 @@ const en = {
 			`CV built from profile using ${name} (deterministic — no AI connection${latency}).`,
 		fallbackLetterNoProvider: (name: string, latency: string) =>
 			`Letter built with ${name} (deterministic — no AI connection${latency}).`,
+		fallbackCvPageLimit: (name: string, latency: string) =>
+			`The AI CV exceeded two pages. Kept the draft built from your profile (${name}${latency}).`,
 		fallbackIncomplete: (kind: string, name: string, latency: string) =>
 			`${kind} AI output was incomplete; used deterministic draft (${name}${latency}).`,
 		fallbackUngrounded: (kind: string, name: string, latency: string) =>
@@ -1174,6 +1176,8 @@ const pt: typeof en = {
 			`CV montado a partir do perfil com ${name} (determinístico — sem conexão de IA${latency}).`,
 		fallbackLetterNoProvider: (name, latency) =>
 			`Carta montada com ${name} (determinístico — sem conexão de IA${latency}).`,
+		fallbackCvPageLimit: (name, latency) =>
+			`O CV da IA passou de duas páginas. Mantivemos o rascunho feito a partir do seu perfil (${name}${latency}).`,
 		fallbackIncomplete: (kind, name, latency) =>
 			`A saída de IA do ${kind} ficou incompleta; usamos o rascunho determinístico (${name}${latency}).`,
 		fallbackUngrounded: (kind, name, latency) =>
