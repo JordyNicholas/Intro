@@ -21,6 +21,8 @@ export type TailorSection = {
 	title: string;
 	content: string;
 	claims: TailorClaim[];
+	/** Origin of delivered letter text, not a claim citation. */
+	paragraphOrigin?: 'provider' | 'deterministic';
 };
 
 export type GenerationWarningKind =
