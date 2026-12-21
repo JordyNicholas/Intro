@@ -243,6 +243,47 @@ function scopedAwsWork(text: string, term: string, ref: EvidenceRef): boolean {
 	);
 }
 
+const RELATED_DATABASE_REQUIREMENT =
+	/^(?:sql and nosql(?: databases?)?|(?:bancos(?: de dados)? )?sql e nosql)$/;
+const RELATED_CLOUD_REQUIREMENT = /^(?:distributed systems and aws|sistemas distribuidos e aws)$/;
+const AWS_SERVERLESS_PROOF_REQUEST =
+	/^(?:hands-on aws serverless experience|experiencia pratica com arquitetura serverless na aws)$/;
+const RELATIONAL_ENGINE = /\b(?:postgresql|mysql|mariadb)\b/;
+const AURORA =
+	/\b(?:amazon aurora|aurora postgresql|postgresql(?:\s*\([\d.\s]+(?:para|to)[\d.\s]+\))?\s+(?:em|on|in|with)\s+aurora)\b/;
+const AWS_WORKFLOW = /\bstep functions\b/;
+const LAMBDA = /\blambda\b/;
+const MORE_WORK_ACTIONS =
+	/\b(?:led|upgraded|automat(?:ed|ing|izou|izando)|lider(?:ei|ou)|atualiz(?:ei|ou|acao)|reduz(?:i|iu)|cut)\b/;
+const NON_PRODUCTION_PROOF_CONTEXT =
+	/\b(?:coursework|training|tutorial|demo|simulation|simulated|curso|treinamento|simulacao|simulei|demonstracao)\b/;
+const NO_SERVICE_INTERRUPTION = /\b(?:without|sem) (?:downtime|indisponibilidade|interrupcao)\b/g;
+const NEGATED_SERVICE =
+	/\b(?:without|sem|no)\s+(?:lambda|step functions|postgresql|mysql|aurora|aws)\b/;
+
+/** Recognize partial components only from an affirmative, role-owned accomplishment. */
+function relatedTechnicalWork(text: string, term: string, ref: EvidenceRef): boolean {
+	if (ref.section !== 'experience' || ref.subIndex === undefined) return false;
+	const database = RELATED_DATABASE_REQUIREMENT.test(term);
+	const cloud = RELATED_CLOUD_REQUIREMENT.test(term);
+	const serverless = AWS_SERVERLESS_PROOF_REQUEST.test(term);
+	if (!database && !cloud && !serverless) return false;
+	const clause = foldLower(text);
+	if (
+		(!WORK_ACTION.test(clause) && !MORE_WORK_ACTIONS.test(clause)) ||
+		NEGATED_PREFIX.test(clause.replace(NO_SERVICE_INTERRUPTION, '')) ||
+		NEGATED_SERVICE.test(clause) ||
+		NON_PRODUCTION_PROOF_CONTEXT.test(clause)
+	)
+		return false;
+	const lambdaWorkflow = AWS_WORKFLOW.test(clause) && LAMBDA.test(clause);
+	// A managed relational database is not NoSQL; a cloud service does not
+	// establish the distributed-systems half or any required depth of ownership.
+	if (database) return RELATIONAL_ENGINE.test(clause);
+	if (cloud) return AURORA.test(clause) || lambdaWorkflow;
+	return lambdaWorkflow;
+}
+
 function* clauses(text: string) {
 	let start = 0;
 	for (const match of text.matchAll(CLAUSE_BREAK)) {
@@ -584,7 +625,17 @@ function matchSpan(
 				coverage: 'full'
 			};
 		}
-		const found = matchClause(entry.text, term, ref.section);
+		const direct = matchClause(entry.text, term, ref.section);
+		const found =
+			direct?.coverage === 'full' || !relatedTechnicalWork(entry.text, normalizedTerm, ref)
+				? direct
+				: {
+						matchedBy: 'folded' as const,
+						start: entry.text.match(/^\s*/)?.[0].length ?? 0,
+						end: entry.text.trimEnd().length,
+						coverage: 'partial' as const,
+						strength: 2
+					};
 		if (!found) continue;
 		const hit = { ...found, start: entry.start + found.start, end: entry.start + found.end };
 		if (hit.coverage === 'full') return hit;
