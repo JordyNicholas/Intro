@@ -306,6 +306,29 @@ function workWindowMatch(
 	};
 }
 
+const HYBRID_WORK =
+	/^(?:hybrid (?:work(?:ing)?|schedule|arrangement)|trabalho hibrido|regime hibrido)\b/;
+const HYBRID_MODEL = /^(?:hybrid model|modelo hibrido)\b/;
+const AVAILABILITY_LABEL =
+	/^(?:availability (?:to work(?: in a)?|for)|disponibilidade para(?: trabalhar em)?) /;
+const AVAILABLE_FOR =
+	/^(?:(?:i am |currently )?available (?:to work(?: in a)?|for)|(?:estou )?disponivel para(?: trabalhar em)?) /;
+
+function hybridWorkRequirement(normalized: string): string | null {
+	const work = normalized.replace(AVAILABILITY_LABEL, '');
+	return HYBRID_WORK.test(work) || (work !== normalized && HYBRID_MODEL.test(work)) ? work : null;
+}
+
+function hybridWorkMatch(span: ProfileEvidenceSpan, requirement: string): SpanHit | null {
+	if (span.ref.section !== 'summary') return null;
+	const current = normalizeWorkWindow(span.text);
+	// A project or location can describe the past. Only an explicit current
+	// commitment for the whole requested arrangement can support this row.
+	if (!AVAILABLE_FOR.test(current) || current.replace(AVAILABLE_FOR, '') !== requirement)
+		return null;
+	return { matchedBy: 'folded', start: 0, end: span.text.length, coverage: 'full' };
+}
+
 function languageGroup(word: string): number {
 	return LANGUAGE_GROUPS.findIndex((aliases) => aliases.includes(word));
 }
@@ -532,12 +555,14 @@ function matchSpan(
 	span: ProfileEvidenceSpan,
 	term: string,
 	normalizedTerm: string,
-	scheduling: { requirement: string; window: string } | undefined
+	scheduling: { requirement: string; window: string } | undefined,
+	hybridWork: string | null
 ): SpanHit | null {
 	const { text, ref } = span;
 	// An employer, school or issuer name is useful citation context, not a skill assertion.
 	if (/\.(?:company|school|issuer)$/.test(ref.path)) return null;
 	if (scheduling) return workWindowMatch(span, scheduling.requirement, scheduling.window);
+	if (hybridWork) return hybridWorkMatch(span, hybridWork);
 	if (LANGUAGE_LEVEL.test(normalizedTerm) && [...normalizedTerm.matchAll(LANGUAGE)].length) {
 		return ref.section === 'languages' ? languageMatch(text, term) : null;
 	}
@@ -633,10 +658,11 @@ function buildItem(
 	const requirement = normalizeWorkWindow(term);
 	const window = WORK_WINDOW.exec(requirement)?.[0];
 	const scheduling = window ? { requirement, window } : undefined;
+	const hybrid = hybridWorkRequirement(requirement);
 	const fullHits: FitEvidence[] = [];
 	const partialHits: Array<{ evidence: FitEvidence; strength: number }> = [];
 	for (const span of spans) {
-		const hit = matchSpan(span, term, normalizedTerm, scheduling);
+		const hit = matchSpan(span, term, normalizedTerm, scheduling, hybrid);
 		if (!hit) continue;
 		const evidence = toEvidence(span.text, span.ref, hit);
 		if (hit.coverage === 'full') fullHits.push(evidence);
