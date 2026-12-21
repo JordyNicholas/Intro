@@ -76,3 +76,19 @@ The results were stable over three local runs: crop/render plus probe took 79–
 
 Leave the default unchanged. Use explicit page selection as a recovery control in the next holdout, not as evidence of usability.
 A content probe may nominate a page for review, but finding new text is not enough to infer useful CV evidence.
+
+### Recovery ownership holdout
+
+Two new fictional CVs (EN and PT-BR) each have two roles at one employer on original page 2, with selectable titles, dates and one bullet per role. A separate sidebar provides a column boundary. The deterministic test supplies proposed OCR blocks and checks their page/geometry against the fixture’s known role regions. Reordering the roles preserves ownership. Swapping the two recovered passages still matches both texts, but credits neither recovered bullet to its original role and records two wrong owners. Wrong-page, unanchored and gutter-crossing proposals resolve to no role. Native evidence stays unchanged in every case.
+
+```sh
+bun run test -- src/lib/eval/held-out/cv-recovery-ownership.test.ts
+```
+
+For an actual local OCR check, use Poppler `pdftoppm`, Tesseract and the same English and Portuguese language files as the bounded probe above:
+
+```sh
+INTRO_TESSERACT_OWNERSHIP=1 OMP_THREAD_LIMIT=1 bun x vitest --project release-eval --run src/lib/eval/held-out/cv-recovery-ownership.eval.ts
+```
+
+The opt-in check renders four short strips at 216 dpi, embeds their pixels where the missing bullets belong, and recognizes the supplied strips with Tesseract. On Linux (Poppler 26.05.0, Tesseract 5.5.0, tessdata_fast 4.1.0), it recovered all four passages with boxes in the correct role regions. The harness replays the blocks through Intro’s existing review-only envelope. This measures recovery and the ownership check on known positioned crops, not page discovery, Docling inference, user review or a general ownership algorithm. No recovered bullet enters the mapped roles. Keep production import and routing unchanged.
