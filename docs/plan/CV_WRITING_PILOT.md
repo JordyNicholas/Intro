@@ -43,3 +43,9 @@ python scripts/eval/cv-writing-pilot-check.py
 ```
 
 This replay checks known phrases, quantities, units and role IDs for two labeled examples. It is intentionally too narrow for production paraphrase validation. Before adding AI-only generation to Intro, test that verified scope and qualifiers survive the actual provider path, starting with this dropped qualifier; compare more than one model and include unseen EN/PT-BR data. Keep existing behavior and saved work unchanged until then.
+
+### Initial safeguard in the existing rewrite path
+
+CV Shorten and Clarify now reject proposals that remove or introduce recognized work qualifiers in the selected passage, including test sandbox vs. production, shared authorship, and explicit collaborator wording. The check keeps tagged clauses tied to their digit-form figures and abstains from editing tagged clauses with mixed environments or explicit limitations unless those clauses are unchanged. The original text remains in place and no invalid edit reaches preview. The bilingual tests exercise the provider entry point with both legitimate and drifting proposals, including when drift appears elsewhere in the profile.
+
+This is a narrow guard for recognized EN/PT-BR phrases, not full paraphrase validation. It does not change whole-draft generation, letter editing, the legacy generic rewrite action, provider configuration, prompts, or stored documents.

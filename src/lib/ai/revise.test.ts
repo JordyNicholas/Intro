@@ -378,3 +378,57 @@ describe('CV Shorten retention', () => {
 		expect(result.text).toBe(via === 'llm' ? text : original);
 	});
 });
+
+describe('scoped CV edits preserve work qualifiers', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			action: 'shorten' as const,
+			original:
+				'In this role, co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week.',
+			good: 'Co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week.',
+			bad: 'Co-developed a Python retry script with one teammate, reducing reruns from 24 to 15 per week.'
+		},
+		{
+			lang: 'pt' as const,
+			action: 'clarify' as const,
+			original:
+				'Em ambiente de testes, codesenvolvi um script e reduzi as reexecuções de 24 para 15 por semana.',
+			good: 'Codesenvolvi um script em ambiente de testes, reduzindo as reexecuções de 24 para 15 por semana.',
+			bad: 'Desenvolvi um script em ambiente de testes, reduzindo as reexecuções de 24 para 15 por semana.'
+		}
+	])(
+		'rejects scope drift even when another role contains the words ($lang)',
+		async ({ lang, action, original, good, bad }) => {
+			const input = {
+				profile: {
+					...profile,
+					skills: ['Python'],
+					experience: [
+						{ id: 'scoped-role', bullets: [original] },
+						{ id: 'other-role', bullets: [bad] }
+					]
+				},
+				job,
+				approvedFacts: [],
+				lang,
+				action,
+				documentKind: 'cv' as const,
+				selectedText: original
+			};
+			const offer = (text: string) =>
+				reviseInPlace(input, {
+					id: 'qualifier-test',
+					async completeJson<T>() {
+						return { text } as T;
+					}
+				});
+			expect(await offer(good)).toMatchObject({ text: good, via: 'llm' });
+			expect(await offer(bad)).toMatchObject({
+				text: original,
+				via: 'unchanged',
+				fallbackReason: 'ungrounded'
+			});
+		}
+	);
+});

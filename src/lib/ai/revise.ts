@@ -5,6 +5,7 @@ import {
 	preservesScopedNumbers,
 	type RewriteAction
 } from '$lib/domain/rewrite';
+import { preservesCvRewriteQualifiers } from '$lib/domain/rewrite-qualifiers';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type {
 	ApplicationJobSpec,
@@ -175,6 +176,9 @@ export async function reviseInPlace(
 		}
 		if (
 			!preservesScopedNumbers(action, selected, rewritten) ||
+			(input.documentKind === 'cv' &&
+				action !== 'rewrite' &&
+				!preservesCvRewriteQualifiers(selected, rewritten)) ||
 			retainTerms.some((term) => !containsCvTerm(rewritten, term)) ||
 			(input.documentKind === 'cv' &&
 				action === 'shorten' &&
