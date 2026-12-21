@@ -49,3 +49,9 @@ This replay checks known phrases, quantities, units and role IDs for two labeled
 CV Shorten and Clarify now reject proposals that remove or introduce recognized work qualifiers in the selected passage, including test sandbox vs. production, shared authorship, and explicit collaborator wording. The check keeps tagged clauses tied to their digit-form figures and abstains from editing tagged clauses with mixed environments or explicit limitations unless those clauses are unchanged. The original text remains in place and no invalid edit reaches preview. The bilingual tests exercise the provider entry point with both legitimate and drifting proposals, including when drift appears elsewhere in the profile.
 
 This is a narrow guard for recognized EN/PT-BR phrases, not full paraphrase validation. It does not change whole-draft generation, letter editing, the legacy generic rewrite action, provider configuration, prompts, or stored documents.
+
+### Whole-CV pagination before assisted delivery
+
+The production CV path ranks only reviewed Experience bullets already present in the page-fitted source draft. It cannot bring back omitted bullets or change their wording or roles. If the final assembled curated CV still exceeds two pages, Intro keeps the deterministic draft and labels that fallback rather than clipping pages or calling it successful AI tailoring. This is transitional behavior, not the AI-required release target. Existing export checks still apply if the deterministic draft itself is too long.
+
+Do not use the scoped qualifier matcher to certify a new generated achievement. Keeping the same scope words and numbers can still move contribution credit from one action to another or swap what those numbers count. Treat each selected source passage as indivisible until an action-level validation can reject both mistakes without rejecting a legitimate omission of a different achievement.
