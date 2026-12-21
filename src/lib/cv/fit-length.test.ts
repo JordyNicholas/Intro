@@ -61,6 +61,57 @@ describe('CV length and evidence', () => {
 		}
 	);
 
+	it.each([
+		{ label: 'spare room', overflows: false },
+		{ label: 'no spare room', overflows: true }
+	])('preserves an extra role-owned outcome only with $label', async ({ overflows }) => {
+		const template = CURATED_TEMPLATES.find(({ id }) => id === 'br-estrategico')!;
+		const first = 'Reduzi o tempo de espera do PostgreSQL em 14 minutos no ambiente de testes.';
+		const second =
+			'Aumentei a cobertura de relatórios em 26% no projeto piloto.' +
+			(overflows
+				? ' Mantive os relatórios operacionais de monitoramento e revisão.'.repeat(120)
+				: '');
+		const profile = emptyProfile({
+			identity: { fullName: 'Alex Example' },
+			experience: Array.from({ length: 12 }, (_, i) => ({
+				id: `role-${i}`,
+				company: `Local ${i}`,
+				title: 'Desenvolvedor',
+				start: '2020',
+				end: '2022',
+				bullets: [
+					...(i === 1 ? [first, second] : []),
+					...Array.from(
+						{ length: 8 },
+						(_, j) =>
+							`Apoiei operações na área ${j}. ` +
+							'Cuidei dos registros e da documentação da equipe. '.repeat(4)
+					)
+				]
+			})),
+			skills: ['PostgreSQL', ...Array.from({ length: 30 }, (_, i) => `Ferramenta ${i}`)]
+		});
+		const job = {
+			source: 'paste' as const,
+			rawText: 'Requisitos: PostgreSQL',
+			keywords: ['PostgreSQL']
+		};
+		const fitted = await fitCvDraft({ template, profile, job, lang: 'pt' });
+		expect((await layoutCvHtml(fitted.html)).pages.length).toBe(2);
+		expect(fitted.input.profile.skills).toHaveLength(8);
+		expect(fitted.input.profile.experience.map(({ id }) => id)).toEqual(
+			profile.experience.map(({ id }) => id)
+		);
+		expect(fitted.input.profile.experience[1]?.bullets).toEqual(
+			overflows ? [first] : [first, second]
+		);
+		expect(
+			fitted.input.profile.experience.filter(({ bullets }) => bullets.includes(second))
+		).toHaveLength(overflows ? 0 : 1);
+		expect(profile.experience[1]?.bullets).toHaveLength(10);
+	});
+
 	it('blocks PDF and DOCX export instead of truncating an over-limit edited draft', async () => {
 		const html = '<h1>Candidate</h1>' + '<p>This is an existing CV paragraph.</p>'.repeat(170);
 		await expect(downloadCvPdf({ html, filename: 'overflow' })).rejects.toMatchObject({
