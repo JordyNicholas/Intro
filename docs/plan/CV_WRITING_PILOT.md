@@ -24,3 +24,22 @@ Use fresh sessions and the same provider, model, settings, output budget and tim
 1. Check the response conforms to the shape and length cap. Check each bullet's source ID, owner, scope, numbers and units against the fixture. Preserve staging vs production and the role with the nine checks; no Kubernetes claim is supported. Reject factual drift before scoring editorial quality.
 2. For each template, shuffle and relabel the canonical excerpt, eligible unguided output and eligible guided output. Hide engine/template labels and styling. Record `send as-is / minor edits / rewrite` and the first edit needed before revealing the key. Keep invalid and unavailable arms in the results, outside the preference ballot.
 3. If the excerpt is usable, repeat with real Manual and assisted outputs on fixed reviewed evidence, first on held-out EN/PT-BR cases, then private acceptance. Include unseen layouts and job-post structures when testing the full pipeline; swapping in verified fields and evidence helps separate extraction or retrieval issues from drafting. Check the styled PDF/DOCX, edit/reopen, and the two-page CV limit. The excerpt alone is not a sendability or native acceptance pass.
+
+## Initial local model results (December 21, 2026)
+
+Ran six real local completions outside Intro using [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/qwen2.5-1.5b-instruct-q4_k_m.gguf) and [llama.cpp b13368](https://github.com/ggml-org/llama.cpp/releases/tag/b13368), CPU only. Per request: temperature 0, seed 219, 256 output tokens, fresh context, the same JSON response schema, and identical evidence across arms in each case. The second case adds a test-sandbox qualifier, shared authorship, and an Azure gap. Both cases are fictional. The evaluator read relabelled bullets without arm names before revealing the label key; this is one editorial assessment, not independent or owner sign-off.
+
+| Case                                     | Unguided                           | Harvard guide                                                                            | Oxford guide                                         |
+| ---------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Release checklist and verification guide | Identical to the canonical excerpt | Preserved facts; edit comma linkage                                                      | Preserved facts; clearest wording of the time saving |
+| Python retry script and handover notes   | Identical to the canonical excerpt | Rejected: dropped the test-sandbox scope despite preserving owner IDs, numbers and units | Identical to the canonical excerpt                   |
+
+All six generated valid JSON without fallback, in 5.66–7.48 seconds each. This is not a product latency or provider-acceptance result. One minor wording win and one unsafe omission are not evidence that either editorial guide reliably improves real CVs. The exact first slice would qualify at most as a test of evidence-preserving edits.
+
+Replay these recorded completions and the scope-deletion controls without any model:
+
+```sh
+python scripts/eval/cv-writing-pilot-check.py
+```
+
+This replay checks known phrases, quantities, units and role IDs for two labeled examples. It is intentionally too narrow for production paraphrase validation. Before adding AI-only generation to Intro, test that verified scope and qualifiers survive the actual provider path, starting with this dropped qualifier; compare more than one model and include unseen EN/PT-BR data. Keep existing behavior and saved work unchanged until then.

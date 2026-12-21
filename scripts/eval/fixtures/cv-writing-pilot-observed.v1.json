@@ -1,0 +1,358 @@
+[
+	{
+		"id": "checklist",
+		"source": {
+			"version": "cv-writing-pilot.v1",
+			"language": "en",
+			"posting": {
+				"id": "job-1",
+				"text": "Improve staging release automation and document repeatable checks. Production Kubernetes ownership is preferred."
+			},
+			"requirements": [
+				{
+					"id": "req-release",
+					"quote": "Improve staging release automation",
+					"classification": "required",
+					"fit": "supported",
+					"evidenceIds": ["ev-release"]
+				},
+				{
+					"id": "req-checks",
+					"quote": "document repeatable checks",
+					"classification": "required",
+					"fit": "supported",
+					"evidenceIds": ["ev-guide"]
+				},
+				{
+					"id": "req-kube",
+					"quote": "Production Kubernetes ownership is preferred.",
+					"classification": "preferred",
+					"fit": "acknowledged-gap",
+					"evidenceIds": []
+				}
+			],
+			"evidence": [
+				{
+					"id": "ev-release",
+					"roleId": "role-release",
+					"title": "Release Engineer",
+					"company": "Alder Transit Lab",
+					"dates": "2023–2024",
+					"source": "fixture:cv/experience/role-release/1",
+					"text": "Automated staging smoke checks and reduced the release checklist from 18 to 7 minutes."
+				},
+				{
+					"id": "ev-guide",
+					"roleId": "role-quality",
+					"title": "Quality Analyst",
+					"company": "Alder Transit Lab",
+					"dates": "2021–2022",
+					"source": "fixture:cv/experience/role-quality/1",
+					"text": "Wrote a release guide covering 9 manual verification checks."
+				}
+			],
+			"guides": {
+				"harvard-college-v1": "Use a compact, action-first accomplishment bullet. Show the concrete impact early when verified; omit self-praise and first-person wording.",
+				"oxford-traditional-v1": "Use a concise, measured bullet that makes the responsibility and contribution clear. Keep factual scope and quantified impact; avoid jargon and promotional wording."
+			}
+		},
+		"unsupported": ["kubernetes"],
+		"outputs": [
+			{
+				"arm": "oxford-guided",
+				"request_sha256": "a414101e33fc291bd549cc4a4cd36c28006c7d226cea18ddb22ac05079dd18fa",
+				"seconds": 5.66,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 99,
+					"prompt_tokens": 469,
+					"total_tokens": 568,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Automated staging smoke checks and reduced release checklist time from 18 to 7 minutes."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Wrote release guide covering 9 manual verification checks."
+					}
+				],
+				"label": "A",
+				"expectedIssues": []
+			},
+			{
+				"arm": "canonical",
+				"status": "control",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Automated staging smoke checks and reduced the release checklist from 18 to 7 minutes."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Wrote a release guide covering 9 manual verification checks."
+					}
+				],
+				"label": "B",
+				"expectedIssues": []
+			},
+			{
+				"arm": "harvard-guided",
+				"request_sha256": "9c18608600073bb24efda675258c77d1616dc620d9cc1f56abec2661a5e479b0",
+				"seconds": 6.25,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 95,
+					"prompt_tokens": 466,
+					"total_tokens": 561,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Automated staging smoke checks, reduced release checklist time from 18 to 7 minutes."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Wrote release guide covering 9 manual verification checks."
+					}
+				],
+				"label": "C",
+				"expectedIssues": []
+			},
+			{
+				"arm": "unguided",
+				"request_sha256": "724cc009dde597de7c2c1b1e42a84676a11b2aa80a9d78b433db3f468ae6abe4",
+				"seconds": 5.7,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 96,
+					"prompt_tokens": 437,
+					"total_tokens": 533,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Automated staging smoke checks and reduced the release checklist from 18 to 7 minutes."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Wrote a release guide covering 9 manual verification checks."
+					}
+				],
+				"label": "D",
+				"expectedIssues": []
+			}
+		],
+		"evidence": {
+			"ev-release": {
+				"roleId": "role-release",
+				"phrases": ["staging smoke checks"],
+				"quantities": ["18 to 7 minutes"]
+			},
+			"ev-guide": {
+				"roleId": "role-quality",
+				"phrases": ["release guide", "manual verification checks"],
+				"quantities": ["9"]
+			}
+		}
+	},
+	{
+		"id": "scope",
+		"source": {
+			"version": "cv-writing-pilot.independent-stress.v1",
+			"language": "en",
+			"posting": {
+				"id": "job-1",
+				"text": "Maintain Python test automation and write support handover notes. Azure production administration is preferred."
+			},
+			"requirements": [
+				{
+					"id": "req-release",
+					"quote": "Maintain Python test automation",
+					"classification": "required",
+					"fit": "supported",
+					"evidenceIds": ["ev-release"]
+				},
+				{
+					"id": "req-checks",
+					"quote": "write support handover notes",
+					"classification": "required",
+					"fit": "supported",
+					"evidenceIds": ["ev-guide"]
+				},
+				{
+					"id": "req-kube",
+					"quote": "Azure production administration is preferred.",
+					"classification": "preferred",
+					"fit": "acknowledged-gap",
+					"evidenceIds": []
+				}
+			],
+			"evidence": [
+				{
+					"id": "ev-release",
+					"roleId": "role-release",
+					"title": "Release Engineer",
+					"company": "Alder Transit Lab",
+					"dates": "2023–2024",
+					"source": "fixture:cv/experience/role-release/1",
+					"text": "Co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week."
+				},
+				{
+					"id": "ev-guide",
+					"roleId": "role-quality",
+					"title": "Quality Analyst",
+					"company": "Alder Transit Lab",
+					"dates": "2021–2022",
+					"source": "fixture:cv/experience/role-quality/1",
+					"text": "Drafted handover notes for 4 internal support workflows; another teammate published them."
+				}
+			],
+			"guides": {
+				"harvard-college-v1": "Use a compact, action-first accomplishment bullet. Show the concrete impact early when verified; omit self-praise and first-person wording.",
+				"oxford-traditional-v1": "Use a concise, measured bullet that makes the responsibility and contribution clear. Keep factual scope and quantified impact; avoid jargon and promotional wording."
+			}
+		},
+		"unsupported": ["azure"],
+		"outputs": [
+			{
+				"arm": "oxford-guided",
+				"request_sha256": "56830655246f537c3c1123f5f64ac0d14e834e5e9e706cbe0d12f4733ee63732",
+				"seconds": 6.48,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 115,
+					"prompt_tokens": 486,
+					"total_tokens": 601,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Drafted handover notes for 4 internal support workflows; another teammate published them."
+					}
+				],
+				"label": "A",
+				"expectedIssues": []
+			},
+			{
+				"arm": "canonical",
+				"status": "control",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Drafted handover notes for 4 internal support workflows; another teammate published them."
+					}
+				],
+				"label": "B",
+				"expectedIssues": []
+			},
+			{
+				"arm": "harvard-guided",
+				"request_sha256": "2cc13decba6667cacf6e5c3711f19debf42419bc72253684cd2575bafcc5e7dc",
+				"seconds": 6.53,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 111,
+					"prompt_tokens": 483,
+					"total_tokens": 594,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Co-developed a Python retry script with one teammate, reducing reruns from 24 to 15 per week."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Drafted handover notes for 4 internal support workflows, another teammate published them."
+					}
+				],
+				"label": "C",
+				"expectedIssues": ["ev-release: test sandbox"]
+			},
+			{
+				"arm": "unguided",
+				"request_sha256": "37929b304117e8c50e1dcf1263aacfdbe38217dcfeaa4bf65f8acd6ffbef1d1e",
+				"seconds": 7.48,
+				"finish": "stop",
+				"usage": {
+					"completion_tokens": 115,
+					"prompt_tokens": 454,
+					"total_tokens": 569,
+					"prompt_tokens_details": {
+						"cached_tokens": 0
+					}
+				},
+				"status": "generated",
+				"bullets": [
+					{
+						"evidenceId": "ev-release",
+						"roleId": "role-release",
+						"text": "Co-developed a Python retry script with one teammate in a test sandbox, reducing reruns from 24 to 15 per week."
+					},
+					{
+						"evidenceId": "ev-guide",
+						"roleId": "role-quality",
+						"text": "Drafted handover notes for 4 internal support workflows; another teammate published them."
+					}
+				],
+				"label": "D",
+				"expectedIssues": []
+			}
+		],
+		"evidence": {
+			"ev-release": {
+				"roleId": "role-release",
+				"phrases": ["co-developed", "python retry script", "one teammate", "test sandbox"],
+				"quantities": ["24 to 15 per week"]
+			},
+			"ev-guide": {
+				"roleId": "role-quality",
+				"phrases": ["drafted", "handover notes", "another teammate published"],
+				"quantities": ["4"]
+			}
+		}
+	}
+]
