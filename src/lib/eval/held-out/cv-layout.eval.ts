@@ -11,6 +11,7 @@ import { structureUploadedProfile } from '$lib/profile/structure-upload';
 import { foldLower } from '$lib/text/fold';
 import { AI_ENGINEERING_FIXTURE_VERSION, platformCase } from './ai-engineering-fixtures';
 import { attribution, scanPdf, textDocx, textPdf } from './ai-engineering-reader-fixtures';
+import { scoreCvRoles } from './cv-role-score';
 import { doclingAssets, doclingPython, readDoclingFixtures } from './docling-eval-runner';
 
 async function timed<T>(bytes: Uint8Array, run: (copy: Uint8Array) => Promise<T>) {
@@ -61,6 +62,17 @@ it('compares legacy mapping and the fast structural reader on identical CVs', as
 		expect(layout.emptyPages).toEqual([]);
 		expect(roles).toHaveLength(2);
 		expect(roles?.map(({ source: _source, ...role }) => role)).toEqual(expectedRoles());
+		const gold = expectedRoles().map((role) => ({ ...role, titleInArtifact: true }));
+		const legacyRoleScore = scoreCvRoles(gold, legacy.output.experience);
+		const structuralRoleScore = scoreCvRoles(gold, roles ?? []);
+		expect(structuralRoleScore).toMatchObject({
+			rolesMatched: 2,
+			titlesMatched: 2,
+			dateRangesMatched: 2,
+			bulletsMatched: 2,
+			bulletsAssignedElsewhere: 0,
+			bulletsWithUnresolvedOwner: 0
+		});
 		const lines = new Map(layout.lines.map((line) => [line.id, line]));
 		for (const role of roles ?? []) {
 			const dateLine = lines.get(role.source.companyAndDates);
@@ -81,11 +93,13 @@ it('compares legacy mapping and the fast structural reader on identical CVs', as
 			expect(layout.lines.filter(({ kind }) => kind === 'heading')).toHaveLength(3);
 		process.stdout.write(
 			`${JSON.stringify({
-				eval: 'cv-structure-comparison',
+				eval: 'cv-structure-comparison-v2',
 				fixtureVersion: AI_ENGINEERING_FIXTURE_VERSION,
 				file,
 				legacyMatchedFields: attribution(legacy.output, platformCase.cv.earlierStart),
 				structuredRoles: roles?.length,
+				legacyRoleScore,
+				structuralRoleScore,
 				legacyWarmMedianMs: legacy.warmMedianMs,
 				structuredWarmMedianMs: structured.warmMedianMs
 			})}\n`
