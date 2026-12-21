@@ -756,3 +756,66 @@ describe('hybrid work availability', () => {
 		});
 	});
 });
+
+describe('role-owned technical components', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			req: [
+				'SQL and NoSQL databases',
+				'Distributed systems and AWS',
+				'Hands-on AWS serverless experience',
+				'MongoDB'
+			],
+			db: 'Led a zero-downtime PostgreSQL database upgrade with Amazon Aurora.',
+			workflow:
+				'Cut platform setup time by automating a Step Functions recovery using a Lambda workflow.',
+			negative: [
+				['Watched a training demo on Step Functions and Lambda.'],
+				['Automated a classroom simulation with Step Functions and Lambda.'],
+				['Automated Step Functions without using Lambda.'],
+				['Automated Step Functions.', 'Implemented a generic Lambda expression.']
+			],
+			direct: 'Built services with MongoDB.'
+		},
+		{
+			lang: 'pt' as const,
+			req: [
+				'Bancos SQL e NoSQL',
+				'Sistemas distribuídos e AWS',
+				'Experiência prática com arquitetura serverless na AWS',
+				'MongoDB'
+			],
+			db: 'Liderou a atualização do banco PostgreSQL no Amazon Aurora, sem downtime.',
+			workflow:
+				'Reduziu a preparação do ambiente automatizando a recuperação de Step Functions com um workflow Lambda.',
+			negative: [
+				['Acompanhou um tutorial sobre Step Functions e Lambda.'],
+				['Automatizou uma simulação de Step Functions e Lambda.'],
+				['Automatizou Step Functions sem usar Lambda.'],
+				['Automatizou Step Functions.', 'Implementou uma expressão Lambda genérica.']
+			],
+			direct: 'Implementou serviços de MongoDB.'
+		}
+	])('keeps technology components below a full Fit match ($lang)', (c) => {
+		const fit = (bullets: string[]) => {
+			const person = profile({
+				experience: [
+					{ id: 'database', company: 'Example Studio', bullets: [c.db] },
+					{ id: 'workflow', company: 'Example Studio', bullets }
+				]
+			});
+			const result = buildFitMap({ spec: spec(c.req), profile: person, lang: c.lang });
+			if (!result.ok) throw new Error('Fit not available');
+			expectQuotesLiteral(result.map, person);
+			return result.map.items;
+		};
+		const items = fit([c.workflow, c.direct]);
+		expect(items.map(({ status }) => status)).toEqual(['weak', 'weak', 'weak', 'evidenced']);
+		expect(items[0]?.evidence[0]?.ref.path).toBe('experience[0].bullets[0]');
+		expect(items[2]?.evidence.map(({ ref }) => ref.path)).toEqual(['experience[1].bullets[0]']);
+		for (const bullets of c.negative) {
+			expect(fit(bullets)[2]).toMatchObject({ status: 'not_found', evidence: [] });
+		}
+	});
+});
