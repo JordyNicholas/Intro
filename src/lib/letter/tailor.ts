@@ -10,6 +10,7 @@ import {
 import { getLetterTemplate } from '$lib/domain/letter-template';
 import {
 	buildLetterDeterministic,
+	letterProofMenu,
 	isBulletWallParagraph,
 	isSkillsInventoryParagraph,
 	letterNamesJobTitle,
@@ -57,6 +58,8 @@ export type TailorLetterInput = LetterBuildInput & {
 
 export type TailorLetterResult = BuiltLetter & {
 	via: 'deterministic' | 'llm';
+	/** Selection is assisted, while the template still writes the canonical text. */
+	proofSelection?: { source: 'provider' | 'fallback'; count: number };
 	companyBriefing?: CompanyBriefing;
 	fallbackReason?: TailorFallbackReason;
 	errorCode?: GenerationErrorCode;
@@ -207,6 +210,7 @@ export async function tailorLetter(
 			(item): item is string => Boolean(item)
 		);
 		const vocab = skillVocabFromJobSpec(jobSpec, vacancyTerms);
+		const menu = letterProofMenu(withTemplate, template);
 		const built = buildPrompt('tailor_letter', {
 			lang: input.lang,
 			templateId: template.id,
@@ -229,7 +233,18 @@ export async function tailorLetter(
 				toneNotes: companyBriefing.toneNotes
 			},
 			allowlist: claims,
-			draftParagraphs: base.paragraphs
+			draftParagraphs: base.paragraphs,
+			proofMenu: menu.options.length
+				? {
+						limit: menu.limit,
+						choices: menu.options.map(({ text, company, title }, i) => ({
+							number: i + 1,
+							text,
+							company,
+							title
+						}))
+					}
+				: undefined
 		});
 		promptVersion = built.version;
 		promptHash = built.hash;
@@ -248,6 +263,59 @@ export async function tailorLetter(
 					}
 				]
 			: [];
+		if ('proofOrder' in value) {
+			const order = value.proofOrder;
+			const valid =
+				order.length > 0 &&
+				order.length <= menu.limit &&
+				new Set(order).size === order.length &&
+				order.every(
+					(number) => Number.isInteger(number) && number >= 1 && number <= menu.options.length
+				);
+			const selected = valid
+				? buildLetterDeterministic({
+						...withTemplate,
+						reviewedProofSelection: order.map((number) => menu.options[number - 1]!.id)
+					})
+				: null;
+			const latencyMs = Math.max(0, Date.now() - startedAt);
+			if (selected?.html) {
+				return {
+					...selected,
+					via: 'llm',
+					companyBriefing,
+					proofSelection: { source: 'provider', count: order.length },
+					trace: {
+						step: 'tailor_letter',
+						promptVersion: built.version,
+						promptHash: built.hash,
+						providerId: provider.id,
+						latencyMs,
+						via: 'llm'
+					},
+					// No free-text model output was used, even if paragraphs were also supplied.
+					...grounding(selected.paragraphs, 'llm', 'ok', { warnings: schemaWarnings })
+				};
+			}
+			return {
+				...base,
+				via: 'deterministic',
+				companyBriefing,
+				proofSelection: { source: 'fallback', count: 0 },
+				fallbackReason: 'ungrounded',
+				trace: {
+					step: 'tailor_letter',
+					promptVersion: built.version,
+					promptHash: built.hash,
+					providerId: provider.id,
+					latencyMs,
+					via: 'deterministic',
+					fallbackReason: 'ungrounded'
+				},
+				...grounding(base.paragraphs, 'fallback', 'fallback', { warnings: schemaWarnings })
+			};
+		}
+
 		const paragraphs = value.paragraphs
 			.filter((p) => p.length > 20)
 			.filter((p) => !isSkillsInventoryParagraph(p) && !isBulletWallParagraph(p))

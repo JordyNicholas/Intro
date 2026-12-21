@@ -1,5 +1,6 @@
 import {
 	LETTER_RESPONSE_MAX_PARAGRAPHS,
+	LETTER_RESPONSE_MAX_PROOF_PICKS,
 	LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH
 } from '$lib/letter/tailor-output';
 import type { JobSpec } from '$lib/job/job-spec';
@@ -30,11 +31,15 @@ export type TailorLetterContext = {
 	};
 	allowlist: string[];
 	draftParagraphs: string[];
+	proofMenu?: {
+		limit: number;
+		choices: Array<{ number: number; text: string; title?: string; company?: string }>;
+	};
 };
 
 export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 	step: 'tailor_letter',
-	version: '3',
+	version: '4',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Tailor a cover letter for this specific application.',
@@ -48,15 +53,21 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		'Write the entire letter body in lang (en or pt) only — do not mix languages in one draft.',
 		'Use formal professional wording. Prefer concrete overlap (skills, domain, themes) over generic enthusiasm.',
 		'Keep salutation and sign-off out of the paragraphs array — body only.',
-		'Return JSON: { "paragraphs": string[] }. No extra fields.',
+		'When proofMenu is present, prefer returning JSON { "proofOrder": number[] }: choose one or more offered numbers up to proofMenu.limit. The app renders the selected source passages. Do not combine or rewrite their facts.',
+		'Without proofMenu, return JSON { "paragraphs": string[] }. Do not invent fields.',
 		`Use no more than ${LETTER_RESPONSE_MAX_PARAGRAPHS} non-empty paragraphs, each up to ${LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH} characters.`
 	].join(' '),
 	schema: {
 		type: 'object',
 		properties: {
-			paragraphs: { type: 'array', items: { type: 'string' } }
+			paragraphs: { type: 'array', items: { type: 'string' } },
+			proofOrder: {
+				type: 'array',
+				items: { type: 'integer' },
+				maxItems: LETTER_RESPONSE_MAX_PROOF_PICKS
+			}
 		},
-		required: ['paragraphs'],
+		anyOf: [{ required: ['paragraphs'] }, { required: ['proofOrder'] }],
 		additionalProperties: false
 	},
 	buildContext: (input) => ({
@@ -79,6 +90,7 @@ export const tailorLetterPrompt: PromptModule<TailorLetterContext> = {
 		},
 		companyBriefing: input.companyBriefing ?? null,
 		allowlist: input.allowlist,
-		draftParagraphs: input.draftParagraphs
+		draftParagraphs: input.draftParagraphs,
+		...(input.proofMenu ? { proofMenu: input.proofMenu } : {})
 	})
 };

@@ -7,15 +7,24 @@ export const LETTER_RESPONSE_MAX_PARAGRAPHS = 8;
 export const LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH = 1_200;
 const LETTER_RESPONSE_TIMEOUT = 45_000;
 
-const TailorLetterOutputSchema = v.strictObject({
-	paragraphs: v.pipe(
-		v.array(
-			v.pipe(v.string(), v.maxLength(LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH), v.trim(), v.nonEmpty())
+export const LETTER_RESPONSE_MAX_PROOF_PICKS = 2;
+const Paragraphs = v.pipe(
+	v.array(
+		v.pipe(v.string(), v.maxLength(LETTER_RESPONSE_MAX_PARAGRAPH_LENGTH), v.trim(), v.nonEmpty())
+	),
+	v.minLength(1),
+	v.maxLength(LETTER_RESPONSE_MAX_PARAGRAPHS)
+);
+const TailorLetterOutputSchema = v.union([
+	v.strictObject({ paragraphs: Paragraphs }),
+	v.strictObject({
+		proofOrder: v.pipe(
+			v.array(v.pipe(v.number(), v.integer())),
+			v.maxLength(LETTER_RESPONSE_MAX_PROOF_PICKS)
 		),
-		v.minLength(1),
-		v.maxLength(LETTER_RESPONSE_MAX_PARAGRAPHS)
-	)
-});
+		paragraphs: v.optional(Paragraphs)
+	})
+]);
 
 export function parseTailorLetterOutput(
 	raw: unknown
@@ -25,7 +34,8 @@ export function parseTailorLetterOutput(
 		? { ok: true, value: parsed.output }
 		: {
 				ok: false,
-				message: 'Return only a non-empty array of bounded paragraphs in the paragraphs field.'
+				message:
+					'Return bounded paragraphs, or proofOrder with offered numbers when proof choices are provided.'
 			};
 }
 

@@ -159,7 +159,10 @@ describe('prompt factory', () => {
 		expect(user.templateGuidance[0]).toMatch(/Harvard MCS/i);
 		expect(user.templateInstruction).toBeNull();
 		expect(user.jobSpec).toBeNull();
-		expect(built.schema.required).toContain('paragraphs');
+		expect(built.schema.anyOf).toEqual([
+			{ required: ['paragraphs'] },
+			{ required: ['proofOrder'] }
+		]);
 	});
 
 	it('composes brief_company with a separate approved company fact namespace', () => {

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createApplication } from '$lib/domain/application';
+import type { CompleteJsonInput } from '$lib/domain/ai-connection';
 import { emptyProfile } from '$lib/domain/profile';
 import { buildDraftApproval } from '$lib/fit/draft-approval';
 import { completeFitReview, getFitReview } from '$lib/fit/review';
@@ -34,7 +35,15 @@ it.each(['en', 'pt'] as const)(
 						title: 'Developer',
 						start: '2022',
 						end: '2024',
-						bullets: [first, second, outside]
+						bullets: [first, outside]
+					},
+					{
+						id: 'second-role',
+						company: 'Example Studio',
+						title: 'Analyst',
+						start: '2020',
+						end: '2022',
+						bullets: [second]
 					}
 				]
 			});
@@ -91,22 +100,36 @@ it.each(['en', 'pt'] as const)(
 			const opener = en
 				? 'I am applying for the Platform Engineer role at Northwind Labs and welcome the chance to contribute.'
 				: draft.paragraphs[0];
-			const offer = async (proof?: string) => {
+			let offered: Array<{ number: number; text: string; company: string; title: string }> = [];
+			const offer = async (proof?: string, choice?: number[] | 'second') => {
 				vi.mocked(resolveProvider).mockReturnValue({
 					id: 'scripted',
-					async completeJson<T>() {
+					async completeJson<T>(request: CompleteJsonInput) {
+						const context = JSON.parse(
+							request.messages.find(({ role }) => role === 'user')!.content
+						);
+						offered = context.proofMenu?.choices ?? [];
+						if (choice !== undefined) {
+							const order =
+								choice === 'second'
+									? [offered.find(({ text }) => text === second)!.number]
+									: choice;
+							const paragraphs = proof ? [opener, proof, draft.paragraphs[2]] : undefined;
+							return { proofOrder: order, ...(paragraphs ? { paragraphs } : {}) } as T;
+						}
 						return { paragraphs: [opener, proof, draft.paragraphs[2]] } as T;
 					}
 				});
-				const connection = proof
-					? {
-							kind: 'api',
-							provider: 'openai',
-							model: 'fixture',
-							apiKey: 'fixture',
-							status: 'ready'
-						}
-					: null;
+				const connection =
+					proof || choice !== undefined
+						? {
+								kind: 'api',
+								provider: 'openai',
+								model: 'fixture',
+								apiKey: 'fixture',
+								status: 'ready'
+							}
+						: null;
 				const request = new Request('http://localhost/api/generate/letter', {
 					method: 'POST',
 					body: JSON.stringify({
@@ -167,6 +190,38 @@ it.each(['en', 'pt'] as const)(
 					(section: { paragraphOrigin: string }) => section.paragraphOrigin === 'deterministic'
 				)
 			).toBe(true);
+			const selection = await offer(undefined, 'second');
+			expect(offered.map(({ text }) => text)).toEqual([first, second]);
+			expect(offered.every(({ company }) => company === 'Example Studio')).toBe(true);
+			expect(selection).toMatchObject({
+				via: 'llm',
+				proofSelection: { source: 'provider', count: 1 }
+			});
+			expect(selection.plainText).toContain(second);
+			expect(selection.plainText.indexOf('Analyst')).toBeLessThan(
+				selection.plainText.indexOf(second)
+			);
+			expect(selection.plainText).toContain('Analyst');
+			expect(selection.plainText).not.toContain('Developer');
+			expect(selection.plainText).not.toContain(first);
+			expect(
+				selection.sections.every(
+					(section: { paragraphOrigin: string }) => section.paragraphOrigin === 'deterministic'
+				)
+			).toBe(true);
+
+			// Prose in a selector reply may contain unsupported claims; do not apply it.
+			const mixedReply = await offer(outsideProof, 'second');
+			expect(mixedReply.plainText).toBe(selection.plainText);
+			for (const invalid of [[99], [1, 1], []]) {
+				const rejected = await offer(outsideProof, invalid);
+				expect(rejected).toMatchObject({
+					via: 'deterministic',
+					proofSelection: { source: 'fallback', count: 0 }
+				});
+				expect(rejected.plainText).toBe(draft.plainText);
+			}
+
 			expect(fetchSpy).not.toHaveBeenCalled();
 		} finally {
 			fetchSpy.mockRestore();
