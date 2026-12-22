@@ -40,7 +40,7 @@ describe('versioned CV writing policy', () => {
 		expect(guided.schema).toEqual(unguided.schema);
 		expect(guided.hash).not.toEqual(unguided.hash);
 		for (const prompt of [guided, unguided]) {
-			expect(prompt.version).toBe('5');
+			expect(prompt.version).toBe('6');
 			expect(prompt.messages[0]!.content).toContain(CV_WRITING_POLICY);
 			expect(prompt.messages[0]!.content).not.toContain(injection);
 			expect(prompt.messages[1]!.content).toContain(injection);
@@ -181,7 +181,7 @@ describe('versioned CV writing policy', () => {
 					}
 				});
 				expect(assisted.via).toBe('llm');
-				expect(assisted.trace?.promptVersion).toBe('5');
+				expect(assisted.trace?.promptVersion).toBe('6');
 				expect(request!.messages[0]!.content).toContain(`${templateId}/v1`);
 				expect(request!.messages[0]!.content).not.toContain(injection);
 				const context = JSON.parse(request!.messages[1]!.content);

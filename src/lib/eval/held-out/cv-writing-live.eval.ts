@@ -4,16 +4,11 @@ import { groundedTailorCvPrompt } from '$lib/ai/prompts/grounded-tailor-cv';
 import { hashPrompt } from '$lib/ai/prompts/hash';
 import { createOpenAiProvider } from '$lib/ai/openai-compatible';
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
-import { createApplication } from '$lib/domain/application';
-import { emptyProfile } from '$lib/domain/profile';
-import { getTemplate } from '$lib/domain/template';
-import { buildDraftApproval } from '$lib/fit/draft-approval';
-import { completeFitReview, getFitReview } from '$lib/fit/review';
-import { deriveApplicationJobSpec } from '$lib/job/application-job-spec';
 import { downloadCvPdf, downloadCvDocx } from '$lib/cv/export';
 import { tailorCv } from '$lib/cv/tailor';
 import { saveBlob } from '$lib/export/save-blob';
 import { extractTextFromFile } from '$lib/profile/parse-document';
+import { writingExamples, writingInput } from './cv-writing-fixtures';
 
 vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 
@@ -22,79 +17,11 @@ vi.mock('$lib/export/save-blob', () => ({ saveBlob: vi.fn() }));
 const model = process.env.INTRO_WRITING_LOCAL_MODEL;
 const localBase = 'http://127.0.0.1:18088/v1';
 
-const examples = [
-	{
-		lang: 'en' as const,
-		templateId: 'harvard-college',
-		titles: ['Analyst', 'Assistant'],
-		degree: 'Engineering',
-		bullets: [
-			'Automated TypeScript checks in staging, from 18 to 7 minutes.',
-			'Documented 9 SQL checks with the team.'
-		],
-		posting: 'Requirements: TypeScript, SQL and Kubernetes.'
-	},
-	{
-		lang: 'pt' as const,
-		templateId: 'oxford-traditional',
-		titles: ['Analista', 'Assistente'],
-		degree: 'Engenharia',
-		bullets: [
-			'Automatizou verificações TypeScript em homologação, de 18 para 7 minutos.',
-			'Documentou 9 verificações SQL com a equipe.'
-		],
-		posting: 'Requisitos: TypeScript, SQL e Kubernetes.'
-	}
-];
-
 describe.skipIf(!model)('opt-in live CV-writing pilot', () => {
-	it.each(examples)(
+	it.each(writingExamples)(
 		'compares matched arms for $templateId ($lang)',
 		async (example) => {
-			const template = getTemplate(example.templateId);
-			const profile = emptyProfile({
-				identity: { fullName: 'Alex Example' },
-				experience: example.bullets.map((bullet, i) => ({
-					id: `role-${i}`,
-					company: 'Studio Alpha',
-					title: example.titles[i]!,
-					start: i ? '2022' : '2024',
-					end: i ? '2023' : '2025',
-					bullets: [bullet]
-				})),
-				education: [{ id: 'edu', school: 'Example College', degree: example.degree, details: [] }],
-				skills: ['TypeScript', 'SQL']
-			});
-			const job = {
-				source: 'paste' as const,
-				rawText: example.posting,
-				companyName: 'Studio Beta',
-				keywords: ['TypeScript', 'SQL', 'Kubernetes']
-			};
-			const jobSpec = {
-				...deriveApplicationJobSpec(job),
-				mustHave: ['TypeScript', 'SQL', 'Kubernetes'],
-				edited: true
-			};
-			const application = createApplication({ job, jobSpec, outputs: ['cv'], fit: true });
-			application.fitReview = {
-				decisions: getFitReview(application, profile).rows.map(({ fingerprint, item }) => ({
-					fingerprint,
-					disposition:
-						item.status === 'evidenced' ? 'supported' : item.status === 'weak' ? 'partial' : 'gap'
-				}))
-			};
-			application.fitReview = completeFitReview(getFitReview(application, profile)) ?? undefined;
-			const approval = await buildDraftApproval(application, profile);
-			if (!approval.ok) throw new Error(approval.code);
-			const input = {
-				profile,
-				job,
-				jobSpec,
-				template,
-				lang: example.lang,
-				experienceApproval: { application, snapshot: approval.snapshot }
-			};
+			const input = await writingInput(example);
 			const provider = createOpenAiProvider({
 				baseUrl: localBase,
 				apiKey: 'local-only',
@@ -184,6 +111,16 @@ describe.skipIf(!model)('opt-in live CV-writing pilot', () => {
 						fallbackReason: result.fallbackReason,
 						errorCode: result.errorCode,
 						warnings: result.status.warnings.map((w) => w.kind),
+						sectionIds: result.sections.map(({ id }) => id),
+						educationCorrect:
+							result.sections
+								.find(({ id }) => id === 'education')
+								?.content.includes(example.degree) ?? false,
+						skillsCorrect:
+							result.sections
+								.find(({ id }) => id === 'skills')
+								?.content.split('\n')
+								.every((line) => ['TypeScript', 'SQL'].includes(line)) ?? false,
 						sections: result.sections,
 						artifacts,
 						requests: requests

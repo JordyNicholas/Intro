@@ -76,7 +76,8 @@ type Fixture = (typeof cases)[number];
 async function startProviderReplay(
 	fixture: Fixture,
 	bullet = `${fixture.bullet}.`,
-	letterParagraphs?: string[]
+	letterParagraphs?: string[],
+	validCv = false
 ) {
 	const role =
 		fixture.lang === 'en' ? `${fixture.title} · Example Works` : `Example Works\n${fixture.title}`;
@@ -91,18 +92,20 @@ async function startProviderReplay(
 			step: 'tailor_cv',
 			body: {
 				headerLines: ['Jane Doe', fixture.title, 'jane@example.com'],
-				sections: [
-					{
-						id: 'experience',
-						content: `${role}\n2020 – 2024\n- ${bullet}`,
-						claims: [{ text: bullet, supported: true, sourceRef: 'experience[0]' }]
-					},
-					{
-						id: 'skills',
-						content: `TypeScript\n${postingOnlySkill}`,
-						claims: [{ text: postingOnlySkill, supported: true, sourceRef: 'skills[0]' }]
-					}
-				]
+				sections: validCv
+					? [{ id: 'skills', content: 'TypeScript' }]
+					: [
+							{
+								id: 'experience',
+								content: `${role}\n2020 – 2024\n- ${bullet}`,
+								claims: [{ text: bullet, supported: true, sourceRef: 'experience[0]' }]
+							},
+							{
+								id: 'skills',
+								content: `TypeScript\n${postingOnlySkill}`,
+								claims: [{ text: postingOnlySkill, supported: true, sourceRef: 'skills[0]' }]
+							}
+						]
 			}
 		},
 		{
@@ -631,7 +634,7 @@ for (const fixture of cases) {
 		expectLetterSignoff(reopenedLetter.xml, fixture.signoff);
 	});
 
-	test(`Provider replay preserves grounded ${fixture.name} text in both downloads`, async ({
+	test(`Provider replay labels rejected ${fixture.name} CV as fallback and preserves both downloads`, async ({
 		page
 	}, testInfo) => {
 		const replay = await startProviderReplay(fixture);
@@ -648,16 +651,17 @@ for (const fixture of cases) {
 					page.getByRole('button', { name: button, exact: true }).click()
 				]);
 				expect(response.ok()).toBe(true);
-				const { trace, via, lang, status, companyBriefing, sections } = await response.json();
+				const { trace, via, lang, status, companyBriefing, sections, fallbackReason } =
+					await response.json();
 				expect(companyBriefing?.sourceFactIds).toEqual(['f1']);
 				expect(companyBriefing?.sourceFingerprint).toMatch(/^[a-f0-9]{64}$/);
 				if (kind === 'cv') briefingFingerprint = companyBriefing.sourceFingerprint;
 				else expect(companyBriefing.sourceFingerprint).toBe(briefingFingerprint);
 				expect(companyBriefing?.summary).toContain(fixture.companyFact);
 				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
-					via: 'llm',
+					via: kind === 'cv' ? 'deterministic' : 'llm',
 					lang: fixture.lang,
-					source: 'llm',
+					source: kind === 'cv' ? 'fallback' : 'llm',
 					briefing: 'llm'
 				});
 				expect(trace).toMatchObject({
@@ -670,6 +674,8 @@ for (const fixture of cases) {
 				expect(warnings).toContain('unsupported_claim');
 				expect(warnings).not.toContain('lang_mismatch');
 				if (kind === 'cv') {
+					expect(fallbackReason).toBe('ungrounded');
+					expect(trace).toMatchObject({ via: 'deterministic', fallbackReason: 'ungrounded' });
 					expect(sections).toContainEqual(
 						expect.objectContaining({
 							id: 'experience',
@@ -683,6 +689,8 @@ for (const fixture of cases) {
 					providerId: trace.providerId,
 					promptVersion: trace.promptVersion,
 					promptHash: trace.promptHash,
+					via,
+					fallbackReason,
 					warnings
 				});
 			}
@@ -715,6 +723,37 @@ for (const fixture of cases) {
 				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1], fixture.companyFact],
 				[postingOnlySkill, unsupportedMetric, fixture.borrowedCompanyResult]
 			);
+		} finally {
+			replay.close();
+		}
+	});
+
+	test(`Provider replay accepts a valid scoped ${fixture.name} CV proposal`, async ({ page }) => {
+		const replay = await startProviderReplay(fixture, undefined, undefined, true);
+		try {
+			await openDesk(page, fixture, replay.endpoint);
+			const [response] = await Promise.all([
+				page.waitForResponse('**/api/generate/cv'),
+				page.getByRole('button', { name: 'Generate CV', exact: true }).click()
+			]);
+			expect(response.ok()).toBe(true);
+			const { via, status, fallbackReason, sections, trace } = await response.json();
+			expect(via).toBe('llm');
+			expect(status.source).toBe('llm');
+			expect(status.warnings).toEqual([]);
+			expect(fallbackReason).toBeUndefined();
+			expect(trace).toMatchObject({ promptVersion: '6', via: 'llm' });
+			expect(sections).toContainEqual(
+				expect.objectContaining({ id: 'skills', content: 'TypeScript' })
+			);
+			const { cv } = draftPanels(page);
+			await inspectDraft(
+				cv,
+				fixture,
+				['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript'],
+				[postingOnlySkill]
+			);
+			expect(replay.calls).toEqual(['brief_company', 'tailor_cv']);
 		} finally {
 			replay.close();
 		}
