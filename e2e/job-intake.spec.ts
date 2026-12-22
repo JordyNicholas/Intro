@@ -15,7 +15,9 @@ const locales = [
 		ambiguous: 'The page contains conflicting vacancies. Open the individual job instead.',
 		pasteInstead: 'Paste the job description instead.',
 		recovery: 'Try again or paste the job description.',
-		recovered: 'Using the pasted job description.'
+		recovered: 'Using the pasted job description.',
+		locationConflict:
+			'The board and job description list different locations. Check the location before applying.'
 	},
 	{
 		lang: 'pt',
@@ -28,7 +30,9 @@ const locales = [
 		ambiguous: 'A página contém vagas conflitantes. Abra a vaga individual.',
 		pasteInstead: 'Cole a descrição da vaga.',
 		recovery: 'Tente novamente ou cole a descrição da vaga.',
-		recovered: 'Usamos a descrição da vaga que você colou.'
+		recovered: 'Usamos a descrição da vaga que você colou.',
+		locationConflict:
+			'O portal e a descrição da vaga informam locais diferentes. Confira o local antes de se candidatar.'
 	}
 ] as const;
 
@@ -58,6 +62,33 @@ async function seedIntake(page: Page, lang: 'en' | 'pt') {
 }
 
 for (const copy of locales) {
+	test(`retains conflicting board location notice in ${copy.lang}`, async ({ page }) => {
+		await seedIntake(page, copy.lang);
+		await page.route('**/api/job/ingest', (route) =>
+			route.fulfill({
+				json: {
+					ok: true,
+					job: {
+						source: 'url',
+						url: jobUrl,
+						rawText: posting,
+						jobTitle: 'Data Analyst',
+						keywords: []
+					},
+					facts: [],
+					outcome: { source: 'url', assistance: 'off', locationConflict: true }
+				}
+			})
+		);
+		await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
+		await page.getByRole('textbox', { name: copy.url, exact: true }).fill(jobUrl);
+		await page.getByRole('button', { name: copy.next, exact: true }).click();
+		const status = page.locator('[data-job-import="url"]');
+		await expect(status).toContainText(copy.locationConflict);
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(status).toContainText(copy.locationConflict);
+	});
+
 	for (const reason of [
 		{ code: 'timeout', label: copy.timeout, next: copy.recovery },
 		{ code: 'response_too_large', label: copy.tooLarge, next: copy.pasteInstead },

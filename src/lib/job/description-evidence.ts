@@ -1,7 +1,7 @@
 import { foldLower } from '$lib/text/fold';
 
 const SECTION =
-	/^(?:job description|about (?:the|this) (?:role|job)|(?:key )?responsibilities|(?:minimum |preferred )?qualifications|requirements|what (?:you(?:'ll| will) do|we(?:'re| are) looking for)|descricao da vaga|sobre a vaga|(?:principais )?responsabilidades|requisitos(?: obrigatorios| desejaveis)?|qualificacoes|o que (?:voce vai fazer|buscamos))(?:\s*[:–—-]\s*|$)/;
+	/^(?:job description|about (?:the|this) (?:role|job)|(?:key )?responsibilities|(?:minimum |preferred )?qualifications|requirements|what do you need to be successful in (?:this|the) role\??|what (?:you(?:'ll| will) do|we(?:'re| are) looking for)|descricao da vaga|sobre a vaga|(?:principais )?responsabilidades|requisitos(?: obrigatorios| desejaveis)?|qualificacoes|o que (?:voce vai fazer|buscamos))(?:\s*[:–—-]\s*|$)/;
 const NAVIGATION =
 	/^(?:sign in|log in|create (?:an |your )?account|apply now|browse (?:all |open )?(?:jobs|roles)|view (?:all |open )?(?:jobs|roles)|search (?:for )?jobs|privacy policy|terms of (?:use|service)|accept (?:all )?cookies|entre na sua conta|faca login|crie sua conta|candidate-se|busque por vagas|politica de privacidade|termos de uso|aceitar cookies)\b/;
 const METADATA =
@@ -27,6 +27,7 @@ export function hasJobDescriptionEvidence(text: string): boolean {
 	let awaitingSectionBody = false;
 	for (const raw of text.split(/[\r\n|•]+/)) {
 		const line = foldLower(raw)
+			.replace(/^#{1,6}\s+/, '')
 			.replace(/^[\s*–—-]+/, '')
 			.trim();
 		if (!line) continue;

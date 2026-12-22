@@ -82,6 +82,36 @@ describe('job import outcome', () => {
 		}
 	);
 
+	it('preserves verified detail fields against an assisted extraction and leaves conflicting location unresolved', async () => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: true,
+			finalUrl: url,
+			text: 'Job title: Platform Engineer\nCompany: Acme Studio\nLocation: Madrid\nRequirements:\n- Build APIs in Go.\nOther Consultant works in Paris.',
+			detailFields: {
+				jobTitle: 'Platform Engineer',
+				companyName: 'Acme Studio',
+				locationConflict: true
+			}
+		});
+		completeJson.mockResolvedValue({
+			jobTitle: 'Other Consultant',
+			companyName: 'Other Consultant',
+			location: 'Madrid',
+			keywords: ['Go'],
+			proposedFacts: []
+		});
+		const reply = await ingest({ url, assist: true, connection });
+		expect(reply.job).toMatchObject({ jobTitle: 'Platform Engineer', companyName: 'Acme Studio' });
+		expect(reply.job.location).toBeUndefined();
+		expect(reply.outcome).toMatchObject({
+			source: 'url',
+			assistance: 'llm',
+			locationConflict: true
+		});
+		expect(reply.facts).not.toContainEqual(expect.objectContaining({ claim: 'Location: Madrid' }));
+		expect(reply.facts).toContainEqual(expect.objectContaining({ claim: 'Company: Acme Studio' }));
+	});
+
 	it.each([
 		{
 			name: 'English',

@@ -36,3 +36,18 @@ INTRO_JOB_URL_BROWSER=1 bunx vitest --project release-eval --run src/lib/eval/he
 # Synthetic fixtures and Chromium comparison:
 bunx vitest --project document-perf --run src/lib/eval/held-out/job-url.perf.ts
 ```
+
+## Exact-detail adapters and live verification
+
+The bounded Greenhouse and Lever adapters now use the documented public per-posting GET endpoints (global Greenhouse and global/EU Lever). They accept only recognized detail routes with validated tenant/ID and fixed API hosts, never forwarded query credentials, listing/apply requests, cookies or API redirects. The API phase has a seven-second ceiling inside the original total fetch deadline; a transient network or schema failure can recover through ordinary HTML within the remaining budget. A mismatched identity, refused/removed posting, explicit access challenge or verified empty description instead uses the existing paste recovery. Greenhouse custom canonical URLs that cannot be independently tied to the recognized board use the original HTML path, not the response-supplied alternate. The undocumented Greenhouse EU routing is not guessed.
+
+Source HTML fragments retain inline text within complete list items and preserve headings/list boundaries. Form questions are not job descriptions. The Lever qualification heading is recognized, separate preferred sections remain distinct, and benefits are not promoted to required qualifications. Verified structured title/company/location fields cannot be overwritten by heuristic or assisted extraction; if the board label and either description representation disagree about location, Intro leaves it unresolved and displays a localized review notice. Unknown company names are not guessed from arbitrary prose.
+
+On December 22, fetched the two real API responses and independently extracted their marked requirement lists with a separate HTML parser, then compared all complete source lines and the existing 120-character bounded JobSpec projection against Intro's live reader. Direct Node/Bun API requests from the cloud required the configured system proxy; a direct attempt timed out. The final opt-in Node comparison using the standard `NODE_USE_ENV_PROXY=1` setting (no credential or proxy configuration change) verified both adapters:
+
+| Detail source           | Live elapsed | Exact vacancy/title | Full source qualification lines | Bounded must-have rows | Unexpected rows |
+| ----------------------- | -----------: | ------------------- | ------------------------------: | ---------------------: | --------------: |
+| DV Trading / Greenhouse |       2.27 s | Yes                 |                             6/6 |                    6/6 |               0 |
+| INFINIT / Lever         |       2.62 s | Yes                 |                             5/5 |                    5/5 |               0 |
+
+The Lever source provided different location values in its HTML/category and plain-text representations. The adapter correctly flagged a location conflict and did not set a normalized location. All eleven full qualification lines remained available in raw text; display length limits remain unchanged. No full job description, application form or private profile is committed. The existing [live benchmark](../../src/lib/eval/held-out/job-url-live.eval.ts) reports detail usage, requirement counts and location conflicts. These are two live detail-source checks, not universal board coverage or installed desktop acceptance. The general outbound-network transport remains a separate trust-boundary review.

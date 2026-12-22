@@ -223,7 +223,7 @@ const KEYWORD_STOP = new Set([
 ]);
 
 const MUST_HAVE_HEADING =
-	/^(?:(?:minimum|basic|essential|mandatory) (?:requirements|qualifications)|(?:requirements|qualifications)(?: (?:for (?:the role|this role)|required))?|required(?: (?:skills|qualifications|experience))?|also required|(?:skills|qualifications|experience) you (?:will )?need|must have|what (?:you need|you will need|we (?:look for|require|want))|requisitos(?: (?:minimos|obrigatorios|necessarios|e qualificacoes))?|qualificacoes(?: (?:minimas|obrigatorias))?|conhecimentos(?: (?:necessarios|tecnicos))?|voce (?:precisa|ira precisar)(?: (?:ter|saber))?|o que (?:voce precisa(?: (?:ter|saber))?|buscamos|pedimos))$/;
+	/^(?:(?:minimum|basic|essential|mandatory) (?:requirements|qualifications)|(?:requirements|qualifications)(?: (?:for (?:the role|this role)|required))?|required(?: (?:skills|qualifications|experience))?|also required|(?:skills|qualifications|experience) you (?:will )?need|must have|what (?:you need|you will need|we (?:look for|require|want))|what do you need to be successful in (?:this|the) role\??|requisitos(?: (?:minimos|obrigatorios|necessarios|e qualificacoes))?|qualificacoes(?: (?:minimas|obrigatorias))?|conhecimentos(?: (?:necessarios|tecnicos))?|voce (?:precisa|ira precisar)(?: (?:ter|saber))?|o que (?:voce precisa(?: (?:ter|saber))?|buscamos|pedimos))$/;
 
 const PREFERRED_HEADING =
 	/^(?:(?:preferred|desired|optional) (?:skills|qualifications|requirements|experience)|preferred|what makes you stand out|nice to have(?:s)?|bonus(?: points)?|desejave(?:l|is)|diferencia(?:l|is)(?: (?:desejaveis|da vaga))?|(?:requisitos|qualificacoes|conhecimentos) desejaveis|sera um diferencial)$/;
