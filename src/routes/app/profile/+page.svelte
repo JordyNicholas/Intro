@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DOCUMENT_BYTE_LIMIT } from '$lib/profile/document-limits';
 	import DatePicker from '$lib/components/ui/DatePicker.svelte';
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import ProfilePhoneField from '$lib/components/profile/ProfilePhoneField.svelte';
@@ -360,10 +361,14 @@
 
 	async function ingestFile(file: File, source: 'cv' | 'linkedin') {
 		const action = source === 'linkedin' ? 'file-li' : 'file';
+		dismissImportError(action);
+		if (file.size > DOCUMENT_BYTE_LIMIT) {
+			failImport(action, copy.documentImport.document_too_large);
+			return;
+		}
 		const targetLang = studioLang.current;
 		const startingProfile = profileSnapshot(targetLang);
 		busyAction = action;
-		dismissImportError(action);
 		if (source === 'linkedin') liFileName = file.name;
 		else fileName = file.name;
 		const signal = beginImport();
@@ -379,11 +384,24 @@
 				if (connection) body.set('connection', JSON.stringify(connection));
 			}
 			const res = await fetch('/api/profile/ingest-file', { method: 'POST', body, signal });
-			const data = await res.json();
+			const data = await res
+				.json()
+				.catch(() =>
+					res.status === 413
+						? { ok: false, code: 'document_transport_limit' }
+						: Promise.reject(new Error('Upload response not JSON'))
+				);
 			if (signal.aborted || studioLang.current !== targetLang) return;
 			if (!data.ok) {
 				if (handleLanguageIssue(action, data, () => ingestFile(file, source))) return;
-				failImport(action, data.message ?? t.uploadFailed);
+				if (res.status === 413 && data.code !== 'document_too_large')
+					data.code = 'document_transport_limit';
+				failImport(
+					action,
+					copy.documentImport[data.code as keyof typeof copy.documentImport] ??
+						data.message ??
+						t.uploadFailed
+				);
 				return;
 			}
 			const viaNote = data.via === 'llm' ? t.aiRefined : '';

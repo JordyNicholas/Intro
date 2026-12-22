@@ -147,6 +147,19 @@ const en = {
 		noProfile: 'No profile yet',
 		unnamed: 'Profile draft (unnamed)'
 	},
+	documentImport: {
+		document_too_large: 'The document is too large to import. Use a file up to 8 MiB.',
+		document_transport_limit:
+			'The file exceeds this installation’s upload limit. Use a smaller export.',
+		document_page_limit: 'The PDF has more than 20 pages. Upload a shorter export.',
+		document_content_limit:
+			'The document exceeds the content limits. Use a simpler export or paste the text.',
+		document_upload_timeout: 'The upload took too long. Try again or use a smaller export.',
+		invalid_document:
+			'The file could not be verified as a PDF or DOCX document. Try another export.',
+		invalid_multipart: 'The upload could not be read. Choose a PDF or DOCX file again.'
+	},
+
 	profile: {
 		title: 'Profile — Intro',
 		eyebrow: 'Profile',
@@ -746,6 +759,18 @@ const pt: typeof en = {
 		noProfile: 'Nenhum perfil ainda',
 		unnamed: 'Rascunho de perfil (sem nome)'
 	},
+	documentImport: {
+		document_too_large: 'O documento é grande demais para importar. Use um arquivo de até 8 MiB.',
+		document_transport_limit:
+			'O arquivo excede o limite de envio desta instalação. Use uma versão menor.',
+		document_page_limit: 'O PDF tem mais de 20 páginas. Importe uma versão mais curta.',
+		document_content_limit:
+			'O documento excede os limites de conteúdo. Use uma versão mais simples ou cole o texto.',
+		document_upload_timeout: 'O envio demorou demais. Tente novamente ou use um arquivo menor.',
+		invalid_document: 'Não foi possível verificar o arquivo como PDF ou DOCX. Tente outra versão.',
+		invalid_multipart: 'Não foi possível ler o envio. Escolha novamente um arquivo PDF ou DOCX.'
+	},
+
 	profile: {
 		title: 'Perfil — Intro',
 		eyebrow: 'Perfil',

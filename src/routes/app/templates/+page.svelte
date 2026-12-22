@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DOCUMENT_BYTE_LIMIT } from '$lib/profile/document-limits';
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
@@ -240,6 +241,10 @@
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
+		if (file.size > DOCUMENT_BYTE_LIMIT) {
+			error = copy.documentImport.document_too_large;
+			return;
+		}
 		uploading = true;
 		error = null;
 		try {
@@ -249,9 +254,20 @@
 				method: 'POST',
 				body: form
 			});
-			const data = await res.json();
+			const data = await res
+				.json()
+				.catch(() =>
+					res.status === 413
+						? { ok: false, code: 'document_transport_limit' }
+						: Promise.reject(new Error('Upload response not JSON'))
+				);
 			if (!data.ok) {
-				error = data.message ?? t.inferFailed;
+				if (res.status === 413 && data.code !== 'document_too_large')
+					data.code = 'document_transport_limit';
+				error =
+					copy.documentImport[data.code as keyof typeof copy.documentImport] ??
+					data.message ??
+					t.inferFailed;
 				return;
 			}
 			inferred = data.inferred as InferredTemplateSchema;
