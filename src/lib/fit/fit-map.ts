@@ -10,6 +10,11 @@ import {
 } from '$lib/profile/evidence';
 import { foldLower, foldToken } from '$lib/text/fold';
 import { aliasForms, isRestrictedSkillForm } from '$lib/text/synonyms';
+import {
+	nonOperationalClause,
+	operationalClauses,
+	operationalResponsibilityRequested
+} from './professional-evidence';
 
 export type { EvidenceRef, EvidenceSection } from '$lib/profile/evidence';
 
@@ -615,7 +620,12 @@ function matchSpan(
 			: null;
 	}
 	let partial: SpanHit | null = null;
-	for (const entry of clauses(text)) {
+	const professional = operationalResponsibilityRequested(normalizedTerm);
+	const entries = professional
+		? [...clauses(text)].flatMap((entry) => [...operationalClauses(entry.text, entry.start)])
+		: clauses(text);
+	for (const entry of entries) {
+		if (professional && nonOperationalClause(entry.text)) continue;
 		if (scopedAwsWork(entry.text, normalizedTerm, ref)) {
 			const start = entry.start + (entry.text.match(/^\s*/)?.[0].length ?? 0);
 			return {

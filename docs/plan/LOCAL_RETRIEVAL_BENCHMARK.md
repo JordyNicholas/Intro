@@ -46,6 +46,20 @@ One run measured about 711 ms model/tokenizer load, 10–100 ms profile encoding
 
 **Decision:** Do not enable semantic retrieval by default. The accomplishment-only ablation shows recall potential, but its unsupported nominations on every gap would increase review workload. Strengthen the existing gap/partial evidence rules and evaluate abstention on a separate calibration/holdout set before another semantic adoption decision. Do not add a vector database for this trial. Continue live provider and native export acceptance independently.
 
+## Scoped professional evidence correction
+
+The held-out examples above reproduce a false weak result in English and Brazilian Portuguese. Restricting the cleanup to operational responsibility or production operation requirements avoids treating learner-only, observed-only, or explicitly denied ownership clauses as proof. Real staging work remains partial. Literal affirmative production work, independent work joined to a training or observer clause, training-platform operations, and explicitly requested course/certification evidence remain available. The existing literal receipt and owning source are preserved. This is a narrow deterministic guard, not a general evaluator of professional experience.
+
+Re-running the same pinned E5 worker on the original 13 natural queries after this change:
+
+| Bounded control                       | Gold passages | Non-gold passages | True gaps with candidates |
+| ------------------------------------- | ------------: | ----------------: | ------------------------: |
+| Lexical before                        |           6/9 |                 6 |                       1/4 |
+| Lexical after                         |           6/9 |                 3 |                       0/4 |
+| Role-owned hybrid after (not shipped) |           9/9 |                27 |                       4/4 |
+
+The existing staging candidate remains under its original role and the observation-only candidate is gone; tutorial-only production administration is now a gap with zero evidence. The semantic ablation still proposes non-gold candidates on every gap. This does not demonstrate a qualified semantic relevance verifier or change the decision to leave embeddings disabled.
+
 ## Reproduce
 
 The default test runs the source and lexical controls without Python, network or weights. To run the semantic arm, provision the following **outside** the app checkout and installer. The worker reads only local assets and fixture input; it makes no network requests.

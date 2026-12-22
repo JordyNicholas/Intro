@@ -518,6 +518,13 @@ it('validates current lexical candidates, including exact Partial evidence, with
 		gap.evidence.map((_, index) => index)
 	);
 	expect(gapReport.supportLabel).toBe('gap');
+	expect(gapReport.productionStatus).toBe('not_found');
+	expect(gapReport.reviewShown.candidates).toEqual([]);
+	const staging = gap.queries.find(({ id }) => id === 'staging-only')!;
+	const stagingReport = compare(gap, staging);
+	expect(stagingReport.productionStatus).toBe('weak');
+	expect(stagingReport.reviewShown.hits).toBe(1);
+	expect(stagingReport.reviewShown.nearMisses).toBe(0);
 	expect(gapReport.semanticShown).toBe(0);
 	expect(gapReport.hybrid?.hits).toBe(0);
 });
