@@ -1,5 +1,6 @@
 import type { CompleteJsonInput, LlmMessage, LlmProvider } from '$lib/domain/ai-connection';
 import { extractJson, mapHttpError, withTimeout } from './json-response';
+import { fetchProvider, providerBase, readProviderJson } from './provider-http';
 
 export type OpenAiCompatibleOptions = {
 	id: 'openai' | 'openrouter';
@@ -26,12 +27,12 @@ function toChatMessages(messages: LlmMessage[]): { role: string; content: string
  * Asks for JSON via `response_format: json_object` and embeds the schema in the prompt.
  */
 export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): LlmProvider {
-	const base = (options.baseUrl?.replace(/\/$/, '') || DEFAULT_BASE[options.id]).replace(/\/$/, '');
 	const label = options.id === 'openrouter' ? 'OpenRouter' : 'OpenAI';
 
 	return {
 		id: options.id,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+			const base = providerBase(options.baseUrl, DEFAULT_BASE[options.id], options.apiKey);
 			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 30_000;
 			const schemaHint = [
 				'Return JSON only that matches this JSON Schema:',
@@ -49,9 +50,9 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 			return withTimeout(
 				timeoutMs,
 				async (signal) => {
-					let response: Response;
-					try {
-						response = await fetch(`${base}/chat/completions`, {
+					const response = await fetchProvider(
+						`${base}/chat/completions`,
+						{
 							method: 'POST',
 							headers,
 							signal,
@@ -67,26 +68,18 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 									: {}),
 								response_format: { type: 'json_object' }
 							})
-						});
-					} catch (error) {
-						if (error instanceof Error && error.name === 'AbortError') throw error;
-						throw Object.assign(
-							new Error(
-								`${label} unreachable: ${error instanceof Error ? error.message : 'network error'}`
-							),
-							{ code: 'unreachable' }
-						);
-					}
+						},
+						label
+					);
 
 					if (!response.ok) {
-						const body = await response.text();
-						throw mapHttpError(response.status, body, label);
+						throw mapHttpError(response.status, label);
 					}
 
-					const payload = (await response.json()) as {
+					const payload = await readProviderJson<{
 						choices?: { message?: { content?: string | null } }[];
 						error?: { message?: string; code?: string };
-					};
+					}>(response, label);
 
 					const text = payload.choices?.[0]?.message?.content ?? '';
 					if (!text.trim()) {
@@ -94,7 +87,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
 							code: 'schema_invalid'
 						});
 					}
-					return extractJson(text) as T;
+					return extractJson(text, options.apiKey) as T;
 				},
 				input.signal
 			);

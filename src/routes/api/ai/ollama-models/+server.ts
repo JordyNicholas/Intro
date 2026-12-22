@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
 import { listOllamaModels } from '$lib/ai/ollama';
+import { validApiBaseUrl } from '$lib/ai/provider-http';
 
 /**
  * Proxy Ollama `/api/tags` so the AI wizard can list installed models
@@ -12,9 +13,13 @@ export const GET: RequestHandler = async ({ url }) => {
 		DEFAULT_ENDPOINTS.ollama ||
 		'http://127.0.0.1:11434';
 
-	if (!/^https?:\/\//i.test(endpoint)) {
+	if (!validApiBaseUrl(endpoint)) {
 		return Response.json(
-			{ ok: false, code: 'invalid_url', message: 'Endpoint must be an http(s) URL.' },
+			{
+				ok: false,
+				code: 'invalid_url',
+				message: 'Use an HTTP(S) endpoint without credentials, query parameters or a fragment.'
+			},
 			{ status: 400 }
 		);
 	}

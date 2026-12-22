@@ -1,5 +1,7 @@
 import { DEFAULT_API_BASE_URLS, STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
 import { readDesktopCapabilities } from '$lib/desktop/capabilities';
+import { validApiBaseUrl } from './provider-http';
+export { validApiBaseUrl } from './provider-http';
 
 /** Legacy plaintext stores: read only for a one-time migration of an existing connection. */
 export const SECRET_STORAGE_KEY = 'intro-ai-secret-v1';
@@ -23,24 +25,6 @@ type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unkn
 type KeyRecord = { id: string; scope: string; key: string };
 type Owner = { id: string; scope: string | null; storage: 'session' | 'keychain' | 'revoked' };
 
-export function validApiBaseUrl(value: unknown): boolean {
-	if (value === undefined || value === '') return true;
-	if (typeof value !== 'string') return false;
-	if (!value.trim()) return true;
-	try {
-		const url = new URL(value.trim());
-		return (
-			['http:', 'https:'].includes(url.protocol) &&
-			!url.username &&
-			!url.password &&
-			!url.search &&
-			!url.hash
-		);
-	} catch {
-		return false;
-	}
-}
-
 function text(value: unknown): string | undefined {
 	return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
@@ -55,7 +39,7 @@ export function publicConnection(connection: AiConnection): AiConnection {
 	if (typeof connection.model === 'string') next.model = connection.model;
 	if (typeof connection.testedAt === 'string') next.testedAt = connection.testedAt;
 	if (connection.kind === 'api' && connection.provider !== 'noop') {
-		if (validApiBaseUrl(connection.baseUrl)) {
+		if (validApiBaseUrl(connection.baseUrl, connection.apiKey)) {
 			if (text(connection.baseUrl)) next.baseUrl = text(connection.baseUrl);
 		} else {
 			// An invalid legacy destination must not fall back to another service
@@ -64,7 +48,8 @@ export function publicConnection(connection: AiConnection): AiConnection {
 		}
 		next.secretRef = SESSION_SECRET_REF;
 	} else if (connection.kind === 'local' && typeof connection.endpoint === 'string') {
-		next.endpoint = connection.endpoint;
+		if (validApiBaseUrl(connection.endpoint)) next.endpoint = connection.endpoint;
+		else next.status = 'needs_setup';
 	} else if (connection.kind === 'cli') {
 		if (typeof connection.binaryPath === 'string') next.binaryPath = connection.binaryPath;
 		if (typeof connection.allowExternal === 'boolean')
@@ -104,7 +89,7 @@ function credentialScope(conn: AiConnection | null): string | null {
 	if (!conn || conn.kind !== 'api' || conn.provider === 'noop' || conn.status !== 'ready')
 		return null;
 	const base = text(conn.baseUrl) ?? DEFAULT_API_BASE_URLS[conn.provider];
-	if (!base || !validApiBaseUrl(base)) return null;
+	if (!base || !validApiBaseUrl(base, conn.apiKey)) return null;
 	return JSON.stringify([conn.provider, base]);
 }
 

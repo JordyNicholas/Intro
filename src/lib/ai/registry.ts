@@ -6,6 +6,7 @@ import { createNoopProvider } from './noop';
 import { createOllamaProvider } from './ollama';
 import { createOpenAiProvider, createOpenRouterProvider } from './openai-compatible';
 import { withJsonRepair } from './with-json-repair';
+import { validApiBaseUrl } from './provider-http';
 
 function wrap(provider: LlmProvider): LlmProvider {
 	return withJsonRepair(provider);
@@ -15,6 +16,10 @@ export function resolveProvider(connection: AiConnection): LlmProvider | null {
 	if (connection.kind === 'manual' || connection.status === 'manual') {
 		return null;
 	}
+
+	if (connection.kind === 'api' && !validApiBaseUrl(connection.baseUrl, connection.apiKey))
+		return null;
+	if (connection.kind === 'local' && !validApiBaseUrl(connection.endpoint)) return null;
 
 	if (connection.provider === 'noop') {
 		return wrap(createNoopProvider());
