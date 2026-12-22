@@ -819,3 +819,99 @@ describe('role-owned technical components', () => {
 		}
 	});
 });
+
+describe('professional operational evidence scope', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			ownership: 'Own production deployment pipelines',
+			admin: 'Administer production Kubernetes clusters',
+			staging: 'Built and maintained staging deployment pipelines using GitHub Actions.',
+			observer: 'Observed a production deployment after it finished; did not own the pipelines.',
+			observerOnly: 'Only observed a production deployment.',
+			stagingWithDenial:
+				'Built staging deployment pipelines, did not own production deployment pipelines.',
+			stagingReceipt: 'Built staging deployment pipelines',
+			tutorial: 'Completed a Kubernetes tutorial in a local training lab.',
+			tutorialExact: 'Completed a tutorial: Administer production Kubernetes clusters.',
+			labWork: 'Built production Kubernetes clusters in a local training lab.',
+			owned: 'I own production deployment pipelines.',
+			administered: 'I administer production Kubernetes clusters.',
+			mixed: 'Observed a production deployment and then administer production Kubernetes clusters.',
+			trainer: 'I administer production Kubernetes clusters and train new engineers.',
+			trainingPlatform: 'I administer production Kubernetes clusters for a training platform.',
+			afterWorkTutorial:
+				'I administer production Kubernetes clusters and completed a tutorial in a training lab.',
+			certification: 'Kubernetes administration certification',
+			learning: 'Kubernetes tutorial',
+			other: 'TypeScript'
+		},
+		{
+			lang: 'pt' as const,
+			ownership: 'Responsabilidade por pipelines de implantação em produção',
+			admin: 'Administração de clusters Kubernetes em produção',
+			staging: 'Implementei pipelines de implantação em homologação com GitHub Actions.',
+			observer: 'Observei uma implantação em produção; não fui responsável pelos pipelines.',
+			observerOnly: 'Apenas observei uma implantação em produção.',
+			stagingWithDenial:
+				'Implementei pipelines de implantação em homologação, não fui responsável pelos pipelines de implantação em produção.',
+			stagingReceipt: 'Implementei pipelines de implantação em homologação',
+			tutorial: 'Concluí um tutorial de Kubernetes em laboratório de treinamento.',
+			tutorialExact: 'Concluí um tutorial: Administração de clusters Kubernetes em produção.',
+			labWork:
+				'Realizei a administração de clusters Kubernetes em produção em um laboratório de treinamento.',
+			owned: 'Assumi responsabilidade por pipelines de implantação em produção.',
+			administered: 'Realizei a administração de clusters Kubernetes em produção.',
+			mixed:
+				'Observei uma implantação em produção e depois realizei a administração de clusters Kubernetes em produção.',
+			trainer: 'Realizei a administração de clusters Kubernetes em produção e treinei a equipe.',
+			trainingPlatform:
+				'Realizei a administração de clusters Kubernetes em produção para uma plataforma de treinamento.',
+			afterWorkTutorial:
+				'Realizei a administração de clusters Kubernetes em produção e concluí um tutorial em laboratório de treinamento.',
+			certification: 'Certificação em administração de Kubernetes',
+			learning: 'tutorial de Kubernetes',
+			other: 'TypeScript'
+		}
+	])('keeps observed and training-only claims out of operational proof ($lang)', (c) => {
+		const run = (bullets: string[], requirements: string[]) => {
+			const person = profile({
+				experience: bullets.map((bullet, i) => ({
+					id: 'role-' + i,
+					title: 'Developer',
+					company: 'Example Studio',
+					bullets: [bullet]
+				}))
+			});
+			const fit = buildFitMap({ spec: spec(requirements), profile: person, lang: c.lang });
+			if (!fit.ok) throw new Error(fit.code);
+			expectQuotesLiteral(fit.map, person);
+			return fit.map.items;
+		};
+		const [ownership, admin] = run([c.staging, c.observer, c.tutorial], [c.ownership, c.admin]);
+		expect(ownership?.status).toBe('weak');
+		expect(ownership?.evidence.map(({ ref }) => ref.path)).toEqual(['experience[0].bullets[0]']);
+		expect(admin).toMatchObject({ status: 'not_found', evidence: [] });
+		for (const bullet of [c.tutorialExact, c.labWork, c.observer, c.observerOnly]) {
+			expect(run([bullet], [c.admin])[0]).toMatchObject({ status: 'not_found', evidence: [] });
+		}
+		const scoped = run([c.stagingWithDenial], [c.ownership])[0];
+		expect(scoped?.status).toBe('weak');
+		expect(scoped?.evidence[0]?.quote).toBe(c.stagingReceipt);
+		expect(run([c.owned], [c.ownership])[0]?.status).toBe('evidenced');
+		for (const bullet of [
+			c.administered,
+			c.trainer,
+			c.trainingPlatform,
+			c.afterWorkTutorial,
+			c.mixed
+		]) {
+			const item = run([bullet], [c.admin])[0];
+			expect(item?.status, bullet).toBe('evidenced');
+			expect(item?.evidence[0]?.quote.toLowerCase()).toBe(c.admin.toLowerCase());
+		}
+		expect(run([c.tutorial], [c.learning])[0]?.status).toBe('evidenced');
+		expect(run([c.certification], [c.certification])[0]?.status).toBe('evidenced');
+		expect(run([`${c.tutorial}; TypeScript`], [c.other])[0]?.status).toBe('evidenced');
+	});
+});
