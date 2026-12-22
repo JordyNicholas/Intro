@@ -405,11 +405,17 @@
 				<p>{t.jobFetchTimeout}</p>
 			{:else if jobImport.fetchFailure === 'response_too_large'}
 				<p>{t.jobFetchTooLarge}</p>
+			{:else if jobImport.fetchFailure === 'posting_mismatch'}
+				<p>{t.jobFetchMismatch}</p>
+			{:else if jobImport.fetchFailure === 'ambiguous_posting'}
+				<p>{t.jobFetchAmbiguous}</p>
 			{/if}
 			<p>
 				{t.jobImport[
 					(jobImport.fetchFailure === 'timeout' ||
-						jobImport.fetchFailure === 'response_too_large') &&
+						jobImport.fetchFailure === 'response_too_large' ||
+						jobImport.fetchFailure === 'posting_mismatch' ||
+						jobImport.fetchFailure === 'ambiguous_posting') &&
 					jobImport.source === 'paste_fallback'
 						? 'paste'
 						: jobImport.source

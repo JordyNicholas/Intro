@@ -25,7 +25,7 @@ const jsonLd = (...postings: object[]) =>
 const posting = { '@type': 'JobPosting', title, description: enBody };
 const latencyBoundMs = 2_000;
 const renderWaitMs = 300;
-const fixtureVersion = 'intro-url-intake-v1';
+const fixtureVersion = 'intro-url-intake-v2';
 
 // Opaque IDs keep the page itself responsible for the role title. The
 // title-only control separately checks the route's existing slug recovery.
@@ -62,6 +62,25 @@ const fixtures = [
 		required,
 		http: 'exact',
 		browser: 'exact'
+	},
+	{
+		path: '/18',
+		name: 'ambiguous-visible-listing',
+		html:
+			main(
+				title,
+				enBody + '<h1>Different Engineer</h1><h2>Requirements</h2><p>Build reports in Ruby.</p>'
+			) +
+			jsonLd(posting, {
+				...posting,
+				title: 'Different Engineer',
+				description: '<p>Build reports in Ruby.</p>'
+			}),
+		title,
+		required,
+		http: 'ambiguous_posting',
+		browser: 'mapping_mismatch',
+		paste: true
 	},
 	{
 		path: '/14',
@@ -278,7 +297,12 @@ it('compares the shipped HTTP reader and a bounded Chromium comparator on loopba
 					outcome: {
 						source: 'paste_fallback',
 						assistance: 'off',
-						fetchFailure: 'status' in fixture ? 'fetch_failed' : 'empty_text'
+						fetchFailure:
+							'status' in fixture
+								? 'fetch_failed'
+								: fixture.http === 'ambiguous_posting'
+									? 'ambiguous_posting'
+									: 'empty_text'
 					},
 					job: { source: 'paste', url, jobTitle: fixture.title }
 				});

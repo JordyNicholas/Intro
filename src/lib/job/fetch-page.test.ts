@@ -133,7 +133,67 @@ describe('job page fetch', () => {
 			{"@type":"JobPosting","title":"Designer","description":"Design accessible document templates."}
 		]
 		</script>`;
-		expect(readableFromHtml(html, 'job').text).toBe('Example Careers');
+		expect(readableFromHtml(html, 'job')).toEqual({ text: '', jobFailure: 'ambiguous_posting' });
+	});
+
+	it('rejects two structured vacancies even when the visible listing looks like a description', async () => {
+		const html = `<main><h1>Engineer</h1><p>Build APIs in Go.</p><h1>Designer</h1><p>Design accessible document templates.</p></main><script type="application/ld+json">
+		[{"@type":"JobPosting","title":"Engineer","description":"Build APIs in Go."},{"@type":"JobPosting","title":"Designer","description":"Design accessible document templates."}]
+		</script>`;
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)));
+		expect(
+			await fetchPageText('https://example.com/jobs/engineer', undefined, 'job')
+		).toMatchObject({ ok: false, code: 'ambiguous_posting' });
+	});
+
+	it('retains a clearly single visible vacancy when metadata conflicts', () => {
+		const html = `<main><h1>Engineer</h1><p>Build APIs in Go.</p></main><script type="application/ld+json">
+		[{"@type":"JobPosting","title":"Engineer","description":"Build APIs in Go."},{"@type":"JobPosting","title":"Designer","description":"Design accessible document templates."}]
+		</script>`;
+		expect(readableFromHtml(html, 'job').text).toBe('Engineer\n\nBuild APIs in Go.');
+	});
+
+	it('selects only the explicitly matching metadata ID on a known board', () => {
+		const url = 'https://job-boards.greenhouse.io/studio/jobs/42';
+		const html = `<main>Browse jobs</main><script type="application/ld+json">
+		[{"@type":"JobPosting","title":"Engineer","url":"${url}","description":"Build APIs in Go."},{"@type":"JobPosting","title":"Designer","url":"https://job-boards.greenhouse.io/studio/jobs/43","description":"Design accessible templates."}]
+		</script>`;
+		expect(readableFromHtml(html, 'job', url).text).toBe(
+			'Job title: Engineer\n\nBuild APIs in Go.'
+		);
+	});
+
+	it('rejects known metadata pointing to a different vacancy, even when visible text is usable', async () => {
+		const html = `<main><h1>Engineer</h1><p>Build APIs in Go.</p></main><script type="application/ld+json">
+		{"@type":"JobPosting","title":"Designer","url":"https://job-boards.greenhouse.io/studio/jobs/43","description":"Design accessible templates."}
+		</script>`;
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)));
+		expect(
+			await fetchPageText('https://job-boards.greenhouse.io/studio/jobs/42', undefined, 'job')
+		).toMatchObject({ ok: false, code: 'posting_mismatch' });
+	});
+
+	it.each([
+		'https://job-boards.greenhouse.io/studio',
+		'https://job-boards.greenhouse.io/studio/jobs/43'
+	])('rejects a wrong-vacancy redirect to %s', async (finalUrl) => {
+		const response = new Response('<h1>Engineer</h1><p>Build APIs in Go.</p>');
+		Object.defineProperty(response, 'url', { value: finalUrl });
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+		expect(
+			await fetchPageText('https://job-boards.greenhouse.io/studio/jobs/42', undefined, 'job')
+		).toMatchObject({ ok: false, code: 'posting_mismatch' });
+	});
+
+	it('allows equivalent board detail aliases and tracking params', async () => {
+		const response = new Response('<h1>Engineer</h1><p>Build APIs in Go.</p>');
+		Object.defineProperty(response, 'url', {
+			value: 'https://job-boards.greenhouse.io/studio/jobs/42?source=careers'
+		});
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+		expect(
+			await fetchPageText('https://boards.greenhouse.io/studio/jobs/42', undefined, 'job')
+		).toMatchObject({ ok: true });
 	});
 
 	it('uses visible posting text when structured data has no description', () => {

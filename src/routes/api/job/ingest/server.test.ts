@@ -36,22 +36,49 @@ describe('job import outcome', () => {
 		});
 	});
 
-	it.each(['fetch_failed', 'timeout', 'response_too_large'] as const)(
-		'keeps %s and the posted text when AI refines the paste fallback',
+	it.each([
+		'fetch_failed',
+		'timeout',
+		'response_too_large',
+		'posting_mismatch',
+		'ambiguous_posting'
+	] as const)('keeps %s and the posted text when AI refines the paste fallback', async (code) => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: false, code, message: 'Fetch failed.' });
+		completeJson.mockResolvedValue({
+			jobTitle: 'Platform Engineer',
+			keywords: ['TypeScript'],
+			proposedFacts: []
+		});
+		const reply = await ingest({ url, text, assist: true, connection });
+		expect(reply).toMatchObject({
+			outcome: { source: 'paste_fallback', assistance: 'llm', fetchFailure: code },
+			job: { source: 'paste', url, rawText: text },
+			via: 'paste_fallback+llm'
+		});
+		expect(completeJson).toHaveBeenCalledOnce();
+	});
+
+	it.each(['posting_mismatch', 'ambiguous_posting'] as const)(
+		'does not send a rejected %s vacancy to AI without pasted evidence',
 		async (code) => {
-			vi.mocked(fetchPageText).mockResolvedValueOnce({ ok: false, code, message: 'Fetch failed.' });
-			completeJson.mockResolvedValue({
-				jobTitle: 'Platform Engineer',
-				keywords: ['TypeScript'],
-				proposedFacts: []
+			vi.mocked(fetchPageText).mockResolvedValueOnce({
+				ok: false,
+				code,
+				message: 'Select the original vacancy.'
 			});
-			const reply = await ingest({ url, text, assist: true, connection });
-			expect(reply).toMatchObject({
-				outcome: { source: 'paste_fallback', assistance: 'llm', fetchFailure: code },
-				job: { source: 'paste', url, rawText: text },
-				via: 'paste_fallback+llm'
-			});
-			expect(completeJson).toHaveBeenCalledOnce();
+			const response = await POST({
+				request: new Request('http://localhost/api/job/ingest', {
+					method: 'POST',
+					body: JSON.stringify({
+						url: 'https://job-boards.greenhouse.io/example/jobs/42',
+						assist: true,
+						connection
+					})
+				})
+			} as Parameters<typeof POST>[0]);
+			expect(response.status).toBe(422);
+			expect(await response.json()).toMatchObject({ ok: false, code, fallback: 'paste' });
+			expect(completeJson).not.toHaveBeenCalled();
 		}
 	);
 

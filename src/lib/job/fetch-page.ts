@@ -1,5 +1,6 @@
 import type { EmbeddedOrg } from '$lib/job/extract';
 import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
+import { postingIdentity, postingRedirectMismatch } from './posting-identity';
 import { boundedResponseText, ResponseTooLargeError } from './bounded-response-text';
 
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
@@ -74,8 +75,56 @@ function singleLine(value: unknown): string {
 	return typeof value === 'string' ? stripHtml(value).replace(/\s+/g, ' ').trim() : '';
 }
 
-function structuredJobDescription(html: string): string | undefined {
-	let posting: { title: string; company: string; description: string } | undefined;
+type StructuredPosting = { title: string; company: string; description: string; identity?: string };
+type PostingFailureCode = 'ambiguous_posting' | 'posting_mismatch';
+type StructuredJobRead =
+	{ kind: 'none' } | { kind: 'found'; text: string } | { kind: PostingFailureCode };
+
+function metadataIdentity(entry: Record<string, unknown>, base?: string): string | undefined {
+	const raw =
+		entry.url ??
+		(typeof entry.mainEntityOfPage === 'string'
+			? entry.mainEntityOfPage
+			: asRecord(entry.mainEntityOfPage)?.['@id']);
+	if (typeof raw !== 'string') return undefined;
+	try {
+		return postingIdentity(new URL(raw, base).href);
+	} catch {
+		return undefined;
+	}
+}
+
+/** Conflict recovery is intentionally narrow: one main, one H1, one matching posting. */
+function singleVisiblePosting(
+	html: string,
+	postings: StructuredPosting[],
+	expectedPosting?: StructuredPosting
+): string | undefined {
+	const mains = [...html.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)];
+	if (mains.length !== 1) return undefined;
+	const main = mains[0]![1]!;
+	const headings = [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+	if (headings.length !== 1) return undefined;
+	const title = singleLine(headings[0]![1]).toLowerCase();
+	const match = postings.filter((posting) => posting.title.toLowerCase() === title);
+	if (match.length !== 1 || !title || (expectedPosting && match[0] !== expectedPosting))
+		return undefined;
+	const text = stripHtml(main);
+	const normalizedText = text.replace(/\s+/g, ' ').toLowerCase();
+	if (
+		postings.some(
+			(posting) =>
+				posting !== match[0] &&
+				posting.title &&
+				normalizedText.includes(posting.title.toLowerCase())
+		)
+	)
+		return undefined;
+	return hasJobDescriptionEvidence(text) ? text : undefined;
+}
+
+function structuredJobDescription(html: string, url?: string): StructuredJobRead {
+	const postings: StructuredPosting[] = [];
 	const pending = Array.from(jsonLdFromHtml(html));
 	while (pending.length) {
 		const node = pending.pop();
@@ -94,28 +143,53 @@ function structuredJobDescription(html: string): string | undefined {
 			)
 		)
 			continue;
-		const next = {
+		const next: StructuredPosting = {
 			title: singleLine(entry.title),
 			company: singleLine(asRecord(entry.hiringOrganization)?.name),
-			description: typeof entry.description === 'string' ? stripHtml(entry.description) : ''
+			description: typeof entry.description === 'string' ? stripHtml(entry.description) : '',
+			identity: metadataIdentity(entry, url)
 		};
 		if (
-			posting &&
-			(posting.title !== next.title ||
-				posting.company !== next.company ||
-				posting.description !== next.description)
+			!postings.some(
+				(posting) =>
+					posting.title === next.title &&
+					posting.company === next.company &&
+					posting.description === next.description &&
+					posting.identity === next.identity
+			)
 		)
-			return undefined;
-		posting = next;
+			postings.push(next);
 	}
-	if (!posting || !hasJobDescriptionEvidence(posting.description)) return undefined;
+	if (!postings.length) return { kind: 'none' };
+	const expected = url ? postingIdentity(url) : undefined;
+	const identified = expected ? postings.filter(({ identity }) => identity === expected) : [];
+	if (
+		expected &&
+		!identified.length &&
+		postings.some(({ identity }) => identity && identity !== expected)
+	) {
+		return { kind: 'posting_mismatch' };
+	}
+	const candidates = identified.length ? identified : postings;
+	if (candidates.length !== 1) {
+		const visible = singleVisiblePosting(html, candidates);
+		return visible ? { kind: 'found', text: visible } : { kind: 'ambiguous_posting' };
+	}
+	const posting = candidates[0]!;
+	if (!hasJobDescriptionEvidence(posting.description)) {
+		if (postings.length > 1) {
+			const visible = singleVisiblePosting(html, postings, identified.length ? posting : undefined);
+			return visible ? { kind: 'found', text: visible } : { kind: 'ambiguous_posting' };
+		}
+		return { kind: 'none' };
+	}
 	const metadata = [
 		posting.title && `Job title: ${posting.title}`,
 		posting.company && `Company: ${posting.company}`
 	]
 		.filter(Boolean)
 		.join('\n');
-	return [metadata, posting.description].filter(Boolean).join('\n\n');
+	return { kind: 'found', text: [metadata, posting.description].filter(Boolean).join('\n\n') };
 }
 
 /** Readable sentences embedded in a client bundle, when the HTML body is only a shell. */
@@ -140,11 +214,13 @@ export function proseFromModule(source: string): string {
 
 export function readableFromHtml(
 	html: string,
-	purpose: 'general' | 'job' = 'general'
-): { text: string; embedded?: EmbeddedOrg } {
+	purpose: 'general' | 'job' = 'general',
+	jobUrl?: string
+): { text: string; embedded?: EmbeddedOrg; jobFailure?: PostingFailureCode } {
 	if (purpose === 'job') {
-		const structured = structuredJobDescription(html);
-		if (structured) return { text: structured };
+		const structured = structuredJobDescription(html, jobUrl);
+		if (structured.kind === 'found') return { text: structured.text };
+		if (structured.kind !== 'none') return { text: '', jobFailure: structured.kind };
 	}
 	const embedded = purpose === 'general' ? embeddedOrgFromHtml(html) : undefined;
 	const visible = stripHtml(html);
@@ -197,9 +273,21 @@ export type PageFetchFailure = {
 		| 'empty_text'
 		| 'unreachable'
 		| 'timeout'
-		| 'response_too_large';
+		| 'response_too_large'
+		| PostingFailureCode;
 	message: string;
 };
+
+function rejectedPosting(code: PostingFailureCode): PageFetchFailure {
+	return {
+		ok: false,
+		code,
+		message:
+			code === 'posting_mismatch'
+				? 'The returned vacancy did not match the requested job. Paste its description instead.'
+				: 'The page contains conflicting vacancies. Open the individual job or paste its description.'
+	};
+}
 
 function responseTooLarge(): PageFetchFailure {
 	return {
@@ -240,11 +328,16 @@ export async function fetchPageText(
 			};
 		}
 
+		const finalUrl = response.url || url;
+		if (purpose === 'job' && postingRedirectMismatch(url, finalUrl)) {
+			await response.body?.cancel().catch(() => undefined);
+			return rejectedPosting('posting_mismatch');
+		}
 		const html = await boundedResponseText(response, MAX_PAGE_BYTES, controller.signal);
-		const readable = readableFromHtml(html, purpose);
+		const readable = readableFromHtml(html, purpose, finalUrl);
+		if (readable.jobFailure) return rejectedPosting(readable.jobFailure);
 		let text = readable.text;
 		let oversizedScript = false;
-		const finalUrl = response.url || url;
 		if (text.length < 80 && !(purpose === 'job' && hasJobDescriptionEvidence(text))) {
 			for (const src of localScriptSrcs(html, finalUrl)) {
 				try {
