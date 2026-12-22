@@ -8,6 +8,9 @@ import { chmod, cp, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createServer } from 'node:net';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { Document, Packer, Paragraph } from 'docx';
 
 const staged = resolve(import.meta.dir, '../src-tauri/resources/studio');
 const root = await mkdtemp(join(tmpdir(), 'intro-studio-smoke-'));
@@ -16,13 +19,24 @@ const databasePath = join(root, 'App Data # café', 'data', 'intro.db');
 
 async function withStudio(run) {
 	let timer;
+	// The native launcher supplies an explicit loopback ORIGIN. Reserve an
+	// ephemeral port so multipart CSRF checks exercise that same expectation.
+	const reservation = createServer();
+	await new Promise((ok, fail) => {
+		reservation.once('error', fail);
+		reservation.listen(0, '127.0.0.1', ok);
+	});
+	const port = reservation.address().port;
+	await new Promise((ok, fail) => reservation.close((error) => (error ? fail(error) : ok())));
+	const configuredOrigin = `http://127.0.0.1:${port}`;
 	const server = Bun.spawn([process.execPath, 'index.js'], {
 		cwd,
 		env: {
 			PATH: process.env.PATH,
 			SystemRoot: process.env.SystemRoot,
 			HOST: '127.0.0.1',
-			PORT: '0',
+			PORT: String(port),
+			ORIGIN: configuredOrigin,
 			INTRO_DESKTOP: '1',
 			INTRO_DATABASE_URL: pathToFileURL(databasePath).href
 		},
@@ -47,6 +61,7 @@ async function withStudio(run) {
 				timer = setTimeout(() => reject(new Error('Staged studio startup timed out.')), 10_000);
 			})
 		]);
+		assert.equal(origin, configuredOrigin);
 		await run(origin);
 	} finally {
 		clearTimeout(timer);
@@ -82,6 +97,62 @@ try {
 		assert.equal(result.job.jobTitle, 'Platform Engineer');
 		assert.equal(result.outcome.source, 'paste');
 		assert.equal(result.outcome.assistance, 'off');
+		// Verify that the staged runtime can parse real in-memory fixtures,
+		// not merely start a listening socket.
+		const sample = await PDFDocument.create();
+		const font = await sample.embedFont(StandardFonts.Helvetica);
+		const page = sample.addPage();
+		[
+			'Alex Example',
+			'Experience',
+			'Platform Engineer',
+			'Example Studio | Jan 2020 - Jan 2024',
+			'Built reliable Go services.'
+		].forEach((text, i) => page.drawText(text, { font, x: 40, y: 780 - i * 20 }));
+		const upload = async (route, filename, bytes) => {
+			const form = new FormData();
+			form.set('file', new File([bytes], filename));
+			form.set('lang', 'en');
+			return fetch(`${origin}${route}`, {
+				method: 'POST',
+				headers: { Origin: origin },
+				body: form,
+				signal: deadline()
+			});
+		};
+		const profileUpload = await upload(
+			'/api/profile/ingest-file',
+			'fixture.pdf',
+			await sample.save()
+		);
+		assert.equal(profileUpload.status, 200, 'The staged runtime must import a PDF.');
+		const profile = await profileUpload.json();
+		assert.equal(profile.ok, true);
+		assert.equal(profile.profile.identity.fullName, 'Alex Example');
+		const model = await Packer.toBuffer(
+			new Document({
+				sections: [
+					{
+						children: [
+							'SKILLS',
+							'Go',
+							'EXPERIENCE',
+							'Built reliable services',
+							'EDUCATION',
+							'Example College'
+						].map((text) => new Paragraph(text))
+					}
+				]
+			})
+		);
+		const modelUpload = await upload('/api/templates/infer-from-file', 'fixture.docx', model);
+		assert.equal(modelUpload.status, 200, 'The staged runtime must import a DOCX model.');
+		assert.equal((await modelUpload.json()).ok, true);
+		const long = await PDFDocument.create();
+		for (let i = 0; i < 21; i++) long.addPage();
+		const longUpload = await upload('/api/profile/ingest-file', 'long.pdf', await long.save());
+		assert.equal(longUpload.status, 422);
+		assert.equal((await longUpload.json()).code, 'document_page_limit');
 		const saved = await fetch(`${origin}/api/sync`, {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
@@ -100,7 +171,9 @@ try {
 	});
 	assert((await stat(databasePath)).isFile());
 	await assert.rejects(stat(join(cwd, 'data')), { code: 'ENOENT' });
-	console.log('Staged desktop studio: setup, Manual job intake and restart persistence passed.');
+	console.log(
+		'Staged desktop studio: setup, bounded document intake, Manual job intake and restart persistence passed.'
+	);
 } finally {
 	if (process.platform !== 'win32') await chmod(cwd, 0o755).catch(() => {});
 	await rm(root, { recursive: true, force: true });

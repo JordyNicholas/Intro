@@ -186,8 +186,11 @@ for (const pair of pairs) {
 
 		await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
 		await page.getByRole('button', { name: /^Generate CV$/i }).click();
-		await page.getByRole('button', { name: /^Generate letter$/i }).click();
 		const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+		// The layout comparison is sequential. Wait until the first draft is
+		// accepted before starting the second generation against a new snapshot.
+		await expect(cv.locator('.letter-editor-surface')).toBeVisible();
+		await page.getByRole('button', { name: /^Generate letter$/i }).click();
 		const letter = page
 			.getByRole('heading', { name: 'Letter draft', exact: true })
 			.locator('../..');

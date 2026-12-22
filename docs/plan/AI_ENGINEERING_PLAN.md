@@ -35,6 +35,8 @@ Give the app a `DocumentReader` contract that returns ordered blocks, optional p
 
 **Exit:** No labeled critical field moves to the wrong role or section; the existing CV outline and saved edits survive. A default switch requires better field attribution on the problem cases, acceptable cold/warm and installer measurements, and a clean offline scanned-PDF smoke on each supported target. Until then, keep Docling behind a capability/experiment flag.
 
+**Bounded document input:** File and structural readers now share [document intake limits](../reference/document-intake.md), including distinct upload and expanded-content checks. Failed or partial imports do not get promoted to profile evidence.
+
 ### 3 · Add the dedicated LinkedIn PDF mapper (R4, R5)
 
 Reuse document reading, not CV field heuristics. Recognize grouped employers, company tenure vs. role dates, sub-roles, and certification metadata across EN/PT-BR exports. Review [#216](https://github.com/JordyNicholas/Intro/pull/216) and [#217](https://github.com/JordyNicholas/Intro/pull/217) for reusable regressions. When sources disagree, keep both source anchors and the current reviewed value, and ask for an explicit resolution. Optional AI verification proposes a narrow correction anchored to the relevant block; it cannot silently overwrite reviewed facts. LinkedIn enrichment must not change the CV outline.

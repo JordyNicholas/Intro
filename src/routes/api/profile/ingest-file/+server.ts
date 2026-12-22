@@ -9,6 +9,8 @@ import { cryptoRandomId } from '$lib/domain/profile';
 import { CV_LAYOUT_BYTE_LIMIT, readCvLayout } from '$lib/profile/cv-layout';
 import { mapStackedPtRoles, mayHaveStackedPtRoles } from '$lib/profile/cv-stacked-roles';
 import { extractTextFromFile } from '$lib/profile/parse-document';
+import { readDocumentUpload } from '$lib/profile/document-upload';
+import { documentImportFailure } from '$lib/profile/document-limits';
 import { structureUploadedProfile } from '$lib/profile/structure-upload';
 import { normalizeProfileWithLlm, providerFromConnection } from '$lib/profile/normalize-with-llm';
 
@@ -22,29 +24,14 @@ function parseConnection(raw: FormDataEntryValue | null): AiConnection | null {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-	const form = await request.formData();
-	const file = form.get('file');
-	const assist = String(form.get('assist') ?? '') === 'true' || form.get('assist') === '1';
-	const source = form.get('source') === 'linkedin' ? 'linkedin' : 'cv';
-	const connection = parseConnection(form.get('connection'));
-	const lang = form.get('lang') === 'pt' ? 'pt' : 'en';
-
-	if (!(file instanceof File)) {
-		return Response.json(
-			{ ok: false, code: 'missing_file', message: 'Upload a PDF or DOCX file.' },
-			{ status: 400 }
-		);
-	}
-
-	const bytes = new Uint8Array(await file.arrayBuffer());
-	if (bytes.byteLength === 0) {
-		return Response.json(
-			{ ok: false, code: 'empty_file', message: 'The uploaded file is empty.' },
-			{ status: 400 }
-		);
-	}
-
 	try {
+		const { form, file } = await readDocumentUpload(request);
+		const assist = String(form.get('assist') ?? '') === 'true' || form.get('assist') === '1';
+		const source = form.get('source') === 'linkedin' ? 'linkedin' : 'cv';
+		const connection = parseConnection(form.get('connection'));
+		const lang = form.get('lang') === 'pt' ? 'pt' : 'en';
+		const bytes = new Uint8Array(await file.arrayBuffer());
+
 		const { text, kind } = await extractTextFromFile(bytes, file.name);
 		if (!text.trim()) {
 			return Response.json(
@@ -113,11 +100,6 @@ export const POST: RequestHandler = async ({ request }) => {
 			parser
 		});
 	} catch (error) {
-		const code =
-			error && typeof error === 'object' && 'code' in error
-				? String((error as { code: string }).code)
-				: 'parse_failed';
-		const message = error instanceof Error ? error.message : 'Failed to parse document.';
-		return Response.json({ ok: false, code, message }, { status: 422 });
+		return documentImportFailure(error);
 	}
 };

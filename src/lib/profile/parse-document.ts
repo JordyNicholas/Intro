@@ -1,16 +1,25 @@
 import mammoth from 'mammoth';
-import { extractText, getDocumentProxy } from 'unpdf';
+import { readBoundedPdfText } from './pdf-text-bounds';
+import { checkDocxArchive } from './docx-bounds';
+import { DOCUMENT_TEXT_LIMIT, DocumentImportError } from './document-limits';
 
 export async function extractTextFromPdf(bytes: Uint8Array): Promise<string> {
-	const pdf = await getDocumentProxy(bytes);
-	const { text } = await extractText(pdf, { mergePages: true });
-	if (Array.isArray(text)) return text.join('\n');
-	return String(text ?? '');
+	const pages = await readBoundedPdfText(bytes);
+	// Match unpdf's mergePages normalization, preserving page and line boundaries.
+	return pages
+		.map((items) => items.map((item) => item.str + (item.hasEOL ? '\n' : '')).join(''))
+		.join('\n')
+		.replace(/[^\S\n]+/g, ' ')
+		.replace(/ ?\n ?/g, '\n')
+		.replace(/\n{3,}/g, '\n\n');
 }
 
 export async function extractTextFromDocx(bytes: Uint8Array): Promise<string> {
+	await checkDocxArchive(bytes);
 	const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
-	return result.value ?? '';
+	const text = result.value ?? '';
+	if (text.length > DOCUMENT_TEXT_LIMIT) throw new DocumentImportError('document_content_limit');
+	return text;
 }
 
 export async function extractTextFromFile(
@@ -24,7 +33,5 @@ export async function extractTextFromFile(
 	if (lower.endsWith('.docx')) {
 		return { text: await extractTextFromDocx(bytes), kind: 'docx' };
 	}
-	throw Object.assign(new Error('Unsupported file type. Use PDF or DOCX.'), {
-		code: 'unsupported_type'
-	});
+	throw new DocumentImportError('unsupported_type');
 }

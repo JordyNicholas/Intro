@@ -1,5 +1,14 @@
 import mammoth from 'mammoth';
-import { extractTextItems, getDocumentProxy, type StructuredTextItem } from 'unpdf';
+import type { StructuredTextItem } from 'unpdf';
+import { readBoundedPdfText } from './pdf-text-bounds';
+import { checkDocxArchive } from './docx-bounds';
+import {
+	checkDocumentBytes,
+	DOCUMENT_BYTE_LIMIT,
+	DOCUMENT_TEXT_LIMIT,
+	DOCUMENT_ITEM_LIMIT,
+	DocumentImportError
+} from './document-limits';
 
 export type CvLayoutLine = {
 	id: string;
@@ -116,13 +125,13 @@ function docxLines(document: DocxNode): CvLayoutLine[] {
 	return lines;
 }
 
-export const CV_LAYOUT_BYTE_LIMIT = 8 * 1024 * 1024;
+export const CV_LAYOUT_BYTE_LIMIT = DOCUMENT_BYTE_LIMIT;
 
 /** Structural read of local file bytes, with conservative input and page limits. */
 export async function readCvLayout(bytes: Uint8Array, kind: CvLayout['kind']): Promise<CvLayout> {
-	if (bytes.byteLength > CV_LAYOUT_BYTE_LIMIT)
-		throw new Error('CV layout reader input limit exceeded');
+	checkDocumentBytes(bytes);
 	if (kind === 'docx') {
+		await checkDocxArchive(bytes);
 		let lines: CvLayoutLine[] = [];
 		await mammoth.convertToHtml(
 			{ buffer: Buffer.from(bytes) },
@@ -131,6 +140,11 @@ export async function readCvLayout(bytes: Uint8Array, kind: CvLayout['kind']): P
 				includeEmbeddedStyleMap: false,
 				transformDocument(document: DocxNode) {
 					lines = docxLines(document);
+					if (
+						lines.length > DOCUMENT_ITEM_LIMIT ||
+						lines.reduce((size, line) => size + line.text.length, 0) > DOCUMENT_TEXT_LIMIT
+					)
+						throw new DocumentImportError('document_content_limit');
 					// No HTML or embedded images are needed after capturing the paragraph structure.
 					return { ...document, children: [] };
 				}
@@ -138,22 +152,15 @@ export async function readCvLayout(bytes: Uint8Array, kind: CvLayout['kind']): P
 		);
 		return { kind, lines, emptyPages: [] };
 	}
-	const pdf = await getDocumentProxy(bytes);
-	try {
-		if (pdf.numPages > 20) throw new Error('CV layout reader page limit exceeded');
-		const { items } = await extractTextItems(pdf);
-		const pages = items.map((pageItems, i) => pdfLines(pageItems, i + 1));
-		// Don't OCR a readable page. Non-Latin text remains readable even when this mapper abstains.
-		const emptyPages = pages.flatMap((lines, index) =>
-			items[index]?.some(({ str }) => /\p{L}/u.test(str)) ||
-			lines.some(({ text }) => /\d/.test(text))
-				? []
-				: [index + 1]
-		);
-		return { kind, lines: pages.flat(), emptyPages };
-	} finally {
-		await pdf.loadingTask.destroy();
-	}
+	const items = await readBoundedPdfText(bytes);
+	const pages = items.map((pageItems, i) => pdfLines(pageItems, i + 1));
+	// Don't OCR a readable page. Non-Latin text remains readable even when this mapper abstains.
+	const emptyPages = pages.flatMap((lines, index) =>
+		items[index]?.some(({ str }) => /\p{L}/u.test(str)) || lines.some(({ text }) => /\d/.test(text))
+			? []
+			: [index + 1]
+	);
+	return { kind, lines: pages.flat(), emptyPages };
 }
 
 export type CvRecoveryCandidate = {
