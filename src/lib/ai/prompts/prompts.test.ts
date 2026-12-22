@@ -51,6 +51,10 @@ const STEP_FIXTURES: Record<PromptStep, unknown> = {
 			{ ref: 'company_fact:1', claim: 'Acme builds reliable data platforms for mid-market SaaS.' }
 		]
 	},
+	review_relevance: {
+		requirement: { quote: 'TypeScript', priority: 'required' },
+		candidates: [{ number: 1, role: 'Engineer', passage: 'Built TypeScript integrations.' }]
+	},
 	tailor_cv: {
 		lang: 'en' as const,
 		templateId: 'harvard-college',
@@ -105,6 +109,7 @@ describe('prompt factory', () => {
 				'extract_job_spec',
 				'normalize_profile',
 				'revise_in_place',
+				'review_relevance',
 				'tailor_cv',
 				'tailor_letter'
 			].sort()

@@ -16,6 +16,7 @@ export { normalizeProfilePrompt, type NormalizeProfileContext } from './normaliz
 export { extractJobPrompt, type ExtractJobContext } from './extract_job';
 export { extractJobSpecPrompt, type ExtractJobSpecContext } from './extract_job_spec';
 export { extractCompanyPrompt, type ExtractCompanyContext } from './extract_company';
+export { reviewRelevancePrompt, type RelevanceReviewContext } from './review_relevance';
 export { briefCompanyPrompt, type BriefCompanyContext } from './brief_company';
 export { tailorCvPrompt, type TailorCvContext } from './tailor_cv';
 export { tailorLetterPrompt, type TailorLetterContext } from './tailor_letter';

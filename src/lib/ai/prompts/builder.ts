@@ -6,6 +6,7 @@ import { extractJobPrompt } from './extract_job';
 import { extractJobSpecPrompt } from './extract_job_spec';
 import { extractCompanyPrompt } from './extract_company';
 import { briefCompanyPrompt } from './brief_company';
+import { reviewRelevancePrompt } from './review_relevance';
 import { tailorCvPrompt } from './tailor_cv';
 import { tailorLetterPrompt } from './tailor_letter';
 import { reviseInPlacePrompt } from './revise_in_place';
@@ -24,6 +25,7 @@ const REGISTRY: Record<PromptStep, PromptModule<any>> = {
 	extract_job_spec: extractJobSpecPrompt,
 	extract_company: extractCompanyPrompt,
 	brief_company: briefCompanyPrompt,
+	review_relevance: reviewRelevancePrompt,
 	tailor_cv: tailorCvPrompt,
 	tailor_letter: tailorLetterPrompt,
 	revise_in_place: reviseInPlacePrompt
