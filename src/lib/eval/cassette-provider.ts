@@ -7,6 +7,7 @@ const STEP_MARKERS: { step: PromptStep; needle: string }[] = [
 	{ step: 'tailor_cv', needle: 'STEP: Tailor a CV' },
 	{ step: 'tailor_letter', needle: 'STEP: Tailor a cover letter' },
 	{ step: 'brief_company', needle: 'STEP: Build a company briefing' },
+	{ step: 'review_relevance', needle: 'STEP: Review the relevance of nominated evidence' },
 	{ step: 'extract_job', needle: 'STEP: Extract structured job fields' },
 	{ step: 'extract_job_spec', needle: 'STEP: Extract an editable JobSpec' },
 	{ step: 'extract_company', needle: 'STEP: Extract proposed CompanyFact' },

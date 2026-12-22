@@ -22,6 +22,7 @@ src/lib/ai/prompts/
   extract_job_spec.ts
   extract_company.ts
   brief_company.ts         # intermediate company briefing
+  review_relevance.ts      # offline bounded nomination review pilot
   tailor_cv.ts             # wired → generate CV
   tailor_letter.ts         # wired → generate letter
   index.ts

@@ -10,6 +10,7 @@ export type PromptStep =
 	| 'extract_job_spec'
 	| 'extract_company'
 	| 'brief_company'
+	| 'review_relevance'
 	| 'tailor_cv'
 	| 'tailor_letter'
 	| 'revise_in_place'
