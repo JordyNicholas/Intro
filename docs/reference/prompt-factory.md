@@ -23,7 +23,9 @@ src/lib/ai/prompts/
   extract_company.ts
   brief_company.ts         # intermediate company briefing
   review_relevance.ts      # offline bounded nomination review pilot
-  tailor_cv.ts             # wired → generate CV
+  tailor_cv.ts             # historical v2 replay
+  grounded-tailor-cv.ts    # wired → generate CV after Fit
+  cv-writing-policy.ts      # shared versioned policy + bundled model guide
   tailor_letter.ts         # wired → generate letter
   index.ts
 ```
@@ -81,6 +83,8 @@ Each step feeds the next. Tailor steps consume the briefing; they do not invent 
 | `tailor_cv` / `tailor_letter`                                                                                                                                                                                                        | yes    | `/api/generate/cv` · `/api/generate/letter`                                             |
 | `revise_in_place`                                                                                                                                                                                                                    | yes    | `/api/revise` — TipTap selection rewrite on application edit (same allowlist grounding) |
 | Both tailor paths: **LLM when connection is ready**, else deterministic fallback. **Claims** from profile + job identity + approved facts (`src/lib/ai/allowlist.ts`); **vocab** from `buildJobSpec`. Briefing stays claim-grounded. |
+
+The approved Fit-to-CV route uses prompt v5 with the shared CV-writing policy v1 and the bundled model’s versioned CV voice/layout guide in the system message. Candidate, posting, employer briefing and caller-provided template names remain JSON data. Do not elevate uploaded template prose or duplicate the Markdown guide in the user payload. Only candidate history supplies the CV allowlist and section-level grounding; employer facts and posting vocabulary guide relevance separately. Experience is rendered from the source-owned fitted draft. The legacy v2 prompt remains available for historical cassette replay. See [the writing pilot](../plan/CV_WRITING_PILOT.md) for the scripted export controls and pending live comparison.
 
 CV claim checks compare recognized role headings with the profile draft. If a drafted accomplishment appears under a matching heading for a different role, Intro removes the misplaced copy and warns about the attribution. When claim checks remove every bullet in an experience or leadership section, Intro restores the original section if the profile draft has bullets.
 

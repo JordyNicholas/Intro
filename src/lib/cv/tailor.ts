@@ -22,7 +22,8 @@ import { fitCvDraft } from './fit-length';
 import { MAX_CV_PAGES } from './length';
 import { layoutCvHtml } from '$lib/export/pdf';
 import { composePrompt } from '$lib/ai/prompts/builder';
-import { groundedTailorCvPrompt, tailorCvPrompt } from '$lib/ai/prompts/tailor_cv';
+import { groundedTailorCvPrompt } from '$lib/ai/prompts/grounded-tailor-cv';
+import { tailorCvPrompt } from '$lib/ai/prompts/tailor_cv';
 import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import {
 	assembleCvHtmlFromTailored,
@@ -190,46 +191,57 @@ export async function tailorCv(
 				)
 			: [];
 
-	const claims = allowlistFromProfileJobFacts({
-		profile: sanitized.profile,
-		job,
-		approvedFacts: input.approvedFacts ?? []
-	});
-	if (companyBriefing.summary) claims.push(companyBriefing.summary);
-	claims.push(...companyBriefing.themes);
+	const claims = approval
+		? allowlistFromProfileFacts({ profile: sanitized.profile, approvedFacts: [] })
+		: allowlistFromProfileJobFacts({
+				profile: sanitized.profile,
+				job,
+				approvedFacts: input.approvedFacts ?? []
+			});
+	if (!approval) {
+		if (companyBriefing.summary) claims.push(companyBriefing.summary);
+		claims.push(...companyBriefing.themes);
+	}
 
 	const startedAt = Date.now();
 	let promptVersion: string | undefined;
 	let promptHash: string | undefined;
 	try {
-		const instruction = resolveInstruction('cv', template.id);
-		const built = composePrompt(approval ? groundedTailorCvPrompt : tailorCvPrompt, {
-			lang,
-			templateId: template.id,
-			templateName: template.name,
-			sectionOrder: draft.sectionOrder,
-			templateGuidance: guidanceFromInstruction('cv', template.id, template.guidance),
-			templateInstruction: instruction?.body,
-			candidateName: input.profile.identity.fullName,
-			candidateHeadline: input.profile.identity.headline,
-			jobTitle: job.jobTitle,
-			companyName: job.companyName,
-			jobKeywords: jobSpec.keywords,
-			jobSpec,
-			companyBriefing: {
-				summary: companyBriefing.summary,
-				themes: companyBriefing.themes,
-				toneNotes: companyBriefing.toneNotes
-			},
-			allowlist: claims,
-			draftSections: approval
-				? draft.sections.filter(({ id }) => id !== 'experience')
-				: draft.sections,
-			experienceChoices: approval
-				? experienceChoices.map(({ text }, index) => ({ number: index + 1, text }))
-				: undefined,
-			headerLines: draft.headerLines
-		});
+		const instruction = approval ? null : resolveInstruction('cv', template.id);
+		const built = composePrompt(
+			approval
+				? groundedTailorCvPrompt(template.kind === 'curated' ? template.id : undefined)
+				: tailorCvPrompt,
+			{
+				lang,
+				templateId: template.id,
+				templateName: template.name,
+				sectionOrder: draft.sectionOrder,
+				templateGuidance: approval
+					? undefined
+					: guidanceFromInstruction('cv', template.id, template.guidance),
+				templateInstruction: instruction?.body,
+				candidateName: input.profile.identity.fullName,
+				candidateHeadline: input.profile.identity.headline,
+				jobTitle: job.jobTitle,
+				companyName: job.companyName,
+				jobKeywords: jobSpec.keywords,
+				jobSpec,
+				companyBriefing: {
+					summary: companyBriefing.summary,
+					themes: companyBriefing.themes,
+					toneNotes: companyBriefing.toneNotes
+				},
+				allowlist: claims,
+				draftSections: approval
+					? draft.sections.filter(({ id }) => id !== 'experience')
+					: draft.sections,
+				experienceChoices: approval
+					? experienceChoices.map(({ text }, index) => ({ number: index + 1, text }))
+					: undefined,
+				headerLines: draft.headerLines
+			}
+		);
 		promptVersion = built.version;
 		promptHash = built.hash;
 
@@ -353,10 +365,12 @@ export async function tailorCv(
 		});
 		const profileClaims = allowlistFromProfileFacts({
 			profile: sanitized.profile,
-			approvedFacts: input.approvedFacts ?? []
+			approvedFacts: approval ? [] : (input.approvedFacts ?? [])
 		});
-		if (companyBriefing.summary) profileClaims.push(companyBriefing.summary);
-		profileClaims.push(...companyBriefing.themes);
+		if (!approval) {
+			if (companyBriefing.summary) profileClaims.push(companyBriefing.summary);
+			profileClaims.push(...companyBriefing.themes);
+		}
 		const merged = keepDraftSectionsWhenUngrounded(
 			deliveryDraft,
 			llmSections.map((s) => ({ id: s.id, body: s.body })),
