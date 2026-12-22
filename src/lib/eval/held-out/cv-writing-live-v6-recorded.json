@@ -1,0 +1,410 @@
+{
+	"baseCommit": "e8e7bbdebdee15730240e10eea985fc3baf1797b",
+	"promptVersion": "6",
+	"model": {
+		"id": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+		"revision": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+		"file": "qwen2.5-3b-instruct-q4_k_m.gguf",
+		"sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+	},
+	"runner": {
+		"release": "llama.cpp b13368",
+		"archive": "llama-b13368-bin-ubuntu-x64.tar.gz",
+		"sha256": "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83",
+		"threads": 8,
+		"context": 8192,
+		"maxTokens": 384,
+		"seed": 219,
+		"temperature": 0,
+		"cachePrompt": false
+	},
+	"note": "Final v6 section-scope correction rerun on the same synthetic fixtures, same model and configuration. Matched system-only guide comparison. All model proposals preserved canonical section data; no editorial improvement over Manual.",
+	"rows": [
+		{
+			"example": "harvard-college",
+			"lang": "en",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "manual",
+			"durationMs": 30,
+			"via": "deterministic",
+			"fallbackReason": "no_provider",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Education",
+					"content": "Engineering · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experience",
+					"content": "Analyst · Studio Alpha\n2024 – 2025\n- Automated TypeScript checks in staging, from 18 to 7 minutes.\n\nAssistant · Studio Alpha\n2022 – 2023\n- Documented 9 SQL checks with the team.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Skills",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst • Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant • Documented 9 SQL checks with the team. Skills TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant Documented 9 SQL checks with the team. Skills TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": []
+		},
+		{
+			"example": "harvard-college",
+			"lang": "en",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "unguided",
+			"durationMs": 9374,
+			"via": "llm",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Education",
+					"content": "Engineering · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experience",
+					"content": "Analyst · Studio Alpha\n2024 – 2025\n- Automated TypeScript checks in staging, from 18 to 7 minutes.\n\nAssistant · Studio Alpha\n2022 – 2023\n- Documented 9 SQL checks with the team.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Skills",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst • Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant • Documented 9 SQL checks with the team. Skills TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant Documented 9 SQL checks with the team. Skills TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": [
+				{
+					"mode": "unguided",
+					"hash": "252c5f3d",
+					"chars": 4045,
+					"raw": {
+						"headerLines": ["Alex Example"],
+						"sections": [
+							{
+								"id": "education",
+								"title": "Education",
+								"content": "Engineering · Example College",
+								"claims": []
+							},
+							{
+								"id": "skills",
+								"title": "Skills",
+								"content": "TypeScript\nSQL",
+								"claims": []
+							}
+						],
+						"experienceOrder": []
+					},
+					"durationMs": 9363
+				}
+			]
+		},
+		{
+			"example": "harvard-college",
+			"lang": "en",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "guided",
+			"durationMs": 13266,
+			"via": "llm",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Education",
+					"content": "Engineering · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experience",
+					"content": "Analyst · Studio Alpha\n2024 – 2025\n- Automated TypeScript checks in staging, from 18 to 7 minutes.\n\nAssistant · Studio Alpha\n2022 – 2023\n- Documented 9 SQL checks with the team.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Skills",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst • Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant • Documented 9 SQL checks with the team. Skills TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Education Example College · Engineering Experience Studio Alpha 2024 – 2025 Analyst Automated TypeScript checks in staging, from 18 to 7 minutes. Studio Alpha 2022 – 2023 Assistant Documented 9 SQL checks with the team. Skills TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": [
+				{
+					"mode": "guided",
+					"hash": "f58e0f70",
+					"chars": 6140,
+					"raw": {
+						"headerLines": ["Alex Example"],
+						"sections": [
+							{
+								"id": "education",
+								"title": "Education",
+								"content": "Engineering · Example College",
+								"claims": []
+							},
+							{
+								"id": "skills",
+								"title": "Skills",
+								"content": "TypeScript\nSQL",
+								"claims": []
+							}
+						],
+						"experienceOrder": []
+					},
+					"durationMs": 13258
+				}
+			]
+		},
+		{
+			"example": "oxford-traditional",
+			"lang": "pt",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "manual",
+			"durationMs": 2,
+			"via": "deterministic",
+			"fallbackReason": "no_provider",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Formação",
+					"content": "Engenharia · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experiência",
+					"content": "Analista · Studio Alpha\n2024 – 2025\n- Automatizou verificações TypeScript em homologação, de 18 para 7 minutos.\n\nAssistente · Studio Alpha\n2022 – 2023\n- Documentou 9 verificações SQL com a equipe.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Competências",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista • Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente • Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": []
+		},
+		{
+			"example": "oxford-traditional",
+			"lang": "pt",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "unguided",
+			"durationMs": 10789,
+			"via": "llm",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Formação",
+					"content": "Engenharia · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experiência",
+					"content": "Analista · Studio Alpha\n2024 – 2025\n- Automatizou verificações TypeScript em homologação, de 18 para 7 minutos.\n\nAssistente · Studio Alpha\n2022 – 2023\n- Documentou 9 verificações SQL com a equipe.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Competências",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista • Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente • Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": [
+				{
+					"mode": "unguided",
+					"hash": "1f668bb3",
+					"chars": 4102,
+					"raw": {
+						"headerLines": ["Alex Example"],
+						"sections": [
+							{
+								"id": "education",
+								"title": "Formação",
+								"content": "Engenharia · Example College"
+							},
+							{
+								"id": "skills",
+								"title": "Competências",
+								"content": "TypeScript\nSQL"
+							}
+						],
+						"experienceOrder": []
+					},
+					"durationMs": 10783
+				}
+			]
+		},
+		{
+			"example": "oxford-traditional",
+			"lang": "pt",
+			"model": "qwen2.5-3b-instruct-q4_k_m",
+			"mode": "guided",
+			"durationMs": 12343,
+			"via": "llm",
+			"warnings": [],
+			"sectionIds": ["education", "experience", "skills"],
+			"educationCorrect": true,
+			"skillsCorrect": true,
+			"sections": [
+				{
+					"id": "education",
+					"title": "Formação",
+					"content": "Engenharia · Example College",
+					"claims": []
+				},
+				{
+					"id": "experience",
+					"title": "Experiência",
+					"content": "Analista · Studio Alpha\n2024 – 2025\n- Automatizou verificações TypeScript em homologação, de 18 para 7 minutos.\n\nAssistente · Studio Alpha\n2022 – 2023\n- Documentou 9 verificações SQL com a equipe.",
+					"claims": []
+				},
+				{
+					"id": "skills",
+					"title": "Competências",
+					"content": "TypeScript\nSQL",
+					"claims": []
+				}
+			],
+			"artifacts": [
+				{
+					"name": "cv.pdf",
+					"pages": 1,
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista • Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente • Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL",
+					"roleOwnership": true,
+					"unsupported": false
+				},
+				{
+					"name": "cv.docx",
+					"text": "Alex Example Formação Example College · Engenharia Experiência Studio Alpha 2024 – 2025 Analista Automatizou verificações TypeScript em homologação, de 18 para 7 minutos. Studio Alpha 2022 – 2023 Assistente Documentou 9 verificações SQL com a equipe. Competências TypeScript · SQL ",
+					"roleOwnership": true,
+					"unsupported": false
+				}
+			],
+			"requests": [
+				{
+					"mode": "guided",
+					"hash": "fa0d2066",
+					"chars": 5640,
+					"raw": {
+						"headerLines": ["Alex Example"],
+						"sections": [
+							{
+								"id": "education",
+								"title": "Formação",
+								"content": "Engenharia · Example College"
+							},
+							{
+								"id": "skills",
+								"title": "Competências",
+								"content": "TypeScript\nSQL"
+							}
+						],
+						"experienceOrder": []
+					},
+					"durationMs": 12339
+				}
+			]
+		}
+	]
+}

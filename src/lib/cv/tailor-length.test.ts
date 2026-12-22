@@ -17,9 +17,10 @@ const rejected = 'Owned production deployments without another contributor.';
 const filler = (j: number) =>
 	`Maintained existing dashboards, reviewed operational requests, and collaborated with other teams on reporting needs for service area ${j}.`;
 
-async function fixture(details: string[] = []) {
+async function fixture(details: string[] = [], summary?: string) {
 	const profile = emptyProfile({
 		identity: { fullName: 'Alex Example' },
+		summary,
 		experience: Array.from({ length: 7 }, (_, i) => ({
 			id: `role-${i}`,
 			company: `Studio ${i}`,
@@ -95,7 +96,7 @@ describe('Assisted CV length', () => {
 		expect(input.profile.experience[0]!.bullets).toHaveLength(11);
 	});
 
-	it('keeps a fitting deterministic draft and tells the user if supported prose overflows', async () => {
+	it('does not restore omitted education detail from the unfitted profile', async () => {
 		const source = 'Applied software engineering methods in the laboratory '.repeat(350).trim();
 		const input = await fixture([source]);
 		const manual = await tailorCv(input, null);
@@ -111,6 +112,35 @@ describe('Assisted CV length', () => {
 							title: 'Education',
 							content: source
 						}
+					]
+				} as T;
+			}
+		});
+		expect(result.sections.find(({ id }) => id === 'education')?.content).toBe(
+			manual.sections.find(({ id }) => id === 'education')?.content
+		);
+		expect(result.status.warnings).toContainEqual(
+			expect.objectContaining({
+				kind: 'unsupported_claim',
+				sectionId: 'education'
+			})
+		);
+		expect(result.html).not.toContain(source);
+		expect((await layoutCvHtml(result.html)).pages.length).toBeLessThanOrEqual(2);
+	});
+	it('keeps the exact rendered page cap when an otherwise grounded summary expands', async () => {
+		const summary = 'Applied software engineering methods in the laboratory.';
+		const input = { ...(await fixture([], summary)), template: getTemplate('stanford-career') };
+		const manual = await tailorCv(input, null);
+		expect(manual.sections.find(({ id }) => id === 'summary')?.content).toContain(summary);
+		const result = await tailorCv(input, {
+			id: 'summary-overflow-replay',
+			async completeJson<T>() {
+				return {
+					headerLines: ['Alex Example'],
+					experienceOrder: [1],
+					sections: [
+						{ id: 'summary', content: Array.from({ length: 350 }, () => summary).join(' ') }
 					]
 				} as T;
 			}

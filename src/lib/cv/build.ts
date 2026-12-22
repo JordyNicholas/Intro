@@ -485,6 +485,8 @@ export function assembleCvHtmlFromTailored(input: {
 	sections: { id: string; body: string }[];
 	labels?: Record<CvSectionId, string>;
 	canonicalExperienceProfile?: Profile;
+	/** Render approved source-owned structured entries with the original template layout. */
+	canonicalSourceProfile?: Profile;
 }): string {
 	const labels = input.labels ?? resolveLabels(input.template, input.lang);
 	const parts: string[] = [];
@@ -504,6 +506,13 @@ export function assembleCvHtmlFromTailored(input: {
 			parts.push(
 				sectionHtml(id, input.canonicalExperienceProfile, input.template, labels, input.lang)
 			);
+			continue;
+		}
+		if (
+			input.canonicalSourceProfile &&
+			['education', 'leadership', 'languages', 'links'].includes(id)
+		) {
+			parts.push(sectionHtml(id, input.canonicalSourceProfile, input.template, labels, input.lang));
 			continue;
 		}
 		const label = labels[id] ?? section.id;

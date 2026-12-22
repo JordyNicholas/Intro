@@ -12,11 +12,23 @@ type GroundedCvContext = TailorCvContext & {
  * separate versioned, role-bound policy with a trusted bundled guide.
  */
 export function groundedTailorCvPrompt(
-	curatedTemplateId?: string
+	curatedTemplateId?: string,
+	offeredSectionIds: readonly string[] = [
+		'summary',
+		'education',
+		'leadership',
+		'skills',
+		'languages',
+		'links'
+	]
 ): PromptModule<GroundedCvContext> {
+	const sectionIds = [...new Set(offeredSectionIds.filter((id) => id !== 'experience'))];
+	const properties = tailorCvPrompt.schema.properties as Record<string, unknown>;
+	const legacySections = properties.sections as { items: { properties: Record<string, unknown> } };
+	const sectionProperties = legacySections.items.properties;
 	return {
 		...tailorCvPrompt,
-		version: '5',
+		version: '6',
 		useGuardrails: false,
 		instructions: [
 			PRODUCT_PREFACE,
@@ -24,6 +36,7 @@ export function groundedTailorCvPrompt(
 			CV_WRITING_POLICY,
 			bundledCvWritingGuide(curatedTemplateId),
 			'Return JSON: { "headerLines": string[], "sections": [{ "id": string, "title": string, "content": string, "claims": [{ "text": string, "supported": boolean, "sourceRef"?: string, "span"?: { "start": number, "end": number } | null }] }], "experienceOrder": number[] }.',
+			'Copy headerLines exactly; Intro retains original identity and contact information. Use content only, never a body alias. Only return IDs in draftSections, at most once each. Education, leadership, languages and links must be copied verbatim or omitted so Intro retains the source. Skills may be a newline-separated selection or reordering of exact provided lines; keep provided language levels and supported required skills. Do not move an accomplishment to another section.',
 			'Content is markdown. Use newlines and "- " for bullets. sourceRef identifies candidate history only. Never mark a job-required skill as supported unless it appears in that history.',
 			'Return experienceOrder as offered numbers in preferred order, or [] for no preference.'
 		]
@@ -32,7 +45,22 @@ export function groundedTailorCvPrompt(
 		schema: {
 			...tailorCvPrompt.schema,
 			properties: {
-				...(tailorCvPrompt.schema.properties as Record<string, unknown>),
+				...properties,
+				sections: {
+					type: 'array',
+					maxItems: sectionIds.length,
+					items: {
+						type: 'object',
+						additionalProperties: false,
+						properties: {
+							id: { type: 'string', ...(sectionIds.length ? { enum: sectionIds } : {}) },
+							title: sectionProperties.title,
+							content: sectionProperties.content,
+							claims: sectionProperties.claims
+						},
+						required: ['id', 'content']
+					}
+				},
 				experienceOrder: { type: 'array', items: { type: 'integer' }, maxItems: 24 }
 			}
 		},
@@ -42,7 +70,15 @@ export function groundedTailorCvPrompt(
 			// or include caller-supplied free-form guidance in the grounded request.
 			delete context.templateGuidance;
 			delete context.templateInstruction;
-			return { ...context, experienceChoices: input.experienceChoices ?? [] };
+			return {
+				...context,
+				draftSections: input.draftSections.map(({ id, heading, body }) => ({
+					id,
+					heading,
+					content: body
+				})),
+				experienceChoices: input.experienceChoices ?? []
+			};
 		}
 	};
 }

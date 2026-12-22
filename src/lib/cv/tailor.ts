@@ -19,6 +19,9 @@ import {
 	orderWithinFittedExperience
 } from './experience-plan';
 import { fitCvDraft } from './fit-length';
+import { scopeCvSectionProposals } from './section-scope';
+import { profileEntryLines } from '$lib/profile/entry-details';
+import { skillsInText } from './keywords';
 import { MAX_CV_PAGES } from './length';
 import { layoutCvHtml } from '$lib/export/pdf';
 import { composePrompt } from '$lib/ai/prompts/builder';
@@ -179,8 +182,8 @@ export async function tailorCv(
 
 	const approval = input.experienceApproval;
 	const showExperience = draft.sections.some(({ id }) => id === 'experience');
-	const fittedExperienceProfile =
-		approval && showExperience ? prepareCvProfile(fitted.input) : undefined;
+	const fittedSourceProfile = approval ? prepareCvProfile(fitted.input) : undefined;
+	const fittedExperienceProfile = showExperience ? fittedSourceProfile : undefined;
 	const fittedBullets = new Map(
 		fittedExperienceProfile?.experience.map(({ id, bullets }) => [id, new Set(bullets)])
 	);
@@ -210,7 +213,10 @@ export async function tailorCv(
 		const instruction = approval ? null : resolveInstruction('cv', template.id);
 		const built = composePrompt(
 			approval
-				? groundedTailorCvPrompt(template.kind === 'curated' ? template.id : undefined)
+				? groundedTailorCvPrompt(
+						template.kind === 'curated' ? template.id : undefined,
+						draft.sections.filter(({ id }) => id !== 'experience').map(({ id }) => id)
+					)
 				: tailorCvPrompt,
 			{
 				lang,
@@ -290,9 +296,18 @@ export async function tailorCv(
 			: draft.sections;
 
 		const headerLines = value.headerLines.slice(0, 6);
-		const providerSections = value.sections.filter(
-			(s) => s.content.length > 8 && (!approval || s.id.toLowerCase() !== 'experience')
-		);
+		const scoped = approval
+			? scopeCvSectionProposals(deliveryDraft, value.sections, [
+					...(template.id === 'harvard-college' || template.id === 'stanford-career'
+						? profileEntryLines(sanitized.profile, 'languages', lang)
+						: []),
+					...profileEntryLines(sanitized.profile, 'skills', lang).filter(
+						(_, i) =>
+							skillsInText([sanitized.profile.skills[i]!], jobSpec.mustHave.join(' ')).length > 0
+					)
+				])
+			: undefined;
+		const providerSections = scoped?.accepted ?? value.sections.filter((s) => s.content.length > 8);
 		const llmSections = providerSections.slice(0, 12).map((s) => ({
 			id: s.id,
 			title: s.title,
@@ -309,7 +324,7 @@ export async function tailorCv(
 			latencyMs
 		};
 
-		const warnings: GenerationWarning[] = [];
+		const warnings: GenerationWarning[] = [...(scoped?.warnings ?? [])];
 		if (repaired) {
 			warnings.push({
 				kind: 'schema_repaired',
@@ -323,7 +338,10 @@ export async function tailorCv(
 			});
 		}
 
-		if (headerLines.length < 1 || (llmSections.length < 1 && !planned?.accepted)) {
+		if (
+			headerLines.length < 1 ||
+			(llmSections.length < 1 && !planned?.accepted && !scoped?.offered.length)
+		) {
 			return envelope(
 				{
 					...fallbackBase,
@@ -348,17 +366,19 @@ export async function tailorCv(
 			repaired
 		});
 		const headerGrounded = headerAudit.supported;
-		const safeHeader = headerGrounded ? headerLines : draft.headerLines;
+		const safeHeader = approval || !headerGrounded ? draft.headerLines : headerLines;
 		warnings.push(...headerAudit.warnings);
 		const llmById = new Map(llmSections.map((s) => [s.id, s]));
 		const draftById = new Map<string, CvDraftSection>(deliveryDraft.map((s) => [s.id, s]));
 		const llmAudit = auditTailorSections({
-			sections: llmSections.map((section) => ({
-				id: section.id,
-				title: (section.title || draftById.get(section.id)?.heading || section.id).trim(),
-				content: section.body,
-				claims: section.claims
-			})),
+			sections:
+				scoped?.offered ??
+				llmSections.map((section) => ({
+					id: section.id,
+					title: (section.title || draftById.get(section.id)?.heading || section.id).trim(),
+					content: section.body,
+					claims: section.claims
+				})),
 			profile: sanitized.profile,
 			jobSpec,
 			repaired
@@ -371,12 +391,26 @@ export async function tailorCv(
 			if (companyBriefing.summary) profileClaims.push(companyBriefing.summary);
 			profileClaims.push(...companyBriefing.themes);
 		}
-		const merged = keepDraftSectionsWhenUngrounded(
-			deliveryDraft,
-			llmSections.map((s) => ({ id: s.id, body: s.body })),
-			profileClaims,
-			[]
-		);
+		const merged = scoped
+			? deliveryDraft.map((source) => {
+					const proposal = llmById.get(source.id);
+					if (!proposal) return { ...source, source: 'draft' as const };
+					if (source.id === 'summary') {
+						return keepDraftSectionsWhenUngrounded(
+							[source],
+							[{ ...source, body: proposal.body }],
+							profileClaims,
+							[]
+						)[0]!;
+					}
+					return { ...source, body: proposal.body, source: 'llm' as const };
+				})
+			: keepDraftSectionsWhenUngrounded(
+					deliveryDraft,
+					llmSections.map((s) => ({ id: s.id, body: s.body })),
+					profileClaims,
+					[]
+				);
 		const revertedIds = new Set<string>();
 		for (const section of merged) {
 			if (section.source === 'draft') revertedIds.add(section.id);
@@ -408,7 +442,7 @@ export async function tailorCv(
 
 		const usedLlm =
 			Boolean(planned?.accepted) ||
-			headerGrounded ||
+			(!scoped && headerGrounded) ||
 			merged.some((section) => section.source === 'llm');
 		if (!usedLlm) {
 			return envelope(
@@ -435,7 +469,10 @@ export async function tailorCv(
 			const prior = draftById.get(section.id);
 			return {
 				id: section.id,
-				title: (llm?.title || prior?.heading || section.id).trim(),
+				title: (scoped
+					? prior?.heading || section.id
+					: llm?.title || prior?.heading || section.id
+				).trim(),
 				content: section.body,
 				claims: section.source === 'llm' ? (llm?.claims ?? []) : []
 			};
@@ -443,7 +480,11 @@ export async function tailorCv(
 		const preLang = languageMismatchWarning(sectionsTextBlob(preNeutralize), lang);
 		if (preLang) warnings.push(preLang);
 		const delivered = neutralizeDeliveredSections({
-			sections: canonical ? preNeutralize.filter(({ id }) => id !== 'experience') : preNeutralize,
+			sections: scoped
+				? preNeutralize.filter(({ id }) => id === 'summary')
+				: canonical
+					? preNeutralize.filter(({ id }) => id !== 'experience')
+					: preNeutralize,
 			profile: sanitized.profile,
 			jobSpec,
 			repaired,
@@ -458,6 +499,7 @@ export async function tailorCv(
 			lang,
 			headerLines: safeHeader,
 			canonicalExperienceProfile: canonicalProfile,
+			canonicalSourceProfile: fittedSourceProfile,
 			sections: merged.map((section) => {
 				const neutralized = delivered.sections.find((item) => item.id === section.id);
 				return { ...section, body: neutralized?.content ?? section.body };
@@ -483,12 +525,20 @@ export async function tailorCv(
 
 		const canonicalSection = canonical ? sectionsFromDraft([canonical])[0] : undefined;
 		const deliveredById = new Map(delivered.sections.map((section) => [section.id, section]));
-		let structuredSections = canonicalSection
-			? merged.flatMap(({ id }) => {
-					const section = id === 'experience' ? canonicalSection : deliveredById.get(id);
-					return section ? [section] : [];
-				})
-			: delivered.sections;
+		let structuredSections = scoped
+			? preNeutralize.map((section) =>
+					section.id === 'summary'
+						? (deliveredById.get(section.id) ?? section)
+						: section.id === 'experience' && canonicalSection
+							? canonicalSection
+							: { ...section, claims: [] }
+				)
+			: canonicalSection
+				? merged.flatMap(({ id }) => {
+						const section = id === 'experience' ? canonicalSection : deliveredById.get(id);
+						return section ? [section] : [];
+					})
+				: delivered.sections;
 		structuredSections = structuredSections.map((section) =>
 			appendUnsupportedClaims(section, revertedAudit.claimsBySection.get(section.id))
 		);
