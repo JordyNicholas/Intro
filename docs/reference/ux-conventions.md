@@ -109,6 +109,8 @@ Application detail (`/app/applications/[id]`) is one desk, not a dashboard:
 3. **After continue** — the draft is the primary pane and facts are the supporting pane. Below 840px, one pane is on screen and a control names the other. From 840px up, the facts pane sits beside the draft. CV and letter share a row only at that width, and only after both drafts exist. An empty editor says what will appear and does not contain a second Generate. A failed generate or rewrite sits on the button that failed.
 4. **Edit and export** — export buttons appear only after that column has HTML. Soft **Length** note when a CV may exceed one page (heuristic from density — no truncation). PDF and Print stay the document.
 
+CV and cover letter generation run one at a time within the application desk. The other Generate action stays disabled with a localized explanation until the active request completes, fails, or is cancelled. Existing drafts remain accessible, and the existing stale-result protections still apply.
+
 Fact actions, the continue button, and the desk alert have English and Portuguese strings. Errors state the failure without an apology.
 
 ---

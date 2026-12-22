@@ -74,6 +74,7 @@
 	}: Props = $props();
 
 	const copy = $derived(tailorReviseCopy(lang));
+	const generationPending = $derived(busyCv || busyLetter);
 	let confirmOpen = $state(false);
 	let confirmKind = $state<TailorConfirmKind>('regenerate-cv');
 	let pendingTemplateId = $state<string | null>(null);
@@ -86,6 +87,7 @@
 	}
 
 	function requestGenerateCv() {
+		if (generationPending || !reviewDone) return;
 		if (cvHtml) {
 			openConfirm('regenerate-cv');
 			return;
@@ -94,6 +96,7 @@
 	}
 
 	function requestGenerateLetter() {
+		if (generationPending || !reviewDone) return;
 		if (letterHtml) {
 			openConfirm('regenerate-letter');
 			return;
@@ -123,9 +126,11 @@
 		const kind = confirmKind;
 		const templateId = pendingTemplateId;
 		pendingTemplateId = null;
-		if (kind === 'regenerate-cv') onGenerateCv();
-		else if (kind === 'regenerate-letter') onGenerateLetter();
-		else if (kind === 'change-cv' && templateId) onSelectTemplate(templateId);
+		if (kind === 'regenerate-cv' || kind === 'regenerate-letter') {
+			if (generationPending || !reviewDone) return;
+			if (kind === 'regenerate-cv') onGenerateCv();
+			else onGenerateLetter();
+		} else if (kind === 'change-cv' && templateId) onSelectTemplate(templateId);
 		else if (kind === 'change-letter' && templateId) onSelectLetterTemplate(templateId);
 	}
 </script>
@@ -150,6 +155,12 @@
 			{/if}
 		</p>
 	</div>
+
+	{#if dualOutputs && generationPending}
+		<p class="status-note" role="status" data-draft-generation-wait>
+			{busyCv ? copy.waitForCv : copy.waitForLetter}
+		</p>
+	{/if}
 
 	<section class="space-y-2" data-tailor-guide aria-labelledby="tailor-guide-heading">
 		<h3 id="tailor-guide-heading" class="text-sm font-medium text-ink">{copy.guideTitle}</h3>
@@ -181,7 +192,7 @@
 				<Button
 					variant="filled"
 					bind:buttonEl={cvGenerateButton}
-					disabled={busyCv || !reviewDone}
+					disabled={generationPending || !reviewDone}
 					onclick={requestGenerateCv}
 				>
 					{busyCv ? copy.generating : cvHtml ? copy.regenerateCv : copy.generateCv}
@@ -220,7 +231,7 @@
 				<Button
 					variant="filled"
 					bind:buttonEl={letterGenerateButton}
-					disabled={busyLetter || !reviewDone}
+					disabled={generationPending || !reviewDone}
 					onclick={requestGenerateLetter}
 				>
 					{busyLetter ? copy.generating : letterHtml ? copy.regenerateLetter : copy.generateLetter}

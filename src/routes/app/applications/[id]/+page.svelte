@@ -661,7 +661,7 @@
 	}
 
 	async function generateLetter() {
-		if (!app || busy) return;
+		if (!app || busy || busyCv) return;
 		const profile = loadApplicationProfile(app);
 		if (!getFitReview(app, profile).complete) {
 			refreshProfile();
@@ -816,7 +816,7 @@
 	}
 
 	async function generateCv() {
-		if (!app || busyCv) return;
+		if (!app || busyCv || busy) return;
 		const profile = loadApplicationProfile(app);
 		if (!getFitReview(app, profile).complete) {
 			refreshProfile();
