@@ -7,11 +7,10 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_shell::ShellExt;
 
+mod keychain_slot;
 mod runtime_command;
 mod runtime_download;
 
-const DEFAULT_SERVICE: &str = "intro.ai";
-const DEFAULT_ACCOUNT: &str = "api-key";
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
 const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
@@ -19,9 +18,25 @@ const BUN_SIDECAR: &str = "binaries/intro-bun";
 const BUN_VERSION: &str = "1.2.23";
 static STUDIO_START_LOCK: Mutex<()> = Mutex::new(());
 
+fn require_native_keychain(entry: Entry) -> Result<Entry, String> {
+	// keyring falls back to an in-memory mock when no platform backend
+	// is configured. It must never acknowledge an OS-persistent write.
+	if entry.get_credential().is::<keyring::mock::MockCredential>() {
+		return Err("OS keychain unavailable in this build.".into());
+	}
+	Ok(entry)
+}
+
+fn intro_keychain_entry(service: &str, account: &str) -> Result<Entry, String> {
+	keychain_slot::with_intro_slot(service, account, |service, account| {
+		let entry = Entry::new(service, account).map_err(|e| e.to_string())?;
+		require_native_keychain(entry)
+	})
+}
+
 #[tauri::command]
 fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
-	let entry = Entry::new(&service, &account).map_err(|e| e.to_string())?;
+	let entry = intro_keychain_entry(&service, &account)?;
 	match entry.get_password() {
 		Ok(secret) => Ok(Some(secret)),
 		Err(keyring::Error::NoEntry) => Ok(None),
@@ -31,17 +46,53 @@ fn keychain_get(service: String, account: String) -> Result<Option<String>, Stri
 
 #[tauri::command]
 fn keychain_set(service: String, account: String, secret: String) -> Result<(), String> {
-	let entry = Entry::new(&service, &account).map_err(|e| e.to_string())?;
+	let entry = intro_keychain_entry(&service, &account)?;
 	entry.set_password(&secret).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn keychain_delete(service: String, account: String) -> Result<(), String> {
-	let entry = Entry::new(&service, &account).map_err(|e| e.to_string())?;
+	let entry = intro_keychain_entry(&service, &account)?;
 	match entry.delete_credential() {
 		Ok(()) => Ok(()),
 		Err(keyring::Error::NoEntry) => Ok(()),
 		Err(e) => Err(e.to_string())
+	}
+}
+
+#[cfg(test)]
+mod keychain_commands_tests {
+	use super::{keychain_delete, keychain_get, keychain_set, keychain_slot, require_native_keychain, Entry};
+
+	#[test]
+	fn commands_reject_non_intro_slots_without_opening_a_credential_entry() {
+		for (service, account) in [
+			("another-app", keychain_slot::DEFAULT_ACCOUNT),
+			(keychain_slot::DEFAULT_SERVICE, "another-account"),
+		] {
+			let expected = keychain_slot::SLOT_ERROR;
+			assert_eq!(
+				keychain_get(service.into(), account.into()).unwrap_err(),
+				expected
+			);
+			assert_eq!(
+				keychain_set(service.into(), account.into(), "fixture-not-a-secret".into()).unwrap_err(),
+				expected
+			);
+			assert_eq!(
+				keychain_delete(service.into(), account.into()).unwrap_err(),
+				expected
+			);
+		}
+	}
+
+	#[test]
+	fn mock_credential_cannot_acknowledge_native_persistence() {
+		let mock = Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()));
+		assert_eq!(
+			require_native_keychain(mock).unwrap_err(),
+			"OS keychain unavailable in this build."
+		);
 	}
 }
 
@@ -538,7 +589,6 @@ pub fn run() {
 					);
 				});
 			}
-			let _ = (DEFAULT_SERVICE, DEFAULT_ACCOUNT);
 			Ok(())
 		})
 		.run(tauri::generate_context!())
