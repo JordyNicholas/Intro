@@ -26,6 +26,8 @@ export type LetterBuildInput = {
 	reviewedProof?: DraftApprovalSnapshot;
 	/** Server-selected evidence IDs from this request's reviewed proof menu. */
 	reviewedProofSelection?: readonly string[];
+	/** Server-rendered literal proof from an explicit, revalidated letter-only choice. */
+	explicitLetterProof?: string;
 	lang: LetterLang;
 	/** Cover-letter model — defaults to US Classic. */
 	template?: LetterTemplate | null;
@@ -200,6 +202,33 @@ function conciseProof(profile: Profile, jobSpec: JobSpec, lang: LetterLang): str
 	});
 	matches.sort((a, b) => b.required - a.required || b.keywords - a.keywords);
 	return matches[0]?.text ?? '';
+}
+
+/** Render an exact passage without interpreting the requirement or review note.
+ * A single quoted accomplishment under its original role is the conservative
+ * interim rendering; no third-person conversion, truncation or model rewrite. */
+export function renderExplicitLetterProof(
+	profile: Profile,
+	reference: DraftApprovalSnapshot['candidate'][number],
+	template: LetterTemplate,
+	lang: LetterLang
+): string | null {
+	const roles = profile.experience.filter(({ id }) => id === reference.owner?.id);
+	const role = roles[0];
+	const text = clean(reference.text);
+	if (
+		reference.section !== 'experience' ||
+		reference.field !== 'bullets' ||
+		roles.length !== 1 ||
+		!role?.company?.trim() ||
+		!role.bullets.some((bullet) => clean(bullet) === text)
+	)
+		return null;
+	const lead = experienceLine(role, lang);
+	const proof = `${lead} ${lang === 'pt' ? 'Um resultado desse trabalho:' : 'One result of that work:'} “${text}”`;
+	// A brief email must not silently accept a full-length résumé paragraph.
+	if (!text || proof.length > (template.length === 'brief' ? 300 : 650)) return null;
+	return proof;
 }
 
 /** Scope the proof paragraph, not the underlying profile or its exported identity. */
@@ -612,15 +641,17 @@ export function buildLetterDeterministic(input: LetterBuildInput): BuiltLetter {
 		template,
 		company,
 		role,
-		reviewedProof: input.reviewedProof
-			? selectReviewedProof(
-					profile,
-					input.reviewedProof,
-					template,
-					lang,
-					input.reviewedProofSelection
-				)
-			: undefined,
+		reviewedProof:
+			input.explicitLetterProof ??
+			(input.reviewedProof
+				? selectReviewedProof(
+						profile,
+						input.reviewedProof,
+						template,
+						lang,
+						input.reviewedProofSelection
+					)
+				: undefined),
 		emailProof:
 			!input.reviewedProof && template.id === 'stanford-email'
 				? conciseProof(input.profile, resolvePromptJobSpec(job, input.jobSpec), lang)
