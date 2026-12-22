@@ -453,3 +453,28 @@ it('preserves a new in-memory key when a prior session record exists but the nex
 	expect(vault.load()?.apiKey).toBe(second);
 	expect(JSON.stringify(durable.snapshot())).not.toContain(second);
 });
+
+it('keeps older Manual-only sessions configured without a provider field and discards any legacy secret', () => {
+	const durable = memoryStore({
+		[STORAGE_KEY]: JSON.stringify({ kind: 'manual', status: 'manual', apiKey: key }),
+		[DESKTOP_SECRET_CACHE_KEY]: key
+	});
+	const session = memoryStore({ [SECRET_STORAGE_KEY]: key });
+	const vault = createCredentialVault({ durable, session });
+	expect(vault.load()).toEqual(manual);
+	expect(JSON.parse(durable.getItem(STORAGE_KEY)!)).toEqual(manual);
+	expect(JSON.stringify(durable.snapshot())).not.toContain(key);
+	expect(JSON.stringify(session.snapshot())).not.toContain(key);
+});
+
+it('does not guess a missing provider for a legacy API connection', () => {
+	const durable = memoryStore({
+		[STORAGE_KEY]: JSON.stringify({ kind: 'api', status: 'ready', apiKey: key }),
+		[DESKTOP_SECRET_CACHE_KEY]: key
+	});
+	const session = memoryStore({ [SECRET_STORAGE_KEY]: key });
+	const vault = createCredentialVault({ durable, session });
+	expect(vault.load()).toBeNull();
+	expect(JSON.stringify(durable.snapshot())).not.toContain(key);
+	expect(JSON.stringify(session.snapshot())).not.toContain(key);
+});

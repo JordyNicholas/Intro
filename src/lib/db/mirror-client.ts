@@ -16,7 +16,7 @@ import {
 } from '$lib/domain/template';
 import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
 import {
-	isConnectionMetadata,
+	compatibleConnectionMetadata,
 	publicConnection,
 	resolveCredentialVault
 } from '$lib/ai/secret-vault';
@@ -51,6 +51,7 @@ export function mirrorSync(partial: {
 	if (!browser) return;
 	const deviceId = getOrCreateDeviceId();
 	if (!deviceId) return;
+	const compatible = compatibleConnectionMetadata(partial.connectionPublic);
 	void fetch('/api/sync', {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
@@ -59,9 +60,7 @@ export function mirrorSync(partial: {
 			...partial,
 			...(partial.connectionPublic !== undefined
 				? {
-						connectionPublic: isConnectionMetadata(partial.connectionPublic)
-							? publicConnection(partial.connectionPublic)
-							: null
+						connectionPublic: compatible ? publicConnection(compatible) : null
 					}
 				: {})
 		})
@@ -144,8 +143,9 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 		}
 
 		const connectionMissing = !localStorage.getItem(STORAGE_KEY);
-		if (connectionMissing && isConnectionMetadata(data.connectionPublic)) {
-			const pub = publicConnection(data.connectionPublic);
+		const compatible = compatibleConnectionMetadata(data.connectionPublic);
+		if (connectionMissing && compatible) {
+			const pub = publicConnection(compatible);
 			resolveCredentialVault().discardForMirror();
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
 			fields.push('connection');

@@ -147,3 +147,45 @@ describe('hydrateFromMirrorIfEmpty', () => {
 		expect(memory[PROFILE_STORAGE_KEY]).toBe('{"id":"legacy"}');
 	});
 });
+
+it('restores legacy Manual metadata with a canonical provider, never an unowned API key', async () => {
+	vi.stubGlobal('localStorage', {
+		getItem: (key: string) => memory[key] ?? null,
+		setItem: (key: string, value: string) => {
+			memory[key] = value;
+		},
+		removeItem: (key: string) => {
+			delete memory[key];
+		}
+	});
+	for (const key of Object.keys(memory)) delete memory[key];
+	memory['intro-device-id-v1'] = 'fixture-legacy';
+	vi.stubGlobal(
+		'fetch',
+		vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					ok: true,
+					connectionPublic: {
+						kind: 'manual',
+						status: 'manual',
+						apiKey: 'fixture-not-for-storage'
+					}
+				})
+			)
+		)
+	);
+	try {
+		expect(await hydrateFromMirrorIfEmpty()).toMatchObject({
+			hydrated: true,
+			fields: ['connection']
+		});
+		expect(JSON.parse(memory[STORAGE_KEY]!)).toEqual({
+			kind: 'manual',
+			provider: 'manual',
+			status: 'manual'
+		});
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

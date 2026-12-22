@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { AiConnection } from '$lib/domain/ai-connection';
-import { isConnectionMetadata, publicConnection } from '$lib/ai/secret-vault';
+import { compatibleConnectionMetadata, publicConnection } from '$lib/ai/secret-vault';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
 import { ensureSchema, getDb, getDbOpenError, isDbEnabled } from './client';
@@ -30,8 +30,8 @@ export type SyncPayload = {
 };
 
 function stripSecret(connection: AiConnection | null | undefined): AiConnection | null {
-	if (!isConnectionMetadata(connection)) return null;
-	return publicConnection(connection);
+	const compatible = compatibleConnectionMetadata(connection);
+	return compatible ? publicConnection(compatible) : null;
 }
 
 function sanitizedConnectionJson(raw: string | null | undefined): string | null {
@@ -82,6 +82,7 @@ export async function upsertSyncedState(
 		.limit(1);
 	const prev = existing[0];
 
+	const nextConnection = stripSecret(payload.connectionPublic);
 	const row = {
 		id: payload.deviceId,
 		profileJson:
@@ -99,8 +100,8 @@ export async function upsertSyncedState(
 		connectionPublicJson:
 			payload.connectionPublic === undefined
 				? sanitizedConnectionJson(prev?.connectionPublicJson)
-				: payload.connectionPublic && isConnectionMetadata(payload.connectionPublic)
-					? JSON.stringify(stripSecret(payload.connectionPublic))
+				: nextConnection
+					? JSON.stringify(nextConnection)
 					: null,
 		prefsJson:
 			payload.prefs === undefined

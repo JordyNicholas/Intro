@@ -83,10 +83,20 @@ export function isConnectionMetadata(value: unknown): value is AiConnection {
 	);
 }
 
+/** Old Manual-only sessions did not always include a provider. They own no API credential. */
+export function compatibleConnectionMetadata(value: unknown): AiConnection | null {
+	if (isConnectionMetadata(value)) return value;
+	if (value && typeof value === 'object') {
+		const legacy = value as Partial<AiConnection>;
+		if (legacy.kind === 'manual' && legacy.status === 'manual' && legacy.provider === undefined)
+			return { kind: 'manual', status: 'manual', provider: 'manual' };
+	}
+	return null;
+}
+
 function readMetadata(raw: string | null): AiConnection | null {
 	if (!raw) return null;
-	const value: unknown = JSON.parse(raw);
-	return isConnectionMetadata(value) ? value : null;
+	return compatibleConnectionMetadata(JSON.parse(raw));
 }
 
 /** Model changes do not change key ownership; provider or destination changes do. */
@@ -283,8 +293,10 @@ export function createCredentialVault(options: {
 	function load(): AiConnection | null {
 		const originalRaw = durable.getItem(STORAGE_KEY);
 		let persisted: AiConnection | null;
+		let original: Record<string, unknown> | null = null;
 		try {
-			persisted = readMetadata(originalRaw);
+			original = originalRaw ? JSON.parse(originalRaw) : null;
+			persisted = compatibleConnectionMetadata(original);
 		} catch {
 			persisted = null;
 		}
@@ -335,10 +347,10 @@ export function createCredentialVault(options: {
 			return latest ? publicConnection(latest) : null;
 		}
 		const identicalFields =
-			Object.keys(persisted).length === Object.keys(pub).length &&
+			original !== null &&
+			Object.keys(original).length === Object.keys(pub).length &&
 			Object.entries(pub).every(
-				([field, value]) =>
-					Object.hasOwn(persisted, field) && persisted[field as keyof AiConnection] === value
+				([field, value]) => Object.hasOwn(original, field) && original![field] === value
 			);
 		if (latestRaw === originalRaw && !identicalFields) durable.setItem(STORAGE_KEY, serialized);
 		clearLegacy();

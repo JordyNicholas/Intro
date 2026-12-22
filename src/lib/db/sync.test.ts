@@ -359,3 +359,16 @@ it('repairs older stored connection metadata before returning it, without copyin
 	expect(row?.connectionPublicJson).not.toContain('synthetic-legacy-extra');
 	expect(row?.connectionPublicJson).not.toContain('sk-test-secret');
 });
+
+it('normalizes old Manual-only metadata without treating it as an API connection', async () => {
+	const deviceId = nextDeviceId();
+	await upsertSyncedState({
+		deviceId,
+		connectionPublic: { kind: 'manual', status: 'manual' } as AiConnection
+	});
+	expect((await mustLoad(deviceId)).connectionPublic).toEqual({
+		kind: 'manual',
+		status: 'manual',
+		provider: 'manual'
+	});
+});

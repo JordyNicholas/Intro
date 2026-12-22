@@ -6,7 +6,7 @@ import { ensureSchema, getDb } from '$lib/db/client';
 import type { RequestHandler } from './$types';
 import { isDbEnabled, loadSyncedState, upsertSyncedState } from '$lib/db/sync';
 import type { SyncPrefs } from '$lib/db/sync-prefs';
-import { isConnectionMetadata } from '$lib/ai/secret-vault';
+import { compatibleConnectionMetadata } from '$lib/ai/secret-vault';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import type { Application } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
@@ -68,7 +68,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 	if (
 		body.connectionPublic !== undefined &&
 		body.connectionPublic !== null &&
-		!isConnectionMetadata(body.connectionPublic)
+		!compatibleConnectionMetadata(body.connectionPublic)
 	) {
 		return Response.json(
 			{
