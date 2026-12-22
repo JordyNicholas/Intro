@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { StoredLetterProofIntentSchema } from './letter-proof-intent';
 import { CvDraftLayoutSchema, LetterDraftLayoutSchema } from './draft-layout';
 import { cryptoRandomId } from './profile';
 
@@ -197,6 +198,7 @@ export const ApplicationSchema = v.object({
 	 */
 	fit: v.optional(ApplicationFitSchema),
 	fitReview: v.fallback(v.optional(ApplicationFitReviewSchema), undefined),
+	letterProofIntent: StoredLetterProofIntentSchema,
 	status: v.picklist(['draft', 'ready_to_generate', 'generated']),
 	/**
 	 * Whole-application language — drives briefing, CV, letter, and revise.

@@ -17,10 +17,14 @@
 	import {
 		joinApplicationMeta,
 		markFitCompleted,
+		parseApplicationRecord,
 		resolveApplicationLang
 	} from '$lib/domain/application';
 	import { deleteApplication, getApplication, saveApplication } from '$lib/job/store';
 	import JobSpecView from '$lib/components/JobSpecView.svelte';
+	import LetterProofReview from '$lib/components/LetterProofReview.svelte';
+	import { sameLetterProofIntent, type LetterProofIntent } from '$lib/domain/letter-proof-intent';
+	import { letterProofOptions, type LetterProofOption } from '$lib/fit/letter-proof-options';
 	import FitMapView from '$lib/components/FitMapView.svelte';
 	import FitWorkspaceProgress from '$lib/components/FitWorkspaceProgress.svelte';
 	import {
@@ -38,7 +42,7 @@
 	import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
 	import { loadConnection } from '$lib/ai/connection-store';
-	import { loadApplicationProfile } from '$lib/profile/store';
+	import { loadApplicationProfile, loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
 	import TailorReviseView from '$lib/components/TailorReviseView.svelte';
@@ -178,6 +182,117 @@
 	);
 	const fitReview = $derived(fitBasis ? evaluateFitReview(fitBasis, app?.fitReview) : undefined);
 	const canDraft = $derived(Boolean(fitReview?.complete && app?.outputs.length));
+	const proofCopy = $derived(
+		studioLang.current === 'pt'
+			? {
+					stale: 'Revise ou remova a evidência selecionada para a carta.',
+					unavailable:
+						'A evidência não pode ser incluída integralmente neste modelo. Escolha outra ou remova a seleção.',
+					generated: 'Carta montada com a evidência selecionada, sem reescrita por IA.'
+				}
+			: {
+					stale: 'Review or remove the selected cover letter evidence.',
+					unavailable:
+						'The evidence cannot be included intact in this template. Choose another or remove the selection.',
+					generated: 'Letter built with the selected evidence, without AI rewriting.'
+				}
+	);
+	const proofInput = $derived(
+		canDraft &&
+			fitReview?.rows.some(({ decision }) => decision?.disposition === 'partial') &&
+			app?.outputs.includes('letter') &&
+			profile &&
+			loadProfile(lang)?.id === profile.id
+			? {
+					application: {
+						id: app.id,
+						job: app.job,
+						jobSpec: app.jobSpec,
+						fitReview: app.fitReview,
+						companyFacts: app.companyFacts
+					},
+					profile,
+					template: getLetterTemplate(app.letterTemplateId),
+					lang
+				}
+			: null
+	);
+	type ProofInput = NonNullable<typeof proofInput>;
+	let proofState = $state.raw<{ input: ProofInput; options: LetterProofOption[] } | null>(null);
+	const proofReady = $derived(proofState?.input === proofInput ? proofState : null);
+	$effect(() => {
+		const input = proofInput;
+		if (!input) return;
+		let active = true;
+		void buildDraftApproval(input.application, input.profile)
+			.then((approval) => {
+				if (!active) return;
+				proofState = {
+					input,
+					options: approval.ok
+						? letterProofOptions(approval.snapshot, input.profile, input.template, input.lang)
+						: []
+				};
+			})
+			.catch(() => {
+				if (active) proofState = { input, options: [] };
+			});
+		return () => {
+			active = false;
+		};
+	});
+
+	let proofChoiceRevision = 0;
+	async function chooseLetterProof(next: LetterProofIntent | undefined) {
+		const revision = ++proofChoiceRevision;
+		if (!app || !app.outputs.includes('letter')) return;
+		const source = app;
+		// Only select from the exact current menu. Recheck the saved inputs before
+		// committing, even if a profile update has not yet triggered a window event.
+		if (
+			next &&
+			!proofReady?.options.some(
+				(option) => option.preview && sameLetterProofIntent(option.intent, next)
+			)
+		)
+			return;
+		const stored = getApplication(source.id);
+		if (
+			!stored ||
+			JSON.stringify(parseApplicationRecord({ ...source, updatedAt: stored.updatedAt })) !==
+				JSON.stringify(stored)
+		) {
+			notice = workspaceCopy.staleRun;
+			return;
+		}
+		const captured = captureDraftState(source.id);
+		if (next) {
+			const savedProfile = loadApplicationProfile(stored);
+			if (!savedProfile || loadProfile(lang)?.id !== savedProfile.id) return;
+			const approval = await buildDraftApproval(stored, savedProfile).catch(() => null);
+			if (revision !== proofChoiceRevision) return;
+			if (
+				!approval?.ok ||
+				!letterProofOptions(
+					approval.snapshot,
+					savedProfile,
+					getLetterTemplate(stored.letterTemplateId),
+					lang
+				).some((option) => option.preview && sameLetterProofIntent(option.intent, next))
+			) {
+				notice = proofCopy.stale;
+				refreshProfile();
+				return;
+			}
+		}
+		if (revision !== proofChoiceRevision) return;
+		if (app !== source || captureDraftState(source.id) !== captured) {
+			notice = workspaceCopy.staleRun;
+			return;
+		}
+		persist({ ...source, letterProofIntent: next });
+	}
+
 	let postingDraft = $state('');
 
 	const persistDraft = debounce(writeToDevice, 400);
@@ -525,6 +640,7 @@
 			lang: next,
 			cvLang: next,
 			letterLang: next,
+			letterProofIntent: app.letterProofIntent === undefined ? undefined : null,
 			companyBriefing: undefined
 		});
 		notice = d.langSet(next.toUpperCase());
@@ -563,6 +679,19 @@
 			reportGenerateError('letter', copy.noLetter, letterGenerateButton);
 			return;
 		}
+		const storedSelection = getApplication(source.id)?.letterProofIntent;
+		if (!sameLetterProofIntent(storedSelection, source.letterProofIntent)) {
+			reportGenerateError('letter', proofCopy.stale, letterGenerateButton);
+			return;
+		}
+		if (
+			source.letterProofIntent === null ||
+			(source.letterProofIntent && loadProfile(sourceLang)?.id !== profile.id)
+		) {
+			reportGenerateError('letter', proofCopy.stale, letterGenerateButton);
+			return;
+		}
+
 		activeDraft = 'letter';
 		busy = true;
 		clearError();
@@ -577,7 +706,13 @@
 			const res = await fetch('/api/generate/letter', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ application: app, profile, connection, lang }),
+				body: JSON.stringify({
+					application: source,
+					profile,
+					connection,
+					lang,
+					letterProofIntent: source.letterProofIntent
+				}),
 				signal
 			});
 			const data = await res.json();
@@ -594,6 +729,7 @@
 				app.companyNotes !== source.companyNotes ||
 				app.fitReview?.completedFingerprint !== source.fitReview?.completedFingerprint ||
 				app.letterTemplateId !== source.letterTemplateId ||
+				!sameLetterProofIntent(app.letterProofIntent, source.letterProofIntent) ||
 				sourceLang !== lang ||
 				!app.outputs.includes('letter') ||
 				(data.ok && (!approved || captureDraftState(source.id) !== storedAtStart)) ||
@@ -607,11 +743,20 @@
 			if (!data.ok) {
 				reportGenerateError(
 					'letter',
-					aiErrorMessage(copy.letterFailed, data),
+					data.code === 'letter_proof_stale'
+						? proofCopy.stale
+						: data.code === 'letter_proof_unavailable'
+							? proofCopy.unavailable
+							: aiErrorMessage(copy.letterFailed, data),
 					letterGenerateButton
 				);
 				return;
 			}
+			if ((source.letterProofIntent !== undefined) !== (data.proofSelection?.source === 'user')) {
+				reportGenerateError('letter', proofCopy.stale, letterGenerateButton);
+				return;
+			}
+
 			letterView = viewFromOutcome({
 				ok: true,
 				via: data.via,
@@ -642,14 +787,17 @@
 				status: 'generated'
 			});
 			lang = data.lang;
-			notice = tailorFallbackNotice(
-				'Letter',
-				getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
-				data.via,
-				data.fallbackReason as TailorFallbackReason | undefined,
-				typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
-				studioLang.current
-			);
+			notice =
+				data.proofSelection?.source === 'user'
+					? proofCopy.generated
+					: tailorFallbackNotice(
+							'Letter',
+							getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
+							data.via,
+							data.fallbackReason as TailorFallbackReason | undefined,
+							typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+							studioLang.current
+						);
 		} catch (err) {
 			if (isAbortError(err)) {
 				letterView = viewFromOutcome({ aborted: true, step: 'tailor_letter' });
@@ -1020,6 +1168,18 @@
 	/>
 {/snippet}
 
+{#snippet letterProofReview(application: Application)}
+	{#if application.outputs.includes('letter')}
+		<LetterProofReview
+			lang={studioLang.current}
+			options={proofReady?.options ?? []}
+			selection={application.letterProofIntent}
+			checking={Boolean(proofInput && !proofReady)}
+			onSelect={chooseLetterProof}
+		/>
+	{/if}
+{/snippet}
+
 <svelte:window onfocus={refreshProfile} onstorage={refreshProfile} />
 
 {#if ready}
@@ -1161,6 +1321,7 @@
 			</div>
 			<div id="fit-workspace-map" class="fit-workspace-pane" hidden={workspaceSection !== 'fit'}>
 				{@render fitMap(app)}
+				{#if workspaceSection === 'fit'}{@render letterProofReview(app)}{/if}
 			</div>
 
 			<div>
@@ -1379,6 +1540,7 @@
 						id="desk-documents"
 						hidden={workspaceSection !== 'draft'}
 					>
+						{#if workspaceSection === 'draft'}{@render letterProofReview(app)}{/if}
 						<TailorReviseView
 							lang={studioLang.current}
 							documentLang={lang}

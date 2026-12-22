@@ -1,20 +1,10 @@
 import * as v from 'valibot';
+import { LetterProofIntentSchema, type LetterProofIntent } from '$lib/domain/letter-proof-intent';
 import { validateCandidateSelection, type CandidateSelection } from './candidate-selection';
 import type { DraftApprovalSnapshot } from './draft-approval';
 
-const ID = v.pipe(v.string(), v.nonEmpty());
-const LetterProofIntentSchema = v.strictObject({
-	version: v.literal(1),
-	purpose: v.literal('letter-proof'),
-	applicationId: ID,
-	draftFingerprint: ID,
-	decisionFingerprint: ID,
-	evidenceId: ID,
-	evidenceRevision: ID,
-	ownerId: ID
-});
+export type { LetterProofIntent } from '$lib/domain/letter-proof-intent';
 
-export type LetterProofIntent = v.InferOutput<typeof LetterProofIntentSchema>;
 type CandidateReference = DraftApprovalSnapshot['candidate'][number];
 
 type LetterProofResolution =

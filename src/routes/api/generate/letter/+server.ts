@@ -10,6 +10,7 @@ import { resolveProvider } from '$lib/ai/registry';
 import { tailorLetter } from '$lib/letter/tailor';
 import { renderExplicitLetterProof, type LetterLang } from '$lib/letter/build';
 import { resolveLetterProofIntent } from '$lib/fit/letter-proof-intent';
+import { sameLetterProofIntent } from '$lib/domain/letter-proof-intent';
 import { getLetterTemplate } from '$lib/domain/letter-template';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -79,6 +80,19 @@ export const POST: RequestHandler = async ({ request }) => {
 					? 'pt'
 					: 'en';
 	let explicitLetterProof: string | undefined;
+	if (
+		application.letterProofIntent !== undefined &&
+		!sameLetterProofIntent(application.letterProofIntent, body.letterProofIntent)
+	) {
+		return Response.json(
+			{
+				ok: false,
+				code: 'letter_proof_stale',
+				message: 'Review the selected cover letter accomplishment again.'
+			},
+			{ status: 409 }
+		);
+	}
 	if (body.letterProofIntent !== undefined) {
 		const proof = resolveLetterProofIntent(approval.snapshot, body.letterProofIntent);
 		if (proof.kind !== 'letter-proof') {

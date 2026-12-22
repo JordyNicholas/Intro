@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { createApplication } from '$lib/domain/application';
+import { createApplication, parseApplicationRecord } from '$lib/domain/application';
 import { renderExplicitLetterProof } from '$lib/letter/build';
 import { CURATED_LETTER_TEMPLATES } from '$lib/domain/letter-template';
 import { emptyProfile } from '$lib/domain/profile';
@@ -124,6 +124,17 @@ it.each(['en', 'pt'] as const)(
 
 		const without = await (await post(app)).json();
 		expect(without.plainText).not.toContain(source);
+
+		const saved = parseApplicationRecord({ ...app, letterProofIntent: intent });
+		expect(saved?.letterProofIntent).toEqual(intent);
+		expect(parseApplicationRecord(app)?.letterProofIntent).toBeUndefined();
+		expect(
+			parseApplicationRecord({ ...app, letterProofIntent: { version: 999 } })?.letterProofIntent
+		).toBeNull();
+		expect((await post(saved!, undefined, true)).status).toBe(409);
+		expect((await post(saved!, { ...intent, ownerId: 'first' }, true)).status).toBe(409);
+		expect((await post(saved!, intent, true)).status).toBe(200);
+		expect((await post({ ...app, letterProofIntent: null }, undefined, true)).status).toBe(409);
 
 		for (const template of CURATED_LETTER_TEMPLATES) {
 			const response = await post({ ...app, letterTemplateId: template.id }, intent, true);
