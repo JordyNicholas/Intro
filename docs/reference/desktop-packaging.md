@@ -25,6 +25,12 @@
 
 Slim installers need network (or system Bun/Node) on first launch. The AppImage from the Linux build includes Ubuntu’s Info-ZIP extractor and license, so a host `unzip` package is not needed. It still downloads Bun on the first launch. Install Ubuntu’s `unzip` package on the build machine to use the AppImage configuration below. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves the dependencies. Both DEB variants also declare the system D-Bus library (libdbus-1-3) for the encrypted Secret Service backend; the Bun-embedded DEB does not need the two Bun bootstrap tools for offline startup. Build Linux bundles with libdbus-1-dev installed. A desktop secret store that is unavailable or inaccessible does not prevent startup.
 
+### Runtime integrity
+
+The pinned Bun release and all five supported archive/executable SHA-256 digests and sizes are maintained in `src-tauri/bun-runtime.json`. Archive digests were checked against the official [Bun 1.2.23 release assets](https://github.com/oven-sh/bun/releases/tag/bun-v1.2.23), and executable digests were computed from those verified archives. Both build-time sidecar preparation and first-launch runtime downloads consume this same manifest. A new release requires a reviewed manifest update rather than an unpinned version override.
+
+The launcher verifies the cached executable before starting it, verifies each downloaded ZIP before extraction, and verifies the binary before atomically moving it out of a disposable staging directory. An integrity mismatch stops the attempt rather than switching to another runtime; a corrupt cache entry is removed so Retry can fetch fresh bytes. Network or extractor unavailability can still use a system Bun/Node supplied by the user. Packaged sidecars are verified before bundling; signed installers may transform executable bytes, so their distribution integrity is a separate release responsibility. This does not defend against an attacker that can modify the application or replace files concurrently as the same OS user.
+
 ## Unsigned installers
 
 ```bash

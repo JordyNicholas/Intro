@@ -1,19 +1,32 @@
-/**
- * Shared Bun download metadata for sidecar fetch.
- * Keep platform mapping in sync with Rust lazy-runtime download in src-tauri/src/lib.rs.
- */
+/** Shared pinned Bun runtime manifest (also embedded by the native launcher). */
+import { createHash } from 'node:crypto';
+import { createReadStream, lstatSync, readFileSync } from 'node:fs';
 
-export const DEFAULT_BUN_VERSION = '1.2.23';
+/** @type {{version: string, targets: Record<string, {bun: string, exe: string, archiveSha256: string, archiveBytes: number, binarySha256: string, binaryBytes: number}>}} */
+const manifest = JSON.parse(
+	readFileSync(new URL('../../src-tauri/bun-runtime.json', import.meta.url), 'utf8')
+);
+export const DEFAULT_BUN_VERSION = manifest.version;
+export const TRIPLE_MAP = manifest.targets;
 
-/** @type {Record<string, { bun: string; exe?: boolean }>} */
-export const TRIPLE_MAP = {
-	'x86_64-unknown-linux-gnu': { bun: 'linux-x64' },
-	'aarch64-unknown-linux-gnu': { bun: 'linux-aarch64' },
-	'x86_64-apple-darwin': { bun: 'darwin-x64' },
-	'aarch64-apple-darwin': { bun: 'darwin-aarch64' },
-	'x86_64-pc-windows-msvc': { bun: 'windows-x64', exe: true }
-};
-
+/** @param {string} version @param {string} bunPlatform */
 export function bunReleaseUrl(version, bunPlatform) {
+	if (
+		version !== DEFAULT_BUN_VERSION ||
+		!Object.values(TRIPLE_MAP).some((entry) => entry.bun === bunPlatform)
+	) {
+		throw new Error('Bun runtime has no pinned integrity manifest for this release and platform.');
+	}
 	return `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-${bunPlatform}.zip`;
+}
+
+/** @param {string} path @param {number} bytes @param {string} sha256 */
+export async function verifyRuntimeFile(path, bytes, sha256) {
+	const info = lstatSync(path);
+	if (!info.isFile() || info.size !== bytes || !/^[a-f0-9]{64}$/.test(sha256)) {
+		throw new Error('Bun runtime integrity verification failed.');
+	}
+	const hash = createHash('sha256');
+	for await (const chunk of createReadStream(path)) hash.update(chunk);
+	if (hash.digest('hex') !== sha256) throw new Error('Bun runtime integrity verification failed.');
 }
