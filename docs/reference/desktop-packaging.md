@@ -48,7 +48,7 @@ The smoke test launches the staged files outside the checkout, checks setup and 
 
 ### Local SQLite mirror
 
-For a fresh packaged install, Studio keeps its optional SQLite mirror at `data/intro.db` under the user's [Tauri app-local data directory](https://docs.rs/tauri/2.11.6/tauri/path/struct.PathResolver.html#method.app_local_data_dir), not under the installed resources. The embedded, cached, downloaded and system runtimes use the same location. A pre-existing mirror beside the packaged server remains in use unless a mirror already exists in app-local data; neither file is automatically copied or deleted. Repo development still uses its existing relative database. Browser storage and the OS keychain are unchanged.
+For a fresh packaged install, Studio keeps its optional SQLite mirror at `data/intro.db` under the user's [Tauri app-local data directory](https://docs.rs/tauri/2.11.6/tauri/path/struct.PathResolver.html#method.app_local_data_dir), not under the installed resources. The embedded, cached, downloaded and system runtimes use the same location. A pre-existing mirror beside the packaged server remains in use unless a mirror already exists in app-local data; neither file is automatically copied or deleted. Repo development still uses its existing relative database. Credential persistence is separate from the SQLite mirror; see the [credential storage boundary](./credential-storage.md).
 
 ## Signing (secrets in GitHub only)
 
@@ -69,4 +69,4 @@ git tag v0.1.0 && git push origin main --tags
 
 ## Keychain
 
-`keychain_get` / `keychain_set` / `keychain_delete`. Browser keeps `sessionStorage`.
+`keychain_get` / `keychain_set` / `keychain_delete`. A matching acknowledged entry can be restored; otherwise the session is the fallback. No new durable plaintext cache is written.

@@ -85,7 +85,7 @@ More packaging detail: [docs/reference/desktop-packaging.md](docs/reference/desk
 ## Privacy & secrets
 
 - Browser: API keys in `sessionStorage` (session vault), not durable storage
-- Desktop: OS keychain via Tauri commands when configured
+- Desktop: OS keychain via Tauri when available; otherwise session-only keys
 - Never commit keys, signing certificates, or personal CVs/letters to the repo
 
 ---

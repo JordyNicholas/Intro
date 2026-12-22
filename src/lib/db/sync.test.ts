@@ -101,7 +101,7 @@ describe('upsertSyncedState / loadSyncedState', () => {
 			provider: 'openai',
 			model: 'gpt-4.1-mini',
 			status: 'ready',
-			secretRef: 'vault:openai'
+			secretRef: 'session'
 		});
 		expect(loaded.connectionPublic).not.toHaveProperty('apiKey');
 		expect(loaded.prefs).toEqual(prefs);
@@ -332,4 +332,43 @@ it('stores both language profiles independently without rewriting a legacy profi
 	expect(await loadMirroredProfiles(deviceId)).toMatchObject({ en: null, pt: { id: pt.id } });
 	expect((await mustLoad(deviceId)).profile?.id).toBe(legacy.id);
 	expect(await loadMirroredProfiles(nextDeviceId())).toEqual({});
+});
+
+it('repairs older stored connection metadata before returning it, without copying secret fields', async () => {
+	const deviceId = nextDeviceId();
+	await upsertSyncedState({ deviceId, connectionPublic: connection });
+	const db = getDb()!;
+	await db
+		.update(syncedState)
+		.set({
+			connectionPublicJson: JSON.stringify({
+				...connection,
+				unknownCredential: 'synthetic-legacy-extra'
+			})
+		})
+		.where(eq(syncedState.id, deviceId));
+	const loaded = await mustLoad(deviceId);
+	expect(loaded.connectionPublic).toEqual({
+		kind: 'api',
+		provider: 'openai',
+		model: 'gpt-4.1-mini',
+		status: 'ready',
+		secretRef: 'session'
+	});
+	const [row] = await db.select().from(syncedState).where(eq(syncedState.id, deviceId));
+	expect(row?.connectionPublicJson).not.toContain('synthetic-legacy-extra');
+	expect(row?.connectionPublicJson).not.toContain('sk-test-secret');
+});
+
+it('normalizes old Manual-only metadata without treating it as an API connection', async () => {
+	const deviceId = nextDeviceId();
+	await upsertSyncedState({
+		deviceId,
+		connectionPublic: { kind: 'manual', status: 'manual' } as AiConnection
+	});
+	expect((await mustLoad(deviceId)).connectionPublic).toEqual({
+		kind: 'manual',
+		status: 'manual',
+		provider: 'manual'
+	});
 });

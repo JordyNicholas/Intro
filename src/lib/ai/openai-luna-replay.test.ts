@@ -5,12 +5,7 @@ import { POST as revise } from '../../routes/api/revise/+server';
 import { createApplication, type JobTarget } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { withReviewedFit } from '$lib/testing/fit-review';
-import {
-	hydrateConnection,
-	publicConnection,
-	writeSessionSecret,
-	type SecretStore
-} from './secret-vault';
+import { createCredentialVault, type SecretStore } from './secret-vault';
 
 const oldModel = 'gpt-4.1-mini';
 const model = 'gpt-6-luna';
@@ -103,18 +98,33 @@ it('keeps the saved model until the user retests and saves their chosen replacem
 			values.delete(key);
 		}
 	};
-	const persisted = publicConnection(connection({ model: oldModel }));
+	const durable = new Map<string, string>();
+	const vault = createCredentialVault({
+		durable: {
+			getItem: (key) => durable.get(key) ?? null,
+			setItem: (key, value) => {
+				durable.set(key, value);
+			},
+			removeItem: (key) => {
+				durable.delete(key);
+			}
+		},
+		session: secrets
+	});
+	const initial = connection({ model: oldModel, apiKey: undefined });
+	const persisted = vault.save(initial);
 	expect(persisted.apiKey).toBeUndefined();
-	expect(hydrateConnection(persisted, secrets).apiKey).toBeUndefined();
-	writeSessionSecret(secrets, 'TEST_NOT_REAL');
-	const loaded = hydrateConnection(persisted, secrets);
+	expect(vault.load()?.apiKey).toBeUndefined();
+	vault.save(connection({ model: oldModel, apiKey: 'TEST_NOT_REAL' }));
+	const loaded = vault.load()!;
 	expect(loaded.model).toBe(oldModel);
 	expect((await post(connectionTest, loaded)).data).toMatchObject({ ok: true, model: oldModel });
 	expect(requests[0]?.body).not.toHaveProperty('reasoning_effort');
 	const explicitChange = { ...loaded, model };
 	expect((await post(connectionTest, explicitChange)).data).toMatchObject({ ok: true, model });
-	expect(hydrateConnection(persisted, secrets).model).toBe(oldModel);
-	expect(hydrateConnection(publicConnection(explicitChange), secrets).model).toBe(model);
+	expect(vault.load()?.model).toBe(oldModel);
+	vault.save(explicitChange);
+	expect(vault.load()?.model).toBe(model);
 });
 
 it.each(['openrouter', 'custom'] as const)('preserves %s provider payload', async (kind) => {
@@ -162,4 +172,15 @@ it('passes a saved Luna connection through Shorten while retaining the duration 
 		status: 200,
 		data: { ok: true, text: original, via: 'unchanged' }
 	});
+});
+
+it('rejects a base URL containing credential material before calling the provider', async () => {
+	const result = await post(
+		connectionTest,
+		connection({ baseUrl: 'https://fixture.example/v1?token=fixture-url-value' })
+	);
+	expect(result.status).toBe(422);
+	expect(result.data).toMatchObject({ ok: false, code: 'invalid_url' });
+	expect(JSON.stringify(result.data)).not.toContain('fixture-url-value');
+	expect(requests).toHaveLength(0);
 });

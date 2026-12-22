@@ -19,6 +19,7 @@
 		hasConfiguredConnection,
 		connectionMissingApiKey
 	} from '$lib/ai/connection-store';
+	import { warmSecretVault } from '$lib/ai/secret-vault';
 	import { GEMINI_SUGGESTED_MODELS } from '$lib/ai/gemini-model';
 	import {
 		CLI_MODEL_PAGE_SIZE,
@@ -188,6 +189,26 @@
 			baseUrl = existing.baseUrl ?? '';
 			endpoint = existing.endpoint ?? DEFAULT_ENDPOINTS.ollama;
 			stepIndex = steps.indexOf('connect');
+			const requested = { kind, provider, model, baseUrl };
+			void warmSecretVault().then(() => {
+				const restored = loadConnection();
+				if (
+					restored?.apiKey &&
+					!apiKey &&
+					!testing &&
+					stepIndex === steps.indexOf('connect') &&
+					kind === requested.kind &&
+					provider === requested.provider &&
+					model === requested.model &&
+					baseUrl === requested.baseUrl &&
+					restored.kind === requested.kind &&
+					restored.provider === requested.provider &&
+					(restored.baseUrl ?? '') === requested.baseUrl
+				) {
+					existing = restored;
+					changing = false;
+				}
+			});
 		} else if (!existing && new URLSearchParams(window.location.search).get('mode') === 'manual') {
 			// Landing can preselect Manual, but only Enter studio saves anything.
 			selectKind('manual');
@@ -202,9 +223,27 @@
 		return () => window.removeEventListener('beforeunload', onBeforeUnload);
 	});
 
+	function startChange() {
+		changing = true;
+		kind = null;
+		provider = '';
+		apiKey = '';
+		baseUrl = '';
+		endpoint = DEFAULT_ENDPOINTS.ollama;
+		binaryPath = '';
+		allowExternal = false;
+		model = '';
+		testResult = null;
+		stepIndex = 0;
+	}
+
 	function selectKind(next: AiKind) {
 		kind = next;
 		provider = '';
+		apiKey = '';
+		baseUrl = '';
+		binaryPath = '';
+		allowExternal = false;
 		testResult = null;
 		if (next === 'manual') {
 			stepIndex = steps.indexOf('confirm');
@@ -214,6 +253,12 @@
 	}
 
 	function selectProvider(id: string) {
+		if (provider !== id) {
+			apiKey = '';
+			baseUrl = '';
+			binaryPath = '';
+			allowExternal = false;
+		}
 		provider = id;
 		model = DEFAULT_MODELS[id] ?? '';
 		if (id === 'ollama') endpoint = DEFAULT_ENDPOINTS.ollama;
@@ -420,9 +465,7 @@
 			</div>
 			<div class="flex flex-wrap gap-3">
 				<a href={resolve('/app')} class="btn-primary no-underline">{s.continueStudio}</a>
-				<button type="button" class="btn-outline" onclick={() => (changing = true)}
-					>{s.change}</button
-				>
+				<button type="button" class="btn-outline" onclick={startChange}>{s.change}</button>
 			</div>
 		{:else}
 			<div class="space-y-2">
@@ -439,8 +482,8 @@
 					<div class="status-note" data-tone="fail" role="status">
 						<span class="status-note__label">{s.sessionKey}</span>
 						<span>
-							{existing.provider} is still configured, but the API key is only kept for this browser tab
-							session. Paste the key again to resume LLM generate.
+							{existing.provider}
+							{s.sessionKeyBody}
 						</span>
 					</div>
 				{/if}

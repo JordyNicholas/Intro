@@ -40,7 +40,7 @@ One shell, kind-specific middle step. Do not invent a different funnel per vendo
 
 - Same progress indicator and success/fail screens for every kind.
 - Secrets never in query strings or client logs.
-- Desktop: prefer OS keychain / encrypted local vault for API keys (`secretRef: "keychain"` via Tauri `keychain_*` commands + durable desktop cache). **Browser:** API keys in `sessionStorage` only; public metadata in `localStorage` (`secretRef: "session"`).
+- Desktop: use the OS keychain through the existing Tauri bridge when it acknowledges a scoped credential. If unavailable, keep the key in the session (or memory when session storage is restricted), not durable browser storage. **Browser:** session-only keys; public connection metadata in `localStorage`. Re-enter the key after a new session if the matching keychain entry is unavailable.
 - Failures are actionable (“Ollama not reachable”, “CLI not on PATH”, “401 invalid key”).
 - Status chip in chrome after success: `Connected · {provider} · {model}` or `Manual only` or `Needs setup` (append `· re-enter key` when the session secret is missing).
 - Studio **AI** nav re-opens `/setup/ai`; changing connection must not wipe Profile or Applications.
@@ -144,7 +144,7 @@ type AiConnection = {
 Runtime resolution: `resolveProvider(connection) → LlmProvider | null`  
 (`null` / manual / missing session key → tailor use cases use **deterministic** fallback).
 
-Persistence: `saveConnection` writes public fields to `localStorage` and the API key to `sessionStorage` (`src/lib/ai/secret-vault.ts`).
+Persistence: see the [credential storage boundary](./credential-storage.md). The public metadata is explicitly projected; the session/keychain record is bound to the local connection owner and is not mirrored.
 
 ---
 

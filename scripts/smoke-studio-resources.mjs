@@ -72,6 +72,13 @@ async function withStudio(run) {
 
 const deviceId = 'synthetic-staged-restart';
 const prefs = { preferredCvTemplateId: 'harvard' };
+const connectionPublic = {
+	kind: 'api',
+	provider: 'openai',
+	model: 'fixture-model',
+	status: 'ready',
+	secretRef: 'session'
+};
 const deadline = () => AbortSignal.timeout(10_000);
 
 try {
@@ -156,7 +163,11 @@ try {
 		const saved = await fetch(`${origin}/api/sync`, {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ deviceId, prefs }),
+			body: JSON.stringify({
+				deviceId,
+				prefs,
+				connectionPublic: { ...connectionPublic, extraCredential: 'fixture-only-not-for-storage' }
+			}),
 			signal: deadline()
 		});
 		assert.equal(saved.status, 200);
@@ -168,6 +179,7 @@ try {
 		const result = await restored.json();
 		assert.equal(result.ok, true);
 		assert.deepEqual(result.prefs, prefs);
+		assert.deepEqual(result.connectionPublic, connectionPublic);
 	});
 	assert((await stat(databasePath)).isFile());
 	await assert.rejects(stat(join(cwd, 'data')), { code: 'ENOENT' });
