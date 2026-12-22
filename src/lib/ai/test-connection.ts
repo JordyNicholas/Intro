@@ -6,6 +6,7 @@ import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
 import { extractJson } from './json-response';
+import { validApiBaseUrl } from './secret-vault';
 
 const DETAIL_MAX = 1_200;
 
@@ -74,6 +75,18 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 					'CLI providers need the desktop shell. Use API or Local for now, or choose Manual only.'
 			};
 		}
+	}
+
+	if (connection.kind === 'api' && !validApiBaseUrl(connection.baseUrl)) {
+		return {
+			ok: false,
+			code: 'invalid_url',
+			message: 'Use an HTTP(S) API base URL without credentials, query parameters or a fragment.',
+			summary: {
+				en: 'Use an HTTP(S) API base URL without credentials, query parameters or a fragment.',
+				pt: 'Use uma URL HTTP(S) base de API sem credenciais, parâmetros de consulta ou fragmento.'
+			}
+		};
 	}
 
 	if (connection.kind === 'api' && !connection.apiKey?.trim() && connection.provider !== 'noop') {

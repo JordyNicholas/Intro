@@ -457,7 +457,7 @@ const en = {
 		settings: 'AI settings',
 		already: 'Already connected',
 		alreadyLead:
-			'Your AI connection is saved in this browser for the session. You can return to the studio or change the connection.',
+			'Your connection settings are saved. You can return to the studio or change the connection.',
 		current: 'Current',
 		continueStudio: 'Continue to studio',
 		change: 'Change connection',
@@ -467,7 +467,7 @@ const en = {
 			'Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI — or continue in manual mode (deterministic generate only).',
 		sessionKey: 'Session key needed',
 		sessionKeyBody:
-			'is still configured, but the API key is only kept for this browser tab session. Paste the key again to resume LLM generate.',
+			'is still configured, but its key is unavailable in this session or the OS keychain. Enter the key again to use AI. Saved work remains available.',
 		testing: 'Testing…',
 		retest: 'Retest',
 		runTest: 'Run test',
@@ -1071,7 +1071,7 @@ const pt: typeof en = {
 		settings: 'Ajustes de IA',
 		already: 'Já conectado',
 		alreadyLead:
-			'A conexão de IA está salva neste navegador para a sessão. Você pode voltar ao estúdio ou alterar a conexão.',
+			'Os ajustes da conexão estão salvos. Você pode voltar ao estúdio ou alterar a conexão.',
 		current: 'Atual',
 		continueStudio: 'Continuar para o estúdio',
 		change: 'Alterar conexão',
@@ -1081,7 +1081,7 @@ const pt: typeof en = {
 			'O Intro não vende acesso a modelos. Traga uma chave de API, um daemon local ou um CLI de provedor — ou continue no modo manual (geração só determinística).',
 		sessionKey: 'Chave da sessão necessária',
 		sessionKeyBody:
-			'continua configurado, mas a chave de API só fica guardada nesta aba. Cole a chave de novo para retomar a geração com modelo.',
+			'continua configurado, mas a chave não está disponível nesta sessão ou no cofre de chaves do sistema. Informe a chave novamente para usar a IA. O trabalho salvo continua disponível.',
 		testing: 'Testando…',
 		retest: 'Testar de novo',
 		runTest: 'Executar teste',

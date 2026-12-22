@@ -8,7 +8,7 @@ import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-templa
 
 vi.mock('$app/environment', () => ({ browser: true }));
 
-const { hydrateFromMirrorIfEmpty } = await import('./mirror-client');
+const { hydrateFromMirrorIfEmpty, mirrorSync } = await import('./mirror-client');
 
 const memory: Record<string, string> = {};
 
@@ -60,6 +60,27 @@ describe('hydrateFromMirrorIfEmpty', () => {
 		const conn = JSON.parse(memory[STORAGE_KEY]!);
 		expect(conn.kind).toBe('manual');
 		expect(conn.apiKey).toBeUndefined();
+	});
+
+	it('sends only explicit public connection metadata even if handed a synthetic credential', () => {
+		vi.mocked(fetch).mockResolvedValue(new Response('{}'));
+		mirrorSync({
+			connectionPublic: {
+				kind: 'api',
+				provider: 'openai',
+				status: 'ready',
+				apiKey: 'fixture-must-not-send',
+				unknownSecret: 'fixture-must-not-send'
+			} as import('$lib/domain/ai-connection').AiConnection
+		});
+		const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+		expect(body.connectionPublic).toEqual({
+			kind: 'api',
+			provider: 'openai',
+			status: 'ready',
+			secretRef: 'session'
+		});
+		expect(JSON.stringify(body)).not.toContain('fixture-must-not-send');
 	});
 
 	it('does not overwrite present local profile', async () => {

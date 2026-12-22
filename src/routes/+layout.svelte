@@ -81,11 +81,14 @@
 	onMount(() => {
 		applyLanguage(loadStudioLang());
 		const stopRipples = enableM3Ripples();
-		void (async () => {
-			await warmSecretVault();
-			await hydrateFromMirrorIfEmpty();
+		// A slow or unavailable native keychain must not hold up the
+		// independent local profile/application mirror.
+		void warmSecretVault().then(() => {
 			connection = loadConnection();
-		})();
+		});
+		void hydrateFromMirrorIfEmpty().then(() => {
+			connection = loadConnection();
+		});
 		return () => stopRipples();
 	});
 

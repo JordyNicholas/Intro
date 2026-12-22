@@ -15,7 +15,11 @@ import {
 	UPLOADED_TEMPLATE_STORAGE_KEY
 } from '$lib/domain/template';
 import { PREFERRED_LETTER_TEMPLATE_STORAGE_KEY } from '$lib/domain/letter-template';
-import { publicConnection } from '$lib/ai/secret-vault';
+import {
+	isConnectionMetadata,
+	publicConnection,
+	resolveCredentialVault
+} from '$lib/ai/secret-vault';
 import type { SyncPrefs } from './sync-prefs';
 
 const DEVICE_KEY = 'intro-device-id-v1';
@@ -41,7 +45,7 @@ export function mirrorSync(partial: {
 	profile?: unknown;
 	profiles?: ProfileSlots;
 	applications?: unknown;
-	connectionPublic?: unknown;
+	connectionPublic?: AiConnection | null;
 	prefs?: SyncPrefs | null;
 }): void {
 	if (!browser) return;
@@ -50,7 +54,17 @@ export function mirrorSync(partial: {
 	void fetch('/api/sync', {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ deviceId, ...partial })
+		body: JSON.stringify({
+			deviceId,
+			...partial,
+			...(partial.connectionPublic !== undefined
+				? {
+						connectionPublic: isConnectionMetadata(partial.connectionPublic)
+							? publicConnection(partial.connectionPublic)
+							: null
+					}
+				: {})
+		})
 	}).catch(() => {
 		/* durable sync is optional */
 	});
@@ -130,11 +144,9 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 		}
 
 		const connectionMissing = !localStorage.getItem(STORAGE_KEY);
-		if (connectionMissing && data.connectionPublic && typeof data.connectionPublic === 'object') {
-			const pub = publicConnection({
-				...data.connectionPublic,
-				apiKey: undefined
-			});
+		if (connectionMissing && isConnectionMetadata(data.connectionPublic)) {
+			const pub = publicConnection(data.connectionPublic);
+			resolveCredentialVault().discardForMirror();
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
 			fields.push('connection');
 		}

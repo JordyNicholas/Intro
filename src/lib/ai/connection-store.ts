@@ -1,27 +1,14 @@
 import { browser } from '$app/environment';
-import { STORAGE_KEY, type AiConnection } from '$lib/domain/ai-connection';
+import type { AiConnection } from '$lib/domain/ai-connection';
 import { mirrorSync } from '$lib/db/mirror-client';
-import {
-	clearSessionSecret,
-	connectionMissingApiKey,
-	hydrateConnection,
-	publicConnection,
-	resolveSecretStore,
-	writeSessionSecret
-} from './secret-vault';
+import { connectionMissingApiKey, resolveCredentialVault } from './secret-vault';
 
 export { connectionMissingApiKey } from './secret-vault';
 
 export function loadConnection(): AiConnection | null {
 	if (!browser) return null;
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
-		if (!raw) return null;
-		const persisted = JSON.parse(raw) as AiConnection;
-		const secretStore = resolveSecretStore();
-		return hydrateConnection(persisted, secretStore, (publicConn) => {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(publicConn));
-		});
+		return resolveCredentialVault().load();
 	} catch {
 		return null;
 	}
@@ -29,22 +16,13 @@ export function loadConnection(): AiConnection | null {
 
 export function saveConnection(connection: AiConnection): void {
 	if (!browser) return;
-	const secretStore = resolveSecretStore();
-	if (connection.kind === 'api' && connection.provider !== 'noop') {
-		writeSessionSecret(secretStore, connection.apiKey);
-	} else {
-		clearSessionSecret(secretStore);
-	}
-	const pub = publicConnection(connection);
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(pub));
+	const pub = resolveCredentialVault().save(connection);
 	mirrorSync({ connectionPublic: pub });
 }
 
 export function clearConnection(): void {
 	if (!browser) return;
-	const secretStore = resolveSecretStore();
-	localStorage.removeItem(STORAGE_KEY);
-	clearSessionSecret(secretStore);
+	resolveCredentialVault().clear();
 	mirrorSync({ connectionPublic: null });
 }
 
