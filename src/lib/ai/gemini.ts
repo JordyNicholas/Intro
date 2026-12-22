@@ -1,6 +1,7 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
 import { geminiModelNotFoundMessage, normalizeGeminiModelId } from './gemini-model';
-import { extractJson, withTimeout } from './json-response';
+import { extractJson, mapHttpError, withTimeout } from './json-response';
+import { fetchProvider, providerBase, readProviderJson } from './provider-http';
 
 type GeminiOptions = {
 	apiKey: string;
@@ -10,14 +11,16 @@ type GeminiOptions = {
 };
 
 export function createGeminiProvider(options: GeminiOptions): LlmProvider {
-	const base = (
-		options.baseUrl?.replace(/\/$/, '') || 'https://generativelanguage.googleapis.com/v1beta'
-	).replace(/\/$/, '');
 	const model = normalizeGeminiModelId(options.model);
 
 	return {
 		id: 'gemini',
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+			const base = providerBase(
+				options.baseUrl,
+				'https://generativelanguage.googleapis.com/v1beta',
+				options.apiKey
+			);
 			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 30_000;
 			const system = input.messages
 				.filter((m) => m.role === 'system')
@@ -43,48 +46,38 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 			return withTimeout(
 				timeoutMs,
 				async (signal) => {
-					const response = await fetch(url, {
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json',
-							'X-goog-api-key': options.apiKey
+					const response = await fetchProvider(
+						url,
+						{
+							method: 'POST',
+							headers: {
+								'Content-Type': 'application/json',
+								'X-goog-api-key': options.apiKey
+							},
+							signal,
+							body: JSON.stringify({
+								contents: [{ role: 'user', parts: [{ text: prompt }] }],
+								generationConfig: {
+									temperature: 0,
+									responseMimeType: 'application/json'
+								}
+							})
 						},
-						signal,
-						body: JSON.stringify({
-							contents: [{ role: 'user', parts: [{ text: prompt }] }],
-							generationConfig: {
-								temperature: 0,
-								responseMimeType: 'application/json'
-							}
-						})
-					});
+						'Gemini'
+					);
 
 					if (!response.ok) {
-						const body = await response.text();
-						if (response.status === 401 || response.status === 403) {
-							throw Object.assign(new Error('Unauthorized — check your API key.'), {
-								code: 'unauthorized'
-							});
-						}
 						if (response.status === 404) {
 							throw Object.assign(new Error(geminiModelNotFoundMessage(model)), {
 								code: 'model_not_found'
 							});
 						}
-						if (response.status === 429) {
-							throw Object.assign(new Error(`Gemini request failed (429): ${body.slice(0, 200)}`), {
-								code: 'rate_limited'
-							});
-						}
-						throw Object.assign(
-							new Error(`Gemini request failed (${response.status}): ${body.slice(0, 200)}`),
-							{ code: 'unreachable' }
-						);
+						throw mapHttpError(response.status, 'Gemini');
 					}
 
-					const payload = (await response.json()) as {
+					const payload = await readProviderJson<{
 						candidates?: { content?: { parts?: { text?: string }[] } }[];
-					};
+					}>(response, 'Gemini');
 					const text =
 						payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
 					if (!text.trim()) {
@@ -92,7 +85,7 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 							code: 'schema_invalid'
 						});
 					}
-					return extractJson(text) as T;
+					return extractJson(text, options.apiKey) as T;
 				},
 				input.signal
 			);

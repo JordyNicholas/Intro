@@ -1,6 +1,7 @@
 /** Shared helpers for LLM adapters — never log secrets. */
+import { redactProviderSecret } from './provider-http';
 
-export function extractJson(text: string): unknown {
+export function extractJson(text: string, secret?: string): unknown {
 	const trimmed = text.trim();
 	const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
 	const candidate = fenced?.[1]?.trim() ?? trimmed;
@@ -9,7 +10,7 @@ export function extractJson(text: string): unknown {
 	if (start === -1 || end === -1 || end < start) {
 		throw Object.assign(new Error('Model response did not contain JSON.'), {
 			code: 'schema_invalid',
-			rawText: trimmed
+			rawText: redactProviderSecret(trimmed, secret)
 		});
 	}
 	try {
@@ -17,7 +18,7 @@ export function extractJson(text: string): unknown {
 	} catch {
 		throw Object.assign(new Error('Model response was not valid JSON.'), {
 			code: 'schema_invalid',
-			rawText: trimmed
+			rawText: redactProviderSecret(trimmed, secret)
 		});
 	}
 }
@@ -31,7 +32,6 @@ function httpError(message: string, code: LlmHttpErrorCode): Error & { code: Llm
 
 export function mapHttpError(
 	status: number,
-	body: string,
 	providerLabel: string
 ): Error & { code: LlmHttpErrorCode } {
 	if (status === 401 || status === 403) {
@@ -45,12 +45,12 @@ export function mapHttpError(
 	}
 	if (status === 429) {
 		return httpError(
-			`${providerLabel} request failed (429): ${body.slice(0, 200)}`,
+			`${providerLabel} request failed (429): Check rate limits or retry later.`,
 			'rate_limited'
 		);
 	}
 	return httpError(
-		`${providerLabel} request failed (${status}): ${body.slice(0, 200)}`,
+		`${providerLabel} request failed (${status}): Check the provider connection.`,
 		'unreachable'
 	);
 }

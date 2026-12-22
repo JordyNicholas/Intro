@@ -1,6 +1,7 @@
 import type { CompleteJsonInput, LlmMessage, LlmProvider } from '$lib/domain/ai-connection';
 import { DEFAULT_ENDPOINTS } from '$lib/domain/ai-connection';
 import { extractJson, mapHttpError, withTimeout } from './json-response';
+import { fetchProvider, providerBase, readProviderJson } from './provider-http';
 
 export type OllamaOptions = {
 	model: string;
@@ -18,14 +19,10 @@ function toChatMessages(messages: LlmMessage[]): { role: string; content: string
  * Reachability can be probed via `listOllamaModels`.
  */
 export function createOllamaProvider(options: OllamaOptions): LlmProvider {
-	const base = (options.endpoint?.replace(/\/$/, '') || DEFAULT_ENDPOINTS.ollama).replace(
-		/\/$/,
-		''
-	);
-
 	return {
 		id: 'ollama',
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+			const base = providerBase(options.endpoint, DEFAULT_ENDPOINTS.ollama);
 			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 60_000;
 			const schemaHint = [
 				'Return JSON only that matches this JSON Schema:',
@@ -37,9 +34,9 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 			return withTimeout(
 				timeoutMs,
 				async (signal) => {
-					let response: Response;
-					try {
-						response = await fetch(`${base}/api/chat`, {
+					const response = await fetchProvider(
+						`${base}/api/chat`,
+						{
 							method: 'POST',
 							headers: { 'Content-Type': 'application/json' },
 							signal,
@@ -50,21 +47,11 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 								format: 'json',
 								options: { temperature: 0 }
 							})
-						});
-					} catch (error) {
-						if (error instanceof Error && error.name === 'AbortError') throw error;
-						throw Object.assign(
-							new Error(
-								`Ollama unreachable at ${base}. Is the daemon running? ${
-									error instanceof Error ? error.message : ''
-								}`.trim()
-							),
-							{ code: 'unreachable' }
-						);
-					}
+						},
+						'Ollama'
+					);
 
 					if (!response.ok) {
-						const body = await response.text();
 						if (response.status === 404) {
 							throw Object.assign(
 								new Error(
@@ -73,13 +60,13 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 								{ code: 'model_not_found' }
 							);
 						}
-						throw mapHttpError(response.status, body, 'Ollama');
+						throw mapHttpError(response.status, 'Ollama');
 					}
 
-					const payload = (await response.json()) as {
+					const payload = await readProviderJson<{
 						message?: { content?: string };
 						error?: string;
-					};
+					}>(response, 'Ollama');
 
 					if (payload.error) {
 						const err = payload.error.toLowerCase();
@@ -91,9 +78,12 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
 								{ code: 'model_not_found' }
 							);
 						}
-						throw Object.assign(new Error(`Ollama error: ${payload.error}`), {
-							code: 'unreachable'
-						});
+						throw Object.assign(
+							new Error('Ollama returned an error. Check the daemon and model settings.'),
+							{
+								code: 'unreachable'
+							}
+						);
 					}
 
 					const text = payload.message?.content ?? '';
@@ -115,26 +105,17 @@ export async function listOllamaModels(
 	endpoint: string,
 	timeoutMs = 10_000
 ): Promise<{ names: string[] }> {
-	const base = endpoint.replace(/\/$/, '') || DEFAULT_ENDPOINTS.ollama;
+	const base = providerBase(endpoint, DEFAULT_ENDPOINTS.ollama);
 	return withTimeout(timeoutMs, async (signal) => {
-		let response: Response;
-		try {
-			response = await fetch(`${base}/api/tags`, { signal });
-		} catch (error) {
-			if (error instanceof Error && error.name === 'AbortError') throw error;
-			throw Object.assign(
-				new Error(`Ollama not reachable at ${base}. Start the daemon or fix the endpoint.`),
-				{ code: 'unreachable' }
-			);
-		}
+		const response = await fetchProvider(`${base}/api/tags`, { signal }, 'Ollama');
 		if (!response.ok) {
 			throw Object.assign(new Error(`Ollama /api/tags failed (${response.status}).`), {
 				code: 'unreachable'
 			});
 		}
-		const payload = (await response.json()) as {
+		const payload = await readProviderJson<{
 			models?: { name?: string; model?: string }[];
-		};
+		}>(response, 'Ollama');
 		const names = (payload.models ?? []).map((m) => m.name ?? m.model ?? '').filter(Boolean);
 		return { names };
 	});

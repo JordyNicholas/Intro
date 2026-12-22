@@ -55,7 +55,7 @@ describe('withTimeout', () => {
 
 describe('mapHttpError', () => {
 	it('maps HTTP 429 to rate_limited', () => {
-		expect(mapHttpError(429, 'Too Many Requests', 'OpenAI')).toMatchObject({
+		expect(mapHttpError(429, 'OpenAI')).toMatchObject({
 			code: 'rate_limited'
 		});
 	});

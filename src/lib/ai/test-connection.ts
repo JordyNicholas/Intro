@@ -6,12 +6,12 @@ import { listOllamaModels, ollamaModelAvailable } from './ollama';
 import { resolveProvider } from './registry';
 import { buildPrompt } from './prompts';
 import { extractJson } from './json-response';
-import { validApiBaseUrl } from './secret-vault';
+import { redactProviderSecret, validApiBaseUrl } from './provider-http';
 
 const DETAIL_MAX = 1_200;
 
 /** Format a provider payload for the wizard failure panel. */
-export function formatTestDetail(value: unknown, max = DETAIL_MAX): string {
+export function formatTestDetail(value: unknown, max = DETAIL_MAX, secret?: string): string {
 	const text =
 		typeof value === 'string'
 			? value
@@ -22,7 +22,7 @@ export function formatTestDetail(value: unknown, max = DETAIL_MAX): string {
 						return String(value);
 					}
 				})();
-	const trimmed = text.trim();
+	const trimmed = redactProviderSecret(text, secret).trim();
 	if (trimmed.length <= max) return trimmed;
 	return `${trimmed.slice(0, max)}…`;
 }
@@ -77,14 +77,17 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		}
 	}
 
-	if (connection.kind === 'api' && !validApiBaseUrl(connection.baseUrl)) {
+	if (
+		(connection.kind === 'api' && !validApiBaseUrl(connection.baseUrl, connection.apiKey)) ||
+		(connection.kind === 'local' && !validApiBaseUrl(connection.endpoint))
+	) {
 		return {
 			ok: false,
 			code: 'invalid_url',
-			message: 'Use an HTTP(S) API base URL without credentials, query parameters or a fragment.',
+			message: 'Use an HTTP(S) provider URL without credentials, query parameters or a fragment.',
 			summary: {
-				en: 'Use an HTTP(S) API base URL without credentials, query parameters or a fragment.',
-				pt: 'Use uma URL HTTP(S) base de API sem credenciais, parâmetros de consulta ou fragmento.'
+				en: 'Use an HTTP(S) provider URL without credentials, query parameters or a fragment.',
+				pt: 'Use uma URL HTTP(S) de provedor sem credenciais, parâmetros de consulta ou fragmento.'
 			}
 		};
 	}
@@ -151,7 +154,7 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 				ok: false,
 				code: 'invalid_json',
 				message: 'Model responded, but the ping payload was not {"ok":true}.',
-				detail: formatTestDetail(result)
+				detail: formatTestDetail(result, DETAIL_MAX, connection.apiKey)
 			};
 		}
 
@@ -169,9 +172,15 @@ export async function testConnection(connection: AiConnection): Promise<Connecti
 		return {
 			ok: false,
 			code: failure.code,
-			message: failure.message,
-			summary: failure.summary,
-			detail: failure.detail ?? (raw.trim() ? formatTestDetail(raw) : undefined)
+			message: redactProviderSecret(failure.message, connection.apiKey),
+			summary: {
+				en: redactProviderSecret(failure.summary.en, connection.apiKey),
+				pt: redactProviderSecret(failure.summary.pt, connection.apiKey)
+			},
+			detail:
+				failure.detail || raw.trim()
+					? formatTestDetail(failure.detail ?? raw, DETAIL_MAX, connection.apiKey)
+					: undefined
 		};
 	}
 }
