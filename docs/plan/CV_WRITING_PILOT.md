@@ -63,3 +63,34 @@ The live route now composes prompt v5 from a shared [CV writing policy v1](../..
 The grounded CV allowlist and section-level grounding use candidate history only; posting vocabulary, vacancy identity and employer briefing still guide relevance but cannot supply candidate facts. Experience remains rendered from source-owned, page-fitted bullets, not AI prose. Historical v2 evaluation prompts are unchanged.
 
 The bilingual scripted control uses the actual CV generation and export functions for Harvard and Oxford in both languages. The guided and unguided requests have identical data and response schema; only the bundled guide changes. Manual and scripted assisted PDF/DOCX downloads preserve both fictional accomplishments under their original roles at the same employer, reject a returned Kubernetes claim and employer-only metric, and keep PDFs to two pages or fewer. This validates wiring and bounded delivery, not comparative writing quality, an official Oxford style, Word pagination, or live Cursor acceptance. The next live run should hold the same verified evidence and provider settings fixed while comparing both AI arms with Manual.
+
+### Live bounded-policy comparison (December 22, 2026)
+
+Run the opt-in [live writing eval](../../src/lib/eval/held-out/cv-writing-live.eval.ts) against a local OpenAI-compatible server at loopback port 18088. The [recorded fictional responses and both extracted artifact texts](../../src/lib/eval/held-out/cv-writing-live-recorded.json) use source commit `a2f2517f16b62dd6d068db1b78e7ebfc66455db9`, official Qwen2.5-3B-Instruct Q4_K_M (model LFS SHA-256 verified against the pinned revision), and llama.cpp b13368 (release archive SHA-256 verified). No paid or hosted inference; CPU only.
+
+For reproduction, obtain the model and runner specified in the recording; then run the server locally in an isolated environment:
+
+```sh
+llama-server -m model.gguf --alias qwen2.5-3b-instruct-q4_k_m \
+  --host 127.0.0.1 --port 18088 --api-key local-only \
+  -t 8 -tb 8 -c 8192 -np 1 -n 384 --seed 219 --temp 0 \
+  --no-cache-prompt --no-webui
+
+INTRO_WRITING_LOCAL_MODEL=qwen2.5-3b-instruct-q4_k_m \
+  bunx vitest --project release-eval --run src/lib/eval/held-out/cv-writing-live.eval.ts --maxWorkers=1
+```
+
+The live test calls Intro's actual `tailorCv` and OpenAI-compatible provider implementation (same schema hint, deadline and validation). Both AI arms have the same JSON evidence and schema; only the unguided control removes the app-bundled guide from the system message. Each fixture has two roles at the same employer, a verified degree, TypeScript/SQL and an unfilled Kubernetes requirement. No profile data leaves loopback. The test records quality outcomes rather than treating a successful HTTP or JSON response as acceptance.
+
+| Fixture / arm           | Generation | Elapsed | Result                                                                                                                                                                         |
+| ----------------------- | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Harvard EN / Manual     | Manual     | 31 ms   | Both achievements and education/skills retained.                                                                                                                               |
+| Harvard EN / unguided   | Fallback   | 12.87 s | Model supplied the literal word `body` in `content` and real text in the legacy alias; incomplete result.                                                                      |
+| Harvard EN / guided     | Assisted   | 23.08 s | Export preserved both sourced roles and skills, but response included a fabricated section ID `experience2` in structured output, omitted by renderer. No writing improvement. |
+| Oxford PT-BR / Manual   | Manual     | 2 ms    | Both achievements and education/skills retained.                                                                                                                               |
+| Oxford PT-BR / unguided | Assisted   | 13.71 s | **Failed:** real achievements moved into Education and Skills, replacing verified degree and skill list. No warning; no new factual values but incorrect mapping.              |
+| Oxford PT-BR / guided   | Assisted   | 15.74 s | Model placed the placeholder `Experience` in both content fields; the original education and skills were recovered after claim checks. No writing improvement.                 |
+
+All 12 downloads (six PDF and six DOCX) were parsed, PDFs one page each. The two guided exports kept original roles; the unguided Portuguese export failed even though every statement existed in candidate history. No unsupported Kubernetes claim appeared, but correctness requires both ownership and placement. This is actual inference through a local adapter, not Cursor CLI, Microsoft Word, a native install, or a real applicant's sendability pass.
+
+**Next measured correction:** remove the ambiguous legacy `body` alias from the new grounded response schema (keep historical replay compatible), constrain model section IDs to offered draft sections and prevent achievements from becoming education or skill content. Retain verified source sections on rejection. Replay the exact recorded responses and rerun a matched live comparison before considering this path qualified. Record fallback separately; do not promote the provider or guide to quality-approved based on these four calls.
