@@ -22,6 +22,8 @@ export type TailorReviseCopy = {
 	notGenerated: string;
 	browseTemplates: string;
 	generating: string;
+	waitForCv: string;
+	waitForLetter: string;
 	generateCv: string;
 	regenerateCv: string;
 	generateLetter: string;
@@ -74,6 +76,8 @@ const EN: TailorReviseCopy = {
 	notGenerated: studioCopy('en').desk.notGenerated,
 	browseTemplates: studioCopy('en').desk.browseTemplates,
 	generating: studioCopy('en').desk.generating,
+	waitForCv: 'Finish or cancel CV generation before generating the letter.',
+	waitForLetter: 'Finish or cancel letter generation before generating the CV.',
 	generateCv: studioCopy('en').desk.generateCv,
 	regenerateCv: studioCopy('en').desk.regenerateCv,
 	generateLetter: studioCopy('en').desk.generateLetter,
@@ -129,6 +133,8 @@ const PT: TailorReviseCopy = {
 	notGenerated: studioCopy('pt').desk.notGenerated,
 	browseTemplates: studioCopy('pt').desk.browseTemplates,
 	generating: studioCopy('pt').desk.generating,
+	waitForCv: 'Conclua ou cancele a geração do CV antes de gerar a carta.',
+	waitForLetter: 'Conclua ou cancele a geração da carta antes de gerar o CV.',
 	generateCv: studioCopy('pt').desk.generateCv,
 	regenerateCv: studioCopy('pt').desk.regenerateCv,
 	generateLetter: studioCopy('pt').desk.generateLetter,
