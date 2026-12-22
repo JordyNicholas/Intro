@@ -59,7 +59,7 @@ export type TailorLetterInput = LetterBuildInput & {
 export type TailorLetterResult = BuiltLetter & {
 	via: 'deterministic' | 'llm';
 	/** Selection is assisted, while the template still writes the canonical text. */
-	proofSelection?: { source: 'provider' | 'fallback'; count: number };
+	proofSelection?: { source: 'provider' | 'fallback' | 'user'; count: number };
 	companyBriefing?: CompanyBriefing;
 	fallbackReason?: TailorFallbackReason;
 	errorCode?: GenerationErrorCode;
@@ -166,6 +166,18 @@ export async function tailorLetter(
 	const facts = input.companyFacts?.length
 		? input.companyFacts
 		: input.approvedFacts.map((f) => ({ ...f, status: 'approved' as const }));
+
+	// Explicitly pinned proof is rendered by the template. Do not run an
+	// unconstrained provider prompt that could omit or rewrite that user choice.
+	if (input.explicitLetterProof) {
+		return {
+			...base,
+			via: 'deterministic',
+			proofSelection: { source: 'user', count: 1 },
+			companyBriefing: await briefCompany({ facts, job, lang: input.lang }, null),
+			...grounding(base.paragraphs, 'fallback', 'ok')
+		};
+	}
 
 	const companyBriefing = await briefCompany(
 		{

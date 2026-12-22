@@ -8,7 +8,9 @@ import { safeParse } from 'valibot';
 import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { resolveProvider } from '$lib/ai/registry';
 import { tailorLetter } from '$lib/letter/tailor';
-import type { LetterLang } from '$lib/letter/build';
+import { renderExplicitLetterProof, type LetterLang } from '$lib/letter/build';
+import { resolveLetterProofIntent } from '$lib/fit/letter-proof-intent';
+import { getLetterTemplate } from '$lib/domain/letter-template';
 
 export const POST: RequestHandler = async ({ request }) => {
 	let body: {
@@ -16,6 +18,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		profile?: Profile;
 		connection?: AiConnection | null;
 		lang?: LetterLang;
+		letterProofIntent?: unknown;
 	};
 	try {
 		body = await request.json();
@@ -75,15 +78,52 @@ export const POST: RequestHandler = async ({ request }) => {
 				: application.letterLang === 'pt' || application.cvLang === 'pt'
 					? 'pt'
 					: 'en';
+	let explicitLetterProof: string | undefined;
+	if (body.letterProofIntent !== undefined) {
+		const proof = resolveLetterProofIntent(approval.snapshot, body.letterProofIntent);
+		if (proof.kind !== 'letter-proof') {
+			return Response.json(
+				{
+					ok: false,
+					code: 'letter_proof_stale',
+					message: 'Review the selected cover letter accomplishment again.'
+				},
+				{ status: 409 }
+			);
+		}
+		const renderedProof = renderExplicitLetterProof(
+			profile,
+			proof.reference,
+			getLetterTemplate(application.letterTemplateId),
+			lang
+		);
+		if (!renderedProof || (application.lang && lang !== application.lang)) {
+			return Response.json(
+				{
+					ok: false,
+					code: 'letter_proof_unavailable',
+					message:
+						'This accomplishment cannot be rendered intact for the selected letter. Choose another passage or template.'
+				},
+				{ status: 422 }
+			);
+		}
+		explicitLetterProof = renderedProof;
+	}
+
 	const facts = draftEmployerFacts(approval.snapshot);
 	const connection = body.connection ?? null;
-	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const provider =
+		!explicitLetterProof && connection && connection.status === 'ready'
+			? resolveProvider(connection)
+			: null;
 
 	const started = Date.now();
 	const letter = await tailorLetter(
 		{
 			profile,
 			reviewedProof: approval.snapshot,
+			explicitLetterProof,
 			job: application.job,
 			jobSpec: application.jobSpec,
 			approvedFacts: facts,
