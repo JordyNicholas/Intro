@@ -91,6 +91,8 @@ Benchmark existing structured `JobPosting` plus visible-text extraction against 
 
 **Controlled baseline:** The [synthetic job URL comparison](../testing.md#synthetic-job-url-comparison) found one complementary success for each reader. Keep structured/visible HTTP extraction first and preserve paste recovery. A browser rollout would need evidence that it helps enough public job pages to justify its packaging and runtime cost; no installed or live-site coverage is claimed by this benchmark.
 
+**Live qualification and identity guard:** See the [public URL benchmark](./URL_RETRIEVAL_BENCHMARK.md). The approved detail identity and ambiguous-cluster guard prevent wrong vacancy imports. The public Greenhouse and Lever detail API diagnostic warrants bounded adapters; the constrained browser did not recover either HTTP miss. Deere reached the correct ID and a labeled requirement, not a complete mapping evaluation.
+
 **Exit:** Known public board patterns, ambiguous metadata, unsupported pages, and blocked/timeout cases have clear outcomes. A website's text cannot issue instructions to the app or provider. No browser worker is adopted if existing extraction and paste perform better overall.
 
 ### 8 · Verify a release candidate (R7, R11)

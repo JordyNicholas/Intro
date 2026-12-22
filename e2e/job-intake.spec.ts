@@ -11,6 +11,8 @@ const locales = [
 		next: 'Next',
 		timeout: 'The job page took too long to load.',
 		tooLarge: 'The job page is too large to import.',
+		mismatch: 'The page did not match the requested vacancy.',
+		ambiguous: 'The page contains conflicting vacancies. Open the individual job instead.',
 		pasteInstead: 'Paste the job description instead.',
 		recovery: 'Try again or paste the job description.',
 		recovered: 'Using the pasted job description.'
@@ -22,6 +24,8 @@ const locales = [
 		next: 'Próximo',
 		timeout: 'A página da vaga demorou demais para carregar.',
 		tooLarge: 'A página da vaga é grande demais para importar.',
+		mismatch: 'A página não corresponde à vaga solicitada.',
+		ambiguous: 'A página contém vagas conflitantes. Abra a vaga individual.',
 		pasteInstead: 'Cole a descrição da vaga.',
 		recovery: 'Tente novamente ou cole a descrição da vaga.',
 		recovered: 'Usamos a descrição da vaga que você colou.'
@@ -56,7 +60,9 @@ async function seedIntake(page: Page, lang: 'en' | 'pt') {
 for (const copy of locales) {
 	for (const reason of [
 		{ code: 'timeout', label: copy.timeout, next: copy.recovery },
-		{ code: 'response_too_large', label: copy.tooLarge, next: copy.pasteInstead }
+		{ code: 'response_too_large', label: copy.tooLarge, next: copy.pasteInstead },
+		{ code: 'posting_mismatch', label: copy.mismatch, next: copy.pasteInstead },
+		{ code: 'ambiguous_posting', label: copy.ambiguous, next: copy.pasteInstead }
 	] as const) {
 		test(`explains job import failure ${reason.code} and restores paste recovery in ${copy.lang}`, async ({
 			page
