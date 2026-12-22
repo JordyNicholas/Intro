@@ -4,7 +4,7 @@
 		"externalBin": ["binaries/intro-bun"],
 		"linux": {
 			"deb": {
-				"depends": []
+				"depends": ["libdbus-1-3"]
 			}
 		}
 	}

@@ -23,7 +23,7 @@
 3. System `bun` / `node` + packaged studio
 4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
 
-Slim installers need network (or system Bun/Node) on first launch. The AppImage from the Linux build includes Ubuntu’s Info-ZIP extractor and license, so a host `unzip` package is not needed. It still downloads Bun on the first launch. Install Ubuntu’s `unzip` package on the build machine to use the AppImage configuration below. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves both dependencies. The Bun-embedded DEB does not require them for offline startup.
+Slim installers need network (or system Bun/Node) on first launch. The AppImage from the Linux build includes Ubuntu’s Info-ZIP extractor and license, so a host `unzip` package is not needed. It still downloads Bun on the first launch. Install Ubuntu’s `unzip` package on the build machine to use the AppImage configuration below. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves the dependencies. Both DEB variants also declare the system D-Bus library (libdbus-1-3) for the encrypted Secret Service backend; the Bun-embedded DEB does not need the two Bun bootstrap tools for offline startup. Build Linux bundles with libdbus-1-dev installed. A desktop secret store that is unavailable or inaccessible does not prevent startup.
 
 ## Unsigned installers
 

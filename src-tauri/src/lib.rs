@@ -86,6 +86,22 @@ mod keychain_commands_tests {
 		}
 	}
 
+	// Construct only a credential descriptor; this test never reads or writes a store.
+	#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+	#[test]
+	fn supported_desktop_targets_use_the_platform_credential_backend() {
+		let entry = super::intro_keychain_entry(
+			keychain_slot::DEFAULT_SERVICE,
+			keychain_slot::DEFAULT_ACCOUNT,
+		).expect("native credential descriptor");
+		#[cfg(target_os = "linux")]
+		assert!(entry.get_credential().is::<keyring::secret_service::SsCredential>());
+		#[cfg(target_os = "windows")]
+		assert!(entry.get_credential().is::<keyring::windows::WinCredential>());
+		#[cfg(target_os = "macos")]
+		assert!(entry.get_credential().is::<keyring::macos::MacCredential>());
+	}
+
 	#[test]
 	fn mock_credential_cannot_acknowledge_native_persistence() {
 		let mock = Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()));

@@ -29,7 +29,7 @@
 		"targets": "all",
 		"linux": {
 			"deb": {
-				"depends": ["curl", "unzip"]
+				"depends": ["curl", "unzip", "libdbus-1-3"]
 			}
 		},
 		"resources": ["resources/studio"],

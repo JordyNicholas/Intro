@@ -26,13 +26,13 @@ const tauri = JSON.parse(readFileSync(resolve(root, 'src-tauri/tauri.conf.json')
 };
 
 describe('desktop-env', () => {
-	it('declares Bun bootstrap tools only for the slim Ubuntu DEB', () => {
+	it('declares Bun bootstrap tools only for the slim Ubuntu DEB and D-Bus for both', () => {
 		const embedded = JSON.parse(
 			readFileSync(resolve(root, 'src-tauri/tauri.embedded.json'), 'utf8')
 		) as { bundle: LinuxDebBundle & { externalBin: string[] } };
-		expect(tauri.bundle.linux.deb.depends).toEqual(['curl', 'unzip']);
+		expect(tauri.bundle.linux.deb.depends).toEqual(['curl', 'unzip', 'libdbus-1-3']);
 		expect(embedded.bundle.externalBin).toContain('binaries/intro-bun');
-		expect(embedded.bundle.linux.deb.depends).toEqual([]);
+		expect(embedded.bundle.linux.deb.depends).toEqual(['libdbus-1-3']);
 	});
 
 	it('maps dev and build to the same flags the Unix prefixes used', () => {
