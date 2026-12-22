@@ -421,6 +421,9 @@
 						: jobImport.source
 				]}
 			</p>
+			{#if jobImport.locationConflict}
+				<p>{t.jobLocationConflict}</p>
+			{/if}
 			{#if jobImport.assistance !== 'off'}
 				<p>{t.jobAssistance[jobImport.assistance]}</p>
 			{/if}

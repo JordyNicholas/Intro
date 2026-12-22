@@ -1,6 +1,7 @@
 import type { EmbeddedOrg } from '$lib/job/extract';
 import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 import { postingIdentity, postingRedirectMismatch } from './posting-identity';
+import { readPublicJobDetail, type VerifiedJobDetailFields } from './public-job-detail';
 import { boundedResponseText, ResponseTooLargeError } from './bounded-response-text';
 
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
@@ -302,15 +303,34 @@ export async function fetchPageText(
 	timeoutMs = 12_000,
 	purpose: 'general' | 'job' = 'general'
 ): Promise<
-	{ ok: true; text: string; finalUrl: string; embedded?: EmbeddedOrg } | PageFetchFailure
+	| {
+			ok: true;
+			text: string;
+			finalUrl: string;
+			embedded?: EmbeddedOrg;
+			detailFields?: VerifiedJobDetailFields;
+	  }
+	| PageFetchFailure
 > {
-	if (!/^https?:\/\//i.test(url)) {
-		return { ok: false, code: 'invalid_url', message: 'Provide an http(s) URL.' };
+	try {
+		const parsed = new URL(url);
+		if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password)
+			throw new Error('invalid URL');
+	} catch {
+		return {
+			ok: false,
+			code: 'invalid_url',
+			message: 'Provide an http(s) URL without credentials.'
+		};
 	}
 
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
+		if (purpose === 'job') {
+			const detail = await readPublicJobDetail(url, controller.signal);
+			if (detail) return detail;
+		}
 		const response = await fetch(url, {
 			signal: controller.signal,
 			redirect: 'follow',

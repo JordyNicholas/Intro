@@ -4,6 +4,7 @@ import { applyManualJobTitle, extractJobFromText, factsFromJob } from '$lib/job/
 import type { CompanyFact, JobTarget } from '$lib/domain/application';
 import { extractJobWithLlm } from '$lib/job/extract-with-llm';
 import { fetchPageText, type PageFetchFailure } from '$lib/job/fetch-page';
+import type { VerifiedJobDetailFields } from '$lib/job/public-job-detail';
 import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 import { titleFromJobUrl } from '$lib/job/job-url';
 import type { JobIngestOutcome } from '$lib/job/ingest-outcome';
@@ -54,7 +55,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	function imported(
 		source: JobIngestOutcome['source'],
 		extracted: Awaited<ReturnType<typeof maybeAssist>>,
-		failure?: PageFetchFailure
+		failure?: PageFetchFailure,
+		detail?: VerifiedJobDetailFields
 	) {
 		const { job, facts } = withManualTitle(extracted.job, extracted.facts);
 		const outcome: JobIngestOutcome = {
@@ -66,7 +68,8 @@ export const POST: RequestHandler = async ({ request }) => {
 					: extracted.via === 'llm'
 						? 'llm'
 						: 'fallback',
-			fetchFailure: failure?.code
+			fetchFailure: failure?.code,
+			locationConflict: detail?.locationConflict
 		};
 		const legacySource = source === 'url_title' ? 'url_slug' : source;
 		return Response.json({
@@ -83,11 +86,33 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (url) {
 		const fetched = await fetchPageText(url, undefined, 'job');
 		if (fetched.ok && hasJobDescriptionEvidence(fetched.text)) {
-			const heuristic = extractJobFromText(fetched.text, {
-				source: 'url',
-				url: fetched.finalUrl
-			});
+			function fromDetail(job: JobTarget, detail: VerifiedJobDetailFields): JobTarget {
+				return {
+					...job,
+					jobTitle: detail.jobTitle,
+					companyName: detail.companyName,
+					location: detail.location
+				};
+			}
+			const parsed = extractJobFromText(fetched.text, { source: 'url', url: fetched.finalUrl });
+			const detail = fetched.detailFields;
+			const heuristic = detail ? fromDetail(parsed, detail) : parsed;
 			const assisted = await maybeAssist(heuristic, 'url', fetched.finalUrl);
+			if (detail) {
+				const job = fromDetail(assisted.job, detail);
+				const isMetadata = (fact: CompanyFact) => /^(?:Role|Company|Location):/i.test(fact.claim);
+				const metadata = factsFromJob(job).filter(isMetadata);
+				return imported(
+					'url',
+					{
+						...assisted,
+						job,
+						facts: [...metadata, ...assisted.facts.filter((fact) => !isMetadata(fact))]
+					},
+					undefined,
+					detail
+				);
+			}
 			return imported('url', assisted);
 		}
 

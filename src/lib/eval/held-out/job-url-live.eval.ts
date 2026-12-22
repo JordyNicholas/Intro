@@ -10,13 +10,15 @@ const sources = [
 		source: 'Greenhouse',
 		url: 'https://job-boards.greenhouse.io/dvtrading/jobs/4742955005',
 		title: 'Graduate Software Engineer (DV Commodities)',
-		marker: 'Python in Linux environments'
+		marker: 'Python in Linux environments',
+		expectedRequiredCount: 6
 	},
 	{
 		source: 'Lever',
 		url: 'https://jobs.lever.co/infinit/87b3ab76-0efd-4b4c-a00e-f9e39981999e',
 		title: 'Full Stack Software Engineer',
-		marker: 'product-first mindset'
+		marker: 'Product-First',
+		expectedRequiredCount: 5
 	},
 	{
 		source: 'Ashby',
@@ -64,16 +66,20 @@ it.skipIf(process.env.INTRO_JOB_URL_LIVE !== '1')(
 					ms: Math.round(performance.now() - start),
 					finalUrl: r.finalUrl,
 					chars: r.text.length,
-					title: job.jobTitle,
-					exact: job.jobTitle === fixture.title,
+					title: r.detailFields?.jobTitle ?? job.jobTitle,
+					exact: (r.detailFields?.jobTitle ?? job.jobTitle) === fixture.title,
 					marker: r.text.toLowerCase().includes(fixture.marker.toLowerCase()),
 					required: spec?.mustHave.length ?? 0,
+					expectedRequiredCount:
+						'expectedRequiredCount' in fixture ? fixture.expectedRequiredCount : undefined,
 					keywordCount: spec?.keywords.length ?? 0,
 					markerInRequired:
 						spec?.mustHave.some((term) =>
 							term.toLowerCase().includes(fixture.marker.toLowerCase())
 						) ?? false,
-					identityExact: postingIdentity(fixture.url) === postingIdentity(r.finalUrl)
+					identityExact: postingIdentity(fixture.url) === postingIdentity(r.finalUrl),
+					detailUsed: Boolean(r.detailFields),
+					locationConflict: r.detailFields?.locationConflict ?? false
 				}) + '\n'
 			);
 		}

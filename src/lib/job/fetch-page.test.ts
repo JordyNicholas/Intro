@@ -167,7 +167,13 @@ describe('job page fetch', () => {
 		const html = `<main><h1>Engineer</h1><p>Build APIs in Go.</p></main><script type="application/ld+json">
 		{"@type":"JobPosting","title":"Designer","url":"https://job-boards.greenhouse.io/studio/jobs/43","description":"Design accessible templates."}
 		</script>`;
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)));
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValueOnce(new Response(null, { status: 503 }))
+				.mockResolvedValue(new Response(html))
+		);
 		expect(
 			await fetchPageText('https://job-boards.greenhouse.io/studio/jobs/42', undefined, 'job')
 		).toMatchObject({ ok: false, code: 'posting_mismatch' });
@@ -179,7 +185,13 @@ describe('job page fetch', () => {
 	])('rejects a wrong-vacancy redirect to %s', async (finalUrl) => {
 		const response = new Response('<h1>Engineer</h1><p>Build APIs in Go.</p>');
 		Object.defineProperty(response, 'url', { value: finalUrl });
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValueOnce(new Response(null, { status: 503 }))
+				.mockResolvedValue(response)
+		);
 		expect(
 			await fetchPageText('https://job-boards.greenhouse.io/studio/jobs/42', undefined, 'job')
 		).toMatchObject({ ok: false, code: 'posting_mismatch' });
@@ -190,7 +202,13 @@ describe('job page fetch', () => {
 		Object.defineProperty(response, 'url', {
 			value: 'https://job-boards.greenhouse.io/studio/jobs/42?source=careers'
 		});
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValueOnce(new Response(null, { status: 503 }))
+				.mockResolvedValue(response)
+		);
 		expect(
 			await fetchPageText('https://boards.greenhouse.io/studio/jobs/42', undefined, 'job')
 		).toMatchObject({ ok: true });

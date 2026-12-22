@@ -406,6 +406,8 @@ const en = {
 		jobFetchTimeout: 'The job page took too long to load.',
 		jobFetchTooLarge: 'The job page is too large to import.',
 		jobFetchMismatch: 'The page did not match the requested vacancy.',
+		jobLocationConflict:
+			'The board and job description list different locations. Check the location before applying.',
 		jobFetchAmbiguous: 'The page contains conflicting vacancies. Open the individual job instead.',
 		jobPasteInstead: 'Paste the job description instead.',
 		jobRetryOrPaste: 'Try again or paste the job description.',
@@ -998,6 +1000,8 @@ const pt: typeof en = {
 		jobFetchTimeout: 'A página da vaga demorou demais para carregar.',
 		jobFetchTooLarge: 'A página da vaga é grande demais para importar.',
 		jobFetchMismatch: 'A página não corresponde à vaga solicitada.',
+		jobLocationConflict:
+			'O portal e a descrição da vaga informam locais diferentes. Confira o local antes de se candidatar.',
 		jobFetchAmbiguous: 'A página contém vagas conflitantes. Abra a vaga individual.',
 		jobPasteInstead: 'Cole a descrição da vaga.',
 		jobRetryOrPaste: 'Tente novamente ou cole a descrição da vaga.',
