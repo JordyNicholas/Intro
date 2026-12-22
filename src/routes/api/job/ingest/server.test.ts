@@ -40,6 +40,8 @@ describe('job import outcome', () => {
 		'fetch_failed',
 		'timeout',
 		'response_too_large',
+		'blocked_url',
+		'public_proxy_unavailable',
 		'posting_mismatch',
 		'ambiguous_posting'
 	] as const)('keeps %s and the posted text when AI refines the paste fallback', async (code) => {
@@ -56,31 +58,36 @@ describe('job import outcome', () => {
 			via: 'paste_fallback+llm'
 		});
 		expect(completeJson).toHaveBeenCalledOnce();
+		if (code === 'blocked_url' || code === 'public_proxy_unavailable') {
+			expect(JSON.stringify(completeJson.mock.calls)).not.toContain(url);
+		}
 	});
 
-	it.each(['posting_mismatch', 'ambiguous_posting'] as const)(
-		'does not send a rejected %s vacancy to AI without pasted evidence',
-		async (code) => {
-			vi.mocked(fetchPageText).mockResolvedValueOnce({
-				ok: false,
-				code,
-				message: 'Select the original vacancy.'
-			});
-			const response = await POST({
-				request: new Request('http://localhost/api/job/ingest', {
-					method: 'POST',
-					body: JSON.stringify({
-						url: 'https://job-boards.greenhouse.io/example/jobs/42',
-						assist: true,
-						connection
-					})
+	it.each([
+		'posting_mismatch',
+		'ambiguous_posting',
+		'blocked_url',
+		'public_proxy_unavailable'
+	] as const)('does not send a rejected %s vacancy to AI without pasted evidence', async (code) => {
+		vi.mocked(fetchPageText).mockResolvedValueOnce({
+			ok: false,
+			code,
+			message: 'Select the original vacancy.'
+		});
+		const response = await POST({
+			request: new Request('http://localhost/api/job/ingest', {
+				method: 'POST',
+				body: JSON.stringify({
+					url: 'https://job-boards.greenhouse.io/example/jobs/42',
+					assist: true,
+					connection
 				})
-			} as Parameters<typeof POST>[0]);
-			expect(response.status).toBe(422);
-			expect(await response.json()).toMatchObject({ ok: false, code, fallback: 'paste' });
-			expect(completeJson).not.toHaveBeenCalled();
-		}
-	);
+			})
+		} as Parameters<typeof POST>[0]);
+		expect(response.status).toBe(422);
+		expect(await response.json()).toMatchObject({ ok: false, code, fallback: 'paste' });
+		expect(completeJson).not.toHaveBeenCalled();
+	});
 
 	it('preserves verified detail fields against an assisted extraction and leaves conflicting location unresolved', async () => {
 		vi.mocked(fetchPageText).mockResolvedValueOnce({

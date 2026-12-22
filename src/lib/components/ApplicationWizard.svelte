@@ -405,6 +405,10 @@
 				<p>{t.jobFetchTimeout}</p>
 			{:else if jobImport.fetchFailure === 'response_too_large'}
 				<p>{t.jobFetchTooLarge}</p>
+			{:else if jobImport.fetchFailure === 'blocked_url'}
+				<p>{t.jobFetchBlocked}</p>
+			{:else if jobImport.fetchFailure === 'public_proxy_unavailable'}
+				<p>{t.jobFetchProxy}</p>
 			{:else if jobImport.fetchFailure === 'posting_mismatch'}
 				<p>{t.jobFetchMismatch}</p>
 			{:else if jobImport.fetchFailure === 'ambiguous_posting'}
@@ -415,6 +419,8 @@
 					(jobImport.fetchFailure === 'timeout' ||
 						jobImport.fetchFailure === 'response_too_large' ||
 						jobImport.fetchFailure === 'posting_mismatch' ||
+						jobImport.fetchFailure === 'blocked_url' ||
+						jobImport.fetchFailure === 'public_proxy_unavailable' ||
 						jobImport.fetchFailure === 'ambiguous_posting') &&
 					jobImport.source === 'paste_fallback'
 						? 'paste'

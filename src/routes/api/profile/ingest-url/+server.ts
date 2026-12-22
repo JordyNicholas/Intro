@@ -3,6 +3,12 @@ import {
 	mappedProfileLanguageBlock,
 	profileLanguageBlock
 } from '$lib/profile/import-language';
+import {
+	publicFetch,
+	UnsafePublicUrlError,
+	PublicProxyUnavailableError
+} from '$lib/job/public-http';
+import { boundedResponseText, ResponseTooLargeError } from '$lib/job/bounded-response-text';
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { structureProfileFromText } from '$lib/profile/structure';
@@ -37,18 +43,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 12_000);
 	try {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), 12_000);
-		const response = await fetch(url, {
+		const response = await publicFetch(url, {
 			signal: controller.signal,
-			headers: {
-				'user-agent': 'IntroProfileIngest/0.1',
-				accept: 'text/html,application/xhtml+xml,text/plain'
-			},
-			redirect: 'follow'
+			maxBytes: 2 * 1024 * 1024,
+			accept: 'text/html,application/xhtml+xml,text/plain'
 		});
-		clearTimeout(timer);
 
 		if (!response.ok) {
 			return Response.json(
@@ -62,7 +64,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
-		const html = await response.text();
+		const html = await boundedResponseText(response, 2 * 1024 * 1024, controller.signal);
+		clearTimeout(timer);
 		const text = htmlToRoughText(html);
 		if (text.length < 80) {
 			return Response.json(
@@ -106,16 +109,37 @@ export const POST: RequestHandler = async ({ request }) => {
 			warning: 'url_best_effort',
 			via: 'deterministic'
 		});
-	} catch {
+	} catch (error) {
+		const code = controller.signal.aborted
+			? 'timeout'
+			: error instanceof UnsafePublicUrlError
+				? 'blocked_url'
+				: error instanceof PublicProxyUnavailableError
+					? 'public_proxy_unavailable'
+					: error instanceof ResponseTooLargeError
+						? 'response_too_large'
+						: 'unreachable';
+		const message =
+			code === 'blocked_url'
+				? 'Intro can only read permitted public web pages.'
+				: code === 'public_proxy_unavailable'
+					? 'This network requires a proxy that Intro cannot verify for arbitrary URLs.'
+					: code === 'response_too_large'
+						? 'The profile page is too large to import.'
+						: code === 'timeout'
+							? 'The profile page took too long to load.'
+							: 'Could not reach that URL.';
 		return Response.json(
 			{
 				ok: false,
-				code: 'unreachable',
-				message: 'Could not reach that URL. Prefer a PDF export, then paste.',
+				code,
+				message: message + ' Upload a PDF export or paste instead.',
 				fallback: 'paste_or_pdf'
 			},
 			{ status: 422 }
 		);
+	} finally {
+		clearTimeout(timer);
 	}
 };
 

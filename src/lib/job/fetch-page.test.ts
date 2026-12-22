@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UnsafePublicUrlError } from './public-http';
 import {
 	discoverAboutLinks,
 	fetchPageText,
@@ -6,6 +7,12 @@ import {
 	proseFromModule,
 	readableFromHtml
 } from './fetch-page';
+
+vi.mock('./public-http', async (original) => ({
+	...(await original<typeof import('./public-http')>()),
+	publicFetch: (url: string, options: { signal: AbortSignal; accept: string }) =>
+		fetch(url, { signal: options.signal, headers: { accept: options.accept } })
+}));
 
 describe('fetchPageText deadline', () => {
 	const url = 'https://example.com/jobs';
@@ -86,6 +93,18 @@ describe('job page fetch', () => {
 			text: 'Maintain billing APIs for regional retailers.'
 		});
 		expect(fetchFixture).toHaveBeenCalledTimes(3);
+	});
+
+	it('preserves a public-boundary failure when an optional script cannot be read safely', async () => {
+		const f = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(new Response('<script src="/posting.js"></script>'))
+			.mockRejectedValueOnce(new UnsafePublicUrlError());
+		vi.stubGlobal('fetch', f);
+		expect(
+			await fetchPageText('https://example.com/jobs/platform', undefined, 'job')
+		).toMatchObject({ ok: false, code: 'blocked_url' });
+		expect(f).toHaveBeenCalledTimes(2);
 	});
 
 	it('offers paste recovery when an optional script exceeds the limit and there is no description', async () => {
@@ -256,6 +275,14 @@ describe('discoverAboutLinks', () => {
 		expect(links.some((u) => /linkedin\.com/i.test(u))).toBe(false);
 		expect(links.some((u) => /facebook\.com/i.test(u))).toBe(false);
 		expect(links).toContain('https://www.cielo.com.br/about');
+	});
+
+	it('does not discover cross-origin or invalid associated pages', () => {
+		const html =
+			'<a href="https://other.example/about">Other</a><a href="/about">About</a><a href="https://fixture.example:8443/careers">Unsupported</a>';
+		expect(discoverAboutLinks(html, 'https://fixture.example/')).toEqual([
+			'https://fixture.example/about'
+		]);
 	});
 
 	it('caps results at four unique URLs', () => {

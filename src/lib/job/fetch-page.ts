@@ -3,6 +3,12 @@ import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 import { postingIdentity, postingRedirectMismatch } from './posting-identity';
 import { readPublicJobDetail, type VerifiedJobDetailFields } from './public-job-detail';
 import { boundedResponseText, ResponseTooLargeError } from './bounded-response-text';
+import {
+	publicFetch,
+	validatePublicUrl,
+	UnsafePublicUrlError,
+	PublicProxyUnavailableError
+} from './public-http';
 
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_SCRIPT_BYTES = 400_000;
@@ -270,6 +276,8 @@ export type PageFetchFailure = {
 	ok: false;
 	code:
 		| 'invalid_url'
+		| 'blocked_url'
+		| 'public_proxy_unavailable'
 		| 'fetch_failed'
 		| 'empty_text'
 		| 'unreachable'
@@ -301,7 +309,8 @@ function responseTooLarge(): PageFetchFailure {
 export async function fetchPageText(
 	url: string,
 	timeoutMs = 12_000,
-	purpose: 'general' | 'job' = 'general'
+	purpose: 'general' | 'job' = 'general',
+	sameOrigin?: string
 ): Promise<
 	| {
 			ok: true;
@@ -309,6 +318,7 @@ export async function fetchPageText(
 			finalUrl: string;
 			embedded?: EmbeddedOrg;
 			detailFields?: VerifiedJobDetailFields;
+			aboutLinks?: string[];
 	  }
 	| PageFetchFailure
 > {
@@ -327,17 +337,16 @@ export async function fetchPageText(
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
+		validatePublicUrl(url);
 		if (purpose === 'job') {
 			const detail = await readPublicJobDetail(url, controller.signal);
 			if (detail) return detail;
 		}
-		const response = await fetch(url, {
+		const response = await publicFetch(url, {
 			signal: controller.signal,
-			redirect: 'follow',
-			headers: {
-				'user-agent': 'IntroJobIngest/0.1',
-				accept: 'text/html,application/xhtml+xml,text/plain'
-			}
+			maxBytes: MAX_PAGE_BYTES,
+			accept: 'text/html,application/xhtml+xml,text/plain',
+			sameOrigin
 		});
 
 		if (!response.ok) {
@@ -358,12 +367,15 @@ export async function fetchPageText(
 		if (readable.jobFailure) return rejectedPosting(readable.jobFailure);
 		let text = readable.text;
 		let oversizedScript = false;
+		let blockedScript = false;
 		if (text.length < 80 && !(purpose === 'job' && hasJobDescriptionEvidence(text))) {
 			for (const src of localScriptSrcs(html, finalUrl)) {
 				try {
-					const script = await fetch(src, {
+					const script = await publicFetch(src, {
 						signal: controller.signal,
-						headers: { 'user-agent': 'IntroJobIngest/0.1', accept: 'text/javascript,*/*' }
+						maxBytes: MAX_SCRIPT_BYTES,
+						accept: 'text/javascript,*/*',
+						sameOrigin: new URL(finalUrl).origin
 					});
 					if (!script.ok) continue;
 					const prose = proseFromModule(
@@ -372,6 +384,7 @@ export async function fetchPageText(
 					if (prose) text = `${text}\n${prose}`.trim();
 				} catch (error) {
 					if (error instanceof ResponseTooLargeError) oversizedScript = true;
+					if (error instanceof UnsafePublicUrlError) blockedScript = true;
 					// Other bundle failures can still leave useful HTML or JSON-LD.
 					if (controller.signal.aborted) break;
 				}
@@ -388,6 +401,10 @@ export async function fetchPageText(
 			controller.signal.throwIfAborted();
 			return responseTooLarge();
 		}
+		if (blockedScript && (!useful || (purpose === 'job' && !hasJobDescriptionEvidence(text)))) {
+			controller.signal.throwIfAborted();
+			throw new UnsafePublicUrlError();
+		}
 		if (!useful) {
 			controller.signal.throwIfAborted();
 			return {
@@ -397,12 +414,31 @@ export async function fetchPageText(
 			};
 		}
 
-		return { ok: true, text, finalUrl, embedded };
+		return {
+			ok: true,
+			text,
+			finalUrl,
+			embedded,
+			aboutLinks: purpose === 'general' ? discoverAboutLinks(html, finalUrl) : undefined
+		};
 	} catch (error) {
 		if (controller.signal.aborted) {
 			return { ok: false, code: 'timeout', message: 'The page took too long to load.' };
 		}
 		if (error instanceof ResponseTooLargeError) return responseTooLarge();
+		if (error instanceof UnsafePublicUrlError)
+			return {
+				ok: false,
+				code: 'blocked_url',
+				message: 'Intro can only read permitted public web pages. Paste the relevant text instead.'
+			};
+		if (error instanceof PublicProxyUnavailableError)
+			return {
+				ok: false,
+				code: 'public_proxy_unavailable',
+				message:
+					'This network requires a proxy that Intro cannot verify for arbitrary URLs. Paste the relevant text instead.'
+			};
 		return {
 			ok: false,
 			code: 'unreachable',
@@ -431,8 +467,9 @@ export function discoverAboutLinks(html: string, baseUrl: string): string[] {
 	const resolved: string[] = [];
 	for (const href of abouty) {
 		try {
-			const u = new URL(href, baseUrl).toString();
-			if (isSocialProfileUrl(u)) continue;
+			const target = validatePublicUrl(new URL(href, baseUrl).href);
+			const u = target.href;
+			if (target.origin !== new URL(baseUrl).origin || isSocialProfileUrl(u)) continue;
 			if (!resolved.includes(u)) resolved.push(u);
 		} catch {
 			/* ignore */

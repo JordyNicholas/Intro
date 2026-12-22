@@ -124,14 +124,23 @@ export const POST: RequestHandler = async ({ request }) => {
 				}
 			: fetched;
 
+		const blocked = ['blocked_url', 'invalid_url', 'public_proxy_unavailable'].includes(
+			failure.code
+		);
 		if (pasted && pasted.length >= 40) {
-			const heuristic = extractJobFromText(pasted, { source: 'paste', url });
-			const assisted = await maybeAssist(heuristic, 'paste', url);
+			// The pasted text is eligible evidence; an unverified destination isn't
+			// passed into the provider prompt. Retain a non-credential source reference locally.
+			const heuristic = extractJobFromText(pasted, {
+				source: 'paste',
+				url: blocked ? undefined : url
+			});
+			const assisted = await maybeAssist(heuristic, 'paste', blocked ? undefined : url);
+			if (blocked && failure.code !== 'invalid_url') assisted.job = { ...assisted.job, url };
 			return imported('paste_fallback', assisted, failure);
 		}
 
 		// JavaScript shells (InHire and similar) still name the role in the URL slug.
-		if (titleFromJobUrl(url)) {
+		if (!blocked && titleFromJobUrl(url)) {
 			const heuristic = extractJobFromText('', { source: 'url', url });
 			const assisted = await maybeAssist(heuristic, 'url', url);
 			return imported('url_title', assisted, failure);
