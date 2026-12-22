@@ -4,6 +4,12 @@ import { publicDetailRequest, detailHtmlToText } from './public-job-detail';
 import { buildJobSpec } from './job-spec';
 import { extractJobFromText } from './extract';
 
+vi.mock('./public-http', async (original) => ({
+	...(await original<typeof import('./public-http')>()),
+	publicFetch: (url: string, options: { signal: AbortSignal; accept: string }) =>
+		fetch(url, { signal: options.signal, headers: { accept: options.accept } })
+}));
+
 const ghUrl = 'https://job-boards.greenhouse.io/studio/jobs/42?gh_src=test';
 const ghEndpoint = 'https://boards-api.greenhouse.io/v1/boards/studio/jobs/42';
 const uuid = '87b3ab76-0efd-4b4c-a00e-f9e39981999e';

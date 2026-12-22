@@ -6,7 +6,7 @@ import {
 	factsFromUserNotes
 } from '$lib/job/extract';
 import { extractCompanyWithLlm } from '$lib/job/extract-company-with-llm';
-import { discoverAboutLinks, fetchPageText, isSocialProfileUrl } from '$lib/job/fetch-page';
+import { fetchPageText, isSocialProfileUrl } from '$lib/job/fetch-page';
 import type { CompanyFact } from '$lib/domain/application';
 import { providerFromConnection } from '$lib/profile/normalize-with-llm';
 
@@ -40,6 +40,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const facts: CompanyFact[] = [];
 	const warnings: string[] = [];
 	let pageCorpus = '';
+	let verifiedWebsite: string | undefined;
 
 	function pushFacts(incoming: CompanyFact[]) {
 		const seen = new Set(facts.map((fact) => fact.claim.trim().toLowerCase()));
@@ -56,31 +57,26 @@ export const POST: RequestHandler = async ({ request }) => {
 	} else if (website) {
 		const home = await fetchPageText(website);
 		if (home.ok) {
+			verifiedWebsite = home.finalUrl;
 			pageCorpus += `\n${home.text}`;
 			pushFacts(factsFromCompanySiteText(home.text, home.finalUrl, 'company_site'));
 			if (home.embedded) pushFacts(factsFromEmbeddedOrg(home.embedded, home.finalUrl));
 
-			try {
-				const htmlRes = await fetch(home.finalUrl, {
-					headers: { 'user-agent': 'IntroJobIngest/0.1' }
-				});
-				if (htmlRes.ok) {
-					const html = await htmlRes.text();
-					// Cap + parallelize — about pages used to run serially at 12s each.
-					const links = discoverAboutLinks(html, home.finalUrl).slice(0, 2);
-					const pages = await Promise.all(links.map((link) => fetchPageText(link, 8_000)));
-					for (const page of pages) {
-						if (page.ok) {
-							pageCorpus += `\n${page.text}`;
-							pushFacts(factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));
-							if (page.embedded) {
-								pushFacts(factsFromEmbeddedOrg(page.embedded, page.finalUrl, 'about_page'));
-							}
-						}
+			// Discover from the already-read bounded response, not a second raw fetch.
+			const links = (home.aboutLinks ?? []).slice(0, 2);
+			const pages = await Promise.all(
+				links.map((link) => fetchPageText(link, 8_000, 'general', new URL(home.finalUrl).origin))
+			);
+			for (const page of pages) {
+				if (page.ok) {
+					pageCorpus += `\n${page.text}`;
+					pushFacts(factsFromCompanySiteText(page.text, page.finalUrl, 'about_page'));
+					if (page.embedded) {
+						pushFacts(factsFromEmbeddedOrg(page.embedded, page.finalUrl, 'about_page'));
 					}
+				} else {
+					warnings.push(page.message);
 				}
-			} catch {
-				warnings.push('Could not scan about/careers links.');
 			}
 		} else {
 			warnings.push(home.message);
@@ -102,11 +98,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const provider = body.assist ? providerFromConnection(body.connection) : null;
+	const provider =
+		body.assist && (pageCorpus.trim() || notes) ? providerFromConnection(body.connection) : null;
 	if (provider) {
 		const { facts: refined, via } = await extractCompanyWithLlm(facts, {
 			provider,
-			website,
+			website: verifiedWebsite,
 			notes,
 			pageText: pageCorpus || undefined,
 			jobCompanyName: body.jobCompanyName

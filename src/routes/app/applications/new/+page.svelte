@@ -309,11 +309,15 @@
 						? `${t.jobFetchTimeout} ${t.jobRetryOrPaste}`
 						: data.code === 'response_too_large'
 							? `${t.jobFetchTooLarge} ${t.jobPasteInstead}`
-							: data.code === 'posting_mismatch'
-								? `${t.jobFetchMismatch} ${t.jobPasteInstead}`
-								: data.code === 'ambiguous_posting'
-									? `${t.jobFetchAmbiguous} ${t.jobPasteInstead}`
-									: (data.message ?? 'Job ingest failed.')
+							: data.code === 'blocked_url'
+								? `${t.jobFetchBlocked} ${t.jobPasteInstead}`
+								: data.code === 'public_proxy_unavailable'
+									? `${t.jobFetchProxy} ${t.jobPasteInstead}`
+									: data.code === 'posting_mismatch'
+										? `${t.jobFetchMismatch} ${t.jobPasteInstead}`
+										: data.code === 'ambiguous_posting'
+											? `${t.jobFetchAmbiguous} ${t.jobPasteInstead}`
+											: (data.message ?? 'Job ingest failed.')
 				);
 				return;
 			}

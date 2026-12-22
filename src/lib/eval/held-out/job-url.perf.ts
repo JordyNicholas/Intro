@@ -1,13 +1,31 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { chromium, errors, type Browser } from '@playwright/test';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { POST } from '../../../routes/api/job/ingest/+server';
 import { deriveApplicationJobSpec } from '$lib/job/application-job-spec';
 import { hasJobDescriptionEvidence } from '$lib/job/description-evidence';
 import { extractJobFromText } from '$lib/job/extract';
 import { fetchPageText } from '$lib/job/fetch-page';
 import { round, summarize, warmRuns } from './performance-metrics';
+const fixtureNetwork = vi.hoisted(() => ({ origin: '' }));
+vi.mock('$lib/job/public-http', async (original) => ({
+	...(await original<typeof import('$lib/job/public-http')>()),
+	// The benchmark owns this server and never uses real network destinations.
+	validatePublicUrl: (input: string) => {
+		const url = new URL(input);
+		if (url.origin !== fixtureNetwork.origin) throw new Error('Not a fixture origin');
+		return url;
+	},
+	publicFetch: (input: string, options: { signal: AbortSignal; accept: string }) => {
+		if (new URL(input).origin !== fixtureNetwork.origin) throw new Error('Not a fixture origin');
+		return fetch(input, {
+			signal: options.signal,
+			redirect: 'error',
+			headers: { accept: options.accept }
+		});
+	}
+}));
 
 const title = 'Platform Engineer';
 const required = ['Experience with PostgreSQL operations.', 'Maintain reliable Go services.'];
@@ -256,6 +274,7 @@ it('compares the shipped HTTP reader and a bounded Chromium comparator on loopba
 		server.listen(0, '127.0.0.1', resolve);
 	});
 	const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	fixtureNetwork.origin = origin;
 	let browser: Browser | undefined;
 	try {
 		const started = performance.now();

@@ -11,6 +11,8 @@ const locales = [
 		next: 'Next',
 		timeout: 'The job page took too long to load.',
 		tooLarge: 'The job page is too large to import.',
+		blocked: 'Intro can only read permitted public web pages.',
+		proxy: 'Intro cannot verify arbitrary URLs through this network proxy.',
 		mismatch: 'The page did not match the requested vacancy.',
 		ambiguous: 'The page contains conflicting vacancies. Open the individual job instead.',
 		pasteInstead: 'Paste the job description instead.',
@@ -26,6 +28,8 @@ const locales = [
 		next: 'Próximo',
 		timeout: 'A página da vaga demorou demais para carregar.',
 		tooLarge: 'A página da vaga é grande demais para importar.',
+		blocked: 'O Intro só pode ler páginas públicas permitidas.',
+		proxy: 'O Intro não pode verificar URLs arbitrárias por meio deste proxy de rede.',
 		mismatch: 'A página não corresponde à vaga solicitada.',
 		ambiguous: 'A página contém vagas conflitantes. Abra a vaga individual.',
 		pasteInstead: 'Cole a descrição da vaga.',
@@ -92,6 +96,8 @@ for (const copy of locales) {
 	for (const reason of [
 		{ code: 'timeout', label: copy.timeout, next: copy.recovery },
 		{ code: 'response_too_large', label: copy.tooLarge, next: copy.pasteInstead },
+		{ code: 'blocked_url', label: copy.blocked, next: copy.pasteInstead },
+		{ code: 'public_proxy_unavailable', label: copy.proxy, next: copy.pasteInstead },
 		{ code: 'posting_mismatch', label: copy.mismatch, next: copy.pasteInstead },
 		{ code: 'ambiguous_posting', label: copy.ambiguous, next: copy.pasteInstead }
 	] as const) {

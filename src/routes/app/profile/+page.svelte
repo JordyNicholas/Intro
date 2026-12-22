@@ -501,7 +501,18 @@
 			if (signal.aborted || studioLang.current !== targetLang) return;
 			if (!data.ok) {
 				if (handleLanguageIssue('url', data, () => ingestUrl(sourceUrl))) return;
-				failImport('url', data.message ?? t.urlFailed);
+				failImport(
+					'url',
+					data.code === 'blocked_url'
+						? t.urlBlocked
+						: data.code === 'public_proxy_unavailable'
+							? t.urlProxy
+							: data.code === 'response_too_large'
+								? t.urlTooLarge
+								: data.code === 'timeout'
+									? t.urlTimeout
+									: (data.message ?? t.urlFailed)
+				);
 				return;
 			}
 			const viaNote = data.via === 'llm' ? t.aiRefined : '';

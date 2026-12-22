@@ -243,6 +243,12 @@ const en = {
 		uploadFailed: 'Upload failed.',
 		pasteFailed: 'Paste ingest failed.',
 		urlFailed: 'URL ingest failed.',
+		urlBlocked:
+			'Intro can only read permitted public web pages. Upload a PDF export or paste instead.',
+		urlProxy:
+			'Intro cannot verify arbitrary URLs through this network proxy. Upload a PDF export or paste instead.',
+		urlTooLarge: 'The profile page is too large to import. Upload a PDF export or paste instead.',
+		urlTimeout: 'The profile page took too long to load. Upload a PDF export or paste instead.',
 		dateReview: {
 			title: 'Review LinkedIn dates',
 			description:
@@ -406,6 +412,8 @@ const en = {
 		jobFetchTimeout: 'The job page took too long to load.',
 		jobFetchTooLarge: 'The job page is too large to import.',
 		jobFetchMismatch: 'The page did not match the requested vacancy.',
+		jobFetchBlocked: 'Intro can only read permitted public web pages.',
+		jobFetchProxy: 'Intro cannot verify arbitrary URLs through this network proxy.',
 		jobLocationConflict:
 			'The board and job description list different locations. Check the location before applying.',
 		jobFetchAmbiguous: 'The page contains conflicting vacancies. Open the individual job instead.',
@@ -834,6 +842,12 @@ const pt: typeof en = {
 		uploadFailed: 'Falha no envio.',
 		pasteFailed: 'Falha ao importar o texto colado.',
 		urlFailed: 'Falha ao importar a URL.',
+		urlBlocked: 'O Intro só pode ler páginas públicas permitidas. Importe um PDF ou cole o texto.',
+		urlProxy:
+			'O Intro não pode verificar URLs arbitrárias por meio deste proxy de rede. Importe um PDF ou cole o texto.',
+		urlTooLarge:
+			'A página do perfil é grande demais para importar. Importe um PDF ou cole o texto.',
+		urlTimeout: 'A página do perfil demorou demais para carregar. Importe um PDF ou cole o texto.',
 		dateReview: {
 			title: 'Revise as datas do LinkedIn',
 			description:
@@ -1000,6 +1014,8 @@ const pt: typeof en = {
 		jobFetchTimeout: 'A página da vaga demorou demais para carregar.',
 		jobFetchTooLarge: 'A página da vaga é grande demais para importar.',
 		jobFetchMismatch: 'A página não corresponde à vaga solicitada.',
+		jobFetchBlocked: 'O Intro só pode ler páginas públicas permitidas.',
+		jobFetchProxy: 'O Intro não pode verificar URLs arbitrárias por meio deste proxy de rede.',
 		jobLocationConflict:
 			'O portal e a descrição da vaga informam locais diferentes. Confira o local antes de se candidatar.',
 		jobFetchAmbiguous: 'A página contém vagas conflitantes. Abra a vaga individual.',
