@@ -13,15 +13,17 @@ type GeminiOptions = {
 export function createGeminiProvider(options: GeminiOptions): LlmProvider {
 	const model = normalizeGeminiModelId(options.model);
 
+	const defaultTimeoutMs = options.timeoutMs ?? 30_000;
 	return {
 		id: 'gemini',
+		defaultTimeoutMs,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
 			const base = providerBase(
 				options.baseUrl,
 				'https://generativelanguage.googleapis.com/v1beta',
 				options.apiKey
 			);
-			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 30_000;
+			const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
 			const system = input.messages
 				.filter((m) => m.role === 'system')
 				.map((m) => m.content)

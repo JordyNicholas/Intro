@@ -19,11 +19,13 @@ function toChatMessages(messages: LlmMessage[]): { role: string; content: string
  * Reachability can be probed via `listOllamaModels`.
  */
 export function createOllamaProvider(options: OllamaOptions): LlmProvider {
+	const defaultTimeoutMs = options.timeoutMs ?? 60_000;
 	return {
 		id: 'ollama',
+		defaultTimeoutMs,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
 			const base = providerBase(options.endpoint, DEFAULT_ENDPOINTS.ollama);
-			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 60_000;
+			const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
 			const schemaHint = [
 				'Return JSON only that matches this JSON Schema:',
 				JSON.stringify(input.schema)
