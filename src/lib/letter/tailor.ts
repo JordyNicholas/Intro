@@ -30,6 +30,12 @@ import {
 } from '$lib/ai/allowlist';
 import { buildPrompt } from '$lib/ai/prompts';
 import { completeTailorLetterOutput } from './tailor-output';
+import {
+	applyProtectedEditorial,
+	buildProtectedEditorialPrompt,
+	completeProtectedEditorial,
+	protectedEditorialPlan
+} from './protected-proof-editorial';
 import { briefCompany, type BriefingConnection } from '$lib/job/brief-company';
 import { resolveInstruction, guidanceFromInstruction } from '$lib/templates';
 import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
@@ -167,16 +173,91 @@ export async function tailorLetter(
 		? input.companyFacts
 		: input.approvedFacts.map((f) => ({ ...f, status: 'approved' as const }));
 
-	// Explicitly pinned proof is rendered by the template. Do not run an
-	// unconstrained provider prompt that could omit or rewrite that user choice.
+	// The exact reviewed source paragraph is never sent to the model or
+	// included in its editable output. Only bounded editorial choices around
+	// the immutable letter are nominated by AI. Manual remains explicit.
 	if (input.explicitLetterProof) {
-		return {
-			...base,
-			via: 'deterministic',
-			proofSelection: { source: 'user', count: 1 },
-			companyBriefing: await briefCompany({ facts, job, lang: input.lang }, null),
-			...grounding(base.paragraphs, 'fallback', 'ok')
-		};
+		const companyBriefing = await briefCompany({ facts, job, lang: input.lang }, null);
+		const proofSelection = { source: 'user' as const, count: 1 };
+		const fallback = { ...base, via: 'deterministic' as const, proofSelection, companyBriefing };
+		if (!provider) return { ...fallback, ...grounding(base.paragraphs, 'fallback', 'ok') };
+
+		const plan = protectedEditorialPlan(withTemplate, template, base);
+		if (!plan)
+			return {
+				...fallback,
+				fallbackReason: 'incomplete',
+				...grounding(base.paragraphs, 'fallback', 'fallback')
+			};
+		const built = buildProtectedEditorialPrompt(withTemplate, template, plan);
+		const started = Date.now();
+		const trace = (via: 'llm' | 'deterministic'): GenerationTrace => ({
+			step: 'tailor_letter',
+			providerId: provider.id,
+			promptVersion: built.version,
+			promptHash: built.hash,
+			latencyMs: Math.max(0, Date.now() - started),
+			via
+		});
+		try {
+			const { value, repaired } = await completeProtectedEditorial(provider, built, input.signal);
+			const accepted = applyProtectedEditorial(base, plan, value);
+			if (
+				!accepted ||
+				!letterNamesJobTitle(accepted.paragraphs, job.jobTitle?.trim() ?? '') ||
+				languageMismatchWarning(accepted.paragraphs.join('\n\n'), input.lang)
+			) {
+				return {
+					...fallback,
+					fallbackReason: 'ungrounded',
+					trace: { ...trace('deterministic'), fallbackReason: 'ungrounded' },
+					...grounding(base.paragraphs, 'fallback', 'fallback')
+				};
+			}
+			const rendered = renderLetterDocument({
+				template,
+				lang: input.lang,
+				profile: input.profile,
+				company: job.companyName?.trim() ?? '',
+				paragraphs: accepted.paragraphs
+			});
+			return {
+				...rendered,
+				paragraphs: accepted.paragraphs,
+				templateId: template.id,
+				via: 'llm',
+				proofSelection,
+				companyBriefing,
+				trace: trace('llm'),
+				...letterGrounding(accepted.paragraphs, {
+					profile: input.profile,
+					jobSpec,
+					lang: input.lang,
+					source: 'llm',
+					state: 'ok',
+					origins: accepted.paragraphs.map((_, index) =>
+						accepted.changed.includes(index) ? 'provider' : 'deterministic'
+					),
+					warnings: repaired
+						? [
+								{
+									kind: 'schema_repaired',
+									message: 'LLM output was repaired once to match the protected letter schema.'
+								}
+							]
+						: []
+				})
+			};
+		} catch (error) {
+			const errorCode = errorCodeFrom(error);
+			return {
+				...fallback,
+				fallbackReason: 'error',
+				errorCode,
+				trace: { ...trace('deterministic'), fallbackReason: 'error', errorCode },
+				...grounding(base.paragraphs, 'fallback', 'error', { errorCode })
+			};
+		}
 	}
 
 	const companyBriefing = await briefCompany(

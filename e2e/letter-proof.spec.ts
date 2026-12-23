@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import {
 	APPLICATIONS_STORAGE_KEY,
 	createApplication,
@@ -125,67 +127,143 @@ for (const lang of ['en', 'pt'] as const) {
 			)
 		).toBeVisible();
 		expect(first.fitReview).toEqual(app.fitReview);
-		let release!: () => void;
-		const held = new Promise<void>((resolve) => {
-			release = resolve;
+		const replayCalls: string[] = [];
+		const server = createServer(async (req, res) => {
+			let body = '';
+			for await (const chunk of req.setEncoding('utf8')) body += chunk;
+			try {
+				const payload = JSON.parse(body);
+				const context = JSON.parse(
+					payload.messages.find((m: { role: string; content: string }) => m.role === 'user').content
+				);
+				if (
+					req.url !== '/api/chat' ||
+					body.includes(source) ||
+					!context.openingOptions ||
+					!context.closingOptions
+				) {
+					replayCalls.push('invalid');
+					res.writeHead(400).end();
+					return;
+				}
+				replayCalls.push('protected');
+				res.writeHead(200, { 'content-type': 'application/json' });
+				res.end(
+					JSON.stringify({
+						message: {
+							content: JSON.stringify({
+								paragraphs: [context.openingOptions.at(-1), context.closingOptions.at(-1)]
+							})
+						}
+					})
+				);
+			} catch {
+				replayCalls.push('invalid');
+				res.writeHead(400).end();
+			}
 		});
-		let received!: () => void;
-		const request = new Promise<void>((resolve) => {
-			received = resolve;
-		});
-		let calls = 0;
-		await page.route('**/api/generate/letter', async (route) => {
-			calls++;
-			const response = await route.fetch();
-			received();
-			await held;
-			await route.fulfill({ response });
-		});
-		await generate();
-		await request;
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		const address = server.address();
+		if (!address || typeof address === 'string') throw new Error('Replay listener needs a port');
 		try {
+			await page.evaluate(
+				(endpoint) =>
+					localStorage.setItem(
+						'intro-ai-connection-v1',
+						JSON.stringify({
+							kind: 'local',
+							provider: 'ollama',
+							model: 'protected-fixture',
+							endpoint,
+							status: 'ready'
+						})
+					),
+				`http://127.0.0.1:${address.port}`
+			);
+			const generated = page.waitForResponse('**/api/generate/letter');
+			await generate();
+			const result = await generated;
+			expect(result.ok()).toBe(true);
+			await expect.poll(async () => (await saved()).letterVia).toBe('llm');
+			const assisted = await saved();
+			expect(assisted.letterHtml).not.toBe(first.letterHtml);
+			expect(assisted.letterHtml).toContain(source);
+			expect(assisted.fitReview).toEqual(app.fitReview);
+			expect(assisted.cvHtml).toBe(first.cvHtml);
+			expect(replayCalls).toEqual(['protected']);
+			await expect(
+				page.getByText(
+					en
+						? 'AI tailored the opening or closing; your selected evidence was preserved verbatim.'
+						: 'A IA ajustou a abertura ou o encerramento; a evidência selecionada foi preservada integralmente.'
+				)
+			).toBeVisible();
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			let received!: () => void;
+			const request = new Promise<void>((resolve) => {
+				received = resolve;
+			});
+			let calls = 0;
+			await page.route('**/api/generate/letter', async (route) => {
+				calls++;
+				const response = await route.fetch();
+				received();
+				await held;
+				await route.fulfill({ response });
+			});
+			await generate();
+			await request;
+			try {
+				await remove.click();
+				await expect.poll(async () => (await saved()).letterProofIntent).toBeUndefined();
+			} finally {
+				release();
+			}
+			await expect(
+				page.getByText(
+					en
+						? 'The draft was not replaced because the application changed.'
+						: 'O rascunho não foi substituído porque a candidatura mudou.'
+				)
+			).toBeVisible();
+			expect((await saved()).letterHtml).toBe(assisted.letterHtml);
+			expect((await saved()).fitReview).toEqual(app.fitReview);
+			await page.reload({ waitUntil: 'networkidle' });
+			await expect(use).toBeVisible();
+
+			// A corrupt old intent survives decoding as a visible blocker.
+			await page.evaluate((key) => {
+				const [record] = JSON.parse(localStorage.getItem(key)!);
+				record.letterProofIntent = { version: 999 };
+				localStorage.setItem(key, JSON.stringify([record]));
+			}, APPLICATIONS_STORAGE_KEY);
+			await page.reload({ waitUntil: 'networkidle' });
+			await expect(
+				region.getByText(
+					en
+						? 'The selection is no longer available. Review the evidence or remove the selection before generating.'
+						: 'A seleção não está mais disponível. Revise a evidência ou remova a seleção antes de gerar.'
+				)
+			).toBeVisible();
+			await generate();
+			await expect(
+				page.getByText(
+					en
+						? 'Review or remove the selected cover letter evidence.'
+						: 'Revise ou remova a evidência selecionada para a carta.'
+				)
+			).toBeVisible();
+			expect(calls).toBe(1);
+			expect((await saved()).letterHtml).toBe(assisted.letterHtml);
 			await remove.click();
 			await expect.poll(async () => (await saved()).letterProofIntent).toBeUndefined();
+			expect(replayCalls).toEqual(['protected', 'protected']);
 		} finally {
-			release();
+			server.close();
 		}
-		await expect(
-			page.getByText(
-				en
-					? 'The draft was not replaced because the application changed.'
-					: 'O rascunho não foi substituído porque a candidatura mudou.'
-			)
-		).toBeVisible();
-		expect((await saved()).letterHtml).toBe(first.letterHtml);
-		expect((await saved()).fitReview).toEqual(app.fitReview);
-		await page.reload({ waitUntil: 'networkidle' });
-		await expect(use).toBeVisible();
-
-		// A corrupt old intent survives decoding as a visible blocker.
-		await page.evaluate((key) => {
-			const [record] = JSON.parse(localStorage.getItem(key)!);
-			record.letterProofIntent = { version: 999 };
-			localStorage.setItem(key, JSON.stringify([record]));
-		}, APPLICATIONS_STORAGE_KEY);
-		await page.reload({ waitUntil: 'networkidle' });
-		await expect(
-			region.getByText(
-				en
-					? 'The selection is no longer available. Review the evidence or remove the selection before generating.'
-					: 'A seleção não está mais disponível. Revise a evidência ou remova a seleção antes de gerar.'
-			)
-		).toBeVisible();
-		await generate();
-		await expect(
-			page.getByText(
-				en
-					? 'Review or remove the selected cover letter evidence.'
-					: 'Revise ou remova a evidência selecionada para a carta.'
-			)
-		).toBeVisible();
-		expect(calls).toBe(1);
-		expect((await saved()).letterHtml).toBe(first.letterHtml);
-		await remove.click();
-		await expect.poll(async () => (await saved()).letterProofIntent).toBeUndefined();
 	});
 }

@@ -134,15 +134,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	const facts = draftEmployerFacts(approval.snapshot);
 	const connection = body.connection ?? null;
 	const manual = isExplicitManualConnection(connection);
-	const provider =
-		!explicitLetterProof && isReadyTailoringConnection(connection)
-			? resolveProvider(connection)
-			: null;
-	// A separately approved literal proof still uses the explicit deterministic
-	// path until the protected AI editing slots are implemented. Never use it
-	// as a general fallback for unavailable generation.
-	if (!manual && !provider && !(explicitLetterProof && isReadyTailoringConnection(connection)))
-		return providerRequiredResponse();
+	const provider = isReadyTailoringConnection(connection) ? resolveProvider(connection) : null;
+	if (!manual && !provider) return providerRequiredResponse();
 
 	const started = Date.now();
 	const letter = await tailorLetter(
@@ -176,7 +169,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	if (!manual && !explicitLetterProof && letter.via !== 'llm') return rejectedDraftResponse(letter);
+	if (!manual && letter.via !== 'llm') return rejectedDraftResponse(letter);
 
 	return Response.json({
 		ok: true,

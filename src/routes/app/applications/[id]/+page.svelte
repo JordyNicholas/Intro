@@ -190,13 +190,17 @@
 					stale: 'Revise ou remova a evidência selecionada para a carta.',
 					unavailable:
 						'A evidência não pode ser incluída integralmente neste modelo. Escolha outra ou remova a seleção.',
-					generated: 'Carta montada com a evidência selecionada, sem reescrita por IA.'
+					generated: 'Carta montada com a evidência selecionada, sem reescrita por IA.',
+					assisted:
+						'A IA ajustou a abertura ou o encerramento; a evidência selecionada foi preservada integralmente.'
 				}
 			: {
 					stale: 'Review or remove the selected cover letter evidence.',
 					unavailable:
 						'The evidence cannot be included intact in this template. Choose another or remove the selection.',
-					generated: 'Letter built with the selected evidence, without AI rewriting.'
+					generated: 'Letter built with the selected evidence, without AI rewriting.',
+					assisted:
+						'AI tailored the opening or closing; your selected evidence was preserved verbatim.'
 				}
 	);
 	const proofInput = $derived(
@@ -760,11 +764,7 @@
 				);
 				return;
 			}
-			if (
-				!isExplicitManualConnection(connection) &&
-				data.via !== 'llm' &&
-				data.proofSelection?.source !== 'user'
-			) {
+			if (!isExplicitManualConnection(connection) && data.via !== 'llm') {
 				reportGenerateError(
 					'letter',
 					draftFailureMessage(data.errorCode, studioLang.current),
@@ -809,7 +809,9 @@
 			lang = data.lang;
 			notice =
 				data.proofSelection?.source === 'user'
-					? proofCopy.generated
+					? data.via === 'llm'
+						? proofCopy.assisted
+						: proofCopy.generated
 					: tailorFallbackNotice(
 							'Letter',
 							getLetterTemplate(data.letterTemplateId ?? app.letterTemplateId).name,
