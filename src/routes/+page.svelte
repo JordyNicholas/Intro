@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { getContext } from 'svelte';
 	import { landingCopy } from '$lib/ux/landing-copy';
@@ -8,19 +7,15 @@
 	import ThemeToggle from '$lib/components/studio/ThemeToggle.svelte';
 	import StudioLangToggle from '$lib/components/studio/StudioLangToggle.svelte';
 	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
 		connectionLabel,
-		hasConfiguredConnection,
-		loadConnection
+		hasConfiguredConnection
 	} from '$lib/ai/connection-store';
-	import type { AiConnection } from '$lib/domain/ai-connection';
 	import { revealWhenVisible } from '$lib/ux/motion';
 
-	let connection = $state<AiConnection | null>(null);
-
-	$effect(() => {
-		if (!browser) return;
-		connection = loadConnection();
-	});
+	const connectionContext = getContext<AiConnectionContext>(AI_CONNECTION_CONTEXT);
+	const connection = $derived(connectionContext.current);
 
 	const configured = $derived(hasConfiguredConnection(connection));
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
@@ -54,6 +49,10 @@
 				</a>
 			{:else}
 				<a
+					href={resolve('/app')}
+					class="text-sm font-medium text-accent underline-offset-4 hover:underline">{copy.open}</a
+				>
+				<a
 					href={resolve('/setup/ai')}
 					class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 				>
@@ -86,10 +85,13 @@
 					<a href={resolve('/app')} class="btn-primary no-underline">{copy.open}</a>
 					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">{copy.change}</a>
 				{:else}
-					<a href={resolve('/setup/ai?mode=manual')} class="btn-primary no-underline"
+					<a href={resolve('/setup/ai')} class="btn-primary no-underline">{copy.configure}</a>
+					<a href={resolve('/app')} class="btn-secondary no-underline">{copy.open}</a>
+					<a
+						href={resolve('/setup/ai?mode=manual')}
+						class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 						>{copy.manual}</a
 					>
-					<a href={resolve('/setup/ai')} class="btn-secondary no-underline">{copy.configure}</a>
 					<a href="#how" class="text-sm font-medium text-accent underline-offset-4 hover:underline"
 						>{copy.how}</a
 					>
@@ -137,9 +139,7 @@
 				{#if configured}
 					<a href={resolve('/app')} class="btn-primary no-underline">{copy.open}</a>
 				{:else}
-					<a href={resolve('/setup/ai?mode=manual')} class="btn-primary no-underline"
-						>{copy.manual}</a
-					>
+					<a href={resolve('/app')} class="btn-primary no-underline">{copy.open}</a>
 				{/if}
 			</div>
 		</div>

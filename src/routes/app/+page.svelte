@@ -22,10 +22,14 @@
 <script lang="ts">
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import DatePicker from '$lib/components/ui/DatePicker.svelte';
-	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getContext, onMount, tick } from 'svelte';
-	import { loadConnection, connectionLabel } from '$lib/ai/connection-store';
+	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
+		connectionLabel
+	} from '$lib/ai/connection-store';
 	import { loadProfile } from '$lib/profile/store';
 	import { PROFILE_HYDRATED_EVENT } from '$lib/profile/slots';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
@@ -43,9 +47,9 @@
 		toApplicationSummary,
 		type ApplicationSummary
 	} from '$lib/job/application-list';
-	import type { AiConnection } from '$lib/domain/ai-connection';
 
-	let connection = $state<AiConnection | null>(null);
+	const connectionContext = getContext<AiConnectionContext>(AI_CONNECTION_CONTEXT);
+	const connection = $derived(connectionContext.current);
 	let applications = $state.raw<ApplicationSummary[]>([]);
 	let hasDraft = $state(false);
 	let ready = $state(false);
@@ -98,12 +102,10 @@
 	const statuses = ['all', 'progress', 'fit', 'generated'] as const;
 
 	onMount(() => {
-		connection = loadConnection();
 		profile = loadProfile();
 		applications = listApplications().map(toApplicationSummary);
 		hasDraft = Boolean(loadWizardDraft());
 		ready = true;
-		if (!connection) void goto(resolve('/setup/ai'));
 		const onProfileHydrated = () => {
 			profile = loadProfile(studioLang.current);
 		};
@@ -231,11 +233,11 @@
 		<div>
 			<p class="applications-kicker">{t.eyebrow}</p>
 			<h1 bind:this={heading} tabindex="-1" data-notice-focus>{t.heading}</h1>
-			{#if ready && connection}<p class="text-sm text-ink-muted">
+			{#if ready}<p class="text-sm text-ink-muted">
 					{t.connection(connectionLabel(connection, studioLang.current), profileLabel)}
 				</p>{/if}
 		</div>
-		{#if ready && connection}
+		{#if ready}
 			<div class="flex flex-wrap gap-2">
 				<a
 					href={resolve(hasUsableProfile ? '/app/applications/new' : '/app/profile')}
@@ -254,7 +256,7 @@
 		<section aria-busy="true" aria-label={t.recent}>
 			<div class="list-skeleton"><span class="list-skeleton__row" aria-hidden="true"></span></div>
 		</section>
-	{:else if connection}
+	{:else}
 		{#if applications.length === 0}
 			<p class="applications-panel text-ink-muted">{t.empty}</p>
 		{:else}

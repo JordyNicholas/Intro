@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { isExplicitManualConnection } from '$lib/ai/draft-generation-policy';
+	import {
+		isExplicitManualConnection,
+		isReadyTailoringConnection
+	} from '$lib/ai/draft-generation-policy';
 	import { draftFailureMessage } from '$lib/ui/draft-failure-message';
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
@@ -43,7 +46,12 @@
 	} from '$lib/fit/draft-approval';
 	import { tailorReviseCopy } from '$lib/ui/tailor-revise-view';
 	import { saveJobSpecForId } from '$lib/ui/jobspec-view';
-	import { loadConnection } from '$lib/ai/connection-store';
+	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
+		loadConnection,
+		connectionMissingApiKey
+	} from '$lib/ai/connection-store';
 	import { loadApplicationProfile, loadProfile } from '$lib/profile/store';
 	import { getTemplate, listTemplates } from '$lib/cv/templates';
 	import type { CvTemplate } from '$lib/domain/template';
@@ -128,7 +136,14 @@
 	/** Lazy TipTap editor — prose and rewrite only. PDF and print paint the draft. */
 	let LetterEditor = $state<Component<EditorProps> | null>(null);
 	let editorLoading = $state(false);
-	let reviseEnabled = $state(false);
+	const connectionContext = getContext<AiConnectionContext>(AI_CONNECTION_CONTEXT);
+	const reviseEnabled = $derived(
+		isReadyTailoringConnection(connectionContext.current) &&
+			!connectionMissingApiKey(connectionContext.current)
+	);
+	const tailoringAvailable = $derived(
+		reviseEnabled || isExplicitManualConnection(connectionContext.current)
+	);
 	let errorScope = $state<ActionError | null>(null);
 	let errorReturn = $state<HTMLButtonElement | null>(null);
 	let cvGenerateButton = $state<HTMLButtonElement | null>(null);
@@ -398,10 +413,6 @@
 
 	$effect(() => {
 		if (!browser) return;
-		if (!loadConnection()) {
-			goto(resolve('/setup/ai'));
-			return;
-		}
 		const id = page.params.id;
 		saveState = 'idle';
 		const loaded = id ? getApplication(id) : null;
@@ -430,8 +441,6 @@
 				writeToDevice(migrated);
 			}
 		}
-		const connection = loadConnection();
-		reviseEnabled = Boolean(connection && connection.status === 'ready');
 		ready = true;
 		if (!nextApp) notice = untrack(() => d.notFound);
 	});
@@ -1571,6 +1580,20 @@
 						hidden={workspaceSection !== 'draft'}
 					>
 						{#if workspaceSection === 'draft'}{@render letterProofReview(app)}{/if}
+						{#if !tailoringAvailable}
+							<div
+								class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--md-sys-shape-corner-medium)] border border-rule bg-surface p-4"
+							>
+								<p class="text-sm text-ink-muted">
+									{studioLang.current === 'pt'
+										? 'Você pode editar e exportar documentos salvos sem IA. Conecte um provedor para criar novos rascunhos personalizados.'
+										: 'You can edit and export saved documents without AI. Connect a provider for new tailored drafts.'}
+								</p>
+								<a href={resolve('/setup/ai')} class="btn-secondary no-underline">
+									{studioLang.current === 'pt' ? 'Configurar IA' : 'Configure AI'}
+								</a>
+							</div>
+						{/if}
 						<TailorReviseView
 							lang={studioLang.current}
 							documentLang={lang}

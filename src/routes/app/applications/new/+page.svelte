@@ -25,7 +25,12 @@
 	import { JobIngestOutcomeSchema, type JobIngestOutcome } from '$lib/job/ingest-outcome';
 	import { loadProfile } from '$lib/profile/store';
 	import { profileLooksReady } from '$lib/profile/merge';
-	import { loadConnection, connectionMissingApiKey } from '$lib/ai/connection-store';
+	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
+		loadConnection,
+		connectionMissingApiKey
+	} from '$lib/ai/connection-store';
 	import {
 		getTemplate,
 		listTemplates,
@@ -67,7 +72,14 @@
 	let letterTemplates = $state<LetterTemplate[]>([]);
 	let templateId = $state('harvard-college');
 	let assist = $state(false);
-	let canAssist = $state(false);
+	const connectionContext = getContext<AiConnectionContext>(AI_CONNECTION_CONTEXT);
+	const canAssist = $derived(
+		connectionContext.current?.status === 'ready' &&
+			!connectionMissingApiKey(connectionContext.current)
+	);
+	$effect(() => {
+		if (!canAssist) assist = false;
+	});
 	let letterTemplateId = $state(DEFAULT_LETTER_TEMPLATE_ID);
 	/** Whole-application language — applies to briefing + CV + letter. */
 	let lang = $state<ApplicationLang>('en');
@@ -149,12 +161,6 @@
 	}
 
 	onMount(() => {
-		const connection = loadConnection();
-		if (!connection) {
-			goto(resolve('/setup/ai'));
-			return;
-		}
-		canAssist = connection.status === 'ready' && !connectionMissingApiKey(connection);
 		profile = loadProfile();
 		if (!profileLooksReady(profile)) {
 			goto(resolve('/app/profile?return=/app/applications/new'));

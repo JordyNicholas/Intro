@@ -921,3 +921,108 @@ test('a required Go gap cannot become a claim in either Manual export', async ({
 		for (const text of [pdfText, visibleDocx]) expect(text).not.toMatch(/\bGo(?:lang)?\b/);
 	}
 });
+
+for (const fixture of cases) {
+	test(`saved ${fixture.name} remains editable and exportable without a provider`, async ({
+		page
+	}) => {
+		await openDesk(page, fixture);
+		// Store this fixture in its own language slot, not in the legacy shared profile.
+		await page.evaluate((lang) => {
+			const legacy = localStorage.getItem('intro-profile-v1')!;
+			localStorage.setItem(`intro-profile-v1:${lang}`, legacy);
+			localStorage.removeItem('intro-profile-v1');
+		}, fixture.lang);
+		await page.getByRole('button', { name: /^Generate CV$/i }).click();
+		await expect(
+			page.locator('#cv-draft-pane').getByRole('button', { name: 'PDF', exact: true })
+		).toBeVisible();
+		await page.getByRole('button', { name: /^Generate letter$/i }).click();
+		await expect(
+			page.locator('#letter-draft-pane').getByRole('button', { name: 'PDF', exact: true })
+		).toBeVisible();
+		const before = [await savedDraftHtml(page, 'cv'), await savedDraftHtml(page, 'letter')];
+		expect(before.every(Boolean)).toBe(true);
+
+		await page.evaluate((lang) => {
+			if (lang === 'en') localStorage.removeItem('intro-ai-connection-v1');
+			else
+				localStorage.setItem(
+					'intro-ai-connection-v1',
+					JSON.stringify({
+						kind: 'api',
+						provider: 'openai',
+						model: 'offline-fixture',
+						status: 'ready',
+						secretRef: 'session'
+					})
+				);
+		}, fixture.lang);
+		await page.goto('/', { waitUntil: 'networkidle' });
+		await page.getByRole('link', { name: 'Open studio', exact: true }).first().click();
+		await expect(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
+		await expect(
+			page.getByRole('link', {
+				name: fixture.lang === 'en' ? 'Configure AI' : 'Re-enter key',
+				exact: true
+			})
+		).toBeVisible();
+		await page.locator('a[data-application-id="e2e-generate-app"]').click();
+		const cv = page.locator('#cv-draft-pane');
+		const letter = page.locator('#letter-draft-pane');
+		await expect(cv.locator('.tiptap')).toContainText(fixture.bullet);
+		await expect(letter.locator('.tiptap')).toContainText(fixture.title);
+		expect([await savedDraftHtml(page, 'cv'), await savedDraftHtml(page, 'letter')]).toEqual(
+			before
+		);
+		await expect(page.getByRole('button', { name: 'Clarify', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Shorten', exact: true })).toHaveCount(0);
+
+		// Both kinds refuse new AI tailoring but preserve prior text.
+		for (const [kind, button] of [
+			['cv', 'Regenerate CV'],
+			['letter', 'Regenerate letter']
+		] as const) {
+			await page.getByRole('button', { name: button, exact: true }).click();
+			const [response] = await Promise.all([
+				page.waitForResponse(`**/api/generate/${kind}`),
+				page.getByRole('dialog').getByRole('button', { name: 'Replace draft', exact: true }).click()
+			]);
+			expect(response.status()).toBe(409);
+			expect(await response.json()).toMatchObject({ ok: false, code: 'ai_provider_required' });
+		}
+		expect([await savedDraftHtml(page, 'cv'), await savedDraftHtml(page, 'letter')]).toEqual(
+			before
+		);
+
+		for (const panel of [cv, letter]) {
+			const last = panel.locator('.tiptap p').last();
+			await last.click();
+			await last.press('End');
+			await page.keyboard.press('Enter');
+			await page.keyboard.insertText(fixture.edit);
+		}
+		await expect
+			.poll(async () =>
+				[await savedDraftHtml(page, 'cv'), await savedDraftHtml(page, 'letter')].every((html) =>
+					html?.includes(fixture.edit)
+				)
+			)
+			.toBe(true);
+		await page.reload({ waitUntil: 'networkidle' });
+		await inspectDraft(cv, fixture, ['Jane Doe', fixture.bullet, fixture.edit]);
+		await inspectDraft(letter, fixture, ['Jane Doe', fixture.title, fixture.edit]);
+		await page.getByRole('link', { name: 'Intro studio home' }).click();
+		await expect(page).toHaveURL(/\/app$/);
+		await page.getByRole('link', { name: 'Browse templates', exact: true }).click();
+		await expect(page).toHaveURL(/\/app\/templates/);
+		await page.evaluate((lang) => localStorage.setItem('intro-studio-lang-v1', lang), fixture.lang);
+		await page.goto('/app/applications/new', { waitUntil: 'networkidle' });
+		await expect(page).toHaveURL(/\/app\/applications\/new/);
+		await expect(
+			page.getByRole('heading', {
+				name: fixture.lang === 'en' ? 'Target the job' : 'Defina a vaga'
+			})
+		).toBeVisible();
+	});
+}

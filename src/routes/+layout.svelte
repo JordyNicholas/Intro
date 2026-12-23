@@ -24,6 +24,8 @@
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import type { ApplicationLang } from '$lib/domain/application';
 	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
 		connectionLabel,
 		connectionMissingApiKey,
 		hasConfiguredConnection,
@@ -72,6 +74,12 @@
 	const copy = $derived(studioCopy(lang));
 
 	let connection = $state<AiConnection | null>(null);
+	const connectionContext: AiConnectionContext = {
+		get current() {
+			return connection;
+		}
+	};
+	setContext(AI_CONNECTION_CONTEXT, connectionContext);
 
 	$effect(() => {
 		void page.url.pathname;
@@ -106,7 +114,7 @@
 		})
 	);
 
-	const brandHref = $derived(studioHomeHref(connection));
+	const brandHref = $derived(studioHomeHref(connection, showStudioChrome));
 	const connected = $derived(hasConfiguredConnection(connection));
 </script>
 
@@ -145,7 +153,7 @@
 						<StudioLangToggle chrome />
 					{/if}
 					<ThemeToggle />
-					{#if connected}
+					{#if page.url.pathname.startsWith('/app') || connected}
 						<a
 							href={resolve('/setup/ai')}
 							class="studio-header-control studio-ai-control"
@@ -163,9 +171,11 @@
 							>
 							<span class="sm:hidden">AI</span>
 							<span class="hidden sm:inline"
-								>{connectionMissingApiKey(connection)
-									? copy.chrome.reenterKey
-									: copy.chrome.changeConnection}</span
+								>{!connected
+									? copy.chrome.configureConnection
+									: connectionMissingApiKey(connection)
+										? copy.chrome.reenterKey
+										: copy.chrome.changeConnection}</span
 							>
 						</a>
 					{:else}

@@ -7,10 +7,10 @@ const EN = {
 	settings: 'AI settings',
 	change: 'Change AI settings',
 	configure: 'Configure AI',
-	manual: 'Start without AI',
+	manual: 'Manual comparison',
 	how: 'See how it works',
 	headline: 'Turn one profile into role-fit introductions.',
-	lead: 'Turn a job posting and your profile into a CV and cover letter. Start without AI or connect a provider you choose.',
+	lead: 'Connect your chosen AI provider to tailor a CV and cover letter to a job. Open the studio to import, review, edit and export saved work without AI.',
 	saved: 'your connection is saved in this browser.',
 	sample: {
 		label: 'Sample CV · Fictional profile',
@@ -22,7 +22,7 @@ const EN = {
 	},
 	howTitle: 'How it works',
 	howLead:
-		'Reuse one profile for many applications. Create basic drafts without AI, or connect your own provider for assistance.',
+		'Reuse one profile for many applications. New AI-tailored drafts require a working connection; saved documents remain available offline.',
 	steps: [
 		{
 			title: 'Import profile',
@@ -50,10 +50,10 @@ const PT: typeof EN = {
 	settings: 'Configurações de IA',
 	change: 'Alterar configurações de IA',
 	configure: 'Configurar IA',
-	manual: 'Começar sem IA',
+	manual: 'Comparação manual',
 	how: 'Veja como funciona',
 	headline: 'Use um só perfil para montar candidaturas para cada vaga.',
-	lead: 'Transforme uma vaga e seu perfil em um currículo e uma carta de apresentação. Comece sem IA ou conecte um provedor de sua escolha.',
+	lead: 'Conecte o provedor de IA de sua escolha para adaptar o currículo e a carta à vaga. Abra o estúdio para importar, revisar, editar e exportar o trabalho salvo sem IA.',
 	saved: 'sua conexão está salva neste navegador.',
 	sample: {
 		label: 'Exemplo de currículo · Perfil fictício',
@@ -65,7 +65,7 @@ const PT: typeof EN = {
 	},
 	howTitle: 'Como funciona',
 	howLead:
-		'Reutilize um perfil em várias candidaturas. Crie rascunhos básicos sem IA ou conecte seu próprio provedor para receber ajuda.',
+		'Reutilize um perfil em várias candidaturas. Novos rascunhos adaptados pela IA exigem uma conexão funcional; os documentos salvos continuam disponíveis sem IA.',
 	steps: [
 		{
 			title: 'Importe seu perfil',

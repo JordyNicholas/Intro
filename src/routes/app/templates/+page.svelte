@@ -2,13 +2,11 @@
 	import { DOCUMENT_BYTE_LIMIT } from '$lib/profile/document-limits';
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import { browser } from '$app/environment';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getContext, onMount, tick } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { prefersReducedMotion, standardFastEffects } from '$lib/ux/motion';
-	import { loadConnection } from '$lib/ai/connection-store';
 	import type { CvSectionId, CvTemplate } from '$lib/domain/template';
 	import {
 		ALL_SECTIONS,
@@ -112,10 +110,6 @@
 
 	onMount(() => {
 		if (!browser) return;
-		if (!loadConnection()) {
-			goto(resolve('/setup/ai'));
-			return;
-		}
 		refreshTemplates();
 		preferredId = loadPreferredTemplateId();
 		preferredLetter = getLetterTemplate(loadPreferredLetterTemplateId()).id;

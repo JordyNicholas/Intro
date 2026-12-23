@@ -1,8 +1,8 @@
 # Configure AI
 
-Intro does not sell model access. You bring an API key, a local daemon, a provider CLI, or stay in Manual mode.
+Intro does not sell model access. Bring an API key, a local daemon, or a provider CLI for AI-tailored drafts. Saved work can be opened without a connection.
 
-From the welcome page, choose **Start without AI** to review Manual mode, then **Enter studio** to save that choice. Or choose **Configure AI** to connect a provider. The Manual shortcut does not replace an existing connection.
+From the welcome page, choose **Configure AI** to connect a provider, or **Open studio** to import, review, edit and export saved work without selecting a provider. Choose **Manual comparison** only if you explicitly want a deterministic draft, then **Enter studio** to save that choice. The Manual shortcut does not replace an existing connection.
 
 ---
 
@@ -50,7 +50,7 @@ Cursor users: the Model step can refresh **live models** from `agent --list-mode
 
 ### Manual only
 
-Choose **Manual only** to import, edit, and generate deterministic drafts with no LLM. Revisit `/setup/ai` later for a wired provider.
+Choose **Manual only** to generate deterministic comparison drafts with no LLM. Import, review, editing and exporting saved documents do not require this choice. Return to `/setup/ai` for AI tailoring.
 
 ---
 

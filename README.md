@@ -20,7 +20,7 @@ This is not a hosted SaaS, not a chatbot, and not a pixel-perfect clone of arbit
 
 Ports and adapters ([docs/design/SOLUTION_DESIGN.md](docs/design/SOLUTION_DESIGN.md)): domain modules under `src/lib/` (`profile`, `job`, `cv`, `letter`, `fit`, `ai`) do not import SvelteKit, TipTap, vendor SDKs, or HTML parsers. Adapters live at the edge. The `LlmProvider` port is `completeJson`; `resolveProvider` in `src/lib/ai/registry.ts` wires noop (tests), Gemini, OpenAI, OpenRouter, Ollama, and desktop CLI. Prompts are one module per pipeline step in `src/lib/ai/prompts/`. Export is code-owned (`docx` + `pdf-lib`), not model-owned.
 
-Studio routes require a configured connection (`ready` or `manual`); otherwise they redirect to `/setup/ai`. Browser stores (localStorage for public state, sessionStorage for API keys) are the default. `INTRO_DATABASE_URL` opts into a Drizzle/libSQL mirror of **public** blobs only — API keys never go in the mirror ([ADR 002](docs/decisions/002-drizzle-libsql.md)). Desktop (`INTRO_DESKTOP=1` or Tauri) unlocks CLI adapters and OS keychain ([ADR 001](docs/decisions/001-desktop-tauri.md)).
+Studio routes can be opened without a configured connection. New AI tailoring and revisions require a working provider; Manual comparison is an explicit choice. Browser stores (localStorage for private application/profile state, sessionStorage for API keys) are the default. `INTRO_DATABASE_URL` opts into a Drizzle/libSQL mirror of private non-secret records — API keys never go in the mirror ([ADR 002](docs/decisions/002-drizzle-libsql.md)). Desktop (`INTRO_DESKTOP=1` or Tauri) unlocks CLI adapters and OS keychain ([ADR 001](docs/decisions/001-desktop-tauri.md)).
 
 ```mermaid
 flowchart TB
@@ -133,7 +133,7 @@ Open [http://127.0.0.1:4317](http://127.0.0.1:4317) (`vite dev --host 127.0.0.1 
 
 No API key is required for a first pass:
 
-1. Landing → **Start without AI** (or `/setup/ai` → **Manual only**) → Enter studio.
+1. Landing → **Manual comparison** (or `/setup/ai` → **Manual only**) → Enter studio for the deterministic baseline. Use **Open studio** to review saved work without selecting a provider.
 2. **Profile** → **Load John Doe sample** (synthetic fixture — replace before a real application).
 3. **Templates** → pick a curated CV / letter model (preview is John Doe structure, not your data).
 4. **Applications** → New → paste a short job post → review facts → **Generate** → edit → export DOCX or PDF.

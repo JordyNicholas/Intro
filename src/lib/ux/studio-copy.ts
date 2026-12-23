@@ -124,6 +124,7 @@ const en = {
 		lang: 'Lang',
 		langAria: 'Studio language',
 		changeConnection: 'Change connection',
+		configureConnection: 'Configure AI',
 		reenterKey: 'Re-enter key',
 		studioHome: 'Intro studio home',
 		theme: (current: string, extra: string, next: string) =>
@@ -478,8 +479,9 @@ const en = {
 		couldNotConnect: 'Couldn’t connect',
 		code: 'Code',
 		providerResponse: 'Provider response',
-		manualTitle: 'Start without AI',
-		manualConfirm: 'Use templates to create drafts without AI. You can add a connection later.',
+		manualTitle: 'Manual comparison',
+		manualConfirm:
+			'Explicitly choose deterministic template comparison without AI. This is not AI tailoring. You can add a connection later.',
 		manualSaved:
 			'Manual mode saved. You can import and edit; generate uses a deterministic template (no LLM) until you add a connection. Revisit Connection anytime.',
 		saveProvider: 'Save',
@@ -737,6 +739,7 @@ const pt: typeof en = {
 		lang: 'Idioma',
 		langAria: 'Idioma do estúdio',
 		changeConnection: 'Alterar conexão',
+		configureConnection: 'Configurar IA',
 		reenterKey: 'Informar a chave',
 		studioHome: 'Início do estúdio Intro',
 		theme: (current, extra, next) => `Tema: ${current}${extra}. Clique para ${next}.`
@@ -1092,9 +1095,9 @@ const pt: typeof en = {
 		couldNotConnect: 'Não foi possível conectar',
 		code: 'Código',
 		providerResponse: 'Resposta do provedor',
-		manualTitle: 'Começar sem IA',
+		manualTitle: 'Comparação manual',
 		manualConfirm:
-			'Use modelos para criar rascunhos sem IA. Você pode adicionar uma conexão depois.',
+			'Escolha explicitamente a comparação com modelos determinísticos, sem IA. Isso não é adaptação pela IA. Você pode adicionar uma conexão depois.',
 		manualSaved:
 			'Modo manual salvo. Você pode importar e editar; a geração usa um modelo determinístico (sem LLM) até você adicionar uma conexão. Volte em Conexão quando quiser.',
 		saveProvider: 'Salvar',
