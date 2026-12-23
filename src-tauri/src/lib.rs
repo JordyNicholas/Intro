@@ -1,6 +1,7 @@
 use keyring::Entry;
 use std::fs;
-use std::net::TcpStream;
+use std::net::SocketAddr;
+use std::process::{Child, Command, Stdio};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -11,12 +12,36 @@ mod keychain_slot;
 mod runtime_command;
 mod runtime_download;
 mod runtime_integrity;
+mod studio_owner;
 
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
 const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
 const BUN_SIDECAR: &str = "binaries/intro-bun";
-static STUDIO_START_LOCK: Mutex<()> = Mutex::new(());
+struct StudioProcess {
+    child: Child,
+    secret: String,
+}
+
+impl Drop for StudioProcess {
+    fn drop(&mut self) {
+        // Normal shutdown closes the pipe. If the child does not exit,
+        // terminate only the process this shell actually started.
+        self.child.stdin.take();
+        for _ in 0..10 {
+            if matches!(self.child.try_wait(), Ok(Some(_))) { return; }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+static STUDIO: Mutex<Option<StudioProcess>> = Mutex::new(None);
+
+fn studio_address() -> SocketAddr {
+    ([127, 0, 0, 1], STUDIO_PORT).into()
+}
 
 fn require_native_keychain(entry: Entry) -> Result<Entry, String> {
 	// keyring falls back to an in-memory mock when no platform backend
@@ -110,48 +135,6 @@ mod keychain_commands_tests {
 			"OS keychain unavailable in this build."
 		);
 	}
-}
-
-fn studio_reachable() -> bool {
-	TcpStream::connect((STUDIO_HOST, STUDIO_PORT)).is_ok()
-}
-
-fn looks_like_repo(dir: &Path) -> bool {
-	dir.join("package.json").is_file() && dir.join("src-tauri").is_dir()
-}
-
-fn find_repo_root() -> Option<PathBuf> {
-	if let Ok(explicit) = std::env::var("INTRO_REPO_ROOT") {
-		let path = PathBuf::from(explicit);
-		if looks_like_repo(&path) {
-			return Some(path);
-		}
-	}
-
-	let mut candidates: Vec<PathBuf> = Vec::new();
-	if let Ok(cwd) = std::env::current_dir() {
-		candidates.push(cwd);
-	}
-	if let Ok(exe) = std::env::current_exe() {
-		if let Some(parent) = exe.parent() {
-			candidates.push(parent.to_path_buf());
-			candidates.push(parent.join(".."));
-			candidates.push(parent.join("../.."));
-		}
-	}
-
-	for start in candidates {
-		let mut dir = start;
-		for _ in 0..8 {
-			if looks_like_repo(&dir) {
-				return dir.canonicalize().ok().or(Some(dir));
-			}
-			if !dir.pop() {
-				break;
-			}
-		}
-	}
-	None
 }
 
 fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
@@ -261,200 +244,87 @@ fn packaged_database_url(studio_dir: &Path, app_local_data: Option<&Path>) -> Op
 	Url::from_file_path(selected).ok().map(|url| url.to_string())
 }
 
-fn apply_studio_env_shell(
-	mut cmd: tauri_plugin_shell::process::Command,
-	db_url: &str,
-) -> tauri_plugin_shell::process::Command {
-	cmd = cmd
-		.env("HOST", STUDIO_HOST)
-		.env("PORT", STUDIO_PORT.to_string())
-		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
-		.env("INTRO_DESKTOP", "1")
-		.env("INTRO_DATABASE_URL", db_url);
-	cmd
+fn spawn_owned(
+    mut cmd: Command,
+    studio_dir: &Path,
+    db_url: &str,
+    secret: &str,
+) -> Result<Child, String> {
+    cmd.arg("index.js")
+        .current_dir(studio_dir)
+        .env("HOST", STUDIO_HOST)
+        .env("PORT", STUDIO_PORT.to_string())
+        .env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
+        .env("INTRO_DESKTOP", "1")
+        .env("INTRO_DATABASE_URL", db_url)
+        .env("INTRO_STUDIO_SESSION", secret)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Failed to launch Studio runtime: {e}"))
 }
 
-fn spawn_std_bun(bun_bin: &Path, studio_dir: &Path, db_url: &str) -> Result<(), String> {
-	runtime_command::runtime_command(bun_bin)
-		.arg("index.js")
-		.current_dir(studio_dir)
-		.env("HOST", STUDIO_HOST)
-		.env("PORT", STUDIO_PORT.to_string())
-		.env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
-		.env("INTRO_DESKTOP", "1")
-		.env("INTRO_DATABASE_URL", db_url)
-		.spawn()
-		.map(|_| ())
-		.map_err(|e| format!("Failed to spawn {}: {e}", bun_bin.display()))
+fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path, secret: &str) -> Result<Child, String> {
+    let data_dir = app.path().app_local_data_dir().ok();
+    let db_url = packaged_database_url(studio_dir, data_dir.as_deref()).unwrap_or_default();
+    if let Ok(cmd) = app.shell().sidecar(BUN_SIDECAR) {
+        if let Ok(child) = spawn_owned(cmd.into(), studio_dir, &db_url, secret) {
+            return Ok(child);
+        }
+    }
+    // A failed integrity check is fatal, not grounds to run a different binary.
+    let runtime_error = match download_bun_to_cache(app) {
+        Ok(cached) => match spawn_owned(runtime_command::runtime_command(&cached), studio_dir, &db_url, secret) {
+            Ok(child) => return Ok(child),
+            Err(error) => error,
+        },
+        Err(RuntimeFailure::Unavailable(error)) => error,
+        Err(RuntimeFailure::Fatal(error)) => return Err(error),
+    };
+    if let Ok(child) = spawn_owned(runtime_command::runtime_command("bun"), studio_dir, &db_url, secret) {
+        return Ok(child);
+    }
+    spawn_owned(runtime_command::runtime_command("node"), studio_dir, &db_url, secret)
+        .map_err(|_| runtime_error)
 }
 
-fn spawn_with_runner(
-	app: &AppHandle,
-	runner: &str,
-	studio_dir: &Path,
-	db_url: &str,
-) -> Result<(), String> {
-	let cmd = app.shell().command(runner).args(["index.js"]).current_dir(studio_dir);
-	apply_studio_env_shell(cmd, db_url)
-		.spawn()
-		.map(|_| ())
-		.map_err(|e| format!("Failed to spawn {runner}: {e}"))
-}
-
-fn spawn_with_sidecar(app: &AppHandle, studio_dir: &Path, db_url: &str) -> Result<(), String> {
-	let cmd = app
-		.shell()
-		.sidecar(BUN_SIDECAR)
-		.map_err(|e| format!("Sidecar {BUN_SIDECAR} unavailable: {e}"))?
-		.args(["index.js"])
-		.current_dir(studio_dir);
-	apply_studio_env_shell(cmd, db_url)
-		.spawn()
-		.map(|_| ())
-		.map_err(|e| format!("Failed to spawn vendored Bun sidecar: {e}"))
-}
-
-fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, String> {
-	let data_dir = app.path().app_local_data_dir().ok();
-	let db_url = packaged_database_url(studio_dir, data_dir.as_deref()).unwrap_or_default();
-	// 1) Bundled sidecar (optional offline installers)
-	if spawn_with_sidecar(app, studio_dir, &db_url).is_ok() {
-		return Ok("started-packaged-sidecar".into());
-	}
-	// 2) App-data cache / lazy download. An integrity failure stops this
-	// attempt; only an unavailable download or runner permits PATH fallback.
-	let runtime_error = match download_bun_to_cache(app) {
-		Ok(cached) => match spawn_std_bun(&cached, studio_dir, &db_url) {
-			Ok(()) => return Ok("started-packaged-verified-runtime".into()),
-			Err(error) => error,
-		},
-		Err(RuntimeFailure::Unavailable(error)) => error,
-		Err(RuntimeFailure::Fatal(error)) => return Err(error),
-	};
-	// 3) System Bun / Node
-	if spawn_with_runner(app, "bun", studio_dir, &db_url).is_ok() {
-		return Ok("started-packaged-bun".into());
-	}
-	spawn_with_runner(app, "node", studio_dir, &db_url)
-		.map(|_| "started-packaged-node".into())
-		.map_err(|_| runtime_error)
-}
-
-fn spawn_repo_studio(app: &AppHandle, root: &Path) -> Result<String, String> {
-	app.shell()
-		.command("bun")
-		.args(["run", "studio:serve"])
-		.current_dir(root)
-		.env("INTRO_DESKTOP", "1")
-		.env("INTRO_DATABASE_URL", "file:./data/intro.db")
-		.spawn()
-		.map_err(|e| format!("Failed to spawn studio sidecar (is bun on PATH?): {e}"))?;
-	Ok("started-repo".into())
-}
-
-fn wait_until_ready() -> bool {
-	for _ in 0..50 {
-		std::thread::sleep(Duration::from_millis(400));
-		if studio_reachable() {
-			return true;
-		}
-	}
-	false
-}
-
-// Both the Tauri setup hook and the splash window can ask for Studio.
-// One request owns download, launch and readiness; the next rechecks readiness.
-fn start_studio_if_needed(
-	lock: &Mutex<()>,
-	reachable: impl FnOnce() -> bool,
-	start: impl FnOnce() -> Result<String, String>,
-) -> Result<String, String> {
-	let _guard = lock.lock().map_err(|_| "Studio startup lock failed.".to_string())?;
-	if reachable() {
-		return Ok("ready".into());
-	}
-	start()
-}
-
-/// Probe :4317; if down, prefer packaged studio + Bun (sidecar → cache → PATH).
+/// The packaged splash is the only startup caller. Never attach to an
+/// arbitrary service occupying the stable WebView/storage origin.
 #[tauri::command]
 async fn ensure_studio(app: AppHandle) -> Result<String, String> {
-	tauri::async_runtime::spawn_blocking(move || {
-		start_studio_if_needed(&STUDIO_START_LOCK, studio_reachable, || launch_studio(&app))
-	})
-	.await
-	.map_err(|error| format!("Studio startup task failed: {error}"))?
-}
-
-fn launch_studio(app: &AppHandle) -> Result<String, String> {
-	let status = if let Some(studio) = packaged_studio_dir(app) {
-		spawn_packaged_studio(app, &studio)?
-	} else if let Some(root) = find_repo_root() {
-		spawn_repo_studio(app, &root)?
-	} else {
-		return Err(
-			"Studio is not running on :4317. No packaged resources/studio and no repo checkout \
-(set INTRO_REPO_ROOT). Run `bun run tauri:build` or `bun run desktop:dev`."
-				.into()
-		);
-	};
-
-	// Downloads can take longer than a cold spawn — wait a bit more when needed.
-	if wait_until_ready() {
-		return Ok(status);
-	}
-	for _ in 0..40 {
-		std::thread::sleep(Duration::from_millis(500));
-		if studio_reachable() {
-			return Ok(status);
-		}
-	}
-
-	Err(format!(
-		"Started studio ({status}) but :4317 never became reachable."
-	))
-}
-
-#[cfg(test)]
-mod studio_start_tests {
-	use super::{start_studio_if_needed, Mutex};
-	use std::sync::{
-		atomic::{AtomicBool, AtomicUsize, Ordering},
-		Barrier,
-	};
-
-	#[test]
-	fn concurrent_start_requests_share_one_launch() {
-		let lock = Mutex::new(());
-		let barrier = Barrier::new(2);
-		let ready = AtomicBool::new(false);
-		let starts = AtomicUsize::new(0);
-		let request = || {
-			barrier.wait();
-			start_studio_if_needed(&lock, || ready.load(Ordering::Relaxed), || {
-				starts.fetch_add(1, Ordering::Relaxed);
-				ready.store(true, Ordering::Relaxed);
-				Ok("started".into())
-			}).unwrap()
-		};
-		std::thread::scope(|scope| {
-			let first = scope.spawn(request);
-			let second = scope.spawn(request);
-			let mut results = [first.join().unwrap(), second.join().unwrap()];
-			results.sort();
-			assert_eq!(results, ["ready", "started"]);
-		});
-		assert_eq!(starts.load(Ordering::Relaxed), 1);
-	}
-
-	#[test]
-	fn a_failed_launch_does_not_block_a_retry() {
-		let lock = Mutex::new(());
-		let failure = start_studio_if_needed(&lock, || false, || Err("test failure".into()));
-		assert_eq!(failure, Err("test failure".into()));
-		let retry = start_studio_if_needed(&lock, || false, || Ok("started".into()));
-		assert_eq!(retry.as_deref(), Ok("started"));
-	}
+    tauri::async_runtime::spawn_blocking(move || {
+        let address = studio_address();
+        studio_owner::start_if_needed(
+            &STUDIO,
+            |owner| studio_owner::proves_ownership(address, &owner.secret),
+            || {
+                if studio_owner::occupied(address) {
+                    return Err("Port 4317 is already in use by another service. Close that service, then Retry.".into());
+                }
+                let studio = packaged_studio_dir(&app).ok_or(
+                    "Packaged Studio resources are missing. Reinstall Intro; for source development use bun run tauri:dev."
+                )?;
+                let secret = studio_owner::token()?;
+                let child = spawn_packaged_studio(&app, &studio, &secret)?;
+                let mut owner = StudioProcess { child, secret };
+                // Verify ownership, not merely whether any process accepted TCP.
+                let deadline = std::time::Instant::now() + Duration::from_secs(40);
+                while std::time::Instant::now() < deadline {
+                    if matches!(owner.child.try_wait(), Ok(Some(_))) {
+                        break;
+                    }
+                    if studio_owner::proves_ownership(address, &owner.secret) {
+                        return Ok(owner);
+                    }
+                    std::thread::sleep(Duration::from_millis(400));
+                }
+                Err("Studio could not verify its local service. Retry after checking that port 4317 is free.".into())
+            },
+        )
+    })
+    .await
+    .map_err(|error| format!("Studio startup task failed: {error}"))?
 }
 
 #[cfg(test)]
@@ -511,29 +381,13 @@ pub fn run() {
 			keychain_delete,
 			ensure_studio
 		])
-		.setup(|app| {
-			if let Some(window) = app.get_webview_window("main") {
-				let _ = window.eval(
-					"window.__INTRO_DESKTOP__ = true; window.__TAURI__ = window.__TAURI__ || {};"
-				);
-				let app_handle = app.handle().clone();
-				let window_clone = window.clone();
-				tauri::async_runtime::spawn(async move {
-					let _ = ensure_studio(app_handle).await;
-					let _ = window_clone.eval(
-						r#"
-						(async () => {
-						  try {
-						    await fetch('http://127.0.0.1:4317/', { mode: 'no-cors', cache: 'no-store' });
-						    location.replace('http://127.0.0.1:4317/');
-						  } catch (_) {}
-						})();
-						"#
-					);
-				});
-			}
-			Ok(())
-		})
-		.run(tauri::generate_context!())
-		.expect("error while running Intro desktop");
+        .build(tauri::generate_context!())
+        .expect("error while building Intro desktop")
+        .run(|_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                if let Ok(mut state) = STUDIO.try_lock() {
+                    state.take();
+                }
+            }
+        });
 }

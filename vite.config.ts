@@ -7,8 +7,9 @@ export default defineConfig({
 	plugins: [UnoCSS(), sveltekit()],
 	optimizeDeps: { include: ['@tiptap/pm/history'] },
 	server: {
-		host: '0.0.0.0',
-		port: 4317
+		host: '127.0.0.1',
+		port: 4317,
+		strictPort: true
 	},
 	test: {
 		expect: { requireAssertions: true },

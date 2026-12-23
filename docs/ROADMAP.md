@@ -60,6 +60,8 @@ The first R6 editor slice previews one consistently formatted passage and applie
 
 For generation, absent or unready AI connections and fully rejected provider proposals now return a non-success response and preserve the saved draft. Explicit Manual is the comparison path, not an automatic fallback. A separately approved letter-only accomplishment remains source-owned: Intro inserts its original paragraph locally and lets AI select only non-growing opening and closing editorial alternatives. No accepted choice means no replacement. This is bounded assistance, not evidence of live writing quality. Reopening saved work without any available connection remains an acceptance check.
 
+The packaged desktop now verifies a fresh challenge from its own local Studio process before opening the WebView, refuses a foreign port occupant, and rejects foreign browser origins. The stable local storage origin is unchanged. Clean installed Windows and Ubuntu acceptance is still required.
+
 ## Inference and retrieval
 
 The [approved AI engineering implementation plan](./plan/AI_ENGINEERING_PLAN.md) sequences R1/R4/R5/R6/R7/R8/R9 through R11. Start from the [merged UI and Fit gate baseline](./reference/fit-workspace.md): capture the current evaluations, validate Docling behind the document-reader boundary, keep CV and LinkedIn PDF mapping separate, then compare retrieval and Draft grounding. Benchmark URL retrieval last. The audit findings above are historical; the plan records the newer `00886a9` implementation baseline and open work.

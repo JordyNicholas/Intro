@@ -129,7 +129,7 @@ bun install
 bun run dev
 ```
 
-Open [http://127.0.0.1:4317](http://127.0.0.1:4317) (`vite dev --host 0.0.0.0 --port 4317`).
+Open [http://127.0.0.1:4317](http://127.0.0.1:4317) (`vite dev --host 127.0.0.1 --port 4317 --strictPort`).
 
 No API key is required for a first pass:
 

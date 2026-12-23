@@ -7,7 +7,7 @@
 
 | Mode                   | Command                            | What loads                                                       |
 | ---------------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| Env flags only         | `bun run desktop:dev`              | Vite on `:4317`                                                  |
+| Env flags only         | `bun run desktop:dev`              | Vite on loopback `:4317`                                         |
 | Studio script          | `bun run studio:serve`             | Packaged resources → `build/` → Vite `dev`                       |
 | Desktop Node build     | `bun run build:desktop`            | adapter-node → `build/`                                          |
 | Stage studio           | `bun run package:studio-resources` | → `src-tauri/resources/studio/` with locked runtime dependencies |
@@ -21,9 +21,14 @@
 1. Optional **Bun sidecar** (`binaries/intro-bun`) when the build used `tauri:build:embedded`
 2. Cached Bun under app data (`…/runtime/bun`), downloading from GitHub releases if missing — emits `studio-progress` events (download / extract) for the desktop splash UI
 3. System `bun` / `node` + packaged studio
-4. Repo `bun run studio:serve` (`INTRO_REPO_ROOT` / discovered checkout)
+
+A packaged executable without its Studio resources fails with a reinstall message rather than auto-running a discovered checkout. Source development continues through `bun run tauri:dev` or `bun run studio:serve`; those explicitly started development servers are not authenticated native sessions.
 
 Slim installers need network (or system Bun/Node) on first launch. The AppImage from the Linux build includes Ubuntu’s Info-ZIP extractor and license, so a host `unzip` package is not needed. It still downloads Bun on the first launch. Install Ubuntu’s `unzip` package on the build machine to use the AppImage configuration below. The slim Ubuntu DEB declares `curl` and `unzip` for downloading and extracting Bun. Install it with `sudo apt install ./Intro_0.0.1_amd64.deb` (use the actual filename) so APT resolves the dependencies. Both DEB variants also declare the system D-Bus library (libdbus-1-3) for the encrypted Secret Service backend; the Bun-embedded DEB does not need the two Bun bootstrap tools for offline startup. Build Linux bundles with libdbus-1-dev installed. A desktop secret store that is unavailable or inaccessible does not prevent startup.
+
+### Local service ownership
+
+Packaged Intro uses the stable `127.0.0.1:4317` origin so existing browser-local data remains accessible. The shell refuses an occupied port without stopping the unrelated process. It spawns its own runtime with a fresh private random session secret, verifies an HMAC over a new challenge before the splash navigates, and never sends the secret over HTTP. Failed verification leaves Retry available; HTTP or TCP reachability alone is not ownership. The shell holds a child stdin pipe; normal shutdown or pipe closure after a crash ends the owned service. The packaged service also rejects unexpected Host, Origin, and cross-site browser requests. Development binds to loopback and refuses port fallback by default. This verifies ownership at startup, not every later WebView navigation; it is not a security boundary against code already running as the same OS user. Native WebView/credential acceptance remains separate.
 
 ### Runtime integrity
 
@@ -50,7 +55,7 @@ bun run package:studio-resources
 bun scripts/smoke-studio-resources.mjs
 ```
 
-The smoke test launches the staged files outside the checkout, checks setup and synthetic Manual job intake, and writes and reads synthetic mirror data across a full server restart. On Unix, the staged resource directory is made non-writable. Running inside the repository can hide missing dependencies because the server can resolve packages from the checkout. The test supplies the separate database URL directly and does not exercise Tauri's launcher or WebView.
+The smoke test launches the staged files outside the checkout, checks the session challenge, unexpected browser origins/hosts, parent-pipe shutdown, setup and synthetic Manual job intake, and writes and reads synthetic mirror data across a full server restart. On Unix, the staged resource directory is made non-writable. Running inside the repository can hide missing dependencies because the server can resolve packages from the checkout. The test supplies the separate database URL directly and does not exercise Tauri's launcher or WebView.
 
 ### Local SQLite mirror
 

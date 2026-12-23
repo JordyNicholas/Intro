@@ -41,6 +41,9 @@ jobs:
           bun run build:desktop
           bun run package:studio-resources
 
+      - name: Verify staged local service lifecycle
+        run: bun scripts/smoke-studio-resources.mjs
+
       - name: Compile native library and run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
 
@@ -63,6 +66,9 @@ jobs:
           bun run build:desktop
           bun run package:studio-resources
 
+      - name: Verify staged local service lifecycle
+        run: bun scripts/smoke-studio-resources.mjs
+
       - name: Compile native library and run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
 
@@ -84,6 +90,9 @@ jobs:
           bun install --frozen-lockfile
           bun run build:desktop
           bun run package:studio-resources
+
+      - name: Verify staged local service lifecycle
+        run: bun scripts/smoke-studio-resources.mjs
 
       - name: Compile native library and run tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
