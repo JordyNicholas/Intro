@@ -414,7 +414,7 @@ function letterDate(lang: LetterLang, now = new Date()): string {
 	return `${MONTHS_EN[month]} ${day}, ${year}`;
 }
 
-function openingLine(
+export function openingLine(
 	company: string,
 	role: string,
 	lang: LetterLang,
@@ -434,7 +434,7 @@ function openingLine(
 	return company ? `Candidato-me à vaga de ${role} em ${company}.` : `Candidato-me a ${role}.`;
 }
 
-function closeOffer(company: string, lang: LetterLang): string {
+export function closeOffer(company: string, lang: LetterLang): string {
 	if (lang === 'en') {
 		return company
 			? `I would welcome the opportunity to discuss how I can contribute at ${company}.`

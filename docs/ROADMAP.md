@@ -58,6 +58,8 @@ The wizard now shows job import source and AI assistance separately, including a
 
 The first R6 editor slice previews one consistently formatted passage and applies it only after confirmation. A stale selection or intervening edit discards the suggestion. Clarify and Shorten now send distinct intents through the same review flow. Shorten rejects a suggestion that is not shorter than the selected passage. Scoped actions reject changes to recognized digit-form figures and dates in the selection, even if the replacement exists elsewhere in the profile. Number words and full factual equivalence remain open.
 
+For generation, absent or unready AI connections and fully rejected provider proposals now return a non-success response and preserve the saved draft. Explicit Manual is the comparison path, not an automatic fallback. A separately approved letter-only accomplishment remains source-owned: Intro inserts its original paragraph locally and lets AI select only non-growing opening and closing editorial alternatives. No accepted choice means no replacement. This is bounded assistance, not evidence of live writing quality. Reopening saved work without any available connection remains an acceptance check.
+
 ## Inference and retrieval
 
 The [approved AI engineering implementation plan](./plan/AI_ENGINEERING_PLAN.md) sequences R1/R4/R5/R6/R7/R8/R9 through R11. Start from the [merged UI and Fit gate baseline](./reference/fit-workspace.md): capture the current evaluations, validate Docling behind the document-reader boundary, keep CV and LinkedIn PDF mapping separate, then compare retrieval and Draft grounding. Benchmark URL retrieval last. The audit findings above are historical; the plan records the newer `00886a9` implementation baseline and open work.

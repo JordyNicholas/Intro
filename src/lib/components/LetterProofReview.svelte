@@ -30,7 +30,7 @@
 						'A evidência não cabe integralmente neste modelo ou não pode ser atribuída com segurança.',
 					pending: 'Conferindo a evidência…',
 					preview: 'Trecho que será incluído',
-					mode: 'A carta será montada com o texto selecionado, sem reescrita por IA.'
+					mode: 'O trecho selecionado ficará intacto. A IA poderá ajustar a abertura e o encerramento.'
 				}
 			: {
 					title: 'Cover letter evidence',
@@ -45,7 +45,7 @@
 						'This passage cannot fit intact in this template or cannot be safely attributed.',
 					pending: 'Checking evidence…',
 					preview: 'Passage to include',
-					mode: 'The letter will use the selected text, without AI rewriting.'
+					mode: 'The selected passage stays intact. AI can tailor the opening and closing.'
 				}
 	);
 	const selected = $derived(options.find(({ intent }) => sameLetterProofIntent(intent, selection)));
