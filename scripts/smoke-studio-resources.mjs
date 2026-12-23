@@ -4,6 +4,8 @@
  * This checks the packaged web resources, not the native shell or installer.
  */
 import assert from 'node:assert/strict';
+import { createHmac, randomBytes } from 'node:crypto';
+import { request } from 'node:http';
 import { chmod, cp, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -29,6 +31,7 @@ async function withStudio(run) {
 	const port = reservation.address().port;
 	await new Promise((ok, fail) => reservation.close((error) => (error ? fail(error) : ok())));
 	const configuredOrigin = `http://127.0.0.1:${port}`;
+	const secret = randomBytes(32).toString('hex');
 	const server = Bun.spawn([process.execPath, 'index.js'], {
 		cwd,
 		env: {
@@ -38,8 +41,10 @@ async function withStudio(run) {
 			PORT: String(port),
 			ORIGIN: configuredOrigin,
 			INTRO_DESKTOP: '1',
+			INTRO_STUDIO_SESSION: secret,
 			INTRO_DATABASE_URL: pathToFileURL(databasePath).href
 		},
+		stdin: 'pipe',
 		stdout: 'pipe',
 		stderr: 'inherit'
 	});
@@ -62,10 +67,78 @@ async function withStudio(run) {
 			})
 		]);
 		assert.equal(origin, configuredOrigin);
+		const challenge = randomBytes(32).toString('hex');
+		const proof = await fetch(`${origin}/api/studio/health?challenge=${challenge}`, {
+			signal: deadline()
+		});
+		assert.equal(proof.status, 204);
+		assert.equal(
+			proof.headers.get('x-intro-studio-proof'),
+			createHmac('sha256', secret).update(challenge).digest('hex')
+		);
+		assert.equal(proof.headers.get('cache-control'), 'no-store');
+		assert.equal(
+			(await fetch(`${origin}/api/studio/health?challenge=invalid`, { signal: deadline() })).status,
+			404
+		);
+		for (const headers of [
+			{ Origin: 'https://foreign.example' },
+			{ 'Sec-Fetch-Site': 'same-site' }
+		]) {
+			assert.equal(
+				(
+					await fetch(`${origin}/api/studio/health?challenge=${challenge}`, {
+						headers,
+						signal: deadline()
+					})
+				).status,
+				403
+			);
+		}
+		// Set Host via the raw HTTP client (fetch can rewrite this header).
+		const foreignHost = await new Promise((resolve, reject) => {
+			const req = request(
+				`${origin}/api/studio/health?challenge=${challenge}`,
+				{ headers: { Host: 'foreign.example' } },
+				(response) => {
+					response.resume();
+					resolve(response.statusCode);
+				}
+			);
+			req.on('error', reject);
+			req.end();
+		});
+		assert.equal(foreignHost, 403);
+		const navigation = await fetch(origin, {
+			headers: {
+				'Sec-Fetch-Site': 'cross-site',
+				'Sec-Fetch-Mode': 'navigate',
+				'Sec-Fetch-Dest': 'document'
+			},
+			signal: deadline()
+		});
+		assert.equal(navigation.status, 200);
 		await run(origin);
+		// Closing the parent pipe is the normal and crash-recovery lifetime signal.
+		server.stdin.end();
+		let shutdownTimer;
+		try {
+			const exit = await Promise.race([
+				server.exited,
+				new Promise((_, reject) => {
+					shutdownTimer = setTimeout(
+						() => reject(new Error('Owned Studio did not exit after parent pipe closed.')),
+						5000
+					);
+				})
+			]);
+			assert.equal(exit, 0);
+		} finally {
+			clearTimeout(shutdownTimer);
+		}
 	} finally {
 		clearTimeout(timer);
-		server.kill('SIGKILL');
+		if (server.exitCode === null) server.kill('SIGKILL');
 		await server.exited;
 	}
 }
@@ -184,7 +257,7 @@ try {
 	assert((await stat(databasePath)).isFile());
 	await assert.rejects(stat(join(cwd, 'data')), { code: 'ENOENT' });
 	console.log(
-		'Staged desktop studio: setup, bounded document intake, Manual job intake and restart persistence passed.'
+		'Staged desktop studio: ownership proof, origin boundaries, parent-pipe shutdown, setup, bounded document intake, Manual job intake and restart persistence passed.'
 	);
 } finally {
 	if (process.platform !== 'win32') await chmod(cwd, 0o755).catch(() => {});

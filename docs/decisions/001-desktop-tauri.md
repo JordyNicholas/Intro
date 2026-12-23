@@ -26,5 +26,5 @@ Scaffold under `src-tauri/` is buildable (`bun run tauri:dev` / `tauri:build`). 
 - CLI connection tests stop returning `external_blocked` when desktop env is set
 - Packaged installers always include adapter-node `resources/studio`
 - Bun runtime: lazy download into app data by default; optional `externalBin` via `tauri:build:embedded`
-- `ensure_studio` starts studio with sidecar → cache/download → system bun/node → repo `studio:serve`
+- `ensure_studio` starts studio with sidecar → cache/download → system bun/node; packaged launch verifies its own service before navigation (source development uses explicit `studio:serve`)
 - CI builds unsigned Linux always; macOS/Windows signed jobs run only when repository secrets are configured

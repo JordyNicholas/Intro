@@ -15,7 +15,7 @@ const hasBuild =
 	existsSync(resolve(root, 'build')) || existsSync(resolve(root, '.svelte-kit/output'));
 
 const args = hasBuild
-	? ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4317']
+	? ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4317', '--strictPort']
 	: ['run', 'dev'];
 
 const child = spawn('bun', args, {
