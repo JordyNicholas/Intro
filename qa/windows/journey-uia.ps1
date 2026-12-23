@@ -268,9 +268,21 @@ Kubernetes
  Edit-Draft '^Letter draft$' 'Application reviewed.'
  Stop-Intro
  Start-Intro
+ # Do not trust an invocation against a half-hydrated landing page.
+ # Use the actual native landing link and wait until the saved application
+ # appears. If the landing page is still present, retry only that navigation.
  $null = Select-Node '^(Open studio|Your applications)$'
- if (@(Nodes | Where-Object { $_.Current.Name -eq 'Open studio' }).Count) { Hit '^Open studio$' 'Hyperlink' }
- Hit 'Platform Engineer' 'Hyperlink'
+ $saved = $null
+ for ($attempt=0; $attempt -lt 3 -and !$saved; $attempt++) {
+   $open = @(Nodes | Where-Object { $_.Current.Name -eq 'Open studio' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Hyperlink' }) | Select-Object -First 1
+   if ($open) { Click-Node $open -mouse }
+   for ($i=0; $i -lt 25 -and !$saved; $i++) {
+     $saved = @(Nodes | Where-Object { $_.Current.Name -match 'Platform Engineer' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Hyperlink' }) | Select-Object -First 1
+     if (!$saved) { Start-Sleep -Milliseconds 300 }
+   }
+ }
+ if (!$saved) { throw 'Saved application did not appear after reopening Studio.' }
+ Click-Node $saved
  $draft = @(Nodes | Where-Object { $_.Current.Name -eq 'Draft' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
  if ($draft) { Click-Node $draft }
  Look 'Experience reviewed.'

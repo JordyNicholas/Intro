@@ -65,9 +65,9 @@ stop() {
   echo 'Native GUI and child terminated normally.'
 }
 edit() {
-  ax wait "^$1 draft$" --role 'entry|text'
-  ax append "^$1 draft$" "$2" --role 'entry|text'
-  ax contains "^$1 draft$" "$2" --role 'entry|text'
+  ax wait "^$1 draft$" --role 'entry|text|embedded'
+  ax append "^$1 draft$" "$2" --role 'entry|text|embedded'
+  ax contains "^$1 draft$" "$2" --role 'entry|text|embedded'
   ax wait '^Saved on this device$'
   sleep 2
 }
@@ -97,20 +97,24 @@ hit '^Enter studio$'
 hit '^Profile$'
 # Actual GTK/WebKit file chooser; no pasted or preloaded substitute.
 ax click '^Choose file' --role 'push button|file chooser|button|form'
-ax wait '^(Open|Choose File to Upload|Open File|Select File)$' --role 'dialog|frame|window' --secs 15
+ax wait '^(Open|Choose File to Upload|Open File|Select File)$' --role 'dialog|frame|window|file chooser' --secs 15
+# The chooser is a separate GTK native window (not an HTML dialog).
+chooser=$(xdotool search --onlyvisible --name '^(Select File|Open|Choose File to Upload|Open File)$' | tail -1)
+xdotool windowactivate --sync "$chooser"
 xdotool key ctrl+l
+sleep .3
 xdotool type --clearmodifiers -- "$fixture"
 xdotool key Return
 sleep .7
 # GTK may require a second Enter to activate the selected file.
-if ax wait '^(Open|Choose File to Upload|Open File|Select File)$' --role 'dialog|frame|window' --secs 2; then xdotool key Return; fi
+if ax wait '^(Open|Choose File to Upload|Open File|Select File)$' --role 'dialog|frame|window|file chooser' --secs 2; then xdotool key Return; fi
 look 'Ana Example'
 look 'Blue Workshop'
 look '12 to 4 minutes'
 echo 'Actual PDF import and role proof verified.'
 hit '^(Work: )?Applications$'
 hit '^New application$|^Start an application$|^Create application$'
-ax fill 'Job description \(paste fallback\)' $'Job title: Platform Engineer\nCompany: Sample Data Cooperative\nRequirements\nTypeScript\nKubernetes' --role 'entry|text'
+ax fill 'Job description \(paste fallback\)' $'Job title: Platform Engineer\nCompany: Sample Data Cooperative\nRequirements\nTypeScript\nKubernetes' --role 'entry|text|embedded'
 hit '^Next$'
 hit '^CV$'
 hit '^Cover letter$|^Letter$'
@@ -144,14 +148,20 @@ hit '^Generate letter$'
 edit Letter 'Application reviewed.'
 stop
 start
-if ax wait '^Open studio$' --role 'link|form' --secs 3; then hit '^Open studio$'; fi
+# Reopening may land on the welcome screen; wait for the actual saved application.
+if ax wait '^Open studio$' --role 'link|form' --secs 3; then
+  hit '^Open studio$'
+  if ! ax wait 'Platform Engineer' --role 'link|form' --secs 5; then
+    hit '^Open studio$'
+  fi
+fi
 hit 'Platform Engineer'
 if ax wait '^Draft$' --role 'push button' --secs 3; then hit '^Draft$'; fi
-ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text'
+ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
 download cv PDF
 download cv DOCX
 if ax wait '^Cover letter$' --role 'push button' --secs 3; then hit '^Cover letter$'; fi
-ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text'
+ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded'
 download letter PDF
 download letter DOCX
 stop
