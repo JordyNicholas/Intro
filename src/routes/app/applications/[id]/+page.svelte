@@ -75,6 +75,7 @@
 		partitionCompanyFacts
 	} from '$lib/text/claims';
 	import { deskCopy, deskFailure } from '$lib/ux/desk-copy';
+	import { borrowsOtherCvPassage } from '$lib/domain/cv-rewrite-scope';
 	import { STUDIO_LANG_CONTEXT, type StudioLangContext } from '$lib/ux/studio-lang';
 	import { studioCopy } from '$lib/ux/studio-copy';
 	import { sourceTypeLabel } from '$lib/ux/source-type';
@@ -1106,6 +1107,15 @@
 					notice = tailorReviseCopy(sourceLang).rewriteTargetChanged;
 					return null;
 				}
+			}
+			if (
+				kind === 'cv' &&
+				data.via === 'llm' &&
+				typeof data.text === 'string' &&
+				borrowsOtherCvPassage(profile, req.selectedText, data.text)
+			) {
+				reviseNotice('unchanged', 'ungrounded', undefined);
+				return null;
 			}
 			reviseNotice(
 				data.via,

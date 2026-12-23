@@ -6,6 +6,7 @@ import {
 	type RewriteAction
 } from '$lib/domain/rewrite';
 import { preservesCvRewriteQualifiers } from '$lib/domain/rewrite-qualifiers';
+import { borrowsOtherCvPassage } from '$lib/domain/cv-rewrite-scope';
 import type { LlmProvider } from '$lib/domain/ai-connection';
 import type {
 	ApplicationJobSpec,
@@ -70,6 +71,7 @@ export async function reviseInPlace(
 	provider: LlmProvider | null
 ): Promise<ReviseInPlaceResult> {
 	const selected = input.selectedText.trim();
+	const cv = input.documentKind === 'cv';
 	const action = input.action ?? 'rewrite';
 	if (selected.length < 12) {
 		return { text: input.selectedText, via: 'unchanged', fallbackReason: 'incomplete' };
@@ -124,23 +126,24 @@ export async function reviseInPlace(
 			action,
 			selectedText: selected,
 			retainTerms,
-			surroundingText: input.surroundingText?.trim() || undefined,
+			surroundingText: cv ? undefined : input.surroundingText?.trim() || undefined,
 			templateGuidance: guidanceFromInstruction(instructionKind, instructionId),
 			templateInstruction: instruction?.body,
-			candidateName: input.profile.identity.fullName,
-			candidateHeadline: input.profile.identity.headline,
+			candidateName: cv ? undefined : input.profile.identity.fullName,
+			candidateHeadline: cv ? undefined : input.profile.identity.headline,
 			jobTitle: input.job.jobTitle,
 			companyName: input.job.companyName,
 			jobKeywords: jobSpec.keywords,
 			jobSpec,
-			companyBriefing: input.companyBriefing
-				? {
-						summary: input.companyBriefing.summary,
-						themes: input.companyBriefing.themes,
-						toneNotes: input.companyBriefing.toneNotes
-					}
-				: undefined,
-			allowlist: claims
+			companyBriefing:
+				!cv && input.companyBriefing
+					? {
+							summary: input.companyBriefing.summary,
+							themes: input.companyBriefing.themes,
+							toneNotes: input.companyBriefing.toneNotes
+						}
+					: undefined,
+			allowlist: cv ? [selected] : claims
 		});
 		promptVersion = built.version;
 		promptHash = built.hash;
@@ -158,7 +161,11 @@ export async function reviseInPlace(
 			throw Object.assign(new Error('Invalid rewrite proposal.'), { code: 'schema_invalid' });
 		}
 		const rewritten = parsed.output.text;
-		if (rewritten.length < 12 || !fitsRewriteAction(action, selected, rewritten)) {
+		if (
+			rewritten === selected ||
+			rewritten.length < 12 ||
+			!fitsRewriteAction(action, selected, rewritten)
+		) {
 			return {
 				text: input.selectedText,
 				via: 'unchanged',
@@ -175,13 +182,16 @@ export async function reviseInPlace(
 			};
 		}
 		if (
-			!preservesScopedNumbers(action, selected, rewritten) ||
-			(input.documentKind === 'cv' &&
-				action !== 'rewrite' &&
-				!preservesCvRewriteQualifiers(selected, rewritten)) ||
+			!preservesScopedNumbers(
+				cv && action === 'rewrite' ? 'clarify' : action,
+				selected,
+				rewritten
+			) ||
+			(cv &&
+				(!preservesCvRewriteQualifiers(selected, rewritten) ||
+					borrowsOtherCvPassage(input.profile, selected, rewritten))) ||
 			retainTerms.some((term) => !containsCvTerm(rewritten, term)) ||
-			(input.documentKind === 'cv' &&
-				action === 'shorten' &&
+			(cv &&
 				skillsInText(input.profile.skills, rewritten).some(
 					(term) => !containsCvTerm(selected, term)
 				)) ||

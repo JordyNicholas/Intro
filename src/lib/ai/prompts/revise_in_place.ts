@@ -32,7 +32,7 @@ export type ReviseInPlaceContext = {
 
 export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 	step: 'revise_in_place',
-	version: '4',
+	version: '5',
 	useGuardrails: true,
 	instructions: [
 		'STEP: Rewrite ONLY the selectedText for a job application draft (letter or CV fragment).',
@@ -43,7 +43,7 @@ export const reviseInPlacePrompt: PromptModule<ReviseInPlaceContext> = {
 		'When companyBriefing is present, stay consistent with it; never add new company claims.',
 		'Match lang (en or pt). Clarify makes the selection easier to read without adding any details.',
 		'Shorten removes redundant wording, must return fewer characters, and must retain factual details, quantities, and attribution.',
-		'For CV Shorten, keep every retainTerms phrase verbatim, with its original role, scope and outcome. Remove filler, not evidence. Do not add missing ATS keywords, new technologies or claims from the posting or surrounding text.',
+		'For any CV edit, selectedText is the only candidate evidence. Do not borrow a different accomplishment, role, detail, organization or technology from the posting, other sections or nearby text. Keep every retainTerms phrase verbatim, with its original role, scope and outcome. Remove filler, not evidence.',
 		'With the legacy rewrite action, keep roughly the same length (±30%).',
 		`Return one plain-text passage on one line, at most ${MAX_REWRITE_LENGTH} characters (no Markdown fences, no salutation or sign-off unless already in the selection).`,
 		'Return JSON: { "text": string }.'
