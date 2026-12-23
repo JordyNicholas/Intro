@@ -125,7 +125,8 @@ function Test-NativeCredential {
    Type-Into (Select-Node '^Model$' 'Edit') 'fixture-model'
    Hit '^Continue$' 'Button'
    Hit '^Run test$' 'Button'
-   Look 'Reached fixture-model'
+   $null = Select-Node '^CONNECTED$' 'Text'
+   $null = Select-Node '^fixture-model$' 'Text'
    if (@(Get-Content $events).Count -ne 1) { throw 'Expected exactly one authenticated local ping.' }
    Hit '^Continue$' 'Button'
    Hit '^Enter studio$' 'Button'
