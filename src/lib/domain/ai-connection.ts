@@ -50,6 +50,8 @@ export type CompleteJsonInput = {
 
 export interface LlmProvider {
 	id: string;
+	/** Adapter's own default, exposed so retries share it instead of resetting it. */
+	defaultTimeoutMs?: number;
 	completeJson<T>(input: CompleteJsonInput): Promise<T>;
 }
 

@@ -1,4 +1,5 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import { repairBudget } from './repair-budget';
 
 function isRepairableJson(error: unknown): error is Error & { code?: string; rawText?: string } {
 	if (!(error instanceof Error)) return false;
@@ -14,11 +15,24 @@ function isRepairableJson(error: unknown): error is Error & { code?: string; raw
 export function withJsonRepair(provider: LlmProvider): LlmProvider {
 	return {
 		id: provider.id,
+		defaultTimeoutMs: provider.defaultTimeoutMs,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
+			const budget = repairBudget(input, provider);
+			const attempt = async (request: CompleteJsonInput) => {
+				try {
+					const result = await provider.completeJson<T>(budget.request(request));
+					budget.check();
+					return result;
+				} catch (error) {
+					budget.check();
+					throw error;
+				}
+			};
 			try {
-				return await provider.completeJson<T>(input);
+				return await attempt(input);
 			} catch (error) {
 				if (input.skipRepair || !isRepairableJson(error)) throw error;
+				budget.check();
 				const raw = error.rawText?.trim();
 				const repairUser = [
 					'Your previous response was not valid JSON.',
@@ -28,7 +42,7 @@ export function withJsonRepair(provider: LlmProvider): LlmProvider {
 					.filter(Boolean)
 					.join('\n\n');
 
-				return provider.completeJson<T>({
+				return attempt({
 					...input,
 					messages: [...input.messages, { role: 'user', content: repairUser }]
 				});

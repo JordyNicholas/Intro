@@ -29,11 +29,13 @@ function toChatMessages(messages: LlmMessage[]): { role: string; content: string
 export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): LlmProvider {
 	const label = options.id === 'openrouter' ? 'OpenRouter' : 'OpenAI';
 
+	const defaultTimeoutMs = options.timeoutMs ?? 30_000;
 	return {
 		id: options.id,
+		defaultTimeoutMs,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
 			const base = providerBase(options.baseUrl, DEFAULT_BASE[options.id], options.apiKey);
-			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 30_000;
+			const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
 			const schemaHint = [
 				'Return JSON only that matches this JSON Schema:',
 				JSON.stringify(input.schema)

@@ -72,8 +72,10 @@ export function exampleJsonFromSchema(
  * Default invoke runs in-process (server /api/ai/test, generate) — not a relative browser fetch.
  */
 export function createCliProvider(options: CliProviderOptions): LlmProvider {
+	const defaultTimeoutMs = options.timeoutMs ?? 60_000;
 	return {
 		id: options.id,
+		defaultTimeoutMs,
 		async completeJson<T>(input: CompleteJsonInput): Promise<T> {
 			if (
 				!options.allowExternal &&
@@ -84,7 +86,7 @@ export function createCliProvider(options: CliProviderOptions): LlmProvider {
 					{ code: 'external_blocked' }
 				);
 			}
-			const timeoutMs = input.timeoutMs ?? options.timeoutMs ?? 60_000;
+			const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
 			const prompt = buildCliJsonPrompt(input);
 
 			const invoke =

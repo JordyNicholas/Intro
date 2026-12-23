@@ -1,4 +1,5 @@
 import type { CompleteJsonInput, LlmProvider } from '$lib/domain/ai-connection';
+import { repairBudget } from './repair-budget';
 
 export type SchemaParseResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -47,11 +48,13 @@ export async function completeWithSchemaRepair<T>(
 	input: CompleteJsonInput,
 	parse: (raw: unknown) => SchemaParseResult<T>
 ): Promise<SchemaRepairResult<T>> {
+	const budget = repairBudget(input, provider);
 	const attempt = async (req: CompleteJsonInput): Promise<T> => {
 		let raw: unknown;
 		try {
-			raw = await provider.completeJson<unknown>({ ...req, skipRepair: true });
+			raw = await provider.completeJson<unknown>(budget.request({ ...req, skipRepair: true }));
 		} catch (error) {
+			budget.check();
 			if (isSchemaFailure(error)) {
 				throw schemaInvalidError(
 					error instanceof Error ? error.message : 'Model response was not valid JSON.',
@@ -60,10 +63,12 @@ export async function completeWithSchemaRepair<T>(
 			}
 			throw error;
 		}
+		budget.check();
 		const parsed = parse(raw);
 		if (!parsed.ok) {
 			throw schemaInvalidError(parsed.message, rawTextFrom(undefined, raw));
 		}
+		budget.check();
 		return parsed.value;
 	};
 
@@ -71,6 +76,7 @@ export async function completeWithSchemaRepair<T>(
 		return { value: await attempt(input), repaired: false };
 	} catch (error) {
 		if (!isSchemaFailure(error)) throw error;
+		budget.check();
 		const raw = rawTextFrom(error);
 		const repairUser = [
 			'Your previous response did not match the required JSON schema.',
