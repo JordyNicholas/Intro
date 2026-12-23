@@ -1,5 +1,6 @@
 import { cryptoRandomId, emptyProfile, type Profile, type RawSource } from '$lib/domain/profile';
 import { detectCvReviewSections } from './review-order';
+import { foldLower } from '$lib/text/fold';
 import { pushOrJoinBullet } from '$lib/text/bullets';
 import { SKILL_CATEGORY_LABELS, unglueSkillCategories } from '$lib/text/skills';
 
@@ -488,7 +489,8 @@ function parseCertifications(lines: string[]): NonNullable<Profile['certificatio
 			rows.push(line);
 		}
 	}
-	for (const line of rows) {
+	for (let index = 0; index < rows.length; index++) {
+		const line = rows[index]!;
 		if (/^concluiu|^foundational:|^technical:|^applied:/i.test(line) || line.length < 8) continue;
 		const cells = line.split('|').map((part) => part.trim());
 		const [name, issuer, dated] = cells;
@@ -496,6 +498,41 @@ function parseCertifications(lines: string[]): NonNullable<Profile['certificatio
 		if (cells.length === 3 && name && issuer && date) {
 			out.push({ id: cryptoRandomId(), name, issuer, issued: date[1], expires: date[2] });
 		} else {
+			// Consecutive explicit labels belong to a named credential only when
+			// the whole metadata block is unique and well formed. Preserve
+			// orphaned, duplicate or ambiguous labels as text for review.
+			const metadata =
+				/^(issuing (?:organi[sz]ation|body)|issuer|organiza[cç][aã]o emissora|emissor|issued|emitid[oa](?: em)?|expedid[oa](?: em)?|expires?|expira(?: em)?|v[aá]lid[oa] at[eé])\s*:\s*(.*)$/iu;
+			if (cells.length === 1 && !metadata.test(line) && !/[:.!?]$/.test(line)) {
+				const fields: { issuer?: string; issued?: string; expires?: string } = {};
+				let cursor = index + 1;
+				let valid = true;
+				for (; cursor < rows.length; cursor++) {
+					const match = rows[cursor]!.match(metadata);
+					if (!match) break;
+					const key = /^(?:issuing|issuer|organiza|emissor)/i.test(match[1]!)
+						? 'issuer'
+						: /^(?:issued|emitid|expedid)/i.test(match[1]!)
+							? 'issued'
+							: 'expires';
+					const value = match[2]!.trim();
+					if (
+						fields[key] !== undefined ||
+						!value ||
+						(key !== 'issuer' &&
+							!new RegExp(`^(?:${MONTH}\\.?\\/?\\s*(?:de\\s+)?\\d{4}|\\d{4})$`, 'i').test(
+								foldLower(value)
+							))
+					)
+						valid = false;
+					fields[key] = value;
+				}
+				if (cursor > index + 1 && valid) {
+					out.push({ id: cryptoRandomId(), name: line.replace(/^[-•*·–—]\s+/, ''), ...fields });
+					index = cursor - 1;
+					continue;
+				}
+			}
 			// Keep grouped or ambiguous credentials verbatim rather than inventing fields.
 			out.push(line);
 		}

@@ -1,6 +1,6 @@
 # Incremental Base CV reader prototype
 
-This follow-on to the [Docling reader spike](./DOCLING_READER_SPIKE.md) compares three lanes: today's text reader and mapper, Intro's readers with layout preserved, and the same layout reader plus Docling on a selected page. It is a local experiment on synthetic files. No upload route, storage format, native package, parser default, or LinkedIn behavior changes.
+This follow-on to the [Docling reader spike](./DOCLING_READER_SPIKE.md) compares three lanes: today's text reader and mapper, Intro's readers with layout preserved, and the same layout reader plus Docling on a selected page. It is a local experiment on synthetic files. The original experiment did not change the upload route, storage format, native package, parser default, or LinkedIn behavior. The bounded production adoption below extends the existing native upload flow, not OCR.
 
 ## What the candidate keeps
 
@@ -25,9 +25,9 @@ Warm read-plus-map medians (three samples, Linux x64/Node 24.22.3, no OCR): 6.00
 
 The mixed-document fixture has a readable CV as page 1 and a raster-only page 2. The fast read selects page 2 only; targeted OCR recovers its text and boxes as review candidates on the original page. The two roles mapped from page 1 remain unchanged. The result does not establish OCR role accuracy or native availability.
 
-**Next gate:** Broaden the labeled cases to different role header orders, multiple pages and genuine interleaved columns. Compare false associations, abstentions and supported role recall before wiring the candidate into Base CV upload. Then test packaging and recovery independently before enabling Docling in an installed app.
+**Remaining gate:** Broaden the labeled cases to different role header orders, multiple pages and genuinely interleaved columns. Keep unsupported layouts on the original review path. Test packaging and recovery independently before enabling Docling in an installed app.
 
-The [built-in template round-trip benchmark](./CV_TEMPLATE_ROUNDTRIP.md) now covers six curated PDF and DOCX layouts. The prototype abstains on those files; expand role mapping and measure again before wiring it into uploads.
+The [built-in template round-trip benchmark](./CV_TEMPLATE_ROUNDTRIP.md) now covers six curated PDF and DOCX layouts. The prototype abstains on those files; the existing round-trip regressions protect those mappings.
 
 ### Mixed-page regression
 
@@ -92,3 +92,11 @@ INTRO_TESSERACT_OWNERSHIP=1 OMP_THREAD_LIMIT=1 bun x vitest --project release-ev
 ```
 
 The opt-in check renders four short strips at 216 dpi, embeds their pixels where the missing bullets belong, and recognizes the supplied strips with Tesseract. On Linux (Poppler 26.05.0, Tesseract 5.5.0, tessdata_fast 4.1.0), it recovered all four passages with boxes in the correct role regions. The harness replays the blocks through Intro’s existing review-only envelope. This measures recovery and the ownership check on known positioned crops, not page discovery, Docling inference, user review or a general ownership algorithm. No recovered bullet enters the mapped roles. Keep production import and routing unchanged.
+
+### Bounded production adoption
+
+Base CV upload now shortlists repeated employer-pipe-date rows in an explicit Experience section. The second native read is limited to a complete one-page PDF or DOCX body with matching flattened lines, unique source anchors, role-title cues, a valid date range and at least one explicit bullet per role. It does not replace a complete plausible legacy mapping, discard a project, or cross pages, table cells, columns, missing text or unrecognized continuations. Otherwise retain the original mapping and Profile Review. No additional provider calls or dependencies are introduced. The CV structurer also recognizes unique consecutive labeled credential issuer/date metadata; ambiguous metadata remains text for review.
+
+The actual upload test requires all eight labeled employer, date, accomplishment, ownership and certification checks for the same synthetic single-/two-column PDF and DOCX. The separate LinkedIn export remains a control. This establishes a narrow correction, not general CV parsing reliability or installed-app performance.
+
+Local Linux x64 warm diagnostic (six samples after one warm-up, same synthetic inputs): flat extract+map versus actual multipart handler with the optional second read was 3.84 → 7.83 ms (single-column PDF), 2.08 → 5.88 ms (two-column PDF), and 5.81 → 14.47 ms (DOCX). The handler includes request parsing and serialization, so these are not isolated reader overhead or installed latency guarantees. Other layouts do not trigger the extra read.

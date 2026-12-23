@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Document, Packer, Paragraph } from 'docx';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { axeManualStudioState } from '../src/lib/testing/axe-routes';
+import { AXE_STORAGE_KEYS, axeManualStudioState } from '../src/lib/testing/axe-routes';
 
 const lines = [
 	'Jane Doe',
@@ -139,4 +139,75 @@ test('paste preserves CV heading order without treating LinkedIn paste as the CV
 	});
 	expect(response.ok()).toBe(true);
 	expect((await response.json()).profile.rawSources[0].cvSectionOrder).toBeUndefined();
+});
+
+test('PDF layout import keeps two same-employer roles and credential fields in Profile Review', async ({
+	page
+}) => {
+	const doc = await PDFDocument.create();
+	const font = await doc.embedFont(StandardFonts.Helvetica);
+	const sheet = doc.addPage([612, 792]);
+	const rows = [
+		'Jane Doe',
+		'jane@example.com',
+		'Experience',
+		'Example Studio | March 2023 - December 2024',
+		'Platform Engineer',
+		'- Automated staging releases.',
+		'Example Studio | January 2021 - February 2023',
+		'Systems Analyst',
+		'- Reviewed maintenance reports.',
+		'Certifications',
+		'Cloud Operations',
+		'Issuer: Example Institute',
+		'Issued: March 2024'
+	];
+	rows.forEach((text, i) => sheet.drawText(text, { x: 54, y: 735 - i * 21, font, size: 12 }));
+	await page.goto('/app/profile');
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({
+			name: 'Role-layout.pdf',
+			mimeType: 'application/pdf',
+			buffer: Buffer.from(await doc.save())
+		});
+	await expect(page.locator('[data-review-order=source]')).toContainText('Role-layout.pdf');
+	const stored = await page.evaluate(
+		(key) => JSON.parse(localStorage.getItem(key)!),
+		AXE_STORAGE_KEYS.profile
+	);
+	expect(stored.experience).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({
+				title: 'Platform Engineer',
+				company: 'Example Studio',
+				start: 'March 2023',
+				end: 'December 2024',
+				bullets: ['Automated staging releases.']
+			}),
+			expect.objectContaining({
+				title: 'Systems Analyst',
+				company: 'Example Studio',
+				start: 'January 2021',
+				end: 'February 2023',
+				bullets: ['Reviewed maintenance reports.']
+			}),
+			expect.objectContaining({
+				id: 'e1',
+				company: 'Acme Cloud',
+				bullets: ['Shipped the billing API']
+			})
+		])
+	);
+	expect(stored.experience).toHaveLength(3);
+	await page.reload();
+	await expect(page.getByRole('textbox', { name: 'Accomplishment 1' })).toHaveCount(3);
+	await expect(page.getByRole('textbox', { name: 'Certification name' })).toHaveValue(
+		'Cloud Operations'
+	);
+	await expect(page.getByRole('textbox', { name: 'Issuing organization' })).toHaveValue(
+		'Example Institute'
+	);
 });

@@ -7,6 +7,11 @@ import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { cryptoRandomId } from '$lib/domain/profile';
 import { CV_LAYOUT_BYTE_LIMIT, readCvLayout } from '$lib/profile/cv-layout';
+import {
+	mapCompleteDatedEmployerRoles,
+	mayHaveDatedEmployerRoles,
+	shouldRecoverDatedEmployerRoles
+} from '$lib/profile/cv-layout-roles';
 import { mapStackedPtRoles, mayHaveStackedPtRoles } from '$lib/profile/cv-stacked-roles';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { readDocumentUpload } from '$lib/profile/document-upload';
@@ -57,12 +62,18 @@ export const POST: RequestHandler = async ({ request }) => {
 			source === 'cv' &&
 			parser === 'cv' &&
 			file.size <= CV_LAYOUT_BYTE_LIMIT &&
-			mayHaveStackedPtRoles(text)
+			(mayHaveStackedPtRoles(text) || mayHaveDatedEmployerRoles(text))
 		) {
 			try {
 				// PDF.js can transfer the first input buffer. Read fresh bytes only for this layout.
 				const layout = await readCvLayout(new Uint8Array(await file.arrayBuffer()), kind);
-				const roles = mapStackedPtRoles(layout);
+				const dated = mapCompleteDatedEmployerRoles(layout, text);
+				const roles =
+					dated && shouldRecoverDatedEmployerRoles(heuristic.experience, dated)
+						? dated.map(({ source: _anchors, ...role }) => role)
+						: mayHaveStackedPtRoles(text)
+							? mapStackedPtRoles(layout)
+							: undefined;
 				if (roles) {
 					heuristic.experience = roles.map((role) => ({ id: cryptoRandomId(), ...role }));
 					heuristic.needsUserInput = heuristic.needsUserInput.filter((key) => key !== 'experience');

@@ -5,7 +5,9 @@ import { previewLinkedInDateReview } from '$lib/profile/linkedin-date-review';
 import { anchorPostingRequirements, retrievalEvidence } from '$lib/retrieval/contracts';
 import { resolveProfileReviewOrder } from '$lib/profile/review-order';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
-import { attribution, scanPdf, textPdf } from './ai-engineering-reader-fixtures';
+import { extractTextFromFile } from '$lib/profile/parse-document';
+import { structureUploadedProfile } from '$lib/profile/structure-upload';
+import { attribution, scanPdf, textPdf, textDocx } from './ai-engineering-reader-fixtures';
 import { AI_ENGINEERING_FIXTURE_VERSION, platformCase } from './ai-engineering-fixtures';
 
 function sourcePdfRequest(bytes: Uint8Array, source: 'cv' | 'linkedin') {
@@ -45,7 +47,7 @@ it('labels conflicting role dates, cross-language evidence, and a true gap indep
 	expect(platformCase.draft.supported).toContain('staging');
 });
 
-it('records field attribution from the real upload handler on paired PDFs', async () => {
+it('requires field attribution from the real upload handler on PDF and DOCX layouts', async () => {
 	const outbound = vi
 		.spyOn(globalThis, 'fetch')
 		.mockRejectedValue(new Error('Network not allowed'));
@@ -53,12 +55,31 @@ it('records field attribution from the real upload handler on paired PDFs', asyn
 		for (const [kind, source, twoColumn] of [
 			['base-cv', 'cv', false],
 			['two-column-cv', 'cv', true],
+			['base-cv-docx', 'cv', false],
 			['linkedin-export', 'linkedin', false]
 		] as const) {
 			const fixture = platformCase[source];
-			const bytes = await textPdf(fixture.lines, twoColumn);
+			const docx = kind === 'base-cv-docx';
+			const bytes = docx ? await textDocx() : await textPdf(fixture.lines, twoColumn);
+			const request = docx
+				? (() => {
+						const form = new FormData();
+						form.set(
+							'file',
+							new File([new Uint8Array(bytes)], 'cv.docx', {
+								type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+							})
+						);
+						form.set('source', 'cv');
+						form.set('lang', 'pt');
+						return new Request('http://localhost/api/profile/ingest-file', {
+							method: 'POST',
+							body: form
+						});
+					})()
+				: sourcePdfRequest(bytes, source);
 			const response = await ingestProfileFile({
-				request: sourcePdfRequest(bytes, source)
+				request
 			} as Parameters<typeof ingestProfileFile>[0]);
 			expect(response.status).toBe(200);
 			const result = (await response.json()) as {
@@ -77,18 +98,20 @@ it('records field attribution from the real upload handler on paired PDFs', asyn
 			const outline = result.profile.rawSources[0]?.cvSectionOrder;
 			if (source === 'linkedin') {
 				expect(outline).toBeUndefined();
-				expect(result.profile.experience).toHaveLength(platformCase.roles.length);
-				expect(scores).toEqual({
-					laterEmployer: true,
-					laterDates: true,
-					laterAchievement: true,
-					earlierEmployer: true,
-					earlierDates: true,
-					earlierAchievement: true,
-					noCrossRoleTransfer: true,
-					certificationMetadata: true
-				});
+			} else {
+				expect(outline).toEqual(platformCase.cv.headers);
 			}
+			expect(result.profile.experience).toHaveLength(platformCase.roles.length);
+			expect(scores).toEqual({
+				laterEmployer: true,
+				laterDates: true,
+				laterAchievement: true,
+				earlierEmployer: true,
+				earlierDates: true,
+				earlierAchievement: true,
+				noCrossRoleTransfer: true,
+				certificationMetadata: true
+			});
 			const cvOrderMatched =
 				source === 'cv' && JSON.stringify(outline) === JSON.stringify(platformCase.cv.headers);
 			process.stdout.write(
@@ -231,4 +254,34 @@ it('anchors the English job requirements without changing their literal claims o
 	expect(requirements[0]?.priority).toBe('context'); // Senior title does not set experience years.
 	expect(requirements[1]?.quote).toBe('Experience: 0–5 years.');
 	expect(requirements.every(({ source }) => source.kind === 'posting')).toBe(true);
+});
+
+it('keeps legacy role mappings for incomplete layouts and separate projects', async () => {
+	const cases = [
+		[
+			...platformCase.cv.lines,
+			'Projects',
+			'Operations Tool | Example | 2020 - 2021',
+			'- Built a separate reporting tool.'
+		],
+		platformCase.cv.lines.flatMap((line, index) =>
+			index === 9 ? [line, 'continued without a list marker'] : [line]
+		)
+	];
+	for (const lines of cases) {
+		const bytes = await textPdf(lines);
+		const { text } = await extractTextFromFile(new Uint8Array(bytes), 'cv.pdf');
+		const baseline = structureUploadedProfile(text, {
+			filename: 'cv.pdf',
+			kind: 'pdf',
+			source: 'cv'
+		}).profile;
+		const result = await ingestProfileFile({ request: sourcePdfRequest(bytes, 'cv') } as Parameters<
+			typeof ingestProfileFile
+		>[0]);
+		expect(result.status).toBe(200);
+		const { profile } = (await result.json()) as { profile: Profile };
+		const withoutIds = (roles: Profile['experience']) => roles.map(({ id: _id, ...role }) => role);
+		expect(withoutIds(profile.experience)).toEqual(withoutIds(baseline.experience));
+	}
 });
