@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApplication, type Application } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
 import { deriveApplicationJobSpec } from '$lib/job/application-job-spec';
+import { contentFingerprint } from '$lib/retrieval/contracts';
 import { buildDraftApproval, sameDraftApproval } from './draft-approval';
 import { completeFitReview, getFitReview } from './review';
 
@@ -223,6 +224,83 @@ describe('Draft approval snapshot', () => {
 			ok: false,
 			code: 'unresolved_evidence'
 		});
+	});
+});
+
+describe('Literal posting references in live approval', () => {
+	it('keeps source classification separate from Fit labels and a real gap', async () => {
+		const source = {
+			...posting,
+			rawText:
+				'🚀 Platform Engineer\r\nRequirements:\r\n- Kubernetes\r\nPreferred:\r\n- TypeScript\r\n- Deploy to production'
+		};
+		const app = finish({
+			...fixture(),
+			job: source,
+			jobSpec: {
+				...deriveApplicationJobSpec(source),
+				mustHave: ['TypeScript', 'production deployment', 'Kubernetes'],
+				keywords: [],
+				edited: true
+			}
+		});
+		const approval = await snapshot(app);
+		const revision = await contentFingerprint('posting-revision-v1', source.rawText);
+		const typed = approval.decisions.find((row) => row.term === 'TypeScript')!;
+		expect(typed).toMatchObject({
+			origin: 'mustHave',
+			disposition: 'supported',
+			posting: {
+				quote: 'TypeScript',
+				priority: 'preferred',
+				source: { kind: 'posting', id: app.id, revision }
+			}
+		});
+		const gap = approval.decisions.find((row) => row.term === 'Kubernetes')!;
+		expect(gap).toMatchObject({
+			disposition: 'gap',
+			supports: [],
+			posting: { quote: 'Kubernetes', priority: 'required' }
+		});
+		for (const row of [typed, gap]) {
+			const { start, end } = row.posting!.ranges[0]!;
+			expect(source.rawText.slice(start, end)).toBe(row.term);
+		}
+		expect(
+			approval.decisions.find((row) => row.term === 'production deployment')!.posting
+		).toBeUndefined();
+		expect(approval.candidate.every((row) => !row.text.includes('Kubernetes'))).toBe(true);
+		expect(approval.employer.map((row) => row.id)).toEqual(['known']);
+
+		const revised = { ...source, rawText: source.rawText.replace('🚀', '🚀🚀') };
+		const next = finish({
+			...app,
+			job: revised,
+			jobSpec: { ...app.jobSpec!, sourceHash: deriveApplicationJobSpec(revised).sourceHash }
+		});
+		const current = await buildDraftApproval(next, profile);
+		expect(current.ok).toBe(true);
+		if (!current.ok) throw new Error(current.code);
+		expect(sameDraftApproval(approval.receipt, current)).toBe(false);
+		expect(
+			current.snapshot.decisions.find((row) => row.term === 'TypeScript')!.posting!.source.revision
+		).not.toBe(revision);
+	});
+
+	it('retains the legacy receipt when there are no literal anchors', async () => {
+		const app = finish();
+		const approval = await snapshot(app);
+		expect(approval.decisions.every((row) => row.posting === undefined)).toBe(true);
+		const legacy = await contentFingerprint(
+			'draft-approval-v1',
+			app.id,
+			app.job.rawText,
+			approval.fitFingerprint,
+			approval.decisions.map(({ posting: _posting, ...row }) => row),
+			approval.candidate.map(({ id, revision }) => [id, revision]),
+			approval.employer
+		);
+		expect(approval.receipt.fingerprint).toBe(legacy);
 	});
 });
 

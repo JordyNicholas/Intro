@@ -7,6 +7,7 @@ import {
 import { looksLikeJsShell } from '$lib/job/job-url';
 import { clipAtWord } from '$lib/text/clip';
 import { foldToken } from '$lib/text/fold';
+import type { PostingQuote, RequirementPriority } from '$lib/retrieval/contracts';
 
 /**
  * Derived job-fit context for tailor / revise. Not persisted on Application.
@@ -318,6 +319,101 @@ export function hasExplicitRequirementSections(rawText: string): boolean {
 		const type = heading(line)?.section;
 		return type === 'required' || type === 'preferred';
 	});
+}
+
+/**
+ * Recover only unambiguous literal Fit labels, independently of the saved
+ * JobSpec classification. A section is not a semantic interpretation of
+ * arbitrary prose: unknown headings, clipped/normalized terms, inline
+ * contradictions and repeated occurrences remain unanchored.
+ */
+export function literalPostingQuotes(rawText: string, labels: ReadonlySet<string>): PostingQuote[] {
+	// Provenance is optional; do not scan or duplicate unbounded imported text.
+	if (!labels.size || rawText.length > 250_000) return [];
+	const foldedSource = foldToken(rawText.toLowerCase());
+	const quotes: PostingQuote[] = [];
+	let section: RequirementPriority | undefined;
+	let bulletIndent: number | undefined;
+	let offset = 0;
+	const add = (quote: string, start: number, priority: RequirementPriority) => {
+		if (!labels.has(quote) || !isUsefulMustHave(quote)) return;
+		const folded = foldToken(quote.toLowerCase());
+		if (!folded || foldedSource.indexOf(folded) !== foldedSource.lastIndexOf(folded)) return;
+		// A heading cannot override a contradictory qualifier in its own payload.
+		if (
+			priority === 'required' &&
+			/\b(?:not required|not mandatory|optional|preferred|nice to have|a plus|desirable|nao obrigatori[oa]s?|nao exigid[oa]s?|opciona(?:l|is)|desejave(?:l|is)|diferencia(?:l|is))\b/.test(
+				folded
+			)
+		)
+			return;
+		if (
+			priority === 'preferred' &&
+			/\b(?:must|required|mandatory|obrigatori[oa]s?|necessari[oa]s?)\b/.test(folded)
+		)
+			return;
+		if (rawText.slice(start, start + quote.length) !== quote) return;
+		quotes.push({ quote, start, end: start + quote.length, priority });
+	};
+	// Keep UTF-16 offsets in the original bytes' decoded text, including CRLF.
+	const lines = rawText.split(/(\r\n|\r|\n)/);
+	for (let index = 0; index < lines.length; index += 2) {
+		const original = lines[index]!;
+		const lineOffset = offset;
+		offset += original.length + (lines[index + 1]?.length ?? 0);
+		const line = original.trim();
+		if (!line) continue;
+		const indent = original.length - original.trimStart().length;
+		if (isChrome(line.replace(/^#{1,6}\s+/, ''))) {
+			// Never let a suspicious heading establish a source classification.
+			section = undefined;
+			bulletIndent = undefined;
+			continue;
+		}
+		const marker = BULLET_PREFIX.exec(line);
+		const payload = marker ? line.slice(marker[0].length).trim() : line;
+		const header = heading(payload);
+		if (header) {
+			section = header.section === 'other' ? 'context' : header.section;
+			bulletIndent = undefined;
+			if (header.value && payload.endsWith(header.value)) {
+				add(header.value, lineOffset + indent + line.length - header.value.length, section);
+			}
+			continue;
+		}
+		// Only explicit list items under a recognized section inherit its priority.
+		// Flattened career-page text often loses list markers. Keep a full exact
+		// matching line as context only, never fabricate a required/preferred
+		// classification from an indistinguishable unmarked heading or list.
+		if (
+			!marker &&
+			section &&
+			labels.has(payload) &&
+			isUsefulMustHave(payload) &&
+			!/^#{1,6}(?:\s|$)/.test(payload) &&
+			!/[:：]$/.test(payload)
+		) {
+			add(payload, lineOffset + indent, 'context');
+			section = 'context';
+			bulletIndent = undefined;
+			continue;
+		}
+		// Unknown unmarked text/headings or nested lists may start another section.
+		if (!marker || /^#{1,6}(?:\s|$)/.test(payload) || /[:：]$/.test(payload)) {
+			section = undefined;
+			bulletIndent = undefined;
+			continue;
+		}
+		if (!section) continue;
+		if (bulletIndent !== undefined && indent !== bulletIndent) {
+			section = undefined;
+			bulletIndent = undefined;
+			continue;
+		}
+		bulletIndent = indent;
+		add(payload, lineOffset + indent + line.length - payload.length, section);
+	}
+	return quotes;
 }
 
 function extractMustHave(lines: string[]): string[] {

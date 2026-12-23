@@ -87,7 +87,7 @@ it.each(['en', 'pt'] as const)(
 			source: 'paste' as const,
 			jobTitle: en ? 'Platform Engineer' : 'Engenharia de Plataforma',
 			companyName: 'Target Studio',
-			rawText: term,
+			rawText: (en ? 'Required:\r\n- ' : 'Requisitos:\r\n- ') + term,
 			keywords: []
 		};
 		const app = createApplication({
@@ -111,6 +111,11 @@ it.each(['en', 'pt'] as const)(
 		const approval = await buildDraftApproval(app, profile);
 		if (!approval.ok) throw new Error(approval.code);
 		const { snapshot } = approval;
+		expect(snapshot.decisions[0]?.posting).toMatchObject({
+			quote: term,
+			priority: 'required',
+			source: { kind: 'posting', id: app.id }
+		});
 		const reference = snapshot.candidate.find(({ text }) => text === source)!;
 		expect(reference.document).toMatchObject({
 			kind: 'docx',
@@ -163,7 +168,9 @@ it.each(['en', 'pt'] as const)(
 
 		const calls = vi.fn(async (input: CompleteJsonInput) => {
 			const context = JSON.parse(input.messages[1].content);
-			expect(JSON.stringify(input.messages)).not.toMatch(/dated-role-layout-v1|d:l|b{64}/);
+			expect(JSON.stringify(input.messages)).not.toMatch(
+				/dated-role-layout-v1|d:l|b{64}|posting-revision-v1|requirement-v1:/g
+			);
 			expect(input.messages.map(({ content }) => content).join(' ')).not.toContain(source);
 			expect(input.messages.map(({ content }) => content).join(' ')).not.toContain(other);
 			expect(context.openingOptions.length + context.closingOptions.length).toBeGreaterThan(2);
@@ -214,7 +221,9 @@ it.each(['en', 'pt'] as const)(
 				proofSelection: { source: 'user', count: 1 },
 				draftApproval: snapshot.receipt
 			});
-			expect(JSON.stringify(out)).not.toMatch(/dated-role-layout-v1|d:l|b{64}/);
+			expect(JSON.stringify(out)).not.toMatch(
+				/dated-role-layout-v1|d:l|b{64}|posting-revision-v1|requirement-v1:/g
+			);
 			expect(out.plainText).not.toBe(manual.plainText);
 			expect(out.plainText.split(source)).toHaveLength(2);
 			expect(out.plainText).toContain('Developer');

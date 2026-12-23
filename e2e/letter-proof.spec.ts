@@ -39,7 +39,7 @@ for (const lang of ['en', 'pt'] as const) {
 			source: 'paste' as const,
 			jobTitle: en ? 'Platform Engineer' : 'Engenharia de Plataforma',
 			companyName: 'Target Studio',
-			rawText: term,
+			rawText: (en ? 'Required:\r\n- ' : 'Requisitos:\r\n- ') + term,
 			keywords: []
 		};
 		const app = createApplication({
@@ -139,6 +139,7 @@ for (const lang of ['en', 'pt'] as const) {
 				if (
 					req.url !== '/api/chat' ||
 					body.includes(source) ||
+					/posting-revision-v1|requirement-v1:/.test(body) ||
 					!context.openingOptions ||
 					!context.closingOptions
 				) {

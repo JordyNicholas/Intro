@@ -171,7 +171,7 @@ describe('POST /api/generate/cv', () => {
 			expect(importedRole.documentOrigin).toBeDefined();
 			const posting = {
 				source: 'paste' as const,
-				rawText: 'Backend Engineer\nRequired: TypeScript.',
+				rawText: 'Backend Engineer\nRequired: TypeScript',
 				keywords: []
 			};
 			const application = withReviewedFit(
@@ -190,6 +190,11 @@ describe('POST /api/generate/cv', () => {
 			);
 			const approval = await buildDraftApproval(application, candidate);
 			if (!approval.ok) throw new Error(approval.code);
+			expect(approval.snapshot.decisions[0]?.posting).toMatchObject({
+				quote: 'TypeScript',
+				priority: 'required',
+				source: { kind: 'posting', id: application.id }
+			});
 			expect(
 				approval.snapshot.candidate.find(({ text }) => text === second)?.document
 			).toMatchObject({ documentRevision, line: 'p1:l6' });
@@ -203,7 +208,9 @@ describe('POST /api/generate/cv', () => {
 			expect(approval.snapshot.decisions).toEqual(withoutApproval.snapshot.decisions);
 			const completeJson = vi.fn(async (input: CompleteJsonInput) => {
 				const payload = JSON.parse(input.messages[1].content);
-				expect(JSON.stringify(input.messages)).not.toMatch(/dated-role-layout-v1|p1:l|a{64}/);
+				expect(JSON.stringify(input.messages)).not.toMatch(
+					/dated-role-layout-v1|p1:l|a{64}|posting-revision-v1|requirement-v1:/g
+				);
 				expect(payload.experienceChoices.map((choice: { text: string }) => choice.text)).toEqual([
 					first,
 					second
@@ -242,7 +249,9 @@ describe('POST /api/generate/cv', () => {
 			}
 			expect(status).toBe(200);
 			expect(json.draftApproval).toEqual(approval.snapshot.receipt);
-			expect(JSON.stringify(json)).not.toMatch(/dated-role-layout-v1|p1:l|a{64}/);
+			expect(JSON.stringify(json)).not.toMatch(
+				/dated-role-layout-v1|p1:l|a{64}|posting-revision-v1|requirement-v1:/g
+			);
 			expect(json.html).toContain('class="doc-role"');
 			for (const expected of [
 				first,
