@@ -3,6 +3,7 @@ import { parse } from 'valibot';
 import { ApplicationSchema } from '../src/lib/domain/application';
 import { ProfileSchema } from '../src/lib/domain/profile';
 import { buildDraftApproval } from '../src/lib/fit/draft-approval';
+import { withReviewedFit } from '../src/lib/testing/fit-review';
 import {
 	AXE_SAMPLE_APP_ID,
 	AXE_STORAGE_KEYS,
@@ -268,4 +269,51 @@ test('a lost AI connection blocks rewrites without changing the saved draft', as
 			AXE_STORAGE_KEYS.applications
 		)
 	).toBe(app.letterHtml);
+});
+
+test('a forged CV rewrite cannot preview an accomplishment from another role', async ({ page }) => {
+	const original = 'Maintained the internal billing API and reviewed its release notes.';
+	const foreign = 'Built the payment gateway and maintained its deployment pipeline.';
+	const state = axeManualStudioDraftState('light');
+	const profile = parse(ProfileSchema, JSON.parse(state[AXE_STORAGE_KEYS.profile]));
+	profile.experience[0].bullets.push(original);
+	profile.experience.push({
+		id: 'other',
+		company: 'Elsewhere',
+		title: 'Engineer',
+		bullets: [foreign]
+	});
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]);
+	app.cvHtml = `<p>${original}</p>`;
+	state[AXE_STORAGE_KEYS.profile] = JSON.stringify(profile);
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([
+		withReviewedFit(parse(ApplicationSchema, app), profile)
+	]);
+	state[AXE_STORAGE_KEYS.connection] = JSON.stringify({
+		kind: 'local',
+		provider: 'ollama',
+		status: 'ready',
+		model: 'fixture-local'
+	});
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+	}, state);
+	await page.route('**/api/revise', (route) => replyWithRewrite(route, foreign));
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	const cv = page.getByRole('heading', { name: 'CV draft', exact: true }).locator('../..');
+	const paragraph = cv.locator('.tiptap p').first();
+	await expect(paragraph).toHaveText(original);
+	await selectPassage(paragraph);
+	await cv.getByRole('button', { name: 'Shorten', exact: true }).press('Enter');
+	await expect(
+		page.getByText('Rewrite failed grounding checks — kept your original text.')
+	).toBeVisible();
+	await expect(cv.getByRole('heading', { name: 'Review rewrite' })).toHaveCount(0);
+	await expect(paragraph).toHaveText(original);
+	expect(
+		await page.evaluate(
+			(key) => JSON.parse(localStorage.getItem(key)!)[0].cvHtml,
+			AXE_STORAGE_KEYS.applications
+		)
+	).toBe(app.cvHtml);
 });

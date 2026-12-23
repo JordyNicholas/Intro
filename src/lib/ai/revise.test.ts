@@ -487,3 +487,80 @@ describe('scoped CV edits keep figures and credit with the original action', () 
 		}
 	);
 });
+
+describe('selected CV passage scope', () => {
+	it.each([
+		{
+			lang: 'en' as const,
+			original: 'Maintained the internal billing API and reviewed its release notes.',
+			good: 'Maintained the billing API and reviewed release notes.',
+			foreign: 'Built the payment gateway and maintained its deployment pipeline.',
+			fragment: 'Built the payment gateway and maintained its deployment pipeline with care.'
+		},
+		{
+			lang: 'pt' as const,
+			original: 'Mantive a API interna de faturamento e revisei suas notas de versão.',
+			good: 'Mantive a API de faturamento e revisei notas de versão.',
+			foreign: 'Implementei o gateway de pagamentos e mantive seu pipeline.',
+			fragment: 'Implementei o gateway de pagamentos e mantive seu pipeline com cuidado.'
+		}
+	])('keeps the selected role and rejects copied accomplishments ($lang)', async (fixture) => {
+		const profile = emptyProfile({
+			identity: { fullName: 'Fixture Name', email: 'fixture@example.com' },
+			experience: [
+				{ id: 'one', company: 'Northline', title: 'Engineer', bullets: [fixture.original] },
+				{ id: 'two', company: 'Elsewhere', title: 'Engineer', bullets: [fixture.foreign] }
+			]
+		});
+		let context: Record<string, unknown> = {};
+		const offer = (
+			text: string,
+			selectedText = fixture.original,
+			action: 'shorten' | 'clarify' | 'rewrite' = 'shorten'
+		) =>
+			reviseInPlace(
+				{
+					profile,
+					job: { source: 'paste', rawText: '', keywords: [] },
+					approvedFacts: [],
+					lang: fixture.lang,
+					documentKind: 'cv',
+					action,
+					selectedText,
+					surroundingText: fixture.foreign
+				},
+				{
+					id: 'fixture',
+					async completeJson<T>(req: CompleteJsonInput) {
+						context = JSON.parse(req.messages[1].content);
+						return { text } as T;
+					}
+				}
+			);
+		expect(await offer(fixture.good)).toMatchObject({ text: fixture.good, via: 'llm' });
+		expect(context.allowlist).toEqual([fixture.original]);
+		expect(context.surroundingText).toBeNull();
+		expect(JSON.stringify(context)).not.toContain(fixture.foreign);
+		expect(JSON.stringify(context)).not.toContain('fixture@example.com');
+		expect(await offer(fixture.foreign)).toMatchObject({
+			text: fixture.original,
+			via: 'unchanged',
+			fallbackReason: 'ungrounded'
+		});
+		expect(await offer(fixture.fragment, fixture.original, 'clarify')).toMatchObject({
+			text: fixture.original,
+			via: 'unchanged',
+			fallbackReason: 'ungrounded'
+		});
+		// Previously edited text still has no right to take a different passage.
+		expect(await offer(fixture.foreign, fixture.good, 'clarify')).toMatchObject({
+			text: fixture.good,
+			via: 'unchanged',
+			fallbackReason: 'ungrounded'
+		});
+		expect(await offer(fixture.original, fixture.original, 'clarify')).toMatchObject({
+			via: 'unchanged',
+			fallbackReason: 'incomplete'
+		});
+	});
+});
