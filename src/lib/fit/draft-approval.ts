@@ -15,6 +15,7 @@ type CandidateReference = Pick<
 > & {
 	scope: 'candidate';
 	section: RetrievalEvidence['source']['ref']['section'];
+	document?: RetrievalEvidence['source']['document'];
 };
 type EmployerReference = Pick<CompanyFact, 'id' | 'claim' | 'sourceType' | 'sourceUrl'> & {
 	scope: 'employer';
@@ -112,7 +113,8 @@ export async function buildDraftApproval(
 				field,
 				text,
 				owner,
-				section: ref.section
+				section: ref.section,
+				...(span.source.document ? { document: span.source.document } : {})
 			});
 			supports.set(JSON.stringify([id, quote]), { evidenceId: id, quote });
 		}

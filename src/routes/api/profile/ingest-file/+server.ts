@@ -6,6 +6,11 @@ import {
 import type { RequestHandler } from './$types';
 import type { AiConnection } from '$lib/domain/ai-connection';
 import { cryptoRandomId } from '$lib/domain/profile';
+import {
+	bindDatedRoleOrigin,
+	documentRevision,
+	attachDatedRoleOrigins
+} from '$lib/profile/document-origin';
 import { CV_LAYOUT_BYTE_LIMIT, readCvLayout } from '$lib/profile/cv-layout';
 import {
 	mapCompleteDatedEmployerRoles,
@@ -66,17 +71,40 @@ export const POST: RequestHandler = async ({ request }) => {
 		) {
 			try {
 				// PDF.js can transfer the first input buffer. Read fresh bytes only for this layout.
-				const layout = await readCvLayout(new Uint8Array(await file.arrayBuffer()), kind);
+				const layoutBytes = await file.arrayBuffer();
+				// Hash before PDF.js can transfer the buffer. Never retain the file bytes.
+				const revision = await documentRevision(layoutBytes);
+				const layout = await readCvLayout(new Uint8Array(layoutBytes), kind);
 				const dated = mapCompleteDatedEmployerRoles(layout, text);
 				const roles =
 					dated && shouldRecoverDatedEmployerRoles(heuristic.experience, dated)
-						? dated.map(({ source: _anchors, ...role }) => role)
+						? await Promise.all(
+								dated.map(async ({ source, ...fields }) => {
+									const role = { id: cryptoRandomId(), ...fields };
+									const documentOrigin = await bindDatedRoleOrigin(
+										role,
+										{ ...fields, source },
+										kind,
+										revision
+									);
+									return { ...role, ...(documentOrigin ? { documentOrigin } : {}) };
+								})
+							)
 						: mayHaveStackedPtRoles(text)
-							? mapStackedPtRoles(layout)
+							? mapStackedPtRoles(layout)?.map((role) => ({ id: cryptoRandomId(), ...role }))
 							: undefined;
 				if (roles) {
-					heuristic.experience = roles.map((role) => ({ id: cryptoRandomId(), ...role }));
+					heuristic.experience = roles;
 					heuristic.needsUserInput = heuristic.needsUserInput.filter((key) => key !== 'experience');
+				} else if (dated) {
+					// A correct legacy mapping need not be replaced to keep anchors.
+					// Attach only exact one-to-one field matches, preserving its ID and values.
+					heuristic.experience = await attachDatedRoleOrigins(
+						heuristic.experience,
+						dated,
+						kind,
+						revision
+					);
 				}
 			} catch {
 				// Preserve the original deterministic import if the optional read is unavailable.

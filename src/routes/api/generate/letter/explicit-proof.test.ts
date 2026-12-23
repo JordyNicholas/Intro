@@ -4,6 +4,7 @@ import { createApplication, parseApplicationRecord } from '$lib/domain/applicati
 import { renderExplicitLetterProof } from '$lib/letter/build';
 import { CURATED_LETTER_TEMPLATES } from '$lib/domain/letter-template';
 import { emptyProfile } from '$lib/domain/profile';
+import { bindDatedRoleOrigin } from '$lib/profile/document-origin';
 import { buildDraftApproval } from '$lib/fit/draft-approval';
 import { completeFitReview, getFitReview } from '$lib/fit/review';
 import { recordLetterProofIntent } from '$lib/fit/letter-proof-intent';
@@ -66,6 +67,21 @@ it.each(['en', 'pt'] as const)(
 				}
 			]
 		});
+		const imported = profile.experience[1]!;
+		imported.documentOrigin = await bindDatedRoleOrigin(
+			imported,
+			{
+				company: imported.company!,
+				title: imported.title!,
+				start: imported.start!,
+				end: imported.end!,
+				bullets: imported.bullets,
+				source: { companyAndDates: 'd:l6', title: 'd:l7', bullets: ['d:l8'] }
+			},
+			'docx',
+			'b'.repeat(64)
+		);
+		expect(imported.documentOrigin).toBeDefined();
 		const term = en ? 'SQL and NoSQL databases' : 'Bancos SQL e NoSQL';
 		const job = {
 			source: 'paste' as const,
@@ -96,6 +112,11 @@ it.each(['en', 'pt'] as const)(
 		if (!approval.ok) throw new Error(approval.code);
 		const { snapshot } = approval;
 		const reference = snapshot.candidate.find(({ text }) => text === source)!;
+		expect(reference.document).toMatchObject({
+			kind: 'docx',
+			line: 'd:l8',
+			documentRevision: 'b'.repeat(64)
+		});
 		const intent = recordLetterProofIntent(snapshot, {
 			decisionFingerprint: snapshot.decisions[0]!.fingerprint,
 			evidenceId: reference.id,
@@ -142,6 +163,7 @@ it.each(['en', 'pt'] as const)(
 
 		const calls = vi.fn(async (input: CompleteJsonInput) => {
 			const context = JSON.parse(input.messages[1].content);
+			expect(JSON.stringify(input.messages)).not.toMatch(/dated-role-layout-v1|d:l|b{64}/);
 			expect(input.messages.map(({ content }) => content).join(' ')).not.toContain(source);
 			expect(input.messages.map(({ content }) => content).join(' ')).not.toContain(other);
 			expect(context.openingOptions.length + context.closingOptions.length).toBeGreaterThan(2);
@@ -192,6 +214,7 @@ it.each(['en', 'pt'] as const)(
 				proofSelection: { source: 'user', count: 1 },
 				draftApproval: snapshot.receipt
 			});
+			expect(JSON.stringify(out)).not.toMatch(/dated-role-layout-v1|d:l|b{64}/);
 			expect(out.plainText).not.toBe(manual.plainText);
 			expect(out.plainText.split(source)).toHaveLength(2);
 			expect(out.plainText).toContain('Developer');
