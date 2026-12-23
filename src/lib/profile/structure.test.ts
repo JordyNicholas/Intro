@@ -216,3 +216,24 @@ describe('CV header geography', () => {
 		expect(profile.identity.location).toBe('Boston, MA');
 	});
 });
+
+it('maps explicitly labeled certification metadata without guessing ambiguous records', () => {
+	const profile = structureProfileFromText(
+		'Example Name\nCertifications\nCloud Operations\nIssuer: Example Institute\nIssued: March 2024\nExpires: March 2027\nBare credential\nAnother credential\nIssuer: One\nIssuer: Two\nIssued: Unknown\nOther Credential | Example | 2022',
+		{ source: { kind: 'paste', label: 'Fixture' } }
+	);
+	expect(profile.certifications).toEqual([
+		expect.objectContaining({
+			name: 'Cloud Operations',
+			issuer: 'Example Institute',
+			issued: 'March 2024',
+			expires: 'March 2027'
+		}),
+		'Bare credential',
+		'Another credential',
+		'Issuer: One',
+		'Issuer: Two',
+		'Issued: Unknown',
+		expect.objectContaining({ name: 'Other Credential', issuer: 'Example', issued: '2022' })
+	]);
+});
