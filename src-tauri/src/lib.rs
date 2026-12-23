@@ -10,12 +10,12 @@ use tauri_plugin_shell::ShellExt;
 mod keychain_slot;
 mod runtime_command;
 mod runtime_download;
+mod runtime_integrity;
 
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
 const PACKAGED_STUDIO_RESOURCE_DIR: &str = "resources/studio";
 const BUN_SIDECAR: &str = "binaries/intro-bun";
-const BUN_VERSION: &str = "1.2.23";
 static STUDIO_START_LOCK: Mutex<()> = Mutex::new(());
 
 fn require_native_keychain(entry: Entry) -> Result<Entry, String> {
@@ -164,59 +164,45 @@ fn packaged_studio_dir(app: &AppHandle) -> Option<PathBuf> {
 	}
 }
 
-fn bun_platform_asset() -> Result<(&'static str, &'static str), String> {
-	let arch = std::env::consts::ARCH;
-	let os = std::env::consts::OS;
-	match (os, arch) {
-		("linux", "x86_64") => Ok(("linux-x64", "bun")),
-		("linux", "aarch64") => Ok(("linux-aarch64", "bun")),
-		("macos", "x86_64") => Ok(("darwin-x64", "bun")),
-		("macos", "aarch64") => Ok(("darwin-aarch64", "bun")),
-		("windows", "x86_64") => Ok(("windows-x64", "bun.exe")),
-		_ => Err(format!("Unsupported platform for lazy Bun download: {os}/{arch}"))
-	}
-}
-
 fn cached_bun_path(app: &AppHandle) -> Result<PathBuf, String> {
-	let (_, bin_name) = bun_platform_asset()?;
+	let (_, asset) = runtime_integrity::platform_asset()?;
 	let dir = app
 		.path()
 		.app_data_dir()
 		.map_err(|e| format!("app_data_dir: {e}"))?
 		.join("runtime")
 		.join("bun");
-	Ok(dir.join(bin_name))
+	Ok(dir.join(asset.exe))
 }
 
-fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
+enum RuntimeFailure {
+	Unavailable(String),
+	Fatal(String),
+}
+
+impl From<String> for RuntimeFailure {
+	fn from(error: String) -> Self { Self::Fatal(error) }
+}
+
+fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, RuntimeFailure> {
 	let dest = cached_bun_path(app)?;
-	if dest.is_file() {
+	let (version, asset) = runtime_integrity::platform_asset()?;
+	if runtime_integrity::verified_cache(&dest, &asset)? {
 		return Ok(dest);
 	}
 
-	let (platform, bin_name) = bun_platform_asset()?;
-	let parent = dest
-		.parent()
-		.ok_or_else(|| "Invalid cache path".to_string())?;
+	let parent = dest.parent().ok_or_else(|| "Invalid cache path".to_string())?;
 	fs::create_dir_all(parent).map_err(|e| format!("mkdir cache: {e}"))?;
+	let work = tempfile::tempdir_in(parent).map_err(|e| format!("Create runtime staging directory: {e}"))?;
+	let zip_path = work.path().join("bun-download.zip");
+	let extract_dir = work.path().join("extract");
+	let url = format!("https://github.com/oven-sh/bun/releases/download/bun-v{version}/bun-{}.zip", asset.bun);
+	let _ = app.emit("studio-progress", format!("Downloading Bun {version} runtime…"));
 
-	let url = format!(
-		"https://github.com/oven-sh/bun/releases/download/bun-v{BUN_VERSION}/bun-{platform}.zip"
-	);
-	let zip_path = parent.join("bun-download.zip");
-	let extract_dir = parent.join("extract");
-
-	let _ = app.emit(
-		"studio-progress",
-		format!("Downloading Bun {BUN_VERSION} runtime…")
-	);
-
-	runtime_download::download_runtime_archive(&url, &zip_path)?;
-
+	runtime_download::download_runtime_archive(&url, &zip_path).map_err(RuntimeFailure::Unavailable)?;
+	runtime_integrity::verify_file(&zip_path, asset.archive_bytes, &asset.archive_sha256)?;
 	let _ = app.emit("studio-progress", "Extracting Bun runtime…");
-
-	let _ = fs::remove_dir_all(&extract_dir);
-	fs::create_dir_all(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
+	fs::create_dir(&extract_dir).map_err(|e| format!("mkdir extract: {e}"))?;
 
 	let unzip_status = runtime_command::runtime_command("unzip")
 		.args(["-o", "-q"])
@@ -228,7 +214,6 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 	let unzip_ok = match unzip_status {
 		Ok(status) if status.success() => true,
 		_ => {
-			// Windows / some Linux images: try `tar -xf` on zip (bsdtar).
 			runtime_command::runtime_command("tar")
 				.args(["-xf"])
 				.arg(&zip_path)
@@ -240,31 +225,24 @@ fn download_bun_to_cache(app: &AppHandle) -> Result<PathBuf, String> {
 		}
 	};
 	if !unzip_ok {
-		return Err("Failed to extract Bun zip (need unzip or tar)".into());
+		return Err(RuntimeFailure::Unavailable("Failed to extract Bun zip (need unzip or tar)".into()));
 	}
 
 	let candidates = [
-		extract_dir.join(format!("bun-{platform}")).join(bin_name),
-		extract_dir.join(bin_name)
+		extract_dir.join(format!("bun-{}", asset.bun)).join(&asset.exe),
+		extract_dir.join(&asset.exe)
 	];
-	let source = candidates
-		.iter()
-		.find(|p| p.is_file())
-		.ok_or_else(|| "Bun binary missing from archive".to_string())?;
-
-	fs::copy(source, &dest).map_err(|e| format!("copy bun: {e}"))?;
+	let source = candidates.iter().find(|p| p.is_file())
+		.ok_or_else(|| "Bun binary missing from verified archive".to_string())?;
+	runtime_integrity::verify_file(source, asset.binary_bytes, &asset.binary_sha256)?;
 	#[cfg(unix)]
 	{
 		use std::os::unix::fs::PermissionsExt;
-		let mut perms = fs::metadata(&dest)
-			.map_err(|e| format!("stat bun: {e}"))?
-			.permissions();
-		perms.set_mode(0o755);
-		fs::set_permissions(&dest, perms).map_err(|e| format!("chmod bun: {e}"))?;
+		fs::set_permissions(source, fs::Permissions::from_mode(0o755))
+			.map_err(|e| format!("chmod bun: {e}"))?;
 	}
-
-	let _ = fs::remove_file(&zip_path);
-	let _ = fs::remove_dir_all(&extract_dir);
+	fs::rename(source, &dest).map_err(|e| format!("Install verified Bun runtime: {e}"))?;
+	runtime_integrity::verify_file(&dest, asset.binary_bytes, &asset.binary_sha256)?;
 	let _ = app.emit("studio-progress", "Bun ready — starting studio…");
 	Ok(dest)
 }
@@ -343,18 +321,15 @@ fn spawn_packaged_studio(app: &AppHandle, studio_dir: &Path) -> Result<String, S
 	if spawn_with_sidecar(app, studio_dir, &db_url).is_ok() {
 		return Ok("started-packaged-sidecar".into());
 	}
-	// 2) App-data cache (lazy download)
-	if let Ok(cached) = cached_bun_path(app) {
-		if cached.is_file() && spawn_std_bun(&cached, studio_dir, &db_url).is_ok() {
-			return Ok("started-packaged-cached".into());
-		}
-	}
+	// 2) App-data cache / lazy download. An integrity failure stops this
+	// attempt; only an unavailable download or runner permits PATH fallback.
 	let runtime_error = match download_bun_to_cache(app) {
 		Ok(cached) => match spawn_std_bun(&cached, studio_dir, &db_url) {
-			Ok(()) => return Ok("started-packaged-downloaded".into()),
+			Ok(()) => return Ok("started-packaged-verified-runtime".into()),
 			Err(error) => error,
 		},
-		Err(error) => error,
+		Err(RuntimeFailure::Unavailable(error)) => error,
+		Err(RuntimeFailure::Fatal(error)) => return Err(error),
 	};
 	// 3) System Bun / Node
 	if spawn_with_runner(app, "bun", studio_dir, &db_url).is_ok() {
@@ -523,54 +498,6 @@ mod packaged_studio_tests {
 		assert!(resources
 			.iter()
 			.any(|resource| resource.as_str() == Some(PACKAGED_STUDIO_RESOURCE_DIR)));
-	}
-}
-
-#[cfg(test)]
-mod bun_runtime_tests {
-	use super::bun_platform_asset;
-
-	#[test]
-	fn bun_platform_asset_matches_host() {
-		let (platform, bin) = bun_platform_asset().expect("host should be supported");
-		assert!(!platform.is_empty());
-		assert!(bin == "bun" || bin == "bun.exe");
-		let arch = std::env::consts::ARCH;
-		let os = std::env::consts::OS;
-		match (os, arch) {
-			("linux", "x86_64") => {
-				assert_eq!(platform, "linux-x64");
-				assert_eq!(bin, "bun");
-			}
-			("linux", "aarch64") => {
-				assert_eq!(platform, "linux-aarch64");
-				assert_eq!(bin, "bun");
-			}
-			("macos", "x86_64") => {
-				assert_eq!(platform, "darwin-x64");
-				assert_eq!(bin, "bun");
-			}
-			("macos", "aarch64") => {
-				assert_eq!(platform, "darwin-aarch64");
-				assert_eq!(bin, "bun");
-			}
-			("windows", "x86_64") => {
-				assert_eq!(platform, "windows-x64");
-				assert_eq!(bin, "bun.exe");
-			}
-			_ => panic!("unexpected host {os}/{arch}")
-		}
-	}
-
-	#[test]
-	fn bun_release_url_shape() {
-		let (platform, _) = bun_platform_asset().unwrap();
-		let url = format!(
-			"https://github.com/oven-sh/bun/releases/download/bun-v{}/bun-{platform}.zip",
-			super::BUN_VERSION
-		);
-		assert!(url.contains("bun-v1.2.23"));
-		assert!(url.ends_with(".zip"));
 	}
 }
 

@@ -1,27 +1,29 @@
 #!/usr/bin/env bun
 /**
- * Download a Bun binary renamed for Tauri externalBin/sidecar.
- * Output: src-tauri/binaries/intro-bun-<target-triple>[.exe]
- *
- * Env:
- *   INTRO_BUN_VERSION  — default from bun-runtime.mjs
- *   INTRO_TARGET_TRIPLE — default: `rustc -vV` host
- *   INTRO_BUN_FORCE — set to re-download
+ * Download the pinned Bun binary renamed for Tauri externalBin/sidecar.
+ * INTRO_TARGET_TRIPLE defaults to rustc host; INTRO_BUN_FORCE re-downloads.
+ * INTRO_BUN_VERSION, if set, must match the pinned integrity manifest.
  */
 import {
 	createWriteStream,
 	existsSync,
 	mkdirSync,
 	chmodSync,
-	unlinkSync,
+	mkdtempSync,
+	rmSync,
+	renameSync,
 	writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
-import { DEFAULT_BUN_VERSION, TRIPLE_MAP, bunReleaseUrl } from './lib/bun-runtime.mjs';
+import {
+	DEFAULT_BUN_VERSION,
+	TRIPLE_MAP,
+	bunReleaseUrl,
+	verifyRuntimeFile
+} from './lib/bun-runtime.mjs';
 
 const root = resolve(import.meta.dir, '..');
 const binariesDir = join(root, 'src-tauri', 'binaries');
@@ -29,81 +31,50 @@ const version = process.env.INTRO_BUN_VERSION ?? DEFAULT_BUN_VERSION;
 
 function hostTriple() {
 	if (process.env.INTRO_TARGET_TRIPLE?.trim()) return process.env.INTRO_TARGET_TRIPLE.trim();
-	const rustInfo = execSync('rustc -vV', { encoding: 'utf8' });
+	const rustInfo = execFileSync('rustc', ['-vV'], { encoding: 'utf8' });
 	const match = /host: (\S+)/.exec(rustInfo);
 	if (!match) throw new Error('Could not parse rustc host triple');
 	return match[1];
 }
 
 const triple = hostTriple();
-const mapping = TRIPLE_MAP[triple];
-if (!mapping) {
-	console.error(`Unsupported target triple for Bun sidecar: ${triple}`);
-	process.exit(1);
-}
-
+const mapping = Object.hasOwn(TRIPLE_MAP, triple) ? TRIPLE_MAP[triple] : null;
+if (!mapping) throw new Error(`Unsupported target triple for Bun sidecar: ${triple}`);
+const url = bunReleaseUrl(version, mapping.bun);
 mkdirSync(binariesDir, { recursive: true });
-const outName = `intro-bun-${triple}${mapping.exe ? '.exe' : ''}`;
-const outPath = join(binariesDir, outName);
+const outPath = join(binariesDir, `intro-bun-${triple}${mapping.exe === 'bun.exe' ? '.exe' : ''}`);
 
 if (existsSync(outPath) && !process.env.INTRO_BUN_FORCE) {
-	console.log(`Bun sidecar already present: ${outPath}`);
+	await verifyRuntimeFile(outPath, mapping.binaryBytes, mapping.binarySha256);
+	console.log(`Verified Bun sidecar: ${outPath}`);
 	process.exit(0);
 }
 
-const url = bunReleaseUrl(version, mapping.bun);
-console.log(`Fetching ${url}`);
-
-const res = await fetch(url);
-if (!res.ok) {
-	console.error(`Download failed: ${res.status} ${res.statusText}`);
-	process.exit(1);
-}
-
-const zipPath = join(tmpdir(), `intro-bun-${version}-${mapping.bun}.zip`);
-await pipeline(Readable.fromWeb(res.body), createWriteStream(zipPath));
-
-const extractDir = join(tmpdir(), `intro-bun-extract-${Date.now()}`);
-mkdirSync(extractDir, { recursive: true });
+const work = mkdtempSync(join(binariesDir, '.intro-bun-'));
 try {
-	execSync(`unzip -o -q ${JSON.stringify(zipPath)} -d ${JSON.stringify(extractDir)}`, {
-		stdio: 'inherit'
-	});
-} catch {
-	console.error('unzip failed; install unzip');
-	process.exit(1);
-}
-
-const candidates = [
-	join(extractDir, `bun-${mapping.bun}`, mapping.exe ? 'bun.exe' : 'bun'),
-	join(extractDir, mapping.exe ? 'bun.exe' : 'bun')
-];
-const bunBin = candidates.find((p) => existsSync(p));
-if (!bunBin) {
-	console.error('Extracted archive did not contain bun binary', candidates);
-	process.exit(1);
-}
-
-execSync(`cp ${JSON.stringify(bunBin)} ${JSON.stringify(outPath)}`);
-chmodSync(outPath, 0o755);
-try {
-	unlinkSync(zipPath);
-} catch {
-	/* ignore */
+	console.log(`Fetching ${url}`);
+	const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
+	if (!res.ok || !res.body) throw new Error(`Download failed: ${res.status}`);
+	const zipPath = join(work, 'bun.zip');
+	await pipeline(Readable.fromWeb(res.body), createWriteStream(zipPath, { flags: 'wx' }));
+	await verifyRuntimeFile(zipPath, mapping.archiveBytes, mapping.archiveSha256);
+	execFileSync('unzip', ['-o', '-q', zipPath, '-d', work], { stdio: 'inherit' });
+	const bunBin = [join(work, `bun-${mapping.bun}`, mapping.exe), join(work, mapping.exe)].find(
+		(p) => existsSync(p)
+	);
+	if (!bunBin) throw new Error('Extracted archive did not contain Bun.');
+	await verifyRuntimeFile(bunBin, mapping.binaryBytes, mapping.binarySha256);
+	chmodSync(bunBin, 0o755);
+	renameSync(bunBin, outPath);
+	console.log(`Wrote verified sidecar: ${outPath}`);
+} finally {
+	rmSync(work, { recursive: true, force: true });
 }
 
 const placeholder = join(binariesDir, 'README.md');
 if (!existsSync(placeholder)) {
 	writeFileSync(
 		placeholder,
-		[
-			'# Vendored Bun sidecars',
-			'',
-			'Generated by `bun run fetch:bun-sidecar` (gitignored binaries).',
-			'Tauri expects `intro-bun-<target-triple>` next to this file.',
-			''
-		].join('\n')
+		'# Vendored Bun sidecars\n\nGenerated by `bun run fetch:bun-sidecar` (gitignored binaries).\n'
 	);
 }
-
-console.log(`Wrote ${outPath}`);

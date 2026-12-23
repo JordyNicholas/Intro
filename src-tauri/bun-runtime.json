@@ -1,0 +1,45 @@
+{
+	"version": "1.2.23",
+	"targets": {
+		"x86_64-unknown-linux-gnu": {
+			"bun": "linux-x64",
+			"exe": "bun",
+			"archiveSha256": "cf0ed0a920799d576ffde4e0cae66d732bf23c2530407f26f59c7831dffe1f0e",
+			"archiveBytes": 39551242,
+			"binarySha256": "d0839aa26bbd55fc5765060d8683c628db4f099388d379a3b9b6351c2ae8184f",
+			"binaryBytes": 104489248
+		},
+		"aarch64-unknown-linux-gnu": {
+			"bun": "linux-aarch64",
+			"exe": "bun",
+			"archiveSha256": "6a7a98c546d084a845deda62eb2a5b94a6a14a63ea81cf9186d46bf55bf910a9",
+			"archiveBytes": 37926363,
+			"binarySha256": "a1f01733958d3593b372f8a40b48d7c930aacaedb27022b1846e00c651fe270b",
+			"binaryBytes": 97113896
+		},
+		"x86_64-apple-darwin": {
+			"bun": "darwin-x64",
+			"exe": "bun",
+			"archiveSha256": "9729c400e50bc3c86b6640e42af2ff5c057b5df3b27c93b40ed47c16b5e6a5e6",
+			"archiveBytes": 24828953,
+			"binarySha256": "36372a460f845feb6e54e5b3d8638ad64ad974127c7ed72f1b7679f879574904",
+			"binaryBytes": 66155184
+		},
+		"aarch64-apple-darwin": {
+			"bun": "darwin-aarch64",
+			"exe": "bun",
+			"archiveSha256": "22f5fa3fff72b0d3b8e7e0f8051ecadf2e41920d474ac62db5279144809c9005",
+			"archiveBytes": 22280328,
+			"binarySha256": "9815d783734e6656599e99b66cc674dd59a488e6cb4c4e5bc8fdb1b617edc03b",
+			"binaryBytes": 60064464
+		},
+		"x86_64-pc-windows-msvc": {
+			"bun": "windows-x64",
+			"exe": "bun.exe",
+			"archiveSha256": "2171e94f9d1e0cd6d45bdced38e2dc821f4181a075ed80772e750b3298a9016d",
+			"archiveBytes": 41793050,
+			"binarySha256": "f03ae9efdb29015f6c5bd3827ae8474c33a9034b4a4222cbcf06ddd1c8842aaf",
+			"binaryBytes": 119106136
+		}
+	}
+}
