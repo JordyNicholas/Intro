@@ -129,7 +129,7 @@ it.each(['en', 'pt'] as const)(
 								apiKey: 'fixture',
 								status: 'ready'
 							}
-						: null;
+						: { kind: 'manual', provider: 'manual', status: 'manual' };
 				const request = new Request('http://localhost/api/generate/letter', {
 					method: 'POST',
 					body: JSON.stringify({
@@ -139,8 +139,12 @@ it.each(['en', 'pt'] as const)(
 					})
 				});
 				const response = await POST({ request } as Parameters<typeof POST>[0]);
-				expect(response.status).toBe(200);
 				const output = await response.json();
+				if (Array.isArray(choice)) {
+					expect(response.status).toBe(422);
+					return output;
+				}
+				expect(response.status).toBe(200);
 				expect(output.draftApproval).toEqual(approval.snapshot.receipt);
 				expect(output).not.toHaveProperty('approvalSnapshot');
 				return output;
@@ -216,10 +220,11 @@ it.each(['en', 'pt'] as const)(
 			for (const invalid of [[99], [1, 1], []]) {
 				const rejected = await offer(outsideProof, invalid);
 				expect(rejected).toMatchObject({
-					via: 'deterministic',
-					proofSelection: { source: 'fallback', count: 0 }
+					ok: false,
+					code: 'ai_draft_not_generated',
+					fallbackReason: 'ungrounded'
 				});
-				expect(rejected.plainText).toBe(draft.plainText);
+				expect(rejected).not.toHaveProperty('plainText');
 			}
 
 			expect(fetchSpy).not.toHaveBeenCalled();

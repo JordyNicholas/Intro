@@ -7,6 +7,12 @@ import { ProfileSchema } from '$lib/domain/profile';
 import { safeParse } from 'valibot';
 import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { resolveProvider } from '$lib/ai/registry';
+import {
+	isExplicitManualConnection,
+	isReadyTailoringConnection,
+	providerRequiredResponse,
+	rejectedDraftResponse
+} from '$lib/ai/draft-generation-policy';
 import { tailorLetter } from '$lib/letter/tailor';
 import { renderExplicitLetterProof, type LetterLang } from '$lib/letter/build';
 import { resolveLetterProofIntent } from '$lib/fit/letter-proof-intent';
@@ -127,10 +133,16 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const facts = draftEmployerFacts(approval.snapshot);
 	const connection = body.connection ?? null;
+	const manual = isExplicitManualConnection(connection);
 	const provider =
-		!explicitLetterProof && connection && connection.status === 'ready'
+		!explicitLetterProof && isReadyTailoringConnection(connection)
 			? resolveProvider(connection)
 			: null;
+	// A separately approved literal proof still uses the explicit deterministic
+	// path until the protected AI editing slots are implemented. Never use it
+	// as a general fallback for unavailable generation.
+	if (!manual && !provider && !(explicitLetterProof && isReadyTailoringConnection(connection)))
+		return providerRequiredResponse();
 
 	const started = Date.now();
 	const letter = await tailorLetter(
@@ -163,6 +175,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			{ status: 422 }
 		);
 	}
+
+	if (!manual && !explicitLetterProof && letter.via !== 'llm') return rejectedDraftResponse(letter);
 
 	return Response.json({
 		ok: true,

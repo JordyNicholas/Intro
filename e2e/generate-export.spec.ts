@@ -364,6 +364,60 @@ function draftPanels(page: Page) {
 	};
 }
 
+async function savedDraftHtml(page: Page, kind: 'cv' | 'letter'): Promise<string | undefined> {
+	return page.evaluate(
+		(field) => {
+			const [saved] = JSON.parse(localStorage.getItem('intro-applications-v1') ?? '[]');
+			return saved?.[field];
+		},
+		kind === 'cv' ? 'cvHtml' : 'letterHtml'
+	);
+}
+
+async function saveManualDraftForReplay(page: Page, kind: 'cv' | 'letter', fixture: Fixture) {
+	const prior = await page.evaluate(() => {
+		const connection = localStorage.getItem('intro-ai-connection-v1');
+		localStorage.setItem(
+			'intro-ai-connection-v1',
+			JSON.stringify({ kind: 'manual', provider: 'manual', status: 'manual' })
+		);
+		return connection;
+	});
+	const [response] = await Promise.all([
+		page.waitForResponse(`**/api/generate/${kind}`),
+		page
+			.getByRole('button', { name: kind === 'cv' ? 'Generate CV' : 'Generate letter', exact: true })
+			.click()
+	]);
+	expect(response.ok()).toBe(true);
+	const panel = draftPanels(page)[kind];
+	await expect(panel.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+	const paragraph = panel.locator('.tiptap p').last();
+	await paragraph.click();
+	await paragraph.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.insertText(fixture.edit);
+	await expect.poll(() => savedDraftHtml(page, kind)).toContain(fixture.edit);
+	const draft = await savedDraftHtml(page, kind);
+	await page.evaluate((connection) => {
+		if (connection) localStorage.setItem('intro-ai-connection-v1', connection);
+	}, prior);
+	return draft;
+}
+
+async function regenerateExisting(page: Page, kind: 'cv' | 'letter') {
+	await page
+		.getByRole('button', {
+			name: kind === 'cv' ? 'Regenerate CV' : 'Regenerate letter',
+			exact: true
+		})
+		.click();
+	return Promise.all([
+		page.waitForResponse(`**/api/generate/${kind}`),
+		page.getByRole('dialog').getByRole('button', { name: 'Replace draft', exact: true }).click()
+	]).then(([response]) => response);
+}
+
 for (const fixture of cases) {
 	test(`draft save reports a storage failure and retries on ${fixture.name}`, async ({ page }) => {
 		const pt = fixture.lang === 'pt';
@@ -634,95 +688,62 @@ for (const fixture of cases) {
 		expectLetterSignoff(reopenedLetter.xml, fixture.signoff);
 	});
 
-	test(`Provider replay labels rejected ${fixture.name} CV as fallback and preserves both downloads`, async ({
+	test(`Provider replay rejects invalid ${fixture.name} CV without replacing saved edits`, async ({
 		page
-	}, testInfo) => {
+	}) => {
 		const replay = await startProviderReplay(fixture);
 		try {
 			await openDesk(page, fixture, replay.endpoint);
-			const traces = [];
-			let briefingFingerprint: string | undefined;
-			for (const [kind, button] of [
-				['cv', 'Generate CV'],
-				['letter', 'Generate letter']
-			] as const) {
-				const [response] = await Promise.all([
-					page.waitForResponse((res) => new URL(res.url()).pathname === `/api/generate/${kind}`),
-					page.getByRole('button', { name: button, exact: true }).click()
-				]);
-				expect(response.ok()).toBe(true);
-				const { trace, via, lang, status, companyBriefing, sections, fallbackReason } =
-					await response.json();
-				expect(companyBriefing?.sourceFactIds).toEqual(['f1']);
-				expect(companyBriefing?.sourceFingerprint).toMatch(/^[a-f0-9]{64}$/);
-				if (kind === 'cv') briefingFingerprint = companyBriefing.sourceFingerprint;
-				else expect(companyBriefing.sourceFingerprint).toBe(briefingFingerprint);
-				expect(companyBriefing?.summary).toContain(fixture.companyFact);
-				expect({ via, lang, source: status?.source, briefing: companyBriefing?.via }).toEqual({
-					via: kind === 'cv' ? 'deterministic' : 'llm',
-					lang: fixture.lang,
-					source: kind === 'cv' ? 'fallback' : 'llm',
-					briefing: 'llm'
-				});
-				expect(trace).toMatchObject({
-					step: `tailor_${kind}`,
-					providerId: 'ollama',
-					promptVersion: expect.stringMatching(/^\d+$/),
-					promptHash: expect.stringMatching(/^[a-f0-9]{8}$/)
-				});
-				const warnings = status.warnings.map(({ kind }: { kind: string }) => kind);
-				expect(warnings).toContain('unsupported_claim');
-				expect(warnings).not.toContain('lang_mismatch');
-				if (kind === 'cv') {
-					expect(fallbackReason).toBe('ungrounded');
-					expect(trace).toMatchObject({ via: 'deterministic', fallbackReason: 'ungrounded' });
-					expect(sections).toContainEqual(
-						expect.objectContaining({
-							id: 'experience',
-							content: expect.stringContaining(fixture.bullet),
-							claims: []
-						})
-					);
-				}
-				traces.push({
-					step: trace.step,
-					providerId: trace.providerId,
-					promptVersion: trace.promptVersion,
-					promptHash: trace.promptHash,
-					via,
-					fallbackReason,
-					warnings
-				});
-			}
-			expect(replay.calls).toEqual(['brief_company', 'tailor_cv', 'tailor_letter']);
-			await testInfo.attach('assisted-document-traces', {
-				body: JSON.stringify(
-					{
-						model: replayModel,
-						lang: fixture.lang,
-						cvTemplateId: fixture.cvTemplateId,
-						letterTemplateId: fixture.letterTemplateId,
-						traces
-					},
-					null,
-					2
-				),
-				contentType: 'application/json'
+			const prior = await saveManualDraftForReplay(page, 'cv', fixture);
+			const response = await regenerateExisting(page, 'cv');
+			expect(response.status()).toBe(422);
+			const rejected = await response.json();
+			expect(rejected).toMatchObject({
+				ok: false,
+				code: 'ai_draft_not_generated',
+				fallbackReason: 'ungrounded',
+				trace: { step: 'tailor_cv', providerId: 'ollama', via: 'deterministic' }
 			});
-			const { cv, letter } = draftPanels(page);
-			const cvExport = await inspectDraft(
-				cv,
-				fixture,
-				['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024'],
-				[postingOnlySkill, unsupportedMetric, `${fixture.bullet}.`]
-			);
-			expect(docxParagraphWith(cvExport.xml, fixture.bullet)).toContain('<w:numPr>');
+			expect(rejected).not.toHaveProperty('html');
+			await expect(
+				page.getByText('AI did not produce an accepted draft. Your saved draft was preserved.')
+			).toBeVisible();
+			expect(await savedDraftHtml(page, 'cv')).toBe(prior);
+
+			const [letterResponse] = await Promise.all([
+				page.waitForResponse('**/api/generate/letter'),
+				page.getByRole('button', { name: 'Generate letter', exact: true }).click()
+			]);
+			expect(letterResponse.ok()).toBe(true);
+			const letterResult = await letterResponse.json();
+			expect(letterResult).toMatchObject({
+				via: 'llm',
+				lang: fixture.lang,
+				companyBriefing: { sourceFactIds: ['f1'], via: 'llm' }
+			});
+			expect(letterResult.companyBriefing.summary).toContain(fixture.companyFact);
+			expect(replay.calls).toEqual([
+				'brief_company',
+				'tailor_cv',
+				'brief_company',
+				'tailor_letter'
+			]);
 			await inspectDraft(
-				letter,
+				draftPanels(page).letter,
 				fixture,
 				['Jane Doe', fixture.assistedLetter[0], fixture.assistedLetter[1], fixture.companyFact],
 				[postingOnlySkill, unsupportedMetric, fixture.borrowedCompanyResult]
 			);
+			replay.close();
+			await page.reload({ waitUntil: 'networkidle' });
+			expect(await savedDraftHtml(page, 'cv')).toBe(prior);
+			const cvExport = await inspectDraft(
+				draftPanels(page).cv,
+				fixture,
+				['Jane Doe', 'Example Works', fixture.bullet, 'TypeScript', '2020 – 2024', fixture.edit],
+				[postingOnlySkill, unsupportedMetric]
+			);
+			expect(docxParagraphWith(cvExport.xml, fixture.bullet)).toContain('<w:numPr>');
 		} finally {
 			replay.close();
 		}
@@ -759,7 +780,7 @@ for (const fixture of cases) {
 		}
 	});
 
-	test(`Out-of-order ${fixture.name} letter exports the coherent basic draft`, async ({ page }) => {
+	test(`Out-of-order ${fixture.name} letter preserves the saved draft`, async ({ page }) => {
 		const first =
 			fixture.lang === 'en'
 				? `I used TypeScript at Example Works as a ${fixture.title}.`
@@ -772,34 +793,32 @@ for (const fixture of cases) {
 		]);
 		try {
 			await openDesk(page, fixture, replay.endpoint);
-			const [response] = await Promise.all([
-				page.waitForResponse('**/api/generate/letter'),
-				page.getByRole('button', { name: 'Generate letter', exact: true }).click()
-			]);
-			expect(response.ok()).toBe(true);
+			const prior = await saveManualDraftForReplay(page, 'letter', fixture);
+			const response = await regenerateExisting(page, 'letter');
+			expect(response.status()).toBe(422);
 			expect(await response.json()).toMatchObject({
-				via: 'deterministic',
-				fallbackReason: 'incomplete',
-				lang: fixture.lang
+				ok: false,
+				code: 'ai_draft_not_generated',
+				fallbackReason: 'incomplete'
 			});
 			expect(replay.calls).toEqual(['brief_company', 'tailor_letter']);
+			await expect(
+				page.getByText('AI did not produce an accepted draft. Your saved draft was preserved.')
+			).toBeVisible();
+			expect(await savedDraftHtml(page, 'letter')).toBe(prior);
+			replay.close();
+			await page.reload({ waitUntil: 'networkidle' });
+			expect(await savedDraftHtml(page, 'letter')).toBe(prior);
 			const opening =
 				fixture.lang === 'en'
 					? `I am writing to apply for the ${fixture.title} role at Acme Cloud.`
 					: `Candidato-me à vaga de ${fixture.title} em Acme Cloud.`;
-			// Fit can match the skill label, but the billing bullet never ties it to this employer.
-			const { letter } = draftPanels(page);
-			const files = await inspectDraft(
-				letter,
+			await inspectDraft(
+				draftPanels(page).letter,
 				fixture,
-				[opening, fixture.companyFact, fixture.signoff],
-				[first, fixture.assistedLetter[0], unsupportedMetric, fixture.bullet, 'Example Works']
+				[opening, fixture.companyFact, fixture.signoff, fixture.edit],
+				[first, unsupportedMetric, fixture.bullet, 'Example Works']
 			);
-			for (const text of [files.xml, files.pdfText]) {
-				const companyFactAt = text.indexOf(fixture.companyFact);
-				expect(text.indexOf(opening)).toBeLessThan(companyFactAt);
-				expect(companyFactAt).toBeLessThan(text.indexOf(fixture.signoff));
-			}
 		} finally {
 			replay.close();
 		}
@@ -830,28 +849,25 @@ for (const fixture of cases) {
 		}
 	});
 
-	test(`Provider replay retains the original ${fixture.name} CV proof when the provider returns a rewrite`, async ({
+	test(`Provider replay cannot replace ${fixture.name} CV with an ungrounded rewrite`, async ({
 		page
 	}) => {
 		const replay = await startProviderReplay(fixture, fixture.cvRewrite);
 		try {
 			await openDesk(page, fixture, replay.endpoint);
-			const [response] = await Promise.all([
-				page.waitForResponse('**/api/generate/cv'),
-				page.getByRole('button', { name: 'Generate CV', exact: true }).click()
-			]);
-			expect(response.ok()).toBe(true);
-			const { sections } = await response.json();
-			const experience = sections.find((section: { id: string }) => section.id === 'experience');
-			expect(experience.content).toContain(fixture.bullet);
-			expect(experience.content).not.toContain(fixture.cvRewrite);
-			expect(experience.claims).toEqual([]);
+			const prior = await saveManualDraftForReplay(page, 'cv', fixture);
+			const response = await regenerateExisting(page, 'cv');
+			expect(response.status()).toBe(422);
+			expect(await response.json()).toMatchObject({ ok: false, code: 'ai_draft_not_generated' });
 			expect(replay.calls).toEqual(['brief_company', 'tailor_cv']);
-			const { cv } = draftPanels(page);
+			await expect(
+				page.getByText('AI did not produce an accepted draft. Your saved draft was preserved.')
+			).toBeVisible();
+			expect(await savedDraftHtml(page, 'cv')).toBe(prior);
 			await inspectDraft(
-				cv,
+				draftPanels(page).cv,
 				fixture,
-				['Example Works', '2020 – 2024', fixture.bullet, 'TypeScript'],
+				['Example Works', '2020 – 2024', fixture.bullet, 'TypeScript', fixture.edit],
 				[fixture.cvRewrite, postingOnlySkill]
 			);
 		} finally {

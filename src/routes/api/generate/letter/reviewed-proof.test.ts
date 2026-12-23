@@ -100,7 +100,11 @@ it.each([
 		expect(fitReview).toBeDefined();
 		const request = new Request('http://localhost/api/generate/letter', {
 			method: 'POST',
-			body: JSON.stringify({ application: { ...application, fitReview }, profile })
+			body: JSON.stringify({
+				application: { ...application, fitReview },
+				profile,
+				connection: { kind: 'manual', provider: 'manual', status: 'manual' }
+			})
 		});
 		const response = await POST({ request } as Parameters<typeof POST>[0]);
 		expect(response.status).toBe(200);

@@ -2,7 +2,7 @@
 
 **Approved sequence · December 6, 2026 · AI-first release direction updated December 21, 2026**
 
-**Release direction:** Keep Intro's Review → Fit → Draft workflow and require a working user-selected AI connection for new tailored generation and AI revisions. Users can still review, edit, reopen and export saved work without AI. The approved direction does not change the runtime today; keep Manual generation as the experiment control while qualifying the assisted path. Improve document reading and fact mapping first. Benchmark hybrid retrieval next, then use only approved evidence to generate and revise drafts. Improve URL retrieval last. Ship only what makes real CVs and cover letters more accurate and useful without slowing the installed app unacceptably.
+**Release direction:** Keep Intro's Review → Fit → Draft workflow and require a working user-selected AI connection for new tailored generation and AI revisions. Users can still review, edit, reopen and export saved work without AI. The first runtime policy slice rejects absent/unready providers or fully rejected assisted generation without returning a replacement draft. Explicit Manual remains the comparison control. Separately selected exact letter proof is still rendered deterministically; reserve its proof locally before enabling other assisted letter slots. Live-provider quality remains qualification work. Improve document reading and fact mapping first. Benchmark hybrid retrieval next, then use only approved evidence to generate and revise drafts. Improve URL retrieval last. Ship only what makes real CVs and cover letters more accurate and useful without slowing the installed app unacceptably.
 
 ## 1. What is already in place
 

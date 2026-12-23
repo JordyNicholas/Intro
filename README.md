@@ -12,7 +12,7 @@ One profile · job-targeted CV and letter · bring-your-own AI · desktop-first 
 
 Intro is an open-source, desktop-first application studio (the browser loop works too). Import a profile, pick a CV and/or letter model, target a job, generate a draft, edit in place, and export DOCX or PDF. English and Brazilian Portuguese are first-class: each language has its own profile, and an application uses one language for briefing, CV, letter, and revise.
 
-Intro does not sell model access. You bring Gemini, OpenAI, or OpenRouter with your own key, a local Ollama daemon, a desktop provider CLI (Cursor, Gemini CLI, or Claude Code), or **Manual only**. Manual still builds deterministic drafts so the studio stays usable without an LLM. Facts stay yours: profile evidence plus **approved** company claims are the allowlist; job-post wording is vocabulary for overlap, not a license to invent employers or metrics. You review proposed employer facts before generate runs.
+Intro does not sell model access. You bring Gemini, OpenAI, or OpenRouter with your own key, a local Ollama daemon, a desktop provider CLI (Cursor, Gemini CLI, or Claude Code), or **Manual only**. Explicitly selected Manual still builds deterministic comparison drafts without an LLM; missing or rejected AI generation does not replace an existing draft. Facts stay yours: profile evidence plus **approved** company claims are the allowlist; job-post wording is vocabulary for overlap, not a license to invent employers or metrics. You review proposed employer facts before generate runs.
 
 This is not a hosted SaaS, not a chatbot, and not a pixel-perfect clone of arbitrary CV PDFs. LinkedIn URL scrape is best-effort; paste and PDF/DOCX remain the reliable intake paths. Package version is `0.0.1` (`package.json` / Tauri); there are no GitHub Releases yet. First-release quality acceptance is still open — [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -86,7 +86,7 @@ flowchart TB
 - **BYO inference.** Intro ships no model. CLI kind is desktop-only; a plain browser tab returns `external_blocked`.
 - **User gate before generate.** Company facts start as `proposed`; generation uses `approved` only. Fit map is a pure, profile-only overlay — no LLM, payload never stored.
 - **Grounding in code.** Tailor steps consume profile allowlist + approved facts + JobSpec vocabulary; post-validators drop ungrounded claims rather than trusting the model.
-- **Manual is a real path.** Deterministic `buildCv` / letter builders still run when no provider is configured.
+- **Manual is a real path.** Deterministic `buildCv` / letter builders run when Manual is deliberately selected. Unavailable or rejected AI generation does not return replacement document HTML.
 - **Optional durability.** Unset `INTRO_DATABASE_URL` → `/api/sync` returns 503. Desktop dev sets `file:./data/intro.db` via `bun run desktop:dev`.
 
 ## Tech stack

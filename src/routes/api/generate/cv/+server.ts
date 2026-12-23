@@ -9,6 +9,12 @@ import { safeParse } from 'valibot';
 import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { getTemplate as getCuratedTemplate } from '$lib/domain/template';
 import { resolveProvider } from '$lib/ai/registry';
+import {
+	isExplicitManualConnection,
+	isReadyTailoringConnection,
+	providerRequiredResponse,
+	rejectedDraftResponse
+} from '$lib/ai/draft-generation-policy';
 import { tailorCv } from '$lib/cv/tailor';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -84,7 +90,9 @@ export const POST: RequestHandler = async ({ request }) => {
 					? 'pt'
 					: (template.defaultLang ?? 'en');
 	const connection = body.connection ?? null;
-	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const manual = isExplicitManualConnection(connection);
+	const provider = isReadyTailoringConnection(connection) ? resolveProvider(connection) : null;
+	if (!manual && !provider) return providerRequiredResponse();
 
 	const facts = draftEmployerFacts(approval.snapshot);
 	const started = Date.now();
@@ -105,6 +113,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		},
 		provider
 	);
+
+	if (!manual && result.via !== 'llm') return rejectedDraftResponse(result);
 
 	return Response.json({
 		ok: true,
