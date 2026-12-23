@@ -23,3 +23,13 @@ Browser `localStorage` is the default for profile, applications, and public AI c
 - Desktop/dev can set `INTRO_DATABASE_URL=file:./data/intro.db`
 - Clearing storage creates a new `deviceId` and cannot pull prior rows
 - Connection hydrate restores public metadata only — API keys still come from session/keychain
+
+The mirror is a single-user local service, not an authenticated network API. Both
+GET and PUT require an actual loopback peer, a loopback Host, no proxy headers,
+and a same-origin browser request (or a local non-browser client). Do not expose
+this endpoint through a proxy or as a multi-user hosted API. A configured Turso
+backend changes storage only, not the local HTTP access policy. Existing safe
+device IDs are retained; new IDs require cryptographic randomness. PUT validates
+all buckets before writing and caps JSON at 32 MiB and 15 seconds. Responses are
+not cached, and database error details are not returned. This does not protect
+against another process running as the same OS user.

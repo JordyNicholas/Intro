@@ -28,11 +28,9 @@ export function getOrCreateDeviceId(): string | null {
 	if (!browser) return null;
 	try {
 		const existing = localStorage.getItem(DEVICE_KEY);
-		if (existing) return existing;
-		const id =
-			typeof crypto !== 'undefined' && 'randomUUID' in crypto
-				? crypto.randomUUID()
-				: `dev-${Date.now()}`;
+		if (existing && /^[a-zA-Z0-9_-]{1,128}$/.test(existing)) return existing;
+		const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : null;
+		if (!id) return null;
 		localStorage.setItem(DEVICE_KEY, id);
 		return id;
 	} catch {
@@ -64,9 +62,14 @@ export function mirrorSync(partial: {
 					}
 				: {})
 		})
-	}).catch(() => {
-		/* durable sync is optional */
-	});
+	})
+		.then(async (response) => {
+			// Consume the small acknowledgement so Chromium can release its request.
+			await response.text();
+		})
+		.catch(() => {
+			/* durable sync is optional */
+		});
 }
 
 export type HydrateField = 'profile' | 'applications' | 'connection' | 'prefs';
@@ -98,7 +101,10 @@ export async function hydrateFromMirrorIfEmpty(): Promise<HydrateResult> {
 	let data: SyncGetResponse;
 	try {
 		const res = await fetch(`/api/sync?deviceId=${encodeURIComponent(deviceId)}`);
-		if (!res.ok) return empty;
+		if (!res.ok) {
+			await res.text();
+			return empty;
+		}
 		data = (await res.json()) as SyncGetResponse;
 	} catch {
 		return empty;
