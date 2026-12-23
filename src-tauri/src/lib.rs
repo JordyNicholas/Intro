@@ -256,6 +256,7 @@ fn spawn_owned(
         .env("PORT", STUDIO_PORT.to_string())
         .env("ORIGIN", format!("http://{STUDIO_HOST}:{STUDIO_PORT}"))
         .env("INTRO_DESKTOP", "1")
+        .env("BODY_SIZE_LIMIT", "33554432")
         .env("INTRO_DATABASE_URL", db_url)
         .env("INTRO_STUDIO_SESSION", secret)
         .stdin(Stdio::piped())

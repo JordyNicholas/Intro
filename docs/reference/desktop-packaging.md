@@ -81,3 +81,9 @@ git tag v0.1.0 && git push origin main --tags
 ## Keychain
 
 `keychain_get` / `keychain_set` / `keychain_delete`. A matching acknowledged entry can be restored; otherwise the session is the fallback. No new durable plaintext cache is written.
+
+The native launcher sets the adapter-node request ceiling to 32 MiB. This is
+above the reader's narrower document-specific upload limits and supports larger
+local application mirrors; the sync API enforces its own bounded JSON input.
+The staged smoke test imports a valid PDF larger than adapter-node's original
+512 KiB default.

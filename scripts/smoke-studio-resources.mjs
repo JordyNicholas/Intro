@@ -41,6 +41,7 @@ async function withStudio(run) {
 			PORT: String(port),
 			ORIGIN: configuredOrigin,
 			INTRO_DESKTOP: '1',
+			BODY_SIZE_LIMIT: '33554432',
 			INTRO_STUDIO_SESSION: secret,
 			INTRO_DATABASE_URL: pathToFileURL(databasePath).href
 		},
@@ -153,6 +154,23 @@ const connectionPublic = {
 	secretRef: 'session'
 };
 const deadline = () => AbortSignal.timeout(10_000);
+const applications = Array.from({ length: 32 }, (_, i) => ({
+	id: 'fixture-' + i,
+	createdAt: '2026-01-01',
+	updatedAt: '2026-01-01',
+	label: 'Platform Engineer',
+	job: {
+		jobTitle: 'Platform Engineer',
+		companyName: 'Example Studio',
+		source: 'paste',
+		rawText: 'Maintain reliable services.',
+		keywords: ['Go']
+	},
+	companyFacts: [],
+	outputs: ['cv'],
+	status: 'generated',
+	cvHtml: '<p>' + 'Synthetic role evidence. '.repeat(1000) + '</p>'
+}));
 
 try {
 	await cp(staged, cwd, { recursive: true });
@@ -200,11 +218,10 @@ try {
 				signal: deadline()
 			});
 		};
-		const profileUpload = await upload(
-			'/api/profile/ingest-file',
-			'fixture.pdf',
-			await sample.save()
-		);
+		await sample.attach(randomBytes(700_000), 'fixture.bin');
+		const profileBytes = await sample.save({ useObjectStreams: false });
+		assert(profileBytes.byteLength > 512 * 1024);
+		const profileUpload = await upload('/api/profile/ingest-file', 'fixture.pdf', profileBytes);
 		assert.equal(profileUpload.status, 200, 'The staged runtime must import a PDF.');
 		const profile = await profileUpload.json();
 		assert.equal(profile.ok, true);
@@ -238,6 +255,7 @@ try {
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({
 				deviceId,
+				applications,
 				prefs,
 				connectionPublic: { ...connectionPublic, extraCredential: 'fixture-only-not-for-storage' }
 			}),
@@ -252,6 +270,13 @@ try {
 		const result = await restored.json();
 		assert.equal(result.ok, true);
 		assert.deepEqual(result.prefs, prefs);
+		assert.deepEqual(result.applications, applications);
+		assert.equal(restored.headers.get('cache-control'), 'no-store');
+		const foreign = await fetch(`${origin}/api/sync?deviceId=${deviceId}`, {
+			headers: { 'X-Forwarded-For': '127.0.0.1' },
+			signal: deadline()
+		});
+		assert.equal(foreign.status, 403);
 		assert.deepEqual(result.connectionPublic, connectionPublic);
 	});
 	assert((await stat(databasePath)).isFile());

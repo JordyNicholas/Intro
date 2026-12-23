@@ -105,11 +105,13 @@ describe('hydrateFromMirrorIfEmpty', () => {
 
 	it('no-ops when sync is disabled (503)', async () => {
 		memory['intro-device-id-v1'] = 'dev-1';
-		vi.mocked(fetch).mockResolvedValue(
-			new Response(JSON.stringify({ ok: false, code: 'db_disabled' }), { status: 503 })
-		);
+		const response = new Response(JSON.stringify({ ok: false, code: 'db_disabled' }), {
+			status: 503
+		});
+		vi.mocked(fetch).mockResolvedValue(response);
 		const result = await hydrateFromMirrorIfEmpty();
 		expect(result).toEqual({ hydrated: false, fields: [] });
+		expect(response.bodyUsed).toBe(true);
 	});
 
 	it('hydrates preferred template prefs when local keys are empty', async () => {
@@ -185,6 +187,21 @@ it('restores legacy Manual metadata with a canonical provider, never an unowned 
 			provider: 'manual',
 			status: 'manual'
 		});
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it('does not mint predictable identifiers without secure randomness', async () => {
+	const { getOrCreateDeviceId } = await import('./mirror-client');
+	vi.stubGlobal('localStorage', {
+		getItem: () => null,
+		setItem: vi.fn()
+	});
+	vi.stubGlobal('crypto', {});
+	try {
+		expect(getOrCreateDeviceId()).toBeNull();
+		expect(localStorage.setItem).not.toHaveBeenCalled();
 	} finally {
 		vi.unstubAllGlobals();
 	}

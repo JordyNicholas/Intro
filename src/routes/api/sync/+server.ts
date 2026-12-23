@@ -1,131 +1,104 @@
 import * as v from 'valibot';
 import { ProfileSchema } from '$lib/domain/profile';
+import { ApplicationSchema } from '$lib/domain/application';
+import { TemplateSchema } from '$lib/domain/template';
 import { loadMirroredProfiles, saveMirroredProfiles } from '$lib/db/profile-slots';
-import type { ProfileSlots } from '$lib/profile/slots';
 import { ensureSchema, getDb } from '$lib/db/client';
 import type { RequestHandler } from './$types';
 import { isDbEnabled, loadSyncedState, upsertSyncedState } from '$lib/db/sync';
-import type { SyncPrefs } from '$lib/db/sync-prefs';
-import { compatibleConnectionMetadata } from '$lib/ai/secret-vault';
-import type { AiConnection } from '$lib/domain/ai-connection';
-import type { Application } from '$lib/domain/application';
-import type { Profile } from '$lib/domain/profile';
+import { compatibleConnectionMetadata, publicConnection } from '$lib/ai/secret-vault';
+import {
+	localMirrorRequest,
+	readSyncBody,
+	SyncBodyError,
+	validDeviceId
+} from '$lib/db/sync-boundary';
 
-export const GET: RequestHandler = async ({ url }) => {
-	if (!isDbEnabled()) {
-		return Response.json(
-			{ ok: false, code: 'db_disabled', message: 'Durable sync is off (set INTRO_DATABASE_URL).' },
-			{ status: 503 }
-		);
+const payloadSchema = v.strictObject({
+	deviceId: v.pipe(
+		v.string(),
+		v.check((value: string) => validDeviceId(value))
+	),
+	profile: v.optional(v.nullable(ProfileSchema)),
+	profiles: v.optional(
+		v.strictObject({
+			en: v.optional(v.nullable(ProfileSchema)),
+			pt: v.optional(v.nullable(ProfileSchema))
+		})
+	),
+	applications: v.optional(v.nullable(v.array(ApplicationSchema))),
+	connectionPublic: v.optional(v.nullable(v.unknown())),
+	prefs: v.optional(
+		v.nullable(
+			v.strictObject({
+				preferredCvTemplateId: v.optional(v.nullable(v.string())),
+				preferredLetterTemplateId: v.optional(v.nullable(v.string())),
+				customBlank: v.optional(v.nullable(TemplateSchema)),
+				uploadedTemplate: v.optional(v.nullable(TemplateSchema))
+			})
+		)
+	)
+});
+
+function reply(body: unknown, status = 200): Response {
+	return Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+}
+function failure(code: string, status: number): Response {
+	return reply({ ok: false, code }, status);
+}
+
+export const GET: RequestHandler = async ({ request, url, getClientAddress }) => {
+	if (!localMirrorRequest(request, url, getClientAddress)) return failure('local_only', 403);
+	if (!isDbEnabled()) return failure('db_disabled', 503);
+	const deviceId = url.searchParams.get('deviceId');
+	if (!validDeviceId(deviceId)) return failure('invalid_device', 400);
+	try {
+		const result = await loadSyncedState(deviceId);
+		if (!result.ok) return failure('db_unavailable', 503);
+		return reply({ ...result, profiles: await loadMirroredProfiles(deviceId) });
+	} catch {
+		return failure('db_unavailable', 503);
 	}
-	const deviceId = url.searchParams.get('deviceId')?.trim();
-	if (!deviceId) {
-		return Response.json(
-			{ ok: false, code: 'missing_device', message: 'deviceId query param is required.' },
-			{ status: 400 }
-		);
-	}
-	const result = await loadSyncedState(deviceId);
-	if (!result.ok) {
-		return Response.json(result, { status: 503 });
-	}
-	return Response.json({ ...result, profiles: await loadMirroredProfiles(deviceId) });
 };
 
-export const PUT: RequestHandler = async ({ request }) => {
-	if (!isDbEnabled()) {
-		return Response.json(
-			{ ok: false, code: 'db_disabled', message: 'Durable sync is off (set INTRO_DATABASE_URL).' },
-			{ status: 503 }
-		);
-	}
-
-	let body: {
-		deviceId?: string;
-		profile?: Profile | null;
-		profiles?: ProfileSlots;
-		applications?: Application[] | null;
-		connectionPublic?: AiConnection | null;
-		prefs?: SyncPrefs | null;
-	};
+export const PUT: RequestHandler = async ({ request, url, getClientAddress }) => {
+	if (!localMirrorRequest(request, url, getClientAddress)) return failure('local_only', 403);
+	if (!isDbEnabled()) return failure('db_disabled', 503);
 	try {
-		body = await request.json();
-	} catch {
-		return Response.json(
-			{ ok: false, code: 'invalid_json', message: 'Body must be JSON.' },
-			{ status: 400 }
-		);
-	}
-
-	const deviceId = body.deviceId?.trim();
-	if (!deviceId) {
-		return Response.json(
-			{ ok: false, code: 'missing_device', message: 'deviceId is required.' },
-			{ status: 400 }
-		);
-	}
-
-	if (
-		body.connectionPublic !== undefined &&
-		body.connectionPublic !== null &&
-		!compatibleConnectionMetadata(body.connectionPublic)
-	) {
-		return Response.json(
-			{
-				ok: false,
-				code: 'invalid_connection_metadata',
-				message: 'Provide valid public connection metadata.'
-			},
-			{ status: 400 }
-		);
-	}
-	if (body.connectionPublic && 'apiKey' in body.connectionPublic && body.connectionPublic.apiKey) {
-		return Response.json(
-			{
-				ok: false,
-				code: 'secret_rejected',
-				message: 'API keys must not be synced. Send public connection metadata only.'
-			},
-			{ status: 400 }
-		);
-	}
-
-	if (body.profiles !== undefined) {
-		const checked = v.safeParse(
-			v.strictObject({
-				en: v.optional(v.nullable(ProfileSchema)),
-				pt: v.optional(v.nullable(ProfileSchema))
-			}),
-			body.profiles
-		);
-		if (!checked.success) {
-			return Response.json({ ok: false, code: 'invalid_profile_slots' }, { status: 400 });
+		const raw = await readSyncBody(request);
+		const checked = v.safeParse(payloadSchema, raw);
+		if (!checked.success) return failure('invalid_payload', 400);
+		const body = checked.output;
+		const metadata = body.connectionPublic;
+		if (metadata && typeof metadata === 'object' && 'apiKey' in metadata)
+			return failure('secret_rejected', 400);
+		const compatible = compatibleConnectionMetadata(metadata);
+		if (metadata !== undefined && metadata !== null && !compatible)
+			return failure('invalid_connection_metadata', 400);
+		// Validate the entire request before writing any bucket.
+		if (body.profiles !== undefined) {
+			if (!getDb()) return failure('db_unavailable', 503);
+			await ensureSchema();
+			await saveMirroredProfiles(body.deviceId, body.profiles);
+			if (
+				body.profile === undefined &&
+				body.applications === undefined &&
+				metadata === undefined &&
+				body.prefs === undefined
+			)
+				return reply({ ok: true });
 		}
-		if (!getDb()) {
-			return Response.json({ ok: false, code: 'db_open_failed' }, { status: 503 });
-		}
-		// Ensure the additive table exists without touching the legacy profile.
-		await ensureSchema();
-		await saveMirroredProfiles(deviceId, checked.output);
-		if (
-			body.profile === undefined &&
-			body.applications === undefined &&
-			body.connectionPublic === undefined &&
-			body.prefs === undefined
-		) {
-			return Response.json({ ok: true });
-		}
+		const result = await upsertSyncedState({
+			deviceId: body.deviceId,
+			profile: body.profile,
+			applications: body.applications,
+			connectionPublic:
+				metadata === undefined ? undefined : compatible ? publicConnection(compatible) : null,
+			prefs: body.prefs
+		});
+		return result.ok ? reply({ ok: true }) : failure('db_unavailable', 503);
+	} catch (error) {
+		if (error instanceof SyncBodyError) return failure(error.code, error.status);
+		return failure('db_unavailable', 503);
 	}
-
-	const result = await upsertSyncedState({
-		deviceId,
-		profile: body.profile,
-		applications: body.applications,
-		connectionPublic: body.connectionPublic,
-		prefs: body.prefs
-	});
-	if (!result.ok) {
-		return Response.json(result, { status: 503 });
-	}
-	return Response.json({ ok: true });
 };
