@@ -15,6 +15,7 @@ vi.mock('$lib/ai/registry', () => ({
 }));
 
 const TEST_API_KEY = 'TEST_KEY_NOT_REAL';
+const manualConnection: AiConnection = { kind: 'manual', provider: 'manual', status: 'manual' };
 
 const job: JobTarget = {
 	source: 'paste',
@@ -111,7 +112,7 @@ describe('POST /api/generate/cv', () => {
 
 	it('returns only the approval receipt on a successful Manual request', async () => {
 		const application = applicationWith();
-		const { status, json } = await postCv({ application, profile });
+		const { status, json } = await postCv({ application, profile, connection: manualConnection });
 		expect(status).toBe(200);
 		expect(json.draftApproval).toEqual({
 			version: 1,
@@ -200,8 +201,14 @@ describe('POST /api/generate/cv', () => {
 				application,
 				connection: readyConnection()
 			});
-			expect(status).toBe(200);
 			expect(completeJson).toHaveBeenCalledTimes(1);
+			if (!valid) {
+				expect(status).toBe(422);
+				expect(json).toMatchObject({ ok: false, code: 'ai_draft_not_generated' });
+				expect(json).not.toHaveProperty('html');
+				return;
+			}
+			expect(status).toBe(200);
 			expect(json.html).toContain('class="doc-role"');
 			for (const expected of [
 				first,
@@ -220,7 +227,11 @@ describe('POST /api/generate/cv', () => {
 				(section: { id: string }) => section.id === 'experience'
 			);
 			expect(experience.content.indexOf(first) < experience.content.indexOf(second)).toBe(!valid);
-			const manual = await postCv({ profile: candidate, application });
+			const manual = await postCv({
+				profile: candidate,
+				application,
+				connection: manualConnection
+			});
 			expect(manual.json.via).toBe('deterministic');
 			expect(manual.json.html.indexOf(first)).toBeLessThan(manual.json.html.indexOf(second));
 		}
@@ -246,10 +257,11 @@ describe('POST /api/generate/cv', () => {
 			profile,
 			connection: readyConnection()
 		});
-		expect(status).toBe(200);
+		expect(status).toBe(422);
+		expect(json).not.toHaveProperty('html');
 		expect(json).toMatchObject({
-			ok: true,
-			via: 'deterministic',
+			ok: false,
+			code: 'ai_draft_not_generated',
 			fallbackReason: 'error',
 			errorCode: 'timeout'
 		});
@@ -269,27 +281,34 @@ describe('POST /api/generate/cv', () => {
 			profile,
 			connection: readyConnection()
 		});
-		expect(status).toBe(200);
+		expect(status).toBe(422);
 		expect(json.errorCode).toBe('unauthorized');
+		expect(json).not.toHaveProperty('html');
 		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
 		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
 		expect(JSON.stringify(json.trace)).not.toContain(TEST_API_KEY);
 		expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 	});
 
-	it('returns fallbackReason no_provider when connection is omitted', async () => {
-		const { status, json } = await postCv({
-			application: applicationWith(),
-			profile
-		});
-		expect(status).toBe(200);
-		expect(json).toMatchObject({
-			ok: true,
-			via: 'deterministic',
-			fallbackReason: 'no_provider'
-		});
-		expect(json.status.source).toBe('fallback');
-	});
+	it.each([
+		undefined,
+		null,
+		{ ...readyConnection(), status: 'needs_setup' },
+		{ ...readyConnection(), provider: 'noop' },
+		readyConnection()
+	])(
+		'rejects unavailable connection without a deterministic replacement (%j)',
+		async (connection) => {
+			const { status, json } = await postCv({
+				application: applicationWith(),
+				profile,
+				connection
+			});
+			expect(status).toBe(409);
+			expect(json).toMatchObject({ ok: false, code: 'ai_provider_required' });
+			expect(json).not.toHaveProperty('html');
+		}
+	);
 
 	it('returns 422 output_disabled for a fit-only application (empty outputs)', async () => {
 		const application = createApplication({
@@ -404,12 +423,10 @@ describe('POST /api/generate/cv', () => {
 			const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
 			expect(init?.signal?.aborted).toBe(true);
 			expect(json).toMatchObject({
-				ok: true,
-				via: 'deterministic',
+				ok: false,
+				code: 'ai_draft_not_generated',
 				fallbackReason: 'error',
-				errorCode: 'aborted',
-				status: { source: 'fallback', code: 'aborted' },
-				stages: [{ step: 'tailor_cv', state: 'error', errorCode: 'aborted' }]
+				errorCode: 'aborted'
 			});
 			expect(JSON.stringify(json)).not.toContain(TEST_API_KEY);
 		});

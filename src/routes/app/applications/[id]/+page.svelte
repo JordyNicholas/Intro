@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isExplicitManualConnection } from '$lib/ai/draft-generation-policy';
+	import { draftFailureMessage } from '$lib/ui/draft-failure-message';
 	import ActionIcon from '$lib/components/ui/ActionIcon.svelte';
 	import DraftEvidenceReview from '$lib/components/DraftEvidenceReview.svelte';
 	import { resolvePromptJobSpec } from '$lib/job/application-job-spec';
@@ -466,8 +468,14 @@
 
 	function aiErrorMessage(
 		fallback: string,
-		data: { message?: string; errorCode?: unknown }
+		data: { message?: string; errorCode?: unknown; code?: string }
 	): string {
+		if (data.code === 'ai_provider_required')
+			return studioLang.current === 'pt'
+				? 'Conecte e verifique um provedor de IA antes de personalizar. Seu rascunho foi preservado.'
+				: 'Connect and verify an AI provider before tailoring. Your saved draft was preserved.';
+		if (data.code === 'ai_draft_not_generated')
+			return draftFailureMessage(data.errorCode, studioLang.current);
 		if (isGenerationErrorCode(data.errorCode))
 			return statusMessage(data.errorCode, studioLang.current);
 		return deskFailure(fallback, data.message);
@@ -752,6 +760,18 @@
 				);
 				return;
 			}
+			if (
+				!isExplicitManualConnection(connection) &&
+				data.via !== 'llm' &&
+				data.proofSelection?.source !== 'user'
+			) {
+				reportGenerateError(
+					'letter',
+					draftFailureMessage(data.errorCode, studioLang.current),
+					letterGenerateButton
+				);
+				return;
+			}
 			if ((source.letterProofIntent !== undefined) !== (data.proofSelection?.source === 'user')) {
 				reportGenerateError('letter', proofCopy.stale, letterGenerateButton);
 				return;
@@ -885,6 +905,14 @@
 			}
 			if (!data.ok) {
 				reportGenerateError('cv', aiErrorMessage(copy.cvFailed, data), cvGenerateButton);
+				return;
+			}
+			if (!isExplicitManualConnection(connection) && data.via !== 'llm') {
+				reportGenerateError(
+					'cv',
+					draftFailureMessage(data.errorCode, studioLang.current),
+					cvGenerateButton
+				);
 				return;
 			}
 			cvView = viewFromOutcome({

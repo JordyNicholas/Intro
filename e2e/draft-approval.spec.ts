@@ -73,3 +73,45 @@ for (const kind of ['cv', 'letter'] as const) {
 		if (kind === 'letter') expect(saved.companyFacts[0]?.status).toBe('rejected');
 	});
 }
+
+for (const kind of ['cv', 'letter'] as const) {
+	test(`keeps saved ${kind} when the AI connection disappears before regeneration`, async ({
+		page
+	}) => {
+		const state = axeManualStudioState('light');
+		const [app] = JSON.parse(state[APPLICATIONS_STORAGE_KEY]!) as Application[];
+		state[APPLICATIONS_STORAGE_KEY] = JSON.stringify([
+			{ ...app, cvHtml: oldDraft, letterHtml: oldDraft }
+		]);
+		await page.addInitScript((entries) => {
+			for (const [key, value] of Object.entries(entries)) {
+				if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+			}
+		}, state);
+		await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+		await expect(
+			page.getByRole('button', { name: kind === 'cv' ? en.regenerateCv : en.regenerateLetter })
+		).toBeVisible();
+		await page.evaluate(() => localStorage.removeItem('intro-ai-connection-v1'));
+		await page
+			.getByRole('button', { name: kind === 'cv' ? en.regenerateCv : en.regenerateLetter })
+			.click();
+		const [response] = await Promise.all([
+			page.waitForResponse(`**/api/generate/${kind}`),
+			page.getByRole('dialog').getByRole('button', { name: en.replaceDraft, exact: true }).click()
+		]);
+		expect(response.status()).toBe(409);
+		expect(await response.json()).toMatchObject({ ok: false, code: 'ai_provider_required' });
+		await expect(
+			page.getByText(
+				'Connect and verify an AI provider before tailoring. Your saved draft was preserved.'
+			)
+		).toBeVisible();
+		const saved = await page.evaluate(
+			(key) => JSON.parse(localStorage.getItem(key)!)[0] as Application,
+			APPLICATIONS_STORAGE_KEY
+		);
+		expect(saved.cvHtml).toBe(oldDraft);
+		expect(saved.letterHtml).toBe(oldDraft);
+	});
+}

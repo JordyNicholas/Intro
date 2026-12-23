@@ -17,6 +17,7 @@ vi.mock('$lib/ai/registry', () => ({
 }));
 
 const TEST_API_KEY = 'TEST_KEY_NOT_REAL';
+const manualConnection: AiConnection = { kind: 'manual', provider: 'manual', status: 'manual' };
 
 const job: JobTarget = {
 	source: 'paste',
@@ -136,7 +137,11 @@ describe('POST /api/generate/letter', () => {
 
 	it('returns only the approval receipt on a successful Manual request', async () => {
 		const application = applicationWith({});
-		const { status, json } = await postLetter({ application, profile });
+		const { status, json } = await postLetter({
+			application,
+			profile,
+			connection: manualConnection
+		});
 		expect(status).toBe(200);
 		expect(json.draftApproval).toEqual({
 			version: 1,
@@ -185,24 +190,32 @@ describe('POST /api/generate/letter', () => {
 	it('returns 422 missing_job_title when the vacancy has no jobTitle', async () => {
 		const { status, json } = await postLetter({
 			application: applicationWith({ job: { ...job, jobTitle: undefined } }),
-			profile
+			profile,
+			connection: manualConnection
 		});
 		expect(status).toBe(422);
 		expect(json).toMatchObject({ ok: false, code: 'missing_job_title' });
 	});
 
-	it('returns deterministic no_provider when connection is omitted', async () => {
-		const { status, json } = await postLetter({
-			application: applicationWith({}),
-			profile
-		});
-		expect(status).toBe(200);
-		expect(json).toMatchObject({
-			ok: true,
-			via: 'deterministic',
-			fallbackReason: 'no_provider'
-		});
-	});
+	it.each([
+		undefined,
+		null,
+		{ ...readyConnection(), status: 'needs_setup' },
+		{ ...readyConnection(), provider: 'noop' },
+		readyConnection()
+	])(
+		'rejects unavailable connection without a deterministic replacement (%j)',
+		async (connection) => {
+			const { status, json } = await postLetter({
+				application: applicationWith({}),
+				profile,
+				connection
+			});
+			expect(status).toBe(409);
+			expect(json).toMatchObject({ ok: false, code: 'ai_provider_required' });
+			expect(json).not.toHaveProperty('html');
+		}
+	);
 
 	it('reselects the current facts when a saved employer claim has been revoked', async () => {
 		const firstClaim = 'Northwind Labs builds operators’ tools for regional partners.';
@@ -280,7 +293,8 @@ describe('POST /api/generate/letter', () => {
 		const { status, json } = await postLetter({
 			application: applicationWith({ lang: 'pt' }),
 			profile,
-			lang: 'en'
+			lang: 'en',
+			connection: manualConnection
 		});
 		expect(status).toBe(200);
 		expect(json).toMatchObject({ ok: true, lang: 'en' });
@@ -348,7 +362,7 @@ describe('POST /api/generate/letter', () => {
 		{ paragraphs: ['x'.repeat(1201)] },
 		{ paragraphs: Array(9).fill('too many') },
 		{ paragraphs: [], extra: 'not allowed' }
-	])('returns the unchanged Manual letter after an unusable reply (%j)', async (payload) => {
+	])('rejects an unusable reply without supplying a replacement letter (%j)', async (payload) => {
 		let calls = 0;
 		vi.mocked(resolveProvider).mockReturnValue({
 			id: 'test',
@@ -358,17 +372,16 @@ describe('POST /api/generate/letter', () => {
 			}
 		});
 		const body = { application: applicationWith({}), profile };
-		const manual = await postLetter(body);
 		const { status, json } = await postLetter({ ...body, connection: readyConnection() });
-		expect(status).toBe(200);
+		expect(status).toBe(422);
 		expect(calls).toBe(2);
+		expect(json).not.toHaveProperty('html');
+		expect(json).not.toHaveProperty('plainText');
 		expect(json).toMatchObject({
-			ok: true,
-			via: 'deterministic',
+			ok: false,
+			code: 'ai_draft_not_generated',
 			fallbackReason: 'error',
-			errorCode: 'schema_invalid',
-			html: manual.json.html,
-			plainText: manual.json.plainText
+			errorCode: 'schema_invalid'
 		});
 	});
 
@@ -382,14 +395,15 @@ describe('POST /api/generate/letter', () => {
 			profile,
 			connection: readyConnection()
 		});
-		expect(status).toBe(200);
+		expect(status).toBe(422);
+		expect(json).not.toHaveProperty('html');
 		expect(json).toMatchObject({
-			ok: true,
-			via: 'deterministic',
+			ok: false,
+			code: 'ai_draft_not_generated',
 			fallbackReason: 'error',
 			errorCode: 'timeout'
 		});
-		expect(json.html).toEqual(expect.any(String));
+		expect(json).not.toHaveProperty('html');
 		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
 		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
 		expect(json.trace.promptHash).toMatch(/^[0-9a-f]+$/);
@@ -407,8 +421,9 @@ describe('POST /api/generate/letter', () => {
 			profile,
 			connection: readyConnection()
 		});
-		expect(status).toBe(200);
+		expect(status).toBe(422);
 		expect(json.errorCode).toBe('unauthorized');
+		expect(json).not.toHaveProperty('html');
 		expect(json.fallbackReason).toBe('error');
 		expect(json.trace.latencyMs).toBeGreaterThanOrEqual(0);
 		expect(json.trace.promptHash).toBe(promptHashFromMessages(sink.messages));
@@ -453,7 +468,8 @@ describe('POST /api/generate/letter', () => {
 				profile,
 				connection: readyConnection()
 			});
-			expect(status).toBe(200);
+			expect(status).toBe(422);
+			expect(json).not.toHaveProperty('html');
 			expect(json.fallbackReason).toBe('error');
 			expect(json.errorCode).toBe('rate_limited');
 		});
@@ -468,7 +484,8 @@ describe('POST /api/generate/letter', () => {
 				profile,
 				connection: readyConnection()
 			});
-			expect(status).toBe(200);
+			expect(status).toBe(422);
+			expect(json).not.toHaveProperty('html');
 			expect(json.fallbackReason).toBe('error');
 			expect(json.errorCode).toBe('rate_limited');
 		});
@@ -481,7 +498,8 @@ describe('POST /api/generate/letter', () => {
 				profile,
 				connection: readyConnection()
 			});
-			expect(status).toBe(200);
+			expect(status).toBe(422);
+			expect(json).not.toHaveProperty('html');
 			expect(json.fallbackReason).toBe('error');
 			expect(json.errorCode).toBe('rate_limited');
 		});

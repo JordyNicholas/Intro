@@ -117,7 +117,9 @@ it.each(['en', 'pt'] as const)(
 						profile,
 						letterProofIntent,
 						lang: requestLang,
-						connection: ready ? { kind: 'api', provider: 'openai', status: 'ready' } : null
+						connection: ready
+							? { kind: 'api', provider: 'openai', status: 'ready' }
+							: { kind: 'manual', provider: 'manual', status: 'manual' }
 					})
 				})
 			} as Parameters<typeof POST>[0]);
