@@ -119,5 +119,5 @@ jobs:
           test -x /usr/bin/intro
           cp ../harness/qa/native/documents.mjs ./native-documents.mjs
           node ./native-documents.mjs --fixture "$RUNNER_TEMP/synthetic-cv.pdf"
-          dbus-run-session -- xvfb-run -a -s '-screen 0 1440x1000x24' bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf"
+          xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session -- bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf"
           node ./native-documents.mjs --verify

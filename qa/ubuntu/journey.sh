@@ -11,10 +11,13 @@ test ! -e "$work"
 mkdir -p "$work"/{Downloads,runtime} "$RUNNER_TEMP/intro-verified-downloads"
 chmod 700 "$work/runtime"
 export HOME="$work" XDG_DATA_HOME="$work/.local/share" XDG_CONFIG_HOME="$work/.config" XDG_CACHE_HOME="$work/.cache" XDG_RUNTIME_DIR="$work/runtime"
+# Portal services launched by this disposable bus must inherit the actual Xvfb display.
+dbus-update-activation-environment DISPLAY HOME XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR
+if [[ -n ${XAUTHORITY:-} ]]; then dbus-update-activation-environment XAUTHORITY; fi
 mkdir -p "$XDG_CONFIG_HOME"
 printf 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n' > "$XDG_CONFIG_HOME/user-dirs.dirs"
 ax() { /usr/bin/python3 "$harness/ax.py" "$@"; }
-hit() { ax click "$1" --role 'push button|link|check box'; sleep .3; }
+hit() { ax click "$1" --role 'push button|toggle button|link|form|check box'; sleep .3; }
 look() { ax contains '.*' "$1" --secs 25; }
 listener() { ss -ltnp 'sport = :4317' | tail -n +2; }
 app=/usr/bin/intro
@@ -93,7 +96,7 @@ hit '^Manual comparison$'
 hit '^Enter studio$'
 hit '^Profile$'
 # Actual GTK/WebKit file chooser; no pasted or preloaded substitute.
-ax click '^Choose file' --role 'push button|file chooser|button'
+ax click '^Choose file' --role 'push button|file chooser|button|form'
 ax wait '^(Open|Choose File to Upload|Open File|Select File)$' --role 'dialog|frame|window' --secs 15
 xdotool key ctrl+l
 xdotool type --clearmodifiers -- "$fixture"
@@ -141,7 +144,7 @@ hit '^Generate letter$'
 edit Letter 'Application reviewed.'
 stop
 start
-if ax wait '^Open studio$' --role 'link' --secs 3; then hit '^Open studio$'; fi
+if ax wait '^Open studio$' --role 'link|form' --secs 3; then hit '^Open studio$'; fi
 hit 'Platform Engineer'
 if ax wait '^Draft$' --role 'push button' --secs 3; then hit '^Draft$'; fi
 ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text'

@@ -40,7 +40,11 @@ while True:
         for node in found: print(node.name)
         break
     if a.action in ('click','enabled'):
-        found=[n for n in found if n.getState().contains(pyatspi.STATE_ENABLED)]
+        # WebKitGTK can expose an HTML anchor as a named form rather than a link.
+        # Its form wrapper may not carry STATE_ENABLED. Still require a real
+        # accessible action or on-screen click target; button states stay strict.
+        found=[n for n in found if n.getState().contains(pyatspi.STATE_ENABLED)
+               or (a.action == 'click' and n.getRoleName() == 'form')]
     if a.action=='list':
         for node in found:
             print(node.getRoleName(),repr(node.name),repr(value(node)))
@@ -85,6 +89,8 @@ while True:
                 if matching and actions.doAction(matching[0]): break
             except (NotImplementedError,RuntimeError): pass
             c=n.queryComponent()
+            if n.getRoleName() == 'form' and n.getState().contains(pyatspi.STATE_FOCUSABLE) and c.grabFocus():
+                subprocess.run(['xdotool','key','Return'],check=True); break
             rect=c.getExtents(pyatspi.DESKTOP_COORDS)
             if rect.width>0 and rect.height>0:
                 subprocess.run(['xdotool','mousemove',str(rect.x+rect.width//2),str(rect.y+rect.height//2),'click','1'],check=True); break
