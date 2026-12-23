@@ -1,0 +1,123 @@
+name: Installed candidate rehearsal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-candidate-rehearsal.yml'
+      - 'qa/native/**'
+      - 'qa/ubuntu/**'
+      - 'qa/windows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installed:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Validate harness syntax
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errs = $null
+          $scriptFile = (Resolve-Path harness/qa/windows/journey-uia.ps1).Path
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptFile, [ref]$tokens, [ref]$errs)
+          if ($errs.Count) { $errs | Format-List; throw 'Accessibility harness syntax check failed.' }
+          node --check harness/qa/native/documents.mjs
+      - name: Build exact unsigned NSIS installer
+        working-directory: app
+        shell: pwsh
+        env:
+          INTRO_DESKTOP: '1'
+        run: |
+          if ((git rev-parse HEAD) -ne 'c170cd5b3ec54f974fd53fe5145ce7d4918cf521') { throw 'Incorrect candidate' }
+          bun install --frozen-lockfile
+          bun run tauri:build --no-sign --bundles nsis -- --locked
+      - name: Install and test the actual WebView2 application
+        working-directory: app
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host "$($os.Caption) $($os.Version) $($os.OSArchitecture)"
+          $install = Join-Path $env:RUNNER_TEMP 'intro-installed'
+          $installer = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($installer.Count -ne 1) { throw 'Expected exactly one unsigned NSIS installer.' }
+          Get-FileHash $installer[0].FullName -Algorithm SHA256 | Format-List
+          $proc = Start-Process $installer[0].FullName -ArgumentList '/S', "/D=$install" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer failed: $($proc.ExitCode)" }
+          if (!(Test-Path "$install/resources/studio/index.js")) { throw 'Installed resources are missing.' }
+          if (Test-Path "$env:APPDATA/app.intro.desktop/runtime/bun/bun.exe") { throw 'Runtime cache was not empty.' }
+          Copy-Item ../harness/qa/native/documents.mjs ./native-documents.mjs
+          $fixture = Join-Path $env:RUNNER_TEMP 'synthetic-cv.pdf'
+          $node = (Get-Command node -CommandType Application).Source
+          & $node ./native-documents.mjs --fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the synthetic fixture.' }
+          & ../harness/qa/windows/journey-uia.ps1 -Fixture $fixture
+          & $node ./native-documents.mjs --verify
+          if ($LASTEXITCODE -ne 0) { throw 'Native export verification failed.' }
+
+  ubuntu-installed:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native desktop build and accessibility dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libdbus-1-dev unzip xvfb openbox xdotool dbus-x11 python3-pyatspi at-spi2-core
+          python3 -m py_compile harness/qa/ubuntu/ax.py
+          bash -n harness/qa/ubuntu/journey.sh
+          node --check harness/qa/native/documents.mjs
+      - name: Build exact unsigned DEB installer
+        working-directory: app
+        env:
+          INTRO_DESKTOP: '1'
+        run: |
+          test "$(git rev-parse HEAD)" = c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          bun install --frozen-lockfile
+          bun run tauri:build --no-sign --bundles deb -- --locked
+      - name: Install and test the actual WebKitGTK application
+        working-directory: app
+        run: |
+          set -Eeuo pipefail
+          cat /etc/os-release
+          dpkg-query -W libwebkit2gtk-4.1-0
+          packages=(src-tauri/target/release/bundle/deb/*.deb)
+          test "${#packages[@]}" = 1
+          sha256sum "${packages[0]}"
+          sudo apt-get install -y "./${packages[0]}"
+          test -x /usr/bin/intro
+          cp ../harness/qa/native/documents.mjs ./native-documents.mjs
+          node ./native-documents.mjs --fixture "$RUNNER_TEMP/synthetic-cv.pdf"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1440x1000x24' bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf"
+          node ./native-documents.mjs --verify
