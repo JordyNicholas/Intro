@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { Document, Packer, Paragraph } from 'docx';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { AXE_STORAGE_KEYS, axeManualStudioState } from '../src/lib/testing/axe-routes';
@@ -163,16 +164,15 @@ test('PDF layout import keeps two same-employer roles and credential fields in P
 		'Issued: March 2024'
 	];
 	rows.forEach((text, i) => sheet.drawText(text, { x: 54, y: 735 - i * 21, font, size: 12 }));
+	const buffer = Buffer.from(await doc.save());
+	const documentRevision = createHash('sha256').update(buffer).digest('hex');
 	await page.goto('/app/profile');
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
-	await page
-		.locator('input[type=file]')
-		.first()
-		.setInputFiles({
-			name: 'Role-layout.pdf',
-			mimeType: 'application/pdf',
-			buffer: Buffer.from(await doc.save())
-		});
+	await page.locator('input[type=file]').first().setInputFiles({
+		name: 'Role-layout.pdf',
+		mimeType: 'application/pdf',
+		buffer
+	});
 	await expect(page.locator('[data-review-order=source]')).toContainText('Role-layout.pdf');
 	const stored = await page.evaluate(
 		(key) => JSON.parse(localStorage.getItem(key)!),
@@ -185,14 +185,24 @@ test('PDF layout import keeps two same-employer roles and credential fields in P
 				company: 'Example Studio',
 				start: 'March 2023',
 				end: 'December 2024',
-				bullets: ['Automated staging releases.']
+				bullets: ['Automated staging releases.'],
+				documentOrigin: expect.objectContaining({
+					documentRevision,
+					title: 'p1:l5',
+					bullets: ['p1:l6']
+				})
 			}),
 			expect.objectContaining({
 				title: 'Systems Analyst',
 				company: 'Example Studio',
 				start: 'January 2021',
 				end: 'February 2023',
-				bullets: ['Reviewed maintenance reports.']
+				bullets: ['Reviewed maintenance reports.'],
+				documentOrigin: expect.objectContaining({
+					documentRevision,
+					title: 'p1:l8',
+					bullets: ['p1:l9']
+				})
 			}),
 			expect.objectContaining({
 				id: 'e1',
@@ -202,8 +212,20 @@ test('PDF layout import keeps two same-employer roles and credential fields in P
 		])
 	);
 	expect(stored.experience).toHaveLength(3);
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await page.locator('input[type=file]').first().setInputFiles({
+		name: 'Role-layout.pdf',
+		mimeType: 'application/pdf',
+		buffer
+	});
+	await expect(page.locator('[data-review-order=source]')).toContainText('Role-layout.pdf');
 	await page.reload();
 	await expect(page.getByRole('textbox', { name: 'Accomplishment 1' })).toHaveCount(3);
+	const restored = await page.evaluate(
+		(key) => JSON.parse(localStorage.getItem(key)!),
+		AXE_STORAGE_KEYS.profile
+	);
+	expect(restored.experience).toEqual(stored.experience);
 	await expect(page.getByRole('textbox', { name: 'Certification name' })).toHaveValue(
 		'Cloud Operations'
 	);

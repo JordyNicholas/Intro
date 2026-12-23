@@ -1,4 +1,9 @@
-import type { Profile } from '$lib/domain/profile';
+import type { Profile, RoleDocumentOrigin } from '$lib/domain/profile';
+import {
+	evidenceDocumentRef,
+	verifiedRoleOrigin,
+	type EvidenceDocumentRef
+} from '$lib/profile/document-origin';
 import { profileEvidenceSpans, type EvidenceRef } from '$lib/profile/evidence';
 
 type Owner = {
@@ -21,6 +26,7 @@ export type RetrievalEvidence = {
 		ref: EvidenceRef;
 		/** Exact duplicate text in the same owning field can have several display paths. */
 		duplicatePaths: string[];
+		document?: EvidenceDocumentRef;
 	};
 	field: string;
 	text: string;
@@ -79,6 +85,8 @@ export async function retrievalEvidence(
 		education: idCounts(items.education),
 		certifications: idCounts(items.certifications)
 	};
+	// Resolve once per selected role, not once for every bullet.
+	const origins = new Map<number, Promise<RoleDocumentOrigin | undefined>>();
 	const candidates = await Promise.all(
 		selected.map(async ({ ref, text }): Promise<RetrievalEvidence | null> => {
 			const { section, itemIndex, subIndex, heading, subheading } = ref;
@@ -111,6 +119,13 @@ export async function retrievalEvidence(
 							.replace(/\[\d+\]$/, '');
 			// Singular owned fields retain their IDs when edited. Repeatable text has no
 			// underlying row ID, so its literal value identifies it within the owning field.
+			let document: EvidenceDocumentRef | undefined;
+			if (section === 'experience' && itemIndex !== undefined && owner) {
+				const role = profile.experience[itemIndex]!;
+				if (!origins.has(itemIndex)) origins.set(itemIndex, verifiedRoleOrigin(role));
+				const origin = await origins.get(itemIndex);
+				if (origin) document = evidenceDocumentRef(role, origin, field, subIndex);
+			}
 			const contentKey =
 				subIndex !== undefined || (!owner && itemIndex !== undefined) ? text : null;
 			return {
@@ -122,8 +137,19 @@ export async function retrievalEvidence(
 					field,
 					contentKey
 				),
-				revision: await contentFingerprint('evidence-revision-v1', text, owner ?? null),
-				source: { kind: 'profile', profileId: profile.id, ref, duplicatePaths: [] },
+				revision: await contentFingerprint(
+					'evidence-revision-v1',
+					text,
+					owner ?? null,
+					...(document ? [document] : [])
+				),
+				source: {
+					kind: 'profile',
+					profileId: profile.id,
+					ref,
+					duplicatePaths: [],
+					...(document ? { document } : {})
+				},
 				field,
 				text,
 				owner

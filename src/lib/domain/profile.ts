@@ -8,6 +8,21 @@ export const ProfileIdentitySchema = v.object({
 	headline: v.optional(v.string())
 });
 
+// Reader-local anchors contain no source text or filename. Bad/missing optional
+// metadata must not make an otherwise usable legacy profile unreadable.
+const DocumentLineSchema = v.pipe(v.string(), v.regex(/^(?:p[1-9]\d?:l|d:l)[1-9]\d{0,5}$/));
+const DocumentDigestSchema = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
+export const RoleDocumentOriginSchema = v.object({
+	reader: v.literal('dated-role-layout-v1'),
+	kind: v.picklist(['pdf', 'docx']),
+	documentRevision: DocumentDigestSchema,
+	roleRevision: DocumentDigestSchema,
+	companyAndDates: DocumentLineSchema,
+	title: DocumentLineSchema,
+	bullets: v.pipe(v.array(DocumentLineSchema), v.maxLength(512))
+});
+export type RoleDocumentOrigin = v.InferOutput<typeof RoleDocumentOriginSchema>;
+
 export const ExperienceItemSchema = v.object({
 	id: v.string(),
 	company: v.optional(v.string()),
@@ -15,7 +30,8 @@ export const ExperienceItemSchema = v.object({
 	start: v.optional(v.string()),
 	end: v.optional(v.string()),
 	location: v.optional(v.string()),
-	bullets: v.array(v.string())
+	bullets: v.array(v.string()),
+	documentOrigin: v.fallback(v.optional(RoleDocumentOriginSchema), undefined)
 });
 
 export const EducationItemSchema = v.object({

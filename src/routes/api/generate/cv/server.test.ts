@@ -5,6 +5,8 @@ import type { AiConnection, CompleteJsonInput, LlmProvider } from '$lib/domain/a
 import type { CompanyBriefing, JobTarget } from '$lib/domain/application';
 import { createApplication } from '$lib/domain/application';
 import { emptyProfile } from '$lib/domain/profile';
+import { bindDatedRoleOrigin } from '$lib/profile/document-origin';
+import { buildDraftApproval } from '$lib/fit/draft-approval';
 import { resolveProvider } from '$lib/ai/registry';
 import { hashPrompt } from '$lib/ai/prompts/hash';
 import { createOpenAiProvider } from '$lib/ai/openai-compatible';
@@ -151,6 +153,22 @@ describe('POST /api/generate/cv', () => {
 				],
 				education: [{ id: 'ed1', school: 'State University', degree: 'B.Sc. CS', details: [] }]
 			});
+			const importedRole = candidate.experience[0]!;
+			const documentRevision = 'a'.repeat(64);
+			importedRole.documentOrigin = await bindDatedRoleOrigin(
+				importedRole,
+				{
+					company: importedRole.company!,
+					title: importedRole.title!,
+					start: importedRole.start!,
+					end: importedRole.end!,
+					bullets: importedRole.bullets,
+					source: { companyAndDates: 'p1:l2', title: 'p1:l3', bullets: ['p1:l4', 'p1:l5', 'p1:l6'] }
+				},
+				'pdf',
+				documentRevision
+			);
+			expect(importedRole.documentOrigin).toBeDefined();
 			const posting = {
 				source: 'paste' as const,
 				rawText: 'Backend Engineer\nRequired: TypeScript.',
@@ -170,8 +188,22 @@ describe('POST /api/generate/cv', () => {
 				}),
 				candidate
 			);
+			const approval = await buildDraftApproval(application, candidate);
+			if (!approval.ok) throw new Error(approval.code);
+			expect(
+				approval.snapshot.candidate.find(({ text }) => text === second)?.document
+			).toMatchObject({ documentRevision, line: 'p1:l6' });
+			const withoutOrigin = structuredClone(candidate);
+			delete withoutOrigin.experience[0]!.documentOrigin;
+			const withoutApproval = await buildDraftApproval(application, withoutOrigin);
+			if (!withoutApproval.ok) throw new Error(withoutApproval.code);
+			expect(approval.snapshot.receipt.fingerprint).not.toBe(
+				withoutApproval.snapshot.receipt.fingerprint
+			);
+			expect(approval.snapshot.decisions).toEqual(withoutApproval.snapshot.decisions);
 			const completeJson = vi.fn(async (input: CompleteJsonInput) => {
 				const payload = JSON.parse(input.messages[1].content);
+				expect(JSON.stringify(input.messages)).not.toMatch(/dated-role-layout-v1|p1:l|a{64}/);
 				expect(payload.experienceChoices.map((choice: { text: string }) => choice.text)).toEqual([
 					first,
 					second
@@ -209,6 +241,8 @@ describe('POST /api/generate/cv', () => {
 				return;
 			}
 			expect(status).toBe(200);
+			expect(json.draftApproval).toEqual(approval.snapshot.receipt);
+			expect(JSON.stringify(json)).not.toMatch(/dated-role-layout-v1|p1:l|a{64}/);
 			expect(json.html).toContain('class="doc-role"');
 			for (const expected of [
 				first,

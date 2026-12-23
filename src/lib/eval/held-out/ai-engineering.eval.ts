@@ -5,6 +5,9 @@ import { previewLinkedInDateReview } from '$lib/profile/linkedin-date-review';
 import { anchorPostingRequirements, retrievalEvidence } from '$lib/retrieval/contracts';
 import { resolveProfileReviewOrder } from '$lib/profile/review-order';
 import { POST as ingestProfileFile } from '../../../routes/api/profile/ingest-file/+server';
+import { createHash } from 'node:crypto';
+import { readCvLayout } from '$lib/profile/cv-layout';
+import { parseStoredProfile } from '$lib/profile/slots';
 import { extractTextFromFile } from '$lib/profile/parse-document';
 import { structureUploadedProfile } from '$lib/profile/structure-upload';
 import { attribution, scanPdf, textPdf, textDocx } from './ai-engineering-reader-fixtures';
@@ -98,8 +101,26 @@ it('requires field attribution from the real upload handler on PDF and DOCX layo
 			const outline = result.profile.rawSources[0]?.cvSectionOrder;
 			if (source === 'linkedin') {
 				expect(outline).toBeUndefined();
+				expect(result.profile.experience.every((role) => !role.documentOrigin)).toBe(true);
 			} else {
 				expect(outline).toEqual(platformCase.cv.headers);
+				const stored = parseStoredProfile(JSON.stringify(result.profile))!;
+				const layout = await readCvLayout(new Uint8Array(bytes), docx ? 'docx' : 'pdf');
+				const fileDigest = createHash('sha256').update(bytes).digest('hex');
+				const evidence = await retrievalEvidence(stored);
+				for (const role of stored.experience) {
+					const origin = role.documentOrigin!;
+					expect(origin.documentRevision).toBe(fileDigest);
+					expect(origin.kind).toBe(docx ? 'docx' : 'pdf');
+					for (const entry of evidence.filter(({ owner }) => owner?.id === role.id)) {
+						const ref = entry.source.document!;
+						const line = layout.lines.find(({ id }) => id === ref.line)!;
+						expect(ref.documentRevision).toBe(fileDigest);
+						expect(line.text).toContain(entry.text);
+						expect(line.container).toBe(docx ? 'body' : 'p1');
+						expect(line.page).toBe(docx ? undefined : 1);
+					}
+				}
 			}
 			expect(result.profile.experience).toHaveLength(platformCase.roles.length);
 			expect(scores).toEqual({
