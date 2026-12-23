@@ -1088,7 +1088,7 @@
 			if (!data.ok) {
 				reportError(
 					kind === 'cv' ? 'revise-cv' : 'revise-letter',
-					deskFailure(copy.rewriteFailed, data.message),
+					aiErrorMessage(copy.rewriteFailed, data),
 					null
 				);
 				return null;

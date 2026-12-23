@@ -146,6 +146,45 @@ describe('POST /api/revise', () => {
 
 	const selectedText = 'I enjoy building reliable systems at Acme Cloud.';
 
+	it.each([
+		['absent', undefined],
+		['null', null],
+		['Manual', { kind: 'manual', provider: 'manual', status: 'manual' }],
+		['test adapter', { kind: 'api', provider: 'noop', status: 'ready' }],
+		['unknown provider', { kind: 'api', provider: 'unknown', status: 'ready' }],
+		['unknown kind', { kind: 'other', provider: 'openai', status: 'ready' }],
+		['unready', { ...readyConnection(), status: 'needs_setup' }]
+	])(
+		'rejects %s connections without publishing original text as a proposal',
+		async (_label, connection) => {
+			const { status, json } = await postRevise({
+				application: applicationWith(),
+				profile,
+				connection,
+				selectedText
+			});
+			expect(status).toBe(409);
+			expect(json).toMatchObject({ ok: false, code: 'ai_provider_required' });
+			expect(json).not.toHaveProperty('text');
+			expect(json).not.toHaveProperty('draftApproval');
+			expect(resolveProvider).not.toHaveBeenCalled();
+		}
+	);
+
+	it('rejects a ready connection whose provider cannot be resolved', async () => {
+		vi.mocked(resolveProvider).mockReturnValue(null);
+		const { status, json } = await postRevise({
+			application: applicationWith(),
+			profile,
+			connection: readyConnection(),
+			selectedText
+		});
+		expect(status).toBe(409);
+		expect(json).toMatchObject({ ok: false, code: 'ai_provider_required' });
+		expect(json).not.toHaveProperty('text');
+		expect(resolveProvider).toHaveBeenCalledOnce();
+	});
+
 	it('does not offer a Shorten proposal that is not shorter than the selection', async () => {
 		vi.mocked(resolveProvider).mockReturnValue({
 			id: 'fixture',
