@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Fixture)
+param([Parameter(Mandatory=$true)][string]$Fixture, [string]$MockProvider, [string]$NodeExe)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 Add-Type @'
@@ -61,6 +61,117 @@ function Stop-Intro {
  for ($i=0;$i -lt 30 -and (Port);$i++) { Start-Sleep -Milliseconds 400 }
  if (Port) { throw 'Owned Studio child did not exit after GUI close.' }
  Write-Host 'Installed GUI and child exited.'
+}
+function Credential-Present {
+ # On this fresh disposable Windows account, query only keyring's exact
+ # target (keyring 3.6.3 uses user.service) and never display the listing.
+ $listing = & "$env:SystemRoot\System32\cmdkey.exe" /list:api-key.intro.ai 2>&1 | Out-String
+ return $listing -match '(?im)^\s*Target:\s*(?:[^=\r\n]*=)?api-key\.intro\.ai\s*$'
+}
+function Verify-CredentialStore {
+ $probe = 'intro-qa-probe-' + [Guid]::NewGuid().ToString('N')
+ $null = & "$env:SystemRoot\System32\cmdkey.exe" "/generic:$probe" /user:fixture /pass:fictional
+ try {
+   $listing = & "$env:SystemRoot\System32\cmdkey.exe" "/list:$probe" 2>&1 | Out-String
+   if ($listing -notmatch [Regex]::Escape($probe)) { throw 'Disposable native store probe failed.' }
+ } finally {
+   $null = & "$env:SystemRoot\System32\cmdkey.exe" "/delete:$probe"
+ }
+ Write-Host 'Disposable Windows Credential Manager can write and list its own test target.'
+}
+function Open-SavedApplication {
+ # Actual native navigation; do not use a storage or JavaScript injection.
+ $saved = $null
+ for ($attempt=0; $attempt -lt 3 -and !$saved; $attempt++) {
+   $open = @(Nodes | Where-Object { $_.Current.Name -eq 'Open studio' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Hyperlink' }) | Select-Object -First 1
+   if ($open) { Click-Node $open -mouse }
+   for ($i=0; $i -lt 25 -and !$saved; $i++) {
+     $saved = @(Nodes | Where-Object { $_.Current.Name -match 'Platform Engineer' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Hyperlink' }) | Select-Object -First 1
+     if (!$saved) { Start-Sleep -Milliseconds 300 }
+   }
+ }
+ if (!$saved) { throw 'Saved application did not appear after opening Studio.' }
+ Click-Node $saved
+ $draft = @(Nodes | Where-Object { $_.Current.Name -eq 'Draft' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+ if ($draft) { Click-Node $draft }
+ Look 'Experience reviewed.'
+}
+function Test-NativeCredential {
+ Verify-CredentialStore
+ if (Credential-Present) { throw 'Expected empty Intro credential slot before test.' }
+ $fixtureKey = 'fixture-' + [Guid]::NewGuid().ToString('N')
+ $events = Join-Path $env:RUNNER_TEMP 'intro-key-accepted.txt'
+ $ready = Join-Path $env:RUNNER_TEMP 'intro-key-port.txt'
+ $env:INTRO_QA_KEY = $fixtureKey
+ $env:INTRO_QA_EVENTS = $events
+ $env:INTRO_QA_READY = $ready
+ $stub = Start-Process $NodeExe -ArgumentList ('"' + $MockProvider + '"') -PassThru -WindowStyle Hidden
+ Remove-Item Env:INTRO_QA_KEY, Env:INTRO_QA_EVENTS, Env:INTRO_QA_READY
+ try {
+   for ($i=0; $i -lt 40 -and !(Test-Path $ready); $i++) { Start-Sleep -Milliseconds 200 }
+   $port = [int](Get-Content $ready)
+   if ($port -lt 1024 -or $port -gt 65535) { throw 'Invalid fixture loopback port.' }
+   $url = "http://127.0.0.1:$port/v1"
+   Hit '^Change connection$' 'Hyperlink'
+   Hit '^Change connection$' 'Button'
+   Hit '^API( |$)' 'Button'
+   Hit '^OpenAI$' 'Button'
+   Type-Into (Select-Node '^API key$' 'Edit') $fixtureKey
+   [System.Windows.Forms.Clipboard]::Clear()
+   $base = Select-Node '^Base URL \(optional\)$' 'Edit'
+   Type-Into $base $url
+   if ($base.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne $url) { throw 'Custom loopback destination not verified; no request sent.' }
+   Hit '^Continue$' 'Button'
+   Type-Into (Select-Node '^Model$' 'Edit') 'fixture-model'
+   Hit '^Continue$' 'Button'
+   Hit '^Run test$' 'Button'
+   Look 'Reached fixture-model'
+   if (@(Get-Content $events).Count -ne 1) { throw 'Expected exactly one authenticated local ping.' }
+   Hit '^Continue$' 'Button'
+   Hit '^Enter studio$' 'Button'
+   Look 'Your applications'
+   for ($i=0; $i -lt 20 -and !(Credential-Present); $i++) { Start-Sleep -Milliseconds 250 }
+   $present = Credential-Present
+   Write-Host "Native Intro credential exists after normal save: $present"
+   Stop-Intro
+   Start-Intro
+   Open-SavedApplication
+   Hit '^(Change connection|Re-enter key)$' 'Hyperlink'
+   if (!$present) {
+     Look 'Session key needed'
+     throw 'Verified native store, normal local provider setup succeeded, but no Intro OS credential and restart requires re-entry.'
+   }
+   Look 'Already connected'
+   Look 'fixture-model'
+   Hit '^Continue to studio$' 'Hyperlink'
+   Open-SavedApplication
+   # Deliberately rejected authenticated generation proves restoration without
+   # re-entering a key; provider errors must keep both saved drafts intact.
+   Hit '^Regenerate CV$' 'Button'
+   Hit '^Replace draft$' 'Button'
+   for ($i=0; $i -lt 80 -and @(Get-Content $events).Count -lt 2; $i++) { Start-Sleep -Milliseconds 250 }
+   if (@(Get-Content $events).Count -lt 2) { throw 'Restored provider never sent authenticated local request.' }
+   Look 'Experience reviewed.'
+   Write-Host 'Restored credential authenticated normal provider request after full restart.'
+   Hit '^Change connection$' 'Hyperlink'
+   Hit '^Change connection$' 'Button'
+   Hit '^Manual only( |$)' 'Button'
+   $enter = Select-Node '^Enter studio$' 'Button'
+   Click-Node $enter -mouse
+   Start-Sleep -Milliseconds 250
+   $keys.SendKeys('{ENTER}')
+   Look 'Your applications'
+   for ($i=0; $i -lt 20 -and (Credential-Present); $i++) { Start-Sleep -Milliseconds 250 }
+   if (Credential-Present) { throw 'Native Intro credential not removed after Manual switch.' }
+   Open-SavedApplication
+   Look 'Application reviewed.'
+   Write-Host 'Native credential removed; prior saved draft survives Manual switch.'
+ } finally {
+   [System.Windows.Forms.Clipboard]::Clear()
+   if (!$stub.HasExited) { Stop-Process -Id $stub.Id }
+   # The account is disposable; clean only the fixture-specific Intro target.
+   if (Credential-Present) { $null = & "$env:SystemRoot\System32\cmdkey.exe" /delete:api-key.intro.ai }
+ }
 }
 function Window {
  $script:gui.Refresh()
@@ -295,6 +406,7 @@ Kubernetes
  Write-Host 'Letter edit restored after full Windows restart.'
  Save-Native 'letter' 'PDF'
  Save-Native 'letter' 'DOCX'
+ if ($MockProvider -and $NodeExe) { Test-NativeCredential }
 } catch {
  Dump
  throw

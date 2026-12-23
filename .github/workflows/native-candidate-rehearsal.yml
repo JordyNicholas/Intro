@@ -14,8 +14,7 @@ permissions:
 
 jobs:
   windows-installed:
-    # Exact production source already passed twice; avoid rebuilding Windows for Ubuntu-only harness fixes.
-    if: ${{ false }}
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -41,6 +40,7 @@ jobs:
           $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptFile, [ref]$tokens, [ref]$errs)
           if ($errs.Count) { $errs | Format-List; throw 'Accessibility harness syntax check failed.' }
           node --check harness/qa/native/documents.mjs
+          node --check harness/qa/native/mock-key-provider.mjs
       - name: Build exact unsigned NSIS installer
         working-directory: app
         shell: pwsh
@@ -70,12 +70,13 @@ jobs:
           $node = (Get-Command node -CommandType Application).Source
           & $node ./native-documents.mjs --fixture $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Could not generate the synthetic fixture.' }
-          & ../harness/qa/windows/journey-uia.ps1 -Fixture $fixture
+          & ../harness/qa/windows/journey-uia.ps1 -Fixture $fixture -MockProvider (Resolve-Path ../harness/qa/native/mock-key-provider.mjs).Path -NodeExe $node
           & $node ./native-documents.mjs --verify
           if ($LASTEXITCODE -ne 0) { throw 'Native export verification failed.' }
 
   ubuntu-installed:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
+    # Isolate the Windows store first; Ubuntu requires a separate willing/absent store.
+    if: ${{ false }}
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -99,6 +100,7 @@ jobs:
           python3 -m py_compile harness/qa/ubuntu/ax.py
           bash -n harness/qa/ubuntu/journey.sh
           node --check harness/qa/native/documents.mjs
+          node --check harness/qa/native/mock-key-provider.mjs
       - name: Build exact unsigned DEB installer
         working-directory: app
         env:
