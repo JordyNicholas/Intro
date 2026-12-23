@@ -114,7 +114,12 @@ look '12 to 4 minutes'
 echo 'Actual PDF import and role proof verified.'
 hit '^(Work: )?Applications$'
 hit '^New application$|^Start an application$|^Create application$'
-ax fill 'Job description \(paste fallback\)' $'Job title: Platform Engineer\nCompany: Sample Data Cooperative\nRequirements\nTypeScript\nKubernetes' --role 'entry|text|embedded'
+posting=$'Job title: Platform Engineer\nCompany: Sample Data Cooperative\nRequirements\nTypeScript\nKubernetes'
+ax fill 'Job description \(paste fallback\)' "$posting" --role 'entry|text|embedded'
+# Verify the UI actually received each newline before parsing; never let a
+# corrupted harness fixture masquerade as a product mapping failure.
+test "$(ax text 'Job description \(paste fallback\)' --role 'entry|text|embedded')" = "$posting"
+echo 'Native multiline job text verified.'
 hit '^Next$'
 # WebKitGTK includes the text inside the output label in its checkbox name.
 ax click '^CV( CV A CV tailored to the posting, using your history\.)?$' --role '^check box$'
@@ -158,11 +163,11 @@ if ax wait '^Open studio$' --role 'link|form' --secs 3; then
   fi
 fi
 hit 'Platform Engineer'
-if ax wait '^Draft$' --role 'push button' --secs 3; then hit '^Draft$'; fi
+if ax wait '^Draft$' --role 'push button|toggle button' --secs 3; then hit '^Draft$'; fi
 ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
 download cv PDF
 download cv DOCX
-if ax wait '^Cover letter$' --role 'push button' --secs 3; then hit '^Cover letter$'; fi
+if ax wait '^Cover letter$' --role 'push button|toggle button' --secs 3; then hit '^Cover letter$'; fi
 ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded'
 download letter PDF
 download letter DOCX

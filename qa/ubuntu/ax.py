@@ -100,7 +100,13 @@ while True:
                 subprocess.run(['xdotool','key','ctrl+End','Return'],check=True)
             else:
                 subprocess.run(['xdotool','key','ctrl+a'],check=True)
-            subprocess.run(['xdotool','type','--clearmodifiers','--',a.value],check=True)
+            # xdotool type silently discards newline characters on this GTK/WebKit
+            # text control. Enter each line with actual keyboard Return events.
+            for index, line in enumerate(a.value.split('\n')):
+                if index:
+                    subprocess.run(['xdotool','key','Return'],check=True)
+                if line:
+                    subprocess.run(['xdotool','type','--clearmodifiers','--',line],check=True)
             break
     if time.monotonic()>=deadline:
         raise SystemExit(f'No usable accessibility element: {a.action} {a.pattern} ({a.role})')
