@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { goto } from '$app/navigation';
 import NewApplicationPageHost from '$lib/testing/NewApplicationPageHost.svelte';
 import { stubReducedMotion } from '$lib/testing/reduced-motion';
 import { STORAGE_KEY as CONNECTION_STORAGE_KEY } from '$lib/domain/ai-connection';
@@ -40,6 +41,17 @@ afterEach(() => {
 });
 
 describe('new application page restore', () => {
+	it('opens a fresh job intake with a saved profile and no AI connection', async () => {
+		vi.mocked(goto).mockClear();
+		localStorage.setItem(profileStorageKey('en'), JSON.stringify(johnDoeSampleProfile()));
+		await render(NewApplicationPageHost);
+		await expect
+			.poll(() => document.getElementById('wizard-step-heading')?.textContent)
+			.toBe('Job');
+		expect(goto).not.toHaveBeenCalled();
+		expect(localStorage.getItem(CONNECTION_STORAGE_KEY)).toBeNull();
+	});
+
 	it('does not steal focus to the step heading when a saved draft is restored', async () => {
 		seedStudio();
 		saveWizardDraft({
