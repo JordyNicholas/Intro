@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   windows-installed:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
+    # Exact production source already passed twice; avoid rebuilding Windows for Ubuntu-only harness fixes.
+    if: ${{ false }}
     runs-on: windows-2025
     timeout-minutes: 45
     steps:

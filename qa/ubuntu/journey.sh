@@ -116,8 +116,10 @@ hit '^(Work: )?Applications$'
 hit '^New application$|^Start an application$|^Create application$'
 ax fill 'Job description \(paste fallback\)' $'Job title: Platform Engineer\nCompany: Sample Data Cooperative\nRequirements\nTypeScript\nKubernetes' --role 'entry|text|embedded'
 hit '^Next$'
-hit '^CV$'
-hit '^Cover letter$|^Letter$'
+# WebKitGTK includes the text inside the output label in its checkbox name.
+ax click '^CV( CV A CV tailored to the posting, using your history\.)?$' --role '^check box$'
+ax click '^(Cover letter( Cover letter A one-page letter from your profile and this job\.)?|Letter)$' --role '^check box$'
+sleep .3
 hit '^Continue$'
 hit '^English$'
 hit '^Create application$'
