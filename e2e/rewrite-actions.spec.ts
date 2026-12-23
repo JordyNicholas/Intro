@@ -1,4 +1,8 @@
 import { expect, test, type Locator, type Route } from '@playwright/test';
+import { parse } from 'valibot';
+import { ApplicationSchema } from '../src/lib/domain/application';
+import { ProfileSchema } from '../src/lib/domain/profile';
+import { buildDraftApproval } from '../src/lib/fit/draft-approval';
 import {
 	AXE_SAMPLE_APP_ID,
 	AXE_STORAGE_KEYS,
@@ -9,18 +13,19 @@ test.use({ baseURL: 'http://127.0.0.1:4318' });
 const STUDIO_LANG_STORAGE_KEY = 'intro-studio-lang-v1';
 
 async function replyWithRewrite(route: Route, text: string, held?: Promise<void>) {
-	// Use the real route to create the approval receipt, without a live provider.
+	// This deliberately adversarial browser reply uses the same approval contract
+	// as the endpoint, not a successful provider-free rewrite.
 	const request = route.request().postDataJSON();
-	const response = await route.fetch({
-		postData: JSON.stringify({ ...request, connection: null })
-	});
-	const body = await response.json();
-	expect(body).toMatchObject({
-		ok: true,
-		draftApproval: { version: 1, applicationId: AXE_SAMPLE_APP_ID }
-	});
+	const approval = await buildDraftApproval(
+		parse(ApplicationSchema, request.application),
+		parse(ProfileSchema, request.profile)
+	);
+	if (!approval.ok) throw new Error('The fixture must have a current Fit receipt.');
+	expect(approval.snapshot.receipt).toMatchObject({ version: 1, applicationId: AXE_SAMPLE_APP_ID });
 	await held;
-	await route.fulfill({ response, json: { ...body, via: 'llm', text } });
+	await route.fulfill({
+		json: { ok: true, draftApproval: approval.snapshot.receipt, via: 'llm', text }
+	});
 }
 
 async function selectPassage(paragraph: Locator) {
@@ -219,3 +224,48 @@ for (const changeAt of ['response', 'apply'] as const) {
 		if (changeAt === 'apply') expect(saved.companyFacts[0].status).toBe('rejected');
 	});
 }
+
+test('a lost AI connection blocks rewrites without changing the saved draft', async ({ page }) => {
+	const original = 'I built the billing API with TypeScript.';
+	const state = axeManualStudioDraftState('light');
+	const [app] = JSON.parse(state[AXE_STORAGE_KEYS.applications]);
+	app.letterHtml = `<p>${original}</p>`;
+	state[AXE_STORAGE_KEYS.applications] = JSON.stringify([app]);
+	state[AXE_STORAGE_KEYS.connection] = JSON.stringify({
+		kind: 'local',
+		provider: 'ollama',
+		status: 'ready',
+		model: 'fixture-local'
+	});
+	await page.addInitScript((entries) => {
+		for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+	}, state);
+	// The saved connection can disappear after the editor has rendered its controls.
+	await page.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, { waitUntil: 'networkidle' });
+	const letter = page.getByRole('heading', { name: 'Letter draft', exact: true }).locator('../..');
+	const paragraph = letter.locator('.tiptap p').first();
+	await expect(paragraph).toHaveText(original);
+	await selectPassage(paragraph);
+	await page.evaluate((key) => localStorage.removeItem(key), AXE_STORAGE_KEYS.connection);
+	const [response] = await Promise.all([
+		page.waitForResponse('**/api/revise'),
+		letter.getByRole('button', { name: 'Shorten', exact: true }).press('Enter')
+	]);
+	expect(response.status()).toBe(409);
+	const result = await response.json();
+	expect(result).toMatchObject({ ok: false, code: 'ai_provider_required' });
+	expect(result).not.toHaveProperty('text');
+	await expect(
+		letter.getByText(
+			'Connect and verify an AI provider before tailoring. Your saved draft was preserved.'
+		)
+	).toBeVisible();
+	await expect(letter.getByRole('heading', { name: 'Review rewrite' })).toHaveCount(0);
+	await expect(paragraph).toHaveText(original);
+	expect(
+		await page.evaluate(
+			(key) => JSON.parse(localStorage.getItem(key)!)[0].letterHtml,
+			AXE_STORAGE_KEYS.applications
+		)
+	).toBe(app.letterHtml);
+});

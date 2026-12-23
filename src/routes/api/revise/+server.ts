@@ -7,6 +7,10 @@ import { ProfileSchema } from '$lib/domain/profile';
 import { safeParse } from 'valibot';
 import { buildDraftApproval, draftEmployerFacts } from '$lib/fit/draft-approval';
 import { resolveProvider } from '$lib/ai/registry';
+import {
+	isReadyTailoringConnection,
+	providerRequiredResponse
+} from '$lib/ai/draft-generation-policy';
 import { reviseInPlace } from '$lib/ai/revise';
 import { isRewriteAction } from '$lib/domain/rewrite';
 
@@ -55,10 +59,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const lang =
-		body.lang === 'pt' || body.lang === 'en'
-			? body.lang
-			: resolveApplicationLang(application, 'en');
+	const lang = resolveApplicationLang(
+		application,
+		body.lang === 'pt' || body.lang === 'en' ? body.lang : 'en'
+	);
 
 	if (selectedText.length < 12) {
 		return Response.json(
@@ -80,7 +84,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	const connection = body.connection ?? null;
-	const provider = connection && connection.status === 'ready' ? resolveProvider(connection) : null;
+	const provider = isReadyTailoringConnection(connection) ? resolveProvider(connection) : null;
+	if (!provider) return providerRequiredResponse();
 	const started = Date.now();
 
 	const result = await reviseInPlace(
