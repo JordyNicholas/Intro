@@ -68,7 +68,13 @@ edit() {
   ax wait "^$1 draft$" --role 'entry|text|embedded'
   ax append "^$1 draft$" "$2" --role 'entry|text|embedded'
   ax contains "^$1 draft$" "$2" --role 'entry|text|embedded'
-  ax wait '^Saved on this device$'
+  # WebKitGTK may expose the status paragraph as text rather than its name.
+  # Status is diagnostic; only the actual reopened draft proves persistence.
+  if ! ax contains '.*' 'Saved on this device' --secs 8; then
+    echo 'Saved-state label not exposed through accessibility; checking durable reopen.'
+    ax list 'save|retry|status' || :
+  fi
+  ax absent '^Retry save$' --role 'push button'
   sleep 2
 }
 download() {
@@ -76,7 +82,13 @@ download() {
   local ext="${fmt,,}" saved="$RUNNER_TEMP/intro-verified-downloads/$kind.${fmt,,}"
   # Empty native download directory for each export; keep prior outputs separate.
   test -z "$(find "$HOME/Downloads" -maxdepth 1 -type f -print -quit)"
-  hit "^$fmt$"
+  # At a wide viewport both draft panes can be visible. Select the requested
+  # document's export button, not the first duplicate PDF/DOCX label.
+  local count index=0
+  count="$(ax names "^$fmt$" --role '^push button$' | grep -c . || :)"
+  [[ "$count" == 1 || "$count" == 2 ]]
+  if [[ "$kind" == letter && "$count" == 2 ]]; then index=1; fi
+  ax click "^$fmt$" --role '^push button$' --index "$index"
   for _ in $(seq 1 60); do
     shopt -s nullglob
     files=("$HOME/Downloads/"*."$ext")
@@ -165,10 +177,12 @@ fi
 hit 'Platform Engineer'
 if ax wait '^Draft$' --role 'push button|toggle button' --secs 3; then hit '^Draft$'; fi
 ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
+echo 'Reopened CV edit verified.'
 download cv PDF
 download cv DOCX
 if ax wait '^Cover letter$' --role 'push button|toggle button' --secs 3; then hit '^Cover letter$'; fi
 ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded'
+echo 'Reopened letter edit verified.'
 download letter PDF
 download letter DOCX
 stop
