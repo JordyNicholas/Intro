@@ -1,7 +1,10 @@
 import type { Application, CompanyFact } from '$lib/domain/application';
 import type { Profile } from '$lib/domain/profile';
+import { literalPostingQuotes } from '$lib/job/job-spec';
 import {
+	anchorPostingRequirements,
 	contentFingerprint,
+	type AnchoredRequirement,
 	retrievalEvidence,
 	type RetrievalEvidence
 } from '$lib/retrieval/contracts';
@@ -25,6 +28,8 @@ type Decision = {
 	/** Fit terms may be edited labels, not verbatim posting quotes. */
 	term: string;
 	origin: FitOrigin;
+	/** Source section classification, never applicant evidence. */
+	posting?: AnchoredRequirement;
 } & (
 	| { disposition: 'gap'; supports: [] }
 	| {
@@ -90,11 +95,25 @@ export async function buildDraftApproval(
 		byPath.set(evidence.source.ref.path, evidence);
 		for (const path of evidence.source.duplicatePaths) byPath.set(path, evidence);
 	}
+	const quotes = literalPostingQuotes(
+		app.job.rawText,
+		new Set(fit.rows.map(({ item }) => item.term))
+	);
+	const { requirements } = quotes.length
+		? await anchorPostingRequirements({ id: app.id, text: app.job.rawText }, quotes)
+		: { requirements: [] };
+	const byTerm = new Map(requirements.map((requirement) => [requirement.quote, requirement]));
 	const candidate = new Map<string, CandidateReference>();
 	const decisions: Decision[] = [];
 	for (const { item, fingerprint, decision } of fit.rows) {
 		if (!decision) return { ok: false, code: 'fit_review_required' };
-		const row = { fingerprint, term: item.term, origin: item.origin };
+		const posting = byTerm.get(item.term);
+		const row = {
+			fingerprint,
+			term: item.term,
+			origin: item.origin,
+			...(posting ? { posting } : {})
+		};
 		if (decision.disposition === 'gap') {
 			decisions.push({ ...row, disposition: 'gap', supports: [] });
 			continue;
