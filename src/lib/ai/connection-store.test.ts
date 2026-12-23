@@ -34,6 +34,7 @@ describe('connection session helpers', () => {
 		expect(studioHomeHref(ready)).toBe('/app');
 		expect(studioHomeHref(manual)).toBe('/app');
 		expect(studioHomeHref(null)).toBe('/');
+		expect(studioHomeHref(null, true)).toBe('/app');
 	});
 
 	it('labels connected providers', () => {

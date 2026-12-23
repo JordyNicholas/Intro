@@ -44,7 +44,12 @@
 	import type { ApplicationLang } from '$lib/domain/application';
 	import { PROFILE_HYDRATED_EVENT } from '$lib/profile/slots';
 	import { detectMappedProfileLanguage } from '$lib/profile/import-language';
-	import { connectionMissingApiKey, loadConnection } from '$lib/ai/connection-store';
+	import {
+		AI_CONNECTION_CONTEXT,
+		type AiConnectionContext,
+		connectionMissingApiKey,
+		loadConnection
+	} from '$lib/ai/connection-store';
 	import { johnDoeSampleProfile } from '$lib/cv/sample-profile';
 	import { cryptoRandomId } from '$lib/domain/profile';
 
@@ -124,6 +129,7 @@
 	import { enterWorkspaceSurface } from '$lib/ux/workspace-motion';
 
 	const studioLang = getContext<StudioLangContext>(STUDIO_LANG_CONTEXT);
+	const connectionContext = getContext<AiConnectionContext>(AI_CONNECTION_CONTEXT);
 	const copy = $derived(studioCopy(studioLang.current));
 	const t = $derived(copy.profile);
 	const pt = $derived(studioLang.current === 'pt');
@@ -262,7 +268,7 @@
 			invalidLink = false;
 			openLanguageProfile(lang, pending);
 		}
-		const connection = loadConnection();
+		const connection = connectionContext.current;
 		canAssist = Boolean(
 			connection && connection.status === 'ready' && !connectionMissingApiKey(connection)
 		);

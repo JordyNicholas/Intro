@@ -17,7 +17,7 @@ for (const theme of ['light', 'dark'] as const) {
 			'rgb(248, 245, 237)'
 		);
 		await expect(page.getByText('Sample CV · Fictional profile')).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Start without AI' }).first()).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Manual comparison' }).first()).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 	});
 }

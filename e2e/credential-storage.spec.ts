@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEY } from '../src/lib/domain/ai-connection';
+import { AXE_SAMPLE_APP_ID, axeManualStudioDraftState } from '../src/lib/testing/axe-routes';
 import {
 	CREDENTIAL_OWNER_KEY,
 	DESKTOP_SECRET_CACHE_KEY,
@@ -69,7 +70,7 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 	context
 }) => {
 	let nativeRecord: string | null = null;
-	async function attachNative(target: Page, seed: boolean) {
+	async function attachNative(target: Page, seed: boolean, waitForKey?: Promise<void>) {
 		await target.exposeFunction(
 			'fixtureNativeInvoke',
 			async (command: string, args?: Record<string, unknown>) => {
@@ -77,7 +78,10 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 					nativeRecord = String(args?.secret);
 					return null;
 				}
-				if (command === 'keychain_get') return nativeRecord;
+				if (command === 'keychain_get') {
+					await waitForKey;
+					return nativeRecord;
+				}
 				if (command === 'keychain_delete') {
 					nativeRecord = null;
 					return null;
@@ -113,7 +117,34 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 		.toBe('keychain');
 	expect(await noDurableKey(page)).toEqual({ hasLegacy: false, containsKey: false });
 	const reopened = await context.newPage();
-	await attachNative(reopened, false);
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await attachNative(reopened, false, held);
+	const savedWork = axeManualStudioDraftState('light');
+	delete savedWork[STORAGE_KEY];
+	await reopened.addInitScript((state) => {
+		for (const [key, value] of Object.entries(state)) localStorage.setItem(key, value);
+	}, savedWork);
+	try {
+		await reopened.goto(`/app/applications/${AXE_SAMPLE_APP_ID}`, {
+			waitUntil: 'domcontentloaded'
+		});
+		await expect(
+			reopened.getByText('You can edit and export saved documents without AI.', { exact: false })
+		).toBeVisible();
+		await expect(reopened.getByRole('link', { name: 'Re-enter key', exact: true })).toBeVisible();
+		await expect(reopened.locator('#cv-draft-pane .tiptap')).toContainText('Jane Doe');
+	} finally {
+		release();
+	}
+	await expect(
+		reopened.getByRole('link', { name: 'Change connection', exact: true })
+	).toBeVisible();
+	await expect(
+		reopened.getByText('You can edit and export saved documents without AI.', { exact: false })
+	).toHaveCount(0);
 	await reopened.goto('/setup/ai', { waitUntil: 'networkidle' });
 	await expect(reopened.getByRole('heading', { name: 'Already connected' })).toBeVisible();
 	await reopened.getByRole('button', { name: 'Change connection', exact: true }).click();

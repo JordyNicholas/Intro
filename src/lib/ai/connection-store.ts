@@ -5,6 +5,9 @@ import { connectionMissingApiKey, resolveCredentialVault } from './secret-vault'
 
 export { connectionMissingApiKey } from './secret-vault';
 
+export const AI_CONNECTION_CONTEXT = Symbol('ai-connection');
+export type AiConnectionContext = { readonly current: AiConnection | null };
+
 export function loadConnection(): AiConnection | null {
 	if (!browser) return null;
 	try {
@@ -33,8 +36,8 @@ export function hasConfiguredConnection(connection: AiConnection | null): boolea
 }
 
 /** Brand / home target: stay in studio when a session connection exists. */
-export function studioHomeHref(connection: AiConnection | null): string {
-	return hasConfiguredConnection(connection) ? '/app' : '/';
+export function studioHomeHref(connection: AiConnection | null, inStudio = false): string {
+	return inStudio || hasConfiguredConnection(connection) ? '/app' : '/';
 }
 
 export function connectionLabel(connection: AiConnection | null, lang: 'en' | 'pt' = 'en'): string {

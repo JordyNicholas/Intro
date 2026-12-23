@@ -52,8 +52,8 @@ test.describe('Intro smoke', () => {
 const connectionKey = 'intro-ai-connection-v1';
 
 for (const locale of [
-	{ lang: 'en', start: 'Start without AI', enter: 'Enter studio', back: 'Back' },
-	{ lang: 'pt', start: 'Começar sem IA', enter: 'Entrar no estúdio', back: 'Voltar' }
+	{ lang: 'en', start: 'Manual comparison', enter: 'Enter studio', back: 'Back' },
+	{ lang: 'pt', start: 'Comparação manual', enter: 'Entrar no estúdio', back: 'Voltar' }
 ] as const) {
 	test(`landing offers Manual confirmation without saving (${locale.lang})`, async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 780 });
@@ -103,3 +103,40 @@ test('a Manual start link does not replace saved AI settings', async ({ page }) 
 	await expect(page.getByRole('button', { name: 'Enter studio', exact: true })).toHaveCount(0);
 	expect(await page.evaluate((key) => localStorage.getItem(key), connectionKey)).toBe(existing);
 });
+
+for (const locale of [
+	{
+		lang: 'en',
+		open: 'Open studio',
+		configure: 'Configure AI',
+		heading: 'Your applications',
+		profile: 'Import profile first'
+	},
+	{
+		lang: 'pt',
+		open: 'Abrir estúdio',
+		configure: 'Configurar IA',
+		heading: 'Suas candidaturas',
+		profile: 'Importe o perfil primeiro'
+	}
+] as const) {
+	test(`first-run offline studio requires no fake Manual connection (${locale.lang})`, async ({
+		page
+	}) => {
+		await page.addInitScript(
+			(lang) => localStorage.setItem('intro-studio-lang-v1', lang),
+			locale.lang
+		);
+		await page.goto('/', { waitUntil: 'networkidle' });
+		await expect(
+			page.getByRole('link', { name: locale.configure, exact: true }).first()
+		).toBeVisible();
+		await page.getByRole('link', { name: locale.open, exact: true }).first().click();
+		await expect(page.getByRole('heading', { name: locale.heading, exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: locale.configure, exact: true })).toBeVisible();
+		expect(await page.evaluate((key) => localStorage.getItem(key), connectionKey)).toBeNull();
+		await page.getByRole('link', { name: locale.profile, exact: true }).click();
+		await expect(page).toHaveURL(/\/app\/profile/);
+		expect(await page.evaluate((key) => localStorage.getItem(key), connectionKey)).toBeNull();
+	});
+}

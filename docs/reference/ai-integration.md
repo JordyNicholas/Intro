@@ -119,7 +119,7 @@ Adapter: `src/lib/ai/ollama.ts`.
 
 ## Scenario: Manual only
 
-Choose **Manual only** when you have no key yet or want to import/edit without an LLM. Studio opens; generate builds a deterministic comparison CV/letter from profile + job + approved facts only when the Manual connection is explicitly selected. An absent, unready or failed AI connection does not switch to Manual or return replacement HTML. Previously saved drafts remain available to edit and export. Add a wired provider later via `/setup/ai` for tailored LLM output. The separately selected exact letter proof is locally rendered verbatim. With a working provider, AI may select bounded, fact-free opening and closing alternatives; all other text remains untouched. A rejected or unchanged selection does not replace the saved draft.
+Open Studio without configuring any connection to import, review, edit and export saved work. Choose **Manual only** in AI settings specifically for deterministic comparison; generate builds a basic CV/letter from profile + job + approved facts only when the Manual connection is explicitly selected. An absent, unready or failed AI connection does not switch to Manual or return replacement HTML. Previously saved drafts remain available to edit and export. Add a wired provider later via `/setup/ai` for tailored LLM output. The separately selected exact letter proof is locally rendered verbatim. With a working provider, AI may select bounded, fact-free opening and closing alternatives; all other text remains untouched. A rejected or unchanged selection does not replace the saved draft.
 
 ---
 
