@@ -162,10 +162,10 @@ credential_journey() {
   hit '^API( |$)'
   hit '^OpenAI$'
   ax fill '^API key$' "$key" --role 'password text|entry'
-  ax fill '^Base URL \(optional\)$' "$url" --role 'entry|text|embedded'
-  test "$(ax text '^Base URL \(optional\)$' --role 'entry|text|embedded')" = "$url"
+  ax fill '^Base URL \(optional\)( Provider default)?$' "$url" --role 'entry|text|embedded'
+  test "$(ax text '^Base URL \(optional\)( Provider default)?$' --role 'entry|text|embedded')" = "$url"
   hit '^Continue$'
-  ax fill '^Model$' fixture-model --role 'entry|text|embedded'
+  ax fill '^Model( .*)?$' fixture-model --role 'entry|embedded'
   hit '^Continue$'
   hit '^Run test$'
   look 'CONNECTED'
@@ -208,6 +208,7 @@ credential_journey() {
   ax click '^Change connection$' --role '^push button$'
   hit '^Manual only( |$)'
   hit '^Enter studio$'
+  if ax wait '^OK$' --role 'push button' --secs 2; then hit '^OK$'; fi
   look 'Your applications'
   for _ in $(seq 1 20); do ! credential_present && break; sleep .25; done
   ! credential_present

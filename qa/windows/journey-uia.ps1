@@ -160,7 +160,9 @@ function Test-NativeCredential {
    $enter = Select-Node '^Enter studio$' 'Button'
    Click-Node $enter -mouse
    Start-Sleep -Milliseconds 250
-   $keys.SendKeys('{ENTER}')
+   if (!(@(Nodes | Where-Object { $_.Current.Name -eq 'Your applications' }).Count)) {
+     $keys.SendKeys('{ENTER}')
+   }
    Look 'Your applications'
    for ($i=0; $i -lt 20 -and (Credential-Present); $i++) { Start-Sleep -Milliseconds 250 }
    if (Credential-Present) { throw 'Native Intro credential not removed after Manual switch.' }
