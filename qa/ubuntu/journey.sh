@@ -20,6 +20,7 @@ mkdir -p "$XDG_CONFIG_HOME"
 printf 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n' > "$XDG_CONFIG_HOME/user-dirs.dirs"
 ax() { /usr/bin/python3 "$harness/ax.py" "$@"; }
 hit() { ax click "$1" --role 'push button|toggle button|link|form|check box'; sleep .3; }
+visual() { /usr/bin/python3 "$harness/visual.py" "$@"; }
 look() { ax contains '.*' "$1" --secs 25; }
 listener() { ss -ltnp 'sport = :4317' | tail -n +2; }
 app=/usr/bin/intro
@@ -234,16 +235,18 @@ credential_journey() {
     echo 'Both saved drafts remain accessible without OS key store.'
     return
   fi
-  look 'Already connected'
-  look 'fixture-model'
+  # Use physical screen pixels for this exact transition, where AT-SPI
+  # repeatedly hung before Manual. No DOM/IPC/storage injection.
+  visual wait 'Already connected'
+  visual wait 'fixture-model'
   expect_slot '1 0'
-  # Prior exact-build run already proved authenticated regeneration after
-  # restart. Isolate revocation before that extra navigation.
-  ax click '^Change connection$' --role '^push button$'
-  hit '^Manual only( |$)'
-  hit '^Enter studio$'
-  if ax wait '^OK$' --role 'push button' --secs 2; then hit '^OK$'; fi
-  look 'Your applications'
+  visual click 'Change connection' --below 'Already connected'
+  visual click 'Manual only' --below 'Connect your AI'
+  visual click 'Enter studio' --below 'Manual comparison'
+  # The native confirmation must contain the actual replacement warning.
+  visual wait 'Manual only turns off'
+  visual click 'OK' --below 'Manual only turns off'
+  visual wait 'Your applications'
   expect_slot '0 0'
   probe_store
   stop
