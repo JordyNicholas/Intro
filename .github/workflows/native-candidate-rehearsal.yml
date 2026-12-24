@@ -75,8 +75,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native export verification failed.' }
 
   ubuntu-installed:
-    # Isolate the Windows store first; Ubuntu requires a separate willing/absent store.
-    if: ${{ false }}
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/installed-c170cd5'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -96,7 +95,7 @@ jobs:
       - name: Install native desktop build and accessibility dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libdbus-1-dev unzip xvfb openbox xdotool dbus-x11 python3-pyatspi at-spi2-core
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libdbus-1-dev unzip xvfb openbox xdotool dbus-x11 python3-pyatspi at-spi2-core gnome-keyring libsecret-tools
           python3 -m py_compile harness/qa/ubuntu/ax.py
           bash -n harness/qa/ubuntu/journey.sh
           node --check harness/qa/native/documents.mjs
@@ -122,5 +121,9 @@ jobs:
           test -x /usr/bin/intro
           cp ../harness/qa/native/documents.mjs ./native-documents.mjs
           node ./native-documents.mjs --fixture "$RUNNER_TEMP/synthetic-cv.pdf"
-          xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session -- bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf"
+          node_exe="$(command -v node)"
+          xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session -- bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf" available "$node_exe"
+          node ./native-documents.mjs --verify
+          mv "$RUNNER_TEMP/intro-verified-downloads" "$RUNNER_TEMP/intro-verified-available"
+          xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session --config-file="$(realpath ../harness/qa/ubuntu/secret-service-denied.conf)" -- bash ../harness/qa/ubuntu/journey.sh "$RUNNER_TEMP/synthetic-cv.pdf" unavailable "$node_exe"
           node ./native-documents.mjs --verify

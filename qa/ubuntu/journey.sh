@@ -2,11 +2,13 @@
 set -Eeuo pipefail
 harness="$(cd "$(dirname "$0")" && pwd)"
 fixture="$1"
+store_mode="${2:-none}"
+node_exe="${3:-}"
 export LANG=C.UTF-8 LC_ALL=C.UTF-8 NO_AT_BRIDGE=0
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe
 export PATH=/usr/bin:/bin
-unset INTRO_REPO_ROOT
-work="$RUNNER_TEMP/intro-ubuntu-home"
+unset INTRO_REPO_ROOT GNOME_KEYRING_CONTROL
+work="$RUNNER_TEMP/intro-ubuntu-home-$store_mode"
 test ! -e "$work"
 mkdir -p "$work"/{Downloads,runtime} "$RUNNER_TEMP/intro-verified-downloads"
 chmod 700 "$work/runtime"
@@ -24,12 +26,13 @@ app=/usr/bin/intro
 runtime="$XDG_DATA_HOME/app.intro.desktop/runtime/bun/bun"
 cleanup() {
   if [[ -n "${pid:-}" ]] && kill -0 "$pid" 2>/dev/null; then kill "$pid" || :; fi
+  if [[ -n "${stub:-}" ]]; then kill "$stub" 2>/dev/null || :; fi
   kill "$wm" 2>/dev/null || :
 }
 openbox >/tmp/intro-qa-wm.log 2>&1 &
 wm=$!
 trap cleanup EXIT
-trap 'ax list . | tail -n 120 || :; tail -n 30 "$RUNNER_TEMP/intro-native.log" || :' ERR
+trap 'ax list "^(?!.*[Kk]ey).*$" | tail -n 120 || :; tail -n 30 "$RUNNER_TEMP/intro-native.log" || :' ERR
 start() {
   test -z "$(listener)"
   local began now owner health
@@ -102,6 +105,117 @@ download() {
   done
   echo "Native download missing: $kind $fmt"; return 1
 }
+credential_present() {
+  timeout 5 secret-tool lookup service intro.ai username api-key target default >/dev/null 2>&1
+}
+test_store() {
+  if [[ "$store_mode" == available ]]; then
+    # An isolated home and bus are mandatory; only a fictional test password
+    # and probe are involved. This asserts the real store works before Intro.
+    printf '%s' 'intro-qa-keyring-fixture' | timeout 15 gnome-keyring-daemon --unlock >/dev/null
+    printf '%s' 'fictional' | timeout 10 secret-tool store --label='Intro QA disposable probe' intro-qa-probe "$store_mode"
+    test "$(timeout 10 secret-tool lookup intro-qa-probe "$store_mode")" = fictional
+    timeout 10 secret-tool clear intro-qa-probe "$store_mode"
+    ! credential_present
+    echo 'Unlocked disposable Secret Service write/read/clear verified.'
+  elif [[ "$store_mode" == unavailable ]]; then
+    # The isolated bus explicitly denies the Secret Service destination,
+    # while retaining accessibility and other desktop activation services.
+    local denial
+    if denial=$(timeout 5 gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets --method org.freedesktop.DBus.Peer.Ping 2>&1); then
+      echo 'Unexpected accessible Secret Service on denied bus.'; return 1
+    fi
+    grep -q 'org.freedesktop.DBus.Error.AccessDenied' <<< "$denial"
+    ! timeout 5 secret-tool lookup intro-qa-probe "$store_mode" >/dev/null 2>&1
+    ! printf '%s' 'fictional' | timeout 5 secret-tool store --label='Intro QA unavailable probe' intro-qa-probe "$store_mode" >/dev/null 2>&1
+    echo 'Disposable bus denies actual Secret Service operations.'
+  else
+    test "$store_mode" = none
+  fi
+}
+open_saved() {
+  if ax wait '^Open studio$' --role 'link|form' --secs 3; then
+    hit '^Open studio$'
+    if ! ax wait 'Platform Engineer' --role 'link|form' --secs 5; then hit '^Open studio$'; fi
+  fi
+  hit 'Platform Engineer'
+  if ax wait '^Draft$' --role 'push button|toggle button' --secs 3; then hit '^Draft$'; fi
+  ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
+}
+verify_letter() {
+  if ax wait '^Cover letter$' --role 'push button|toggle button' --secs 3; then hit '^Cover letter$'; fi
+  ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded'
+}
+credential_journey() {
+  local key events ready port url
+  key="fixture-$(cat /proc/sys/kernel/random/uuid)"
+  events="$work/accepted-events"
+  ready="$work/provider-port"
+  INTRO_QA_KEY="$key" INTRO_QA_EVENTS="$events" INTRO_QA_READY="$ready" "$node_exe" "$harness/../native/mock-key-provider.mjs" &
+  stub=$!
+  for _ in $(seq 1 40); do [[ -s "$ready" ]] && break; sleep .2; done
+  port=$(cat "$ready")
+  [[ "$port" =~ ^[0-9]+$ && "$port" -gt 1023 && "$port" -lt 65536 ]]
+  url="http://127.0.0.1:$port/v1"
+  ax click '^Change connection$' --role 'link|form'
+  ax click '^Change connection$' --role '^push button$'
+  hit '^API( |$)'
+  hit '^OpenAI$'
+  ax fill '^API key$' "$key" --role 'password text|entry'
+  ax fill '^Base URL \(optional\)$' "$url" --role 'entry|text|embedded'
+  test "$(ax text '^Base URL \(optional\)$' --role 'entry|text|embedded')" = "$url"
+  hit '^Continue$'
+  ax fill '^Model$' fixture-model --role 'entry|text|embedded'
+  hit '^Continue$'
+  hit '^Run test$'
+  look 'CONNECTED'
+  look 'fixture-model'
+  test "$(wc -l < "$events")" = 1
+  hit '^Continue$'
+  hit '^Enter studio$'
+  look 'Your applications'
+  if [[ "$store_mode" == available ]]; then
+    for _ in $(seq 1 20); do credential_present && break; sleep .25; done
+    credential_present
+    echo 'Actual Intro Secret Service entry exists after normal save.'
+  else
+    ! credential_present
+  fi
+  stop
+  start
+  open_saved
+  ax click '^(Change connection|Re-enter key)$' --role 'link|form'
+  if [[ "$store_mode" == unavailable ]]; then
+    look 'Session key needed'
+    echo 'Unavailable store correctly requires key re-entry after restart.'
+    ax click '^Work: Applications$|^Applications$' --role 'link|form'
+    open_saved
+    verify_letter
+    echo 'Both saved drafts remain accessible without OS key store.'
+    return
+  fi
+  look 'Already connected'
+  look 'fixture-model'
+  hit '^Continue to studio$'
+  open_saved
+  hit '^Regenerate CV$'
+  hit '^Replace draft$'
+  for _ in $(seq 1 80); do [[ "$(wc -l < "$events")" -ge 2 ]] && break; sleep .25; done
+  test "$(wc -l < "$events")" -ge 2
+  ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
+  echo 'Restored credential authenticated provider request after full restart.'
+  ax click '^Change connection$' --role 'link|form'
+  ax click '^Change connection$' --role '^push button$'
+  hit '^Manual only( |$)'
+  hit '^Enter studio$'
+  look 'Your applications'
+  for _ in $(seq 1 20); do ! credential_present && break; sleep .25; done
+  ! credential_present
+  open_saved
+  verify_letter
+  echo 'Native credential removed; prior saved drafts survive Manual switch.'
+}
+test_store
 test ! -e "$runtime"
 start
 hit '^Manual comparison$'
@@ -185,4 +299,5 @@ ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded
 echo 'Reopened letter edit verified.'
 download letter PDF
 download letter DOCX
+if [[ "$store_mode" != none ]]; then credential_journey; fi
 stop

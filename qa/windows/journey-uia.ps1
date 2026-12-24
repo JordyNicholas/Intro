@@ -165,6 +165,8 @@ function Test-NativeCredential {
    for ($i=0; $i -lt 20 -and (Credential-Present); $i++) { Start-Sleep -Milliseconds 250 }
    if (Credential-Present) { throw 'Native Intro credential not removed after Manual switch.' }
    Open-SavedApplication
+   $letterChooser = @(Nodes | Where-Object { $_.Current.Name -eq 'Cover letter' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' }) | Select-Object -First 1
+   if ($letterChooser) { Click-Node $letterChooser }
    Look 'Application reviewed.'
    Write-Host 'Native credential removed; prior saved draft survives Manual switch.'
  } finally {
