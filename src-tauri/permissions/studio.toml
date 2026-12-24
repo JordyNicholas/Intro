@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-ensure-studio"
+description = "Permit the bundled startup splash to start the owned Studio."
+commands.allow = ["ensure_studio"]
+
+[[permission]]
+identifier = "allow-studio-keychain"
+description = "Permit the owned Studio to access only Intro's credential slot."
+commands.allow = ["keychain_get", "keychain_set", "keychain_delete"]

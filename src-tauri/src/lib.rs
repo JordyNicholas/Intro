@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, Url};
+use tauri::{AppHandle, Emitter, Manager, Url, WebviewWindow};
 use tauri_plugin_shell::ShellExt;
 
 mod keychain_slot;
@@ -13,6 +13,7 @@ mod runtime_command;
 mod runtime_download;
 mod runtime_integrity;
 mod studio_owner;
+mod studio_keychain;
 
 const STUDIO_HOST: &str = "127.0.0.1";
 const STUDIO_PORT: u16 = 4317;
@@ -59,8 +60,7 @@ fn intro_keychain_entry(service: &str, account: &str) -> Result<Entry, String> {
 	})
 }
 
-#[tauri::command]
-fn keychain_get(service: String, account: String) -> Result<Option<String>, String> {
+fn read_keychain(service: String, account: String) -> Result<Option<String>, String> {
 	let entry = intro_keychain_entry(&service, &account)?;
 	match entry.get_password() {
 		Ok(secret) => Ok(Some(secret)),
@@ -69,14 +69,12 @@ fn keychain_get(service: String, account: String) -> Result<Option<String>, Stri
 	}
 }
 
-#[tauri::command]
-fn keychain_set(service: String, account: String, secret: String) -> Result<(), String> {
+fn write_keychain(service: String, account: String, secret: String) -> Result<(), String> {
 	let entry = intro_keychain_entry(&service, &account)?;
 	entry.set_password(&secret).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn keychain_delete(service: String, account: String) -> Result<(), String> {
+fn remove_keychain(service: String, account: String) -> Result<(), String> {
 	let entry = intro_keychain_entry(&service, &account)?;
 	match entry.delete_credential() {
 		Ok(()) => Ok(()),
@@ -85,9 +83,41 @@ fn keychain_delete(service: String, account: String) -> Result<(), String> {
 	}
 }
 
+
+// The remote capability is necessary for the packaged HTTP WebView, but is not
+// sufficient authorization: the native shell must still own the live listener.
+// A dev server or a foreign process occupying the same origin gets no vault.
+fn authorize_keychain(webview: &WebviewWindow) -> Result<(), String> {
+	let url = webview.url().map_err(|_| studio_keychain::DENIED.to_string())?;
+	studio_keychain::authorize(&url, webview.label(), || {
+		let Ok(mut state) = STUDIO.try_lock() else { return false };
+		let Some(owner) = state.as_mut() else { return false };
+		matches!(owner.child.try_wait(), Ok(None))
+			&& studio_owner::proves_ownership(studio_address(), &owner.secret)
+	})
+}
+
+#[tauri::command]
+fn keychain_get(webview: WebviewWindow, service: String, account: String) -> Result<Option<String>, String> {
+	authorize_keychain(&webview)?;
+	read_keychain(service, account)
+}
+
+#[tauri::command]
+fn keychain_set(webview: WebviewWindow, service: String, account: String, secret: String) -> Result<(), String> {
+	authorize_keychain(&webview)?;
+	write_keychain(service, account, secret)
+}
+
+#[tauri::command]
+fn keychain_delete(webview: WebviewWindow, service: String, account: String) -> Result<(), String> {
+	authorize_keychain(&webview)?;
+	remove_keychain(service, account)
+}
+
 #[cfg(test)]
 mod keychain_commands_tests {
-	use super::{keychain_delete, keychain_get, keychain_set, keychain_slot, require_native_keychain, Entry};
+	use super::{remove_keychain, read_keychain, write_keychain, keychain_slot, require_native_keychain, Entry};
 
 	#[test]
 	fn commands_reject_non_intro_slots_without_opening_a_credential_entry() {
@@ -97,15 +127,15 @@ mod keychain_commands_tests {
 		] {
 			let expected = keychain_slot::SLOT_ERROR;
 			assert_eq!(
-				keychain_get(service.into(), account.into()).unwrap_err(),
+				read_keychain(service.into(), account.into()).unwrap_err(),
 				expected
 			);
 			assert_eq!(
-				keychain_set(service.into(), account.into(), "fixture-not-a-secret".into()).unwrap_err(),
+				write_keychain(service.into(), account.into(), "fixture-not-a-secret".into()).unwrap_err(),
 				expected
 			);
 			assert_eq!(
-				keychain_delete(service.into(), account.into()).unwrap_err(),
+				remove_keychain(service.into(), account.into()).unwrap_err(),
 				expected
 			);
 		}

@@ -1,0 +1,11 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "studio-keychain",
+	"description": "Credential operations for the installed Studio origin only",
+	"local": false,
+	"webviews": ["main"],
+	"remote": {
+		"urls": ["http://127.0.0.1:4317/*"]
+	},
+	"permissions": ["allow-studio-keychain"]
+}
