@@ -135,8 +135,19 @@ test_store() {
 }
 open_saved() {
   if ax wait '^Open studio$' --role 'link|form' --secs 3; then
+    # SSR can expose the anchor before hydration. Only click again if it
+    # remains present; a blank WebView is not a second Open studio button.
+    sleep 1
     hit '^Open studio$'
-    if ! ax wait 'Platform Engineer' --role 'link|form' --secs 5; then hit '^Open studio$'; fi
+    if ! ax wait 'Platform Engineer' --role 'link|form' --secs 15; then
+      if ax wait '^Open studio$' --role 'link|form' --secs 2; then
+        hit '^Open studio$'
+      else
+        echo 'Reopen did not show either saved application or welcome link.'
+        ps -eo pid,ppid,stat,comm | grep -E 'intro|WebKit' || :
+        return 1
+      fi
+    fi
   fi
   hit 'Platform Engineer'
   if ax wait '^Draft$' --role 'push button|toggle button' --secs 3; then hit '^Draft$'; fi
@@ -280,25 +291,23 @@ look '12 to 4 minutes'
 edit CV 'Experience reviewed.'
 hit '^Generate letter$'
 edit Letter 'Application reviewed.'
-stop
-start
-# Reopening may land on the welcome screen; wait for the actual saved application.
-if ax wait '^Open studio$' --role 'link|form' --secs 3; then
-  hit '^Open studio$'
-  if ! ax wait 'Platform Engineer' --role 'link|form' --secs 5; then
-    hit '^Open studio$'
-  fi
+# Credential qualification already performs an actual full app/child restart
+# with a saved synthetic CV and letter. Do it directly from this open draft,
+# rather than repeat an unrelated Manual restart before exercising the store.
+if [[ "$store_mode" != none ]]; then
+  credential_journey
+else
+  stop
+  start
+  open_saved
 fi
-hit 'Platform Engineer'
-if ax wait '^Draft$' --role 'push button|toggle button' --secs 3; then hit '^Draft$'; fi
+if ax wait '^CV$' --role 'push button|toggle button' --secs 3; then hit '^CV$'; fi
 ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
 echo 'Reopened CV edit verified.'
 download cv PDF
 download cv DOCX
-if ax wait '^Cover letter$' --role 'push button|toggle button' --secs 3; then hit '^Cover letter$'; fi
-ax contains '^Letter draft$' 'Application reviewed.' --role 'entry|text|embedded'
+verify_letter
 echo 'Reopened letter edit verified.'
 download letter PDF
 download letter DOCX
-if [[ "$store_mode" != none ]]; then credential_journey; fi
 stop
