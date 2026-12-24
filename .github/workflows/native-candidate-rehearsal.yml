@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          ref: 682bee6ac694a1e204679d4663ffc928486e8862
           path: app
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
         env:
           INTRO_DESKTOP: '1'
         run: |
-          if ((git rev-parse HEAD) -ne 'c170cd5b3ec54f974fd53fe5145ce7d4918cf521') { throw 'Incorrect candidate' }
+          if ((git rev-parse HEAD) -ne '682bee6ac694a1e204679d4663ffc928486e8862') { throw 'Incorrect candidate' }
           bun install --frozen-lockfile
           bun run tauri:build --no-sign --bundles nsis -- --locked
       - name: Install and test the actual WebView2 application
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          ref: 682bee6ac694a1e204679d4663ffc928486e8862
           path: app
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -106,7 +106,7 @@ jobs:
         env:
           INTRO_DESKTOP: '1'
         run: |
-          test "$(git rev-parse HEAD)" = c170cd5b3ec54f974fd53fe5145ce7d4918cf521
+          test "$(git rev-parse HEAD)" = 682bee6ac694a1e204679d4663ffc928486e8862
           bun install --frozen-lockfile
           bun run tauri:build --no-sign --bundles deb -- --locked
       - name: Install and test the actual WebKitGTK application
