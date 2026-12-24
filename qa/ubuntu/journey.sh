@@ -174,7 +174,10 @@ credential_journey() {
   hit '^OpenAI$'
   ax fill '^API key$' "$key" --role 'password text|entry'
   ax fill '^Base URL \(optional\)( Provider default)?$' "$url" --role 'entry|text|embedded'
-  test "$(ax text '^Base URL \(optional\)( Provider default)?$' --role 'entry|text|embedded')" = "$url"
+  # WebKitGTK's accessible name changes from the placeholder to the current URL.
+  local endpoint_label
+  endpoint_label="$(python3 -c 'import re,sys; print(r"^Base URL \(optional\)( Provider default| "+re.escape(sys.argv[1])+r")?$")' "$url")"
+  test "$(ax text "$endpoint_label" --role 'entry|text|embedded')" = "$url"
   hit '^Continue$'
   ax fill '^Model( .*)?$' fixture-model --role 'entry|embedded'
   hit '^Continue$'
