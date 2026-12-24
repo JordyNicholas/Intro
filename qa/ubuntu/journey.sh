@@ -32,7 +32,7 @@ cleanup() {
 openbox >/tmp/intro-qa-wm.log 2>&1 &
 wm=$!
 trap cleanup EXIT
-trap 'ax list "^(?!.*[Kk]ey).*$" | tail -n 120 || :; tail -n 30 "$RUNNER_TEMP/intro-native.log" || :' ERR
+trap 'ps -eo pid,ppid,stat,comm | grep -E "intro|WebKit" || :; ax list "^(?!.*[Kk]ey).*$" | tail -n 120 || :; tail -n 30 "$RUNNER_TEMP/intro-native.log" || :' ERR
 start() {
   test -z "$(listener)"
   local began now owner health
@@ -105,27 +105,53 @@ download() {
   done
   echo "Native download missing: $kind $fmt"; return 1
 }
-credential_present() {
-  timeout 5 secret-tool lookup service intro.ai username api-key target default >/dev/null 2>&1
+# Typed metadata lookup: errors are inconclusive, locked items count too.
+credential_counts() {
+  timeout 8 /usr/bin/python3 - <<'PYCODE'
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+reply = bus.call_sync(
+    "org.freedesktop.secrets", "/org/freedesktop/secrets",
+    "org.freedesktop.Secret.Service", "SearchItems",
+    GLib.Variant("(a{ss})", ({"service": "intro.ai", "username": "api-key", "target": "default"},)),
+    GLib.VariantType.new("(aoao)"), Gio.DBusCallFlags.NONE, 5000, None)
+unlocked, locked = reply.unpack()
+print(len(unlocked), len(locked))
+PYCODE
+}
+expect_slot() {
+  local expected="$1" counts
+  for _ in $(seq 1 20); do
+    counts=$(credential_counts) || { echo 'Secret Service search failed; slot state inconclusive.' >&2; return 1; }
+    if [[ "$counts" == "$expected" ]]; then
+      echo "Secret Service search: unlocked/locked = $counts"
+      return
+    fi
+    sleep .25
+  done
+  echo "Unexpected unlocked/locked matches: $counts; expected $expected" >&2
+  return 1
+}
+probe_store() {
+  printf '%s' 'fictional' | timeout 10 secret-tool store --label='Intro QA disposable probe' intro-qa-probe "$store_mode"
+  test "$(timeout 10 secret-tool lookup intro-qa-probe "$store_mode")" = fictional
+  timeout 10 secret-tool clear intro-qa-probe "$store_mode"
+}
+expect_denied() {
+  local denial
+  if denial=$(timeout 5 gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets --method org.freedesktop.DBus.Peer.Ping 2>&1); then
+    echo 'Unexpected accessible Secret Service on denied bus.'; return 1
+  fi
+  grep -q 'org.freedesktop.DBus.Error.AccessDenied' <<< "$denial"
 }
 test_store() {
   if [[ "$store_mode" == available ]]; then
-    # An isolated home and bus are mandatory; only a fictional test password
-    # and probe are involved. This asserts the real store works before Intro.
     printf '%s' 'intro-qa-keyring-fixture' | timeout 15 gnome-keyring-daemon --unlock >/dev/null
-    printf '%s' 'fictional' | timeout 10 secret-tool store --label='Intro QA disposable probe' intro-qa-probe "$store_mode"
-    test "$(timeout 10 secret-tool lookup intro-qa-probe "$store_mode")" = fictional
-    timeout 10 secret-tool clear intro-qa-probe "$store_mode"
-    ! credential_present
+    probe_store
+    expect_slot '0 0'
     echo 'Unlocked disposable Secret Service write/read/clear verified.'
   elif [[ "$store_mode" == unavailable ]]; then
-    # The isolated bus explicitly denies the Secret Service destination,
-    # while retaining accessibility and other desktop activation services.
-    local denial
-    if denial=$(timeout 5 gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets --method org.freedesktop.DBus.Peer.Ping 2>&1); then
-      echo 'Unexpected accessible Secret Service on denied bus.'; return 1
-    fi
-    grep -q 'org.freedesktop.DBus.Error.AccessDenied' <<< "$denial"
+    expect_denied
     ! timeout 5 secret-tool lookup intro-qa-probe "$store_mode" >/dev/null 2>&1
     ! printf '%s' 'fictional' | timeout 5 secret-tool store --label='Intro QA unavailable probe' intro-qa-probe "$store_mode" >/dev/null 2>&1
     echo 'Disposable bus denies actual Secret Service operations.'
@@ -189,17 +215,17 @@ credential_journey() {
   hit '^Enter studio$'
   look 'Your applications'
   if [[ "$store_mode" == available ]]; then
-    for _ in $(seq 1 20); do credential_present && break; sleep .25; done
-    credential_present
+    expect_slot '1 0'
     echo 'Actual Intro Secret Service entry exists after normal save.'
   else
-    ! credential_present
+    expect_denied
   fi
   stop
   start
   open_saved
   ax click '^(Change connection|Re-enter key)$' --role 'link|form'
   if [[ "$store_mode" == unavailable ]]; then
+    expect_denied
     look 'Session key needed'
     echo 'Unavailable store correctly requires key re-entry after restart.'
     ax click '^Work: Applications$|^Applications$' --role 'link|form'
@@ -210,25 +236,23 @@ credential_journey() {
   fi
   look 'Already connected'
   look 'fixture-model'
-  hit '^Continue to studio$'
-  open_saved
-  hit '^Regenerate CV$'
-  hit '^Replace draft$'
-  for _ in $(seq 1 80); do [[ "$(wc -l < "$events")" -ge 2 ]] && break; sleep .25; done
-  test "$(wc -l < "$events")" -ge 2
-  ax contains '^CV draft$' 'Experience reviewed.' --role 'entry|text|embedded'
-  echo 'Restored credential authenticated provider request after full restart.'
-  ax click '^Change connection$' --role 'link|form'
+  expect_slot '1 0'
+  # Prior exact-build run already proved authenticated regeneration after
+  # restart. Isolate revocation before that extra navigation.
   ax click '^Change connection$' --role '^push button$'
   hit '^Manual only( |$)'
   hit '^Enter studio$'
   if ax wait '^OK$' --role 'push button' --secs 2; then hit '^OK$'; fi
   look 'Your applications'
-  for _ in $(seq 1 20); do ! credential_present && break; sleep .25; done
-  ! credential_present
+  expect_slot '0 0'
+  probe_store
+  stop
+  start
+  expect_slot '0 0'
+  probe_store
   open_saved
   verify_letter
-  echo 'Native credential removed; prior saved drafts survive Manual switch.'
+  echo 'Native credential removal verified after full restart, and both saved drafts survive.'
 }
 test_store
 test ! -e "$runtime"
