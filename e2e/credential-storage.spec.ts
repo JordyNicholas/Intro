@@ -70,6 +70,7 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 	context
 }) => {
 	let nativeRecord: string | null = null;
+	let deleteAttempts = 0;
 	async function attachNative(target: Page, seed: boolean, waitForKey?: Promise<void>) {
 		await target.exposeFunction(
 			'fixtureNativeInvoke',
@@ -83,6 +84,7 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 					return nativeRecord;
 				}
 				if (command === 'keychain_delete') {
+					if (++deleteAttempts === 1) throw new Error('Fixture transient native failure');
 					nativeRecord = null;
 					return null;
 				}
@@ -153,6 +155,7 @@ test('a synthetic OS keychain can restore the matching owner and is revoked on s
 	await reopened.getByRole('button', { name: 'Enter studio' }).click();
 	await expect(reopened).toHaveURL(/\/app$/);
 	await expect.poll(() => nativeRecord).toBeNull();
+	expect(deleteAttempts).toBe(2);
 	expect(await noDurableKey(reopened)).toEqual({ hasLegacy: false, containsKey: false });
 	expect(
 		await reopened.evaluate((key) => sessionStorage.getItem(key), SCOPED_SESSION_KEY)

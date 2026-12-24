@@ -23,7 +23,12 @@ export type SecretStore = {
 
 type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 type KeyRecord = { id: string; scope: string; key: string };
-type Owner = { id: string; scope: string | null; storage: 'session' | 'keychain' | 'revoked' };
+type Owner = {
+	id: string;
+	scope: string | null;
+	storage: 'session' | 'keychain' | 'revoked';
+	pendingDelete?: boolean;
+};
 
 function text(value: unknown): string | undefined {
 	return typeof value === 'string' && value.trim() ? value.trim() : undefined;
@@ -162,6 +167,7 @@ export function createCredentialVault(options: {
 	let memory: KeyRecord | null = null;
 	let queue: Promise<void> = Promise.resolve();
 	let promoting: string | null = null;
+	let deleting: string | null = null;
 
 	function owner(): Owner | null {
 		return parseOwner(durable.getItem(CREDENTIAL_OWNER_KEY));
@@ -240,18 +246,56 @@ export function createCredentialVault(options: {
 		});
 	}
 
+	function deleteRevoked(revoked: Owner): Promise<void> {
+		if (!isDesktop() || !invoke() || !revoked.pendingDelete || deleting === revoked.id)
+			return queue;
+		deleting = revoked.id;
+		return enqueue(async () => {
+			try {
+				// The UI can change routes immediately after an explicit revoke.
+				// Retry one transient bridge failure, then leave a nonsecret
+				// pending marker for the next launch. Never retry a replaced owner.
+				for (let attempt = 0; attempt < 2; attempt++) {
+					const current = owner();
+					if (!sameOwner(current, revoked) || current?.pendingDelete !== true) return;
+					const native = invoke();
+					if (!native) return;
+					try {
+						await native('keychain_delete', keychainArgs);
+						if (sameOwner(owner(), revoked))
+							durable.setItem(
+								CREDENTIAL_OWNER_KEY,
+								JSON.stringify({ id: revoked.id, scope: null, storage: 'revoked' })
+							);
+						return;
+					} catch {
+						if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 250));
+					}
+				}
+			} finally {
+				if (deleting === revoked.id) deleting = null;
+			}
+		});
+	}
+
 	function revoke(deleteNative: boolean) {
-		const revoked: Owner = { id: id(), scope: null, storage: 'revoked' };
+		const previous = owner();
+		// Preserve a previously explicit, unfinished removal through mirror
+		// restoration; the mirror itself cannot request a native delete.
+		const revoked: Owner =
+			previous?.storage === 'revoked' && previous.pendingDelete === true
+				? previous
+				: {
+						id: id(),
+						scope: null,
+						storage: 'revoked',
+						...(deleteNative && isDesktop() ? { pendingDelete: true } : {})
+					};
 		// Revoke synchronously before any asynchronous native delete.
 		durable.setItem(CREDENTIAL_OWNER_KEY, JSON.stringify(revoked));
 		writeSession(null);
 		clearLegacy();
-		if (isDesktop() && deleteNative) {
-			void enqueue(async () => {
-				if (!sameOwner(owner(), revoked)) return;
-				await invoke()?.('keychain_delete', keychainArgs);
-			});
-		}
+		if (deleteNative) void deleteRevoked(revoked);
 	}
 
 	function save(connection: AiConnection): AiConnection {
@@ -356,6 +400,10 @@ export function createCredentialVault(options: {
 		const conn = load();
 		const scope = credentialScope(conn);
 		const current = owner();
+		if (current?.storage === 'revoked' && current.pendingDelete === true) {
+			await deleteRevoked(current);
+			return;
+		}
 		if (!isDesktop() || !scope || current?.scope !== scope || !invoke()) return;
 		const record = readSession();
 		if (record && sameOwner(current, record)) {

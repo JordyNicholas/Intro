@@ -238,6 +238,91 @@ describe('connection credential vault', () => {
 		}
 	);
 
+	it('retries a transient native delete and clears the nonsecret pending marker only after acknowledgement', async () => {
+		const durable = memoryStore(),
+			session = memoryStore(),
+			native = nativeKeychain();
+		let attempts = 0;
+		const invoke = vi.fn(async (command: string, args?: Record<string, unknown>) => {
+			if (command === 'keychain_delete' && ++attempts === 1) throw new Error('transient bridge');
+			return native.invoke(command, args);
+		});
+		const vault = createCredentialVault({ durable, session, desktop: true, invoke: () => invoke });
+		vault.save({ ...api, apiKey: key });
+		await vault.settled();
+		vault.save(manual);
+		expect(vault.load()?.apiKey).toBeUndefined();
+		expect(JSON.parse(durable.getItem(CREDENTIAL_OWNER_KEY)!)).toMatchObject({
+			pendingDelete: true
+		});
+		await vault.settled();
+		expect(attempts).toBe(2);
+		expect(native.get()).toBeNull();
+		expect(JSON.parse(durable.getItem(CREDENTIAL_OWNER_KEY)!)).not.toHaveProperty('pendingDelete');
+	});
+
+	it('retries explicit unfinished deletion on restart without reviving an old key or allowing mirror-only deletion', async () => {
+		const durable = memoryStore(),
+			session = memoryStore(),
+			native = nativeKeychain();
+		const unavailable = vi.fn(async (command: string, args?: Record<string, unknown>) => {
+			if (command === 'keychain_delete') throw new Error('unavailable');
+			return native.invoke(command, args);
+		});
+		const vault = createCredentialVault({
+			durable,
+			session,
+			desktop: true,
+			invoke: () => unavailable
+		});
+		vault.save({ ...api, apiKey: key });
+		await vault.settled();
+		vault.clear();
+		await vault.settled();
+		expect(native.get()).toContain(key);
+		vault.discardForMirror();
+		durable.setItem(STORAGE_KEY, JSON.stringify(api));
+		const restarted = createCredentialVault({
+			durable,
+			session: memoryStore(),
+			desktop: true,
+			invoke: () => native.invoke
+		});
+		await restarted.warm();
+		expect(restarted.load()?.apiKey).toBeUndefined();
+		expect(native.get()).toBeNull();
+		expect(JSON.parse(durable.getItem(CREDENTIAL_OWNER_KEY)!)).not.toHaveProperty('pendingDelete');
+	});
+
+	it('does not retry a revoked owner after a new API key replaces it', async () => {
+		const durable = memoryStore(),
+			session = memoryStore(),
+			native = nativeKeychain();
+		let failed!: () => void;
+		const firstDelete = new Promise<void>((resolve) => {
+			failed = resolve;
+		});
+		let attempts = 0;
+		const invoke = vi.fn(async (command: string, args?: Record<string, unknown>) => {
+			if (command === 'keychain_delete') {
+				attempts++;
+				failed();
+				throw new Error('transient bridge');
+			}
+			return native.invoke(command, args);
+		});
+		const vault = createCredentialVault({ durable, session, desktop: true, invoke: () => invoke });
+		vault.save({ ...api, apiKey: key });
+		await vault.settled();
+		vault.save(manual);
+		await firstDelete;
+		vault.save({ ...api, provider: 'openrouter', apiKey: second });
+		await vault.settled();
+		expect(attempts).toBe(1);
+		expect(vault.load()?.apiKey).toBe(second);
+		expect(native.get()).toContain(second);
+	});
+
 	it('cannot rehydrate a native read that was pending when the user clears or replaces the key', async () => {
 		const durable = memoryStore(),
 			session = memoryStore(),
